@@ -21,9 +21,11 @@ installDom();
   globalThis.window ||= { innerWidth: 1200, innerHeight: 800, addEventListener: (t, f) => { (on[t] ||= []).push(f); }, removeEventListener: (t, f) => { on[t] = (on[t] || []).filter((x) => x !== f); }, matchMedia: () => ({ matches: false }) };
   globalThis.innerWidth ||= 1200; globalThis.innerHeight ||= 800;
 }
-const { createDeck, readDeck, keepDeck, COL_MIN, COL_MAX } = await import('../src/code/deck.js');
+const { createDeck, readDeck, keepDeck, standTo, COL_MIN, COL_MAX } = await import('../src/code/deck.js');
 const { rankOf, found } = await import('../src/code/finder.js');
-const { SHAPES, KINDS, kindFor, linesOf } = await import('../src/code/solids.js');
+const { createOrrery, seatOf, rgbOf } = await import('../src/code/orrery.js');
+const { lightEnd } = await import('../src/code/render/markdown.js');
+const { SHAPES, KINDS, kindFor, linesOf, shapeOf, chrome } = await import('../src/code/solids.js');
 const { partWay } = await import('../src/code/settle.js');
 const { titleOf, groupOf } = await import('../src/code/panels.js');
 const { h } = await import('../src/code/dom.js');
@@ -95,6 +97,40 @@ await ok('the solids: every edge joins two of its points, and the same thing has
   }
   assert.equal(kindFor('abc'), kindFor('abc')); assert.ok(new Set(Array.from({ length: 60 }, (_, i) => kindFor('t' + i))).size >= Math.min(4, KINDS.length));
 });
+await ok('the solids are filled: every flat body is closed by its faces, and metal is bright above and dark at its horizon', () => {
+  for (const [k, n] of Object.entries({ cube: 6, octa: 8, icosa: 20, tetra: 4, star: 24, crystal: 10, knot: 0, rings: 0 })) {
+    const { v, f } = shapeOf(k); assert.equal(f.length, n, k);
+    // (closed: every side of a face is the side of one other)
+    const sides = new Map(); for (const face of f) face.forEach((a, i) => { const b = face[(i + 1) % face.length], s = [Math.min(a, b), Math.max(a, b)].join(); sides.set(s, (sides.get(s) || 0) + 1); });
+    assert.ok([...sides.values()].every((x) => x === 2), k + ' is open'); assert.ok(f.flat().every((i) => v[i]), k);
+  }
+  assert.ok(chrome(-0.9) > 0.9 && chrome(0.1) < 0.2 && chrome(0.9) > chrome(0.1));
+});
+await ok('a window let go of near an edge stands to it, or in line with another; far from everything it stays', () => {
+  const box = { left: 100, top: 50, right: 1300, bottom: 750 }, w = { x: 300, y: 300, w: 300, h: 200 };
+  assert.deepEqual(standTo({ x: 118, y: 545, w: 300 }, 200, [], box), { x: 110, y: 540 });
+  assert.deepEqual(standTo({ x: 604, y: 309, w: 260 }, 200, [w], box), { x: 610, y: 300 }, 'beside it, a gap away, their heads in line');
+  assert.deepEqual(standTo({ x: 700, y: 400, w: 260 }, 200, [w], box), { x: 700, y: 400 });
+});
+await ok('the orrery: a job on an orbit of its own, one that ends well falls in, one that fails goes out, and all of it still for who asked', () => {
+  const solids = (still) => ({ stage: (_el, step) => ({ go() { step(0); } }), still: () => still, dpr: () => 1 });
+  const run = (...ids) => ids.map((id) => ({ id, name: id }));
+  const o = createOrrery({ solids: solids(false) });
+  o.say({ run: run('a', 'b', 'c'), on: true, todo: ['done', 'on', 'to'] });
+  assert.deepEqual([...o.bodies.values()].map((b) => b.n), [0, 1, 2]);
+  o.say({ run: run('c'), ended: new Map([['a', 'done'], ['b', 'off']]) });
+  assert.deepEqual([...o.bodies.values()].map((b) => b.state), ['fall', 'out', 'run']);
+  o.say({ run: run('d'), fresh: true }); assert.deepEqual([...o.bodies.keys()], ['d'], 'another conversation has its own sky');
+  const s = createOrrery({ solids: solids(true) }); s.say({ run: run('a') }); s.say({ run: [], ended: new Map([['a', 'done']]) }); assert.equal(s.bodies.size, 0, 'nothing falls under less motion');
+  for (let n = 0; n <= 5; n++) for (let a = 0; a < 6.3; a += 0.3) for (const l of [-1, 0, 1]) { const p = seatOf(n, a, 280, 120, l, l); assert.ok(p.x > 0 && p.x < 280 && p.y >= 4 && p.y <= 116 && p.z >= 0 && p.z <= 1); }
+  assert.deepEqual(rgbOf('#ff8000'), [255, 128, 0]); assert.deepEqual(rgbOf('nonsense'), [190, 210, 255]);
+});
+await ok('new words are lit where they stand, and not a letter is lost or moved', () => {
+  const li = h('p', 'It was ', h('b', 'very'), ' dark'), was = li.textContent;
+  lightEnd([li], [[4, 0], [7, 900]], 1000);
+  const lit = li.querySelectorAll('.nw'); assert.equal(li.textContent, was); assert.equal(lit.map((x) => x.textContent).sort().join('|'), ' dark|ry', 'what came half a second ago has cooled');
+  assert.ok(lit.every((x) => /animation-delay:-100ms/.test(x.getAttribute('style'))));
+});
 await ok('words settle into the words they were given', () => {
   assert.equal(partWay('Needs you', 1, 3), 'Needs you'); assert.equal(partWay('Needs you', 0.4, 3).length, 'Needs you'.length); assert.equal(partWay('', 0.5), '');
 });
@@ -105,9 +141,9 @@ await ok('a thread\'s name from its brief, and where it stands', () => {
 });
 await ok('nothing of it at the front door; less motion stills it; the conversation is never a thread', () => {
   const view = read('src/code/code-view.js'), css = read('src/code/desk.css');
-  assert.doesNotMatch(read('index.html') + read('src/main.js'), /desk\.css|code\/(deck|panels|finder|solids)\.js/);
+  assert.doesNotMatch(read('index.html') + read('src/main.js'), /desk\.css|code\/(deck|panels|finder|solids|orrery)\.js/);
   assert.match(view, /new URL\('\.\/desk\.css', import\.meta\.url\)/);
-  assert.match(css, /:root\[data-motion="less"\] :is\(\.dk-panel/); assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(css, /:root\[data-still="yes"\] :is\(\.dk-panel/); assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.doesNotMatch(css, /backdrop-filter: blur/, 'no live blur under a panel that moves');
   assert.match(view, /!x\.closing && !x\.hands && !x\.thread\); if \(l\.length\) S\.active/);
   assert.match(view, /!x\.live && !x\.aside && !x\.hands && !x\.thread/);
