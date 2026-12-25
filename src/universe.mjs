@@ -72,5 +72,5 @@ export function createUniverse({ dir, now = () => Date.now(), seed = () => rando
     if (!isMade(key)) return 0; const [id, w] = key.split('/'); if (!known(id)) return 0; open(); if (!lit.has(id)) return 0;
     const k = readSystem(JSON.parse(await readFile(at(id), 'utf8')), star(id)), o = k?.list.find((x) => x.id === w); return solid(o) ? o.r * 1000 : 0;
   }
-  return { cross, arrive, turn, groundOf, save, list: () => { open(); return { lit: [...lit.keys()], near: [...spare.keys()] }; }, get size() { return lit.size; } };
+  return { cross, arrive, turn, groundOf, save, list: () => { open(); return { lit: [...lit.keys()], days: [...lit.values()], near: [...spare.keys()] }; }, get size() { return lit.size; } };
 }

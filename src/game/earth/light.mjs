@@ -109,6 +109,12 @@ export function createEarthLight({ dir, get = fetch, room = ROOM, spare = SPARE,
     all.set(a.site, Math.round(now / 1000)); clearTimeout(litT); litT = setTimeout(() => { save().catch((e) => console.error('[first light]', e.message)); }, 1500); litT.unref?.();
     return { site: a.site, first: true, at: Math.round(now / 1000) };
   }
+  /** where on the worlds of a star (or 'sol': the Moon and the rest) somebody has stood, and the day: { world: [[lat, lon, s]] }, the
+   *  newest first. Never the Earth: a person may well go and look at where they live first of all */
+  function grounds(star, most = 160) {
+    const o = {}, at = `${star}/`; for (const [k, t] of readLit()) { if (!k.startsWith(at)) continue; const [, w, q] = k.split('/'), [lat, lon] = String(q).split(',').map(Number); if (w === 'earth' || !Number.isFinite(lat) || !Number.isFinite(lon)) continue; (o[w] ||= []).push([lat, lon, Math.floor(t / 86400) * 86400]); }
+    for (const w of Object.keys(o)) o[w] = o[w].slice(-most).reverse(); return o;
+  }
   async function save() { if (!lit) return; mkdirSync(home, { recursive: true }); const tmp = `${LIT}.${process.pid}.tmp`; await writeFile(tmp, JSON.stringify(Object.fromEntries(lit))); await rename(tmp, LIT); }
-  return { square, arrive, save, clear, tag: (b) => `"${createHash('sha1').update(b).digest('hex').slice(0, 16)}"`, lit: () => readLit().size, get size() { return size; } };
+  return { square, arrive, grounds, save, clear, tag: (b) => `"${createHash('sha1').update(b).digest('hex').slice(0, 16)}"`, lit: () => readLit().size, get size() { return size; } };
 }
