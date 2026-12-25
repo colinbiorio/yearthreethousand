@@ -48,6 +48,7 @@ export const FLY = 14, FLY_SPRINT = 48, FLY_ACCEL = 60;
 export const TURN = 14;                 // rad/s, the body coming round to its heading
 export const STEP = 1 / 120;
 export const CLIMB = 1.4;               // m/s up or down a ladder
+export const DIVE = { speed: 3.2, sprint: 7.5, accel: 9, kick: 8, float: 1.35 };        // SEA: under it (float: how far down the feet of one who swims at its face are, ground.js SWIM)
 export const SWIM = { speed: 2.2, sprint: 3.4, jump: 0.55 };   // in deep water (the island's sea): m/s, and a jump's share of a jump
 export const WALL = {
   reach: 0.22,                          // m past the body's side: a wall this near may be run along
@@ -121,6 +122,7 @@ export function stepBody(s, inp, dt = STEP) {
     if (s.flying) { s.grounded = false; s.rising = false; }
     ev.push({ type: 'fly', on: s.flying });
   }
+  if (s.under || (inp.down && s.swim && s.grounded && s.world?.ground?.deep)) return underSea(s, inp, dt, ev);
   if (inp.jumpPressed) s.buffer = JUMP_BUFFER;
   const w = wish(inp, s.flying);
   const wm = Math.hypot(w[0], w[1], w[2]);
@@ -237,6 +239,21 @@ export function stepBody(s, inp, dt = STEP) {
   return s;
 }
 
+// UNDER THE SEA (sea/): it goes where the eye looks, as a flier does but slower, up with the jump and down with the same key; the
+// water stops it when the hands do. At the face of the water it is a swimmer again, and where the bottom comes up it stands.
+function underSea(s, inp, dt, ev) {
+  if (!s.under) { s.under = true; s.swim = false; s.grounded = false; s.rising = false; s.climbing = false; s.wallrun = null; s.p[1] -= 0.06; s.v[1] = -2.4; ev.push({ type: 'dive', on: true }); }
+  s.flying = true; s.dashT = 0; if (s.dashCool > 0) s.dashCool -= dt;
+  const w = wish(inp, true), top = inp.sprint ? DIVE.sprint : DIVE.speed;
+  if (inp.dash && s.dashCool <= 0) { s.dashCool = DASH_COOLDOWN * 2; const m = Math.hypot(...w), d = m > 0.2 ? w.map((x) => x / m) : [Math.sin(s.yaw), 0, Math.cos(s.yaw)]; for (let i = 0; i < 3; i++) s.v[i] += d[i] * DIVE.kick; ev.push({ type: 'kick' }); }
+  for (let i = 0; i < 3; i++) { s.v[i] = toward(s.v[i], w[i] * top, DIVE.accel * dt * (Math.hypot(...s.v) > top * 1.1 ? 1.4 : 1)); s.p[i] += s.v[i] * dt; }
+  const f = settle(s), out = s.p[1] >= -DIVE.float || f > -DIVE.float - 0.02;
+  if (s.p[1] < f) { s.p[1] = f; if (s.v[1] < 0) s.v[1] = 0; }
+  if (out) { s.under = s.flying = false; s.v[1] = 0; s.p[1] = Math.max(f, -DIVE.float); s.grounded = true; s.airDash = AIR_DASHES; settle(s); ev.push({ type: 'dive', on: false }); return s; }
+  if (Math.hypot(s.v[0], s.v[2]) > 0.4) s.yaw = turnToward(s.yaw, Math.atan2(s.v[0], s.v[2]), TURN * 0.5 * dt);
+  return s;
+}
+
 // One step of a wall run, or of taking to a wall. Answers whether the step was the wall's (else the body goes on as
 // it was, in the air).
 function wallRun(s, inp, w, wm, dt, ev) {
@@ -319,6 +336,6 @@ export function shift(s, dx, dz) {
 // The mode's switch. Survival takes flight away where the body is: it falls.
 export function setMode(s, mode) {
   s.mode = mode === 'creative' ? 'creative' : 'survival';
-  if (s.mode !== 'creative' && s.flying) { s.flying = false; s.rising = false; s.grounded = s.p[1] <= (s.world ? s.world.solve(s) : 0); }
+  if (s.mode !== 'creative' && s.flying && !s.under) { s.flying = false; s.rising = false; s.grounded = s.p[1] <= (s.world ? s.world.solve(s) : 0); }
   return s.mode;
 }
