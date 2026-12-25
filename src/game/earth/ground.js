@@ -112,6 +112,8 @@ export function createEarthGround({ lat, lon, get = (key) => fetch(`/api/earth/$
   const fine = (i, j) => { if (memoV !== version || memo.size > 60000) { memo.clear(); memoV = version; } const k = i * 1048576 + j; let h = memo.get(k); if (h === undefined) { h = corner(i * FINE, j * FINE, FINE, deep)[0]; memo.set(k, h); } return h; };
   const g = {
     frame: F, lift, dry, town, deep: !dry && !lift,          // (deep: its sea can be gone down into, ../sea/)
+    /** CAVES (../caves/): the hollows of this ground come so far; is a point in one; and the floor there, or undefined */
+    hollows: [], dug(c) { g.hollows.push(c); version++; }, gapes(x, z) { return g.hollows.some((c) => c.gapes(x, z)); }, hollow(x, y, z, by = 0) { for (const c of g.hollows) if (x > c.box[0] && z > c.box[1] && x < c.box[2] && z < c.box[3] && c.in(x, y, z, by)) return c; return null; }, stand(x, y, z) { return g.hollow(x, y + 0.4, z)?.field(x, z)[0]; },
     flats: [], corner, square, lost, earth: true,
     get version() { return version; }, get failed() { return failed; }, waiting: () => asked.size, squares: () => squares.size,
     base(x, z) {
@@ -133,7 +135,7 @@ export function createEarthGround({ lat, lon, get = (key) => fetch(`/api/earth/$
       const [sx, sz] = g.slope(to[0], to[2]), m = Math.hypot(sx, sz); if (m <= STEEP) return to;
       const ux = sx / m, uz = sz / m, up = (to[0] - was[0]) * ux + (to[2] - was[2]) * uz; return up > 0 ? [to[0] - ux * up, to[1], to[2] - uz * up] : to;
     },
-    clear(from, to, above = 0.35, n = 24) { for (let i = 1; i <= n; i++) { const t = i / n; if (from[1] + (to[1] - from[1]) * t < g.height(from[0] + (to[0] - from[0]) * t, from[2] + (to[2] - from[2]) * t) + above) return (i - 1) / n; } return 1; },
+    clear(from, to, above = 0.35, n = 24) { for (let i = 1; i <= n; i++) { const t = i / n; const x = from[0] + (to[0] - from[0]) * t, y = from[1] + (to[1] - from[1]) * t, z = from[2] + (to[2] - from[2]) * t; if (y < g.height(x, z) + above && !(g.hollows.length && g.hollow(x, y, z, 0.3))) return (i - 1) / n; } return 1; },
     /** everything under a point has come, down to the deepest: it may be stood on */
     async ready(x, z, ms = 25000) {
       F.from(x, z, ll); const [la, lo] = ll, end = Date.now() + ms;
