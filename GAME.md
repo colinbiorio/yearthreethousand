@@ -2773,6 +2773,17 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
 - **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
 
+### What others have lit (27 December 2026, `src/game/stars/shared.mjs`, `mark.js`)
+
+Two travellers in one universe never met each other's traces but as a word in a list. Now they do, and still nothing says who.
+
+- **In the sky**: a thin ring of gold round every star somebody has reached, however faint the star (`draw.js` RING_V). The nearer, the wider; the more there are, the fainter. Not drawn on the way at the speed of light, nor during first light.
+- **News**: the list of lit stars is asked for on coming aboard and every two minutes of flight. What is new since this browser last heard is said once, and its ring swells once, slowly. Heard of is kept in the browser only (`y3k.heard`).
+- **On the worlds**: `GET /api/universe/grounds/<star>` gives the places on the Moon, Mars and made worlds where a country was lit, with the day, 160 to a world. They are small lights on the globe, and the newest four stand in `where to`.
+- **On the ground**: a ring of light at the middle of that country, the same spot for everyone, with a faint light over it to find it by.
+- **Never the Earth**: a person may well go and look at where they live first of all, so lit countries of the Earth are not listed or marked.
+- **Not yet**: nobody sees another ship, and what is built stays in its builder's browser. Both would show something of a person.
+
 ### Under the sea, and the northern lights (26 December 2026, `src/game/sea/`, `src/game/earth/aurora.mjs`, `aurora.js`)
 
 The sea of the wild Earth has an inside. On foot, sink (C) goes under and jump comes up; between, a body goes where the eye looks. A ship sinks onto open
@@ -2816,6 +2827,9 @@ Everything out there could be done with keys. On a phone some of it could not be
 - Landing on a world picks the nearest ground in daylight to where the ship is.
 - **Sizes and places** (`styles.css`, UNDER THE THUMB): 44 px for what is pressed (the bar over the picture is 31 wide on a small phone, so that all of it
   fits); nothing on anything else; on a phone on its side the small buttons stand beside the bar. While first light comes, nothing stands before it.
+- **Every place is got ready before it is shown** (`ready.js`, 27 December 2026): on foot too, the last place stays drawn while the next one's pictures
+  are sent and its shaders made, a few milliseconds in a frame. Firefox cannot make them beside the page, so there each is waited for alone. The plainer
+  place that fine.js asks for is made the same way.
 - **A new ground is got ready while the ship still flies in the haze over it** (`ready.js`): its pictures sent one a frame, its shaders compiled beside
   the page, its ship made. The number of lights is part of a program: ready.js is told the lights the view will bring, or all of it is made twice. A ship made again
   finds how its corners see the sky already worked out (`forge.js`). With the processor slowed four times the longest stop while the Moon's ground opens went

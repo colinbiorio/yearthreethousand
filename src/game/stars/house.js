@@ -1,9 +1,12 @@
 // house.js: what the page asks of the server about the stars (../../universe.mjs), and the faces painted for the worlds it is told of.
 import { readSystem } from './settle.mjs';
 import { star } from './star.mjs';
+import { groundsFrom, toldFrom } from './shared.mjs';
 
 async function ask(what, body) { const r = await fetch(`/api/universe${what ? '/' + what : ''}`, what ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}); if (r.status === 404) return null; if (!r.ok) throw new Error(`the stars: ${r.status}`); return r.json(); }
-export const starsLit = async () => { const k = await ask(''); return { lit: new Set(k?.lit), near: new Set(k?.near) }; };
+export const starsLit = async () => toldFrom(await ask(''));
+/** where on its worlds somebody has stood */
+export const groundsLit = async (id) => { const r = await fetch(`/api/universe/grounds/${id}`); return groundsFrom(r.ok ? await r.json() : null); };
 /** setting out: { S, lit, ready, ticket }, or an error */
 export async function setOut(id, ticket = '') { const k = await ask('cross', { star: id, ticket }), S = k && readSystem(k.system, star(id)); if (!S) throw new Error('no such star'); return { S, lit: +k.lit || 0, ready: !!k.ready, ticket: String(k.ticket || '') }; }
 /** coming to it: { first, lit }, { early: ms still to wait }, { full: not kept for now }, or null */
