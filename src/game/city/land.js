@@ -68,6 +68,14 @@ function mound(a, c) {
   const qa = Math.max(M1 + ROUND - a, a - (M0 - ROUND)), qc = Math.max(C0 + ROUND - c, c - (C1 - ROUND)), d = Math.hypot(Math.max(0, qa), Math.max(0, qc)) + Math.min(0, Math.max(qa, qc)) - ROUND;
   return d < -14 ? 0 : Math.max(0, d + 9 * (n2(a / 31, c / 31) - 0.5)) * 0.12;
 }
+// ---- the villages out on the fields, each on its own mound: [a, c, how far to its edge, how high it lies over the city's ground (m)]. Every one is made, not known: that people lived on
+// such mounds, and that only their towns stood out of the flood, is (Herodotus II 97; Strabo XVII 1, 4). Their fields lie round them; in the flood, water does
+export const HAMLETS = [[716, 128, 46, 1.0], [1120, -430, 38, 0.8], [905, 770, 50, 1.1], [96, -800, 40, 0.9], [40, 860, 42, 0.8], [-1066, 96, 48, 1.4], [-1530, -590, 40, 1.5], [-1900, 640, 44, 1.5]], SIDE = 0.22;
+/** where a mound's edge is, by the way one looks from its middle: none is round */
+export const hamletEdge = (i, way) => HAMLETS[i][2] * (1 + 0.11 * Math.sin(2 * way + i * 1.7) + 0.06 * Math.sin(3 * way + i * 2.9));
+/** which village a place is in, `by` metres round it too, or -1 */
+export const hamletAt = (a, c, by = 0) => HAMLETS.findIndex(([x, z], i) => { const d = Math.hypot(a - x, c - z); return d < 120 && d < hamletEdge(i, Math.atan2(c - z, a - x)) + by; });
+const raised = (a, c) => { const i = hamletAt(a, c, 24); if (i < 0) return NONE; const [x, z, , top] = HAMLETS[i]; return top - SIDE * Math.max(0, Math.hypot(a - x, c - z) - hamletEdge(i, Math.atan2(c - z, a - x))); };
 /** The plain without the hills. When the river is over the fields they lie as low as they truly did beside the city: under it. */
 export function plainAt(a, c = 0) {
   const b = a - bend(c), dry = b >= S ? 0 : b > S - 9 ? ((S - b) / 9) * BED : b > W + 14 ? BED : b > W ? BED + ((0.4 - BED) * (W + 14 - b)) / 14 : b > W - 300 ? 0.4 + (0.2 * (W - b)) / 300 : b > -4200 ? 0.6 + (0.4 * (W - 300 - b)) / (4200 + W - 300) : 1;
@@ -79,7 +87,7 @@ export const waterAt = (a, c = 0) => (inLake(a, c) ? LAKE.level : RIVER.level);
 /** How far west of the river's near shore a place is (m; less than nothing: on the city's own bank). */
 export const westOf = (a, c = 0) => S - a + bend(c);
 export function landAt(a, c = 0) {
-  if (inLake(a, c)) return LAKE.bed; const b = a - bend(c), y = plainAt(a, c); if (b > W) return y;
+  if (inLake(a, c)) return LAKE.bed; const b = a - bend(c), y = Math.max(plainAt(a, c), raised(a, c)); if (b > W) return y;
   return Math.max(y, a > -3000 && c < 4000 && c > -4000 ? NONE : hillAt(a * UA - c * UC, a * UC + c * UA));
 }
 

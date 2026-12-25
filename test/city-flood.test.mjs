@@ -2,14 +2,15 @@
 // the city dry on its mound all the while. No picture is drawn here.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { landTold } from '../src/land-year.mjs';
 import { sunAt } from '../src/game/space/events.mjs';
 import { ERA } from '../src/game/solar/clock.js';
 import { FIELD, cityDay, riverOn } from '../src/game/city/year.mjs';
 import { TIMES, askTime, timeOfYear } from '../src/game/city/door.js';
-import { LAKE, RIVER, bend, landAt, plainAt, setRiver, waterAt } from '../src/game/city/land.js';
+import { HAMLETS, LAKE, RIVER, bend, hamletAt, landAt, plainAt, setRiver, waterAt } from '../src/game/city/land.js';
 import { sky } from '../src/game/solar/ephemeris.js';
 import { CITY, boxes, partOf, QUAY, ARRIVE } from '../src/game/city/plan.js';
-import { palms, figs, lots } from '../src/game/city/town.js';
+import { farms, hearthsOut, palms, figs, lots } from '../src/game/city/town.js';
 import { createCityWorld } from '../src/game/city/world.js';
 import { PLANK, boatAt } from '../src/game/city/remet-life.js';
 import { toWorld } from '../src/game/city/plan.js';
@@ -24,7 +25,7 @@ ok('it is lowest in June, highest in September, over the fields from August into
 ok('in the flood the city is dry and stands alone: every house, box and tree of it, and water on every side', () => {
   setRiver(on('2026-09-12')); for (const h of lots) for (const a of [h.a0, h.a1]) for (const c of [h.c0, h.c1]) assert.equal(landAt(a, c), 0, `a house at ${a}, ${c}`);
   for (const b of boxes) if (b.x0 > RIVER.shore && b.y0 >= 0) for (const a of [b.x0, b.x1]) for (const c of [b.z0, b.z1]) if (a > RIVER.shore) assert.ok(landAt(a, c) >= 0 || (a >= LAKE.a0 && a <= LAKE.a1), `${b.kind || ''} at ${a}, ${c}`);
-  for (const p of [...palms, ...figs]) if (p.lod < 2) assert.equal(landAt(p.a, p.c), 0); assert.equal(landAt(ARRIVE.a, ARRIVE.c), 0); assert.ok(QUAY.top > RIVER.level);
+  for (const p of [...palms, ...figs]) if (p.lod < 2 && !p.up) assert.equal(landAt(p.a, p.c), 0); assert.equal(landAt(ARRIVE.a, ARRIVE.c), 0); assert.ok(QUAY.top > RIVER.level);
   for (const [a, c] of [[520, 0], [100, -420], [100, 580], [-700, 0], [-3000, 50], [2000, -900], [500, 540], [-100, 4000]]) { assert.ok(landAt(a, c) < waterAt(a, c), `dry at ${a}, ${c}`); }
   assert.equal(partOf(700, 0, 0), 'flood'); assert.equal(partOf(-900, 0, 40), 'flood'); assert.equal(partOf(-300, 0, 0), 'river'); assert.equal(partOf(200, 0, 110), 'lake'); assert.ok(landAt(-4100, 0) > RIVER.level && landAt(3000, 0) > RIVER.level, 'the desert stays dry'); setRiver(winter);
 });
@@ -41,5 +42,19 @@ ok('evening comes when the Sun is low, whenever in the year, and at midwinter wh
   const src = readFileSync(new URL('../src/game/city/stage.js', import.meta.url), 'utf8'), low = +/EVENING = ([\d.]+)/.exec(src)[1], dusk = +/dusk: ([\d.]+)/.exec(src)[1], day = Date.parse('2026-12-26') - ERA; assert.match(src, /sunAt\(EVENING, [^;]+, undefined, true\)/);
   assert.ok(Math.abs(sunAt(low, CITY.lat, CITY.lon, day + 11 * 3600000, undefined, true) - day - dusk * 3600000) < 120000); for (const m of [1, 3, 5, 8, 10]) { const at = sunAt(low, CITY.lat, CITY.lon, Date.UTC(2026, m, 12, 11) - ERA, undefined, true), up = (x) => sky(CITY.lat, CITY.lon, x, {}, { ids: ['sun'], refraction: false }).sun.alt; assert.ok(Math.abs(up(at) - low) < 0.1 && up(at + 6e5) < up(at)); }
 });
+ok('the villages stand out of the flood, each on its mound, and no house or tree of theirs hangs or drowns', () => {
+  for (const over of [false, true]) { setRiver(riverOn(Date.UTC(2026, over ? 8 : 11, 12) - ERA)); HAMLETS.forEach(([a, c, r, y], v) => {
+    assert.ok(farms.filter((h) => h.v === v).length >= 5, `village ${v}`); assert.equal(landAt(a, c), y); assert.ok(y > -0.45 && partOf(a, y, c) === 'village'); assert.ok(landAt(a + r * 1.2 + 24, c) < (over ? -1 : 1));
+    // (walked out of, and back up its side: no step too high anywhere)
+    for (let w = 0; w < 6.28; w += 0.3) { let was = landAt(a, c); for (let d = 1; d < r * 1.2 + 24; d++) { const now = landAt(a + Math.cos(w) * d, c + Math.sin(w) * d); assert.ok(Math.abs(now - was) < 0.32, `village ${v}, ${d} m out`); was = now; } } });
+    for (const h of farms) for (const [a, c] of [[h.a0, h.c0], [h.a1, h.c0], [h.a0, h.c1], [h.a1, h.c1]]) assert.equal(landAt(a, c), h.y); for (const [a, y, c] of hearthsOut) { assert.equal(landAt(a, c), y); assert.ok(!farms.some((h) => a > h.a0 - 1 && a < h.a1 + 1 && c > h.c0 - 1 && c < h.c1 + 1)); }
+    for (const t of [...palms, ...figs]) { const v = hamletAt(t.a, t.c); if (v >= 0) { assert.ok(landAt(t.a, t.c) >= HAMLETS[v][3] - 0.01); assert.ok(!farms.some((h) => t.a > h.a0 && t.a < h.a1 && t.c > h.c0 && t.c < h.c1)); } } }
+  setRiver(riverOn(Date.UTC(2026, 11, 26) - ERA));
+});
+ok('each god is told the month and how its land stands then, every day of the year; and by the river of the time asked for', () => {
+  for (const [id, home] of [['medjat', 'karnak'], ['oni', 'tyre'], ['umamu', 'babylon'], ['shu', 'zhou']]) for (let d = 0; d < 366; d++) { const ms = Date.UTC(2026, 0, 1 + d) - ERA, t = landTold(home, ms); assert.ok(t.length > 60 && !/undefined/.test(t), `${home} ${d}`); if (home === 'karnak') assert.equal(/over the fields\. It began/.test(t), riverOn(ms).over); if (d % 90 === 0) assert.ok(godAsk(id, { say: 'x', at: ms }).includes(t)); }
+  const ms = Date.UTC(2026, 11, 27) - ERA; assert.match(landTold('karnak', ms), /December.*green/); for (const t of Object.keys(TIMES).slice(1)) { const told = landTold('karnak', ms, [`time ${t}`]); assert.notEqual(told, landTold('karnak', ms), t); assert.equal(/stands over the fields/.test(told), t === 'the flood'); } assert.equal(landTold('karnak', NaN), '');
+});
+ok('she of the sky makes no star up when none is told', () => { assert.match(godAsk('massartu', { say: 'x', light: 'at dawn' }), /has not been told you/); assert.doesNotMatch(godAsk('ashat', { say: 'x', light: 'at dawn' }), /has not been told you/); });
 ok('Karnak’s gods are told of it, each in their own words', () => { assert.deepEqual(Object.keys(SEEN['river over']).sort(), ['ashat', 'geru', 'medjat', 'nedjem', 'remet', 'seshem']); assert.match(godAsk('geru', { say: 'hello', seen: ['river over'] }), /river is in flood/); });
 console.log(`city-flood: ${n} checks passed`);

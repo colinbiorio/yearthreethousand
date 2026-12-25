@@ -232,6 +232,13 @@ the river rises).
 and had gone from them when they sowed; towns stood out of it like islands and boats went over the plain (Herodotus II 97, five centuries later). *Made:* every height. No source we could
 read gives the level at the landing for these years (the marks on the quay begin about 943 BC); ours goes up and down by about five metres, and the true river did more. Under water the
 fields lie 1.6 m below the city's ground, as low land beside a mound does; the rest of the year they are drawn level with it, as they were before there was a flood here. The groves stand
-where they stood, in water, and there are no villages on mounds of their own yet. The green water that came before the red is left out. In the menu, in Karnak, a visitor may ask for another
+where they stood, in water. The green water that came before the red is left out. In the menu, in Karnak, a visitor may ask for another
 time of the year (`door.js` TIMES): the Sun, the stars, the fields, the fruit and the people go by it; a feast is still kept on its true day. Evening and night are now when the Sun is as low
 as at midwinter's, not at one fixed hour.
+
+**The villages on mounds.** `land.js` HAMLETS, `town.js` farms, `around.js` villages and mounds. *Known:* in the flood only the places where people lived stood out of the water, on natural
+hills or raised mounds, like islands (Herodotus II 97; Strabo XVII 1, 4, both centuries later). *Made:* the eight here, where each lies, its size, its houses. They stand among their fields all
+year. Low houses of brown brick, palms and figs at the edge, a small boat in the flood, and a fire and its smoke from the evening on. Nobody is seen in them yet.
+
+**What the gods are told of the land.** `src/land-year.mjs`. The month, in the visitor's words, and how the river, the fields or the sea stand then, in fixed words for each of the four cities; and
+not to go against it. Real Claudes were heard first without it: one had ripe millet in January, one a height for the flood, one a morning star nobody had told her of.

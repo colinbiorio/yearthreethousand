@@ -11,7 +11,7 @@ import { cityDay, riverOn } from './year.mjs';
 import { boatAt } from './remet-life.js';
 import { build, columnKit, kingBase } from './stone.js';
 import { createStatues } from './statues.js';
-import { town, storehouses, palmKit, figKit, boatKit, staffs, hills, ground, river, OUT } from './around.js';
+import { town, villages, mounds, storehouses, palmKit, figKit, boatKit, staffs, hills, ground, river, OUT } from './around.js';
 import { BUMP_GLSL, NOISE_GLSL } from './noise.js';
 import { palms, figs, GARDENS } from './town.js';
 import { createUnderfoot, FIELD_GLSL, SEASON } from './underfoot.js';
@@ -199,11 +199,11 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   parts.great = many(columnKit('great').geometry(), columns.filter((c) => c.great), paint, (c) => [c.a, 0, c.c, 0]); parts.north = many(columnKit('north').geometry(), columns.filter((c) => !c.great && c.c < 0), paint, (c) => [c.a, 0, c.c, 0]); parts.south = many(columnKit('south').geometry(), columns.filter((c) => !c.great && c.c > 0), paint, (c) => [c.a, 0, c.c, 0]); void turn;
   parts.bases = many(kingBase().geometry(), kings, paint, (k) => [k.a, 0, k.c, k.turn ? Math.PI / 2 : Math.PI, k.tall / 11]);
   const st = staffs(); parts.staffs = mesh(st.K.geometry(), paint); const cloth = clothMaterial(time); mats.push(cloth); parts.cloth = mesh(banners(st.at), cloth, false);
-  town(lite).forEach((K, i) => { parts['town' + i] = mesh(K.geometry(), paint); }); parts.stores = mesh(storehouses().geometry(), paint);
-  for (const lod of [0, 1, 2]) { const at = (p) => [p.a, p.lod > 1 || RIVER.over ? landAt(p.a, p.c) - 0.05 : 0, p.c, p.yaw, p.k], P = palms.filter((p) => p.lod === lod), F = figs.filter((p) => p.lod === lod); parts['palms' + lod] = many(palmKit(lite ? Math.max(1, lod) : lod).geometry(), P, paint, at); if (F.length) parts['figs' + lod] = many(figKit(lite || lod > 1).geometry(), F, paint, at); }
+  town(lite).forEach((K, i) => { parts['town' + i] = mesh(K.geometry(), paint); }); villages().forEach(([K, y], i) => { const o = parts['village' + i] = mesh(K.geometry(), paint); o.position.y = y; }); parts.stores = mesh(storehouses().geometry(), paint);
+  for (const lod of [0, 1, 2]) { const at = (p) => [p.a, p.lod > 1 || p.up || RIVER.over ? landAt(p.a, p.c) - 0.05 : 0, p.c, p.yaw, p.k], P = palms.filter((p) => p.lod === lod), F = figs.filter((p) => p.lod === lod); parts['palms' + lod] = many(palmKit(lite ? Math.max(1, lod) : lod).geometry(), P, paint, at); if (F.length) parts['figs' + lod] = many(figKit(lite || lod > 1).geometry(), F, paint, at); }
   parts.boats = many(boatKit().geometry(), [0, 1, 2], paint, (i) => [[-197, -203, -199][i], RIVER.level - 0.25, [-21, 24, 52][i], [1.62, 1.5, 1.7][i], [1, 1.25, 0.85][i]]);
   if (RIVER.over) parts.out = many(boatKit().geometry(), OUT, paint, ([a, c, yaw, k]) => [a, RIVER.level - 0.25, c, yaw, k]);
-  const gm = groundMaterial(time, lite), hm = hillMaterial(lite), W = createWater(time, far3), rm = W.material(); mats.push(gm, hm, rm); parts.ground = mesh(ground(), gm); parts.hills = mesh(hills(), hm, false); parts.hills.rotation.y = AXIS;
+  const gm = groundMaterial(time, lite), hm = hillMaterial(lite), W = createWater(time, far3), rm = W.material(); mats.push(gm, hm, rm); parts.ground = mesh(ground(), gm); parts.mounds = mesh(mounds(), gm); parts.hills = mesh(hills(), hm, false); parts.hills.rotation.y = AXIS;
   parts.river = mesh(river(), rm, false); parts.river.userData.water = true;
   { const L = LAKE, g = new THREE.PlaneGeometry(L.a1 - L.a0, L.c1 - L.c0, 1, 1); g.rotateX(-Math.PI / 2); g.translate((L.a0 + L.a1) / 2, L.level, (L.c0 + L.c1) / 2); parts.lake = mesh(g, rm, false); parts.lake.userData.water = true; }
   const feet = createUnderfoot({ root, lite, time });
