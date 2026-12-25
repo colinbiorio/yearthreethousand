@@ -348,7 +348,7 @@ export function createSky3({ renderer, lite = false } = {}) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aMag', new THREE.BufferAttribute(m, 1)); g.setAttribute('aCol', new THREE.BufferAttribute(c, 3)); gone.push(g);
     put(mat(STAR_V, POINT_F, starU), 1, g, THREE.Points); again9 = put(mat(STAR_V, POINT_F, { ...starU, uOther: { value: true } }), 1, g, THREE.Points); }          // (once more for a black hole: every star behind it is seen twice)
   // ---- what others have lit: rings about their stars, lights where somebody has stood
-  const ringU = { uEye: eyeU.uEye, uDpr: eyeU.uDpr, uFrom: starU.uFrom, uT: { value: 0 }, uAmt: { value: 1 } }; let rings = null;
+  const ringU = { uEye: eyeU.uEye, uDpr: eyeU.uDpr, uFrom: starU.uFrom, uT: { value: 0 }, uAmt: { value: 1 } }; let rings = null;          // (made with none of them, for its program to be ready before the first is lit)
   const SN = 160, sp = new Float32Array(3 * SN), sk = new Float32Array(SN), sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('aK', new THREE.BufferAttribute(sk, 1)); gone.push(sg);
   const stoodAt = put(mat(STOOD_V, POINT_F, { uEye: eyeU.uEye, uDpr: eyeU.uDpr }), 889, sg, THREE.Points); stoodAt.visible = false; let stood9 = null;
   function lights(ids, { mine = {}, fresh = [] } = {}) {
@@ -357,6 +357,7 @@ export function createSky3({ renderer, lite = false } = {}) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aNew', new THREE.BufferAttribute(a, 1)); g.setAttribute('aMine', new THREE.BufferAttribute(m, 1));
     ringU.uAmt.value = Math.min(1, (400 / Math.max(1, l.length)) ** 0.35); if (old) { old.geometry.dispose(); old.geometry = g; old.visible = l.length > 0; } else { rings = put(mat(RING_V, RING_F, ringU), 2, g, THREE.Points); rings.visible = l.length > 0; }
   }
+  lights([]);
   // each frame: those on the side one sees, by day too, fading toward the world's edge
   function setStood(sys, at) {
     const b = stood9 && sys.by[stood9.id], l = stood9?.l, d = b ? len(sub(b.at, at)) : 0; stoodAt.visible = !!(l?.length && b && d > b.r * 1.02 && d < b.r * 60); if (!stoodAt.visible) return; const f = sys.turn(b); sk.fill(0);
@@ -507,5 +508,5 @@ export function createSky3({ renderer, lite = false } = {}) {
     return read;
   }
   function dispose() { rings?.geometry.dispose(); sights?.dispose(); deep.dispose(); reader?.terminate(); reader = null; for (const W of worlds.values()) W.lie?.t.dispose(); forget(); for (const e of tex.values()) if (e.t !== white) e.t.dispose(); tex.clear(); for (const g of gone) g.dispose(); worlds.clear(); renderer.autoClear = true; }
-  return { lights, stood: (id, l) => { stood9 = id && l?.length ? { id, l } : null; }, draw, dispose, read, face, forget, layer, ready: (s) => (s?.sight ? great().ready(s) : () => 1) };
+  return { scene, cam, near: (b) => { world(b); }, lights, stood: (id, l) => { stood9 = id && l?.length ? { id, l } : null; }, draw, dispose, read, face, forget, layer, ready: (s) => (s?.sight ? great().ready(s) : () => 1) };
 }

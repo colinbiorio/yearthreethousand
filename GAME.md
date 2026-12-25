@@ -472,9 +472,30 @@ A wing (`things/wing.js`; "canvas box x y z span .02 depth wing" in a design, it
 - **The person** takes it up with the board key, weighs on it as they do on a swing, and holds it off the ground with their legs. They run at 7 m/s, which
   is not enough to fly on flat ground in still air: it wants a slope, a height or a wind. In the air left and right lean it into a turn, ahead pulls in
   (faster), back pushes out (slower). Near the ground their legs take over and stop it.
-- **Wind goes up a slope** it meets, and down behind it, less the higher over the ground, so a glider kept before a hill in the wind climbs. No thermals yet.
+- **Wind goes up a slope** it meets, and down behind it, less the higher over the ground, so a glider kept before a hill in the wind climbs. Behind a hill the wind
+  breaks away from the ground (it follows it down no steeper than one in five) and is weaker there, down to 0.4 of itself (`shelter`).
 - **Simpler than life**: it is turned toward the angle and the lean its rider asks for, as fast as the air it meets allows, rather than by where their
   weight hangs; the swoops a glider makes when it is left alone are eased out for them (`even`); left on the ground it is pegged where it lies, along the slope, till somebody takes hold of it; the eye stands 9 m back while they fly; its legs forgive a hard landing. No air, no flight.
+
+### Tern Brow, and air that rises (27 December 2026)
+
+A place to fly from and a reason to (`island/brow.js`, pure). The hill, 115 m high and 617 m from the beach where one arrives, is the island's own; that its brow is clear of palms, and its name, are ours.
+
+- **The brow** is a long patch of grass (`cleared`; `life.js` keeps the palms out of it, `terrain.js` paints it by the same rule) that falls toward the beach. A strip of
+  cloth on a pole shows the wind. Run straight off it, and pointed a little into the wind, one glides home, with no other help.
+- **Rising air** (`rising`) stands over the open flats on the way: 3.4 m/s at its heart, 75 m to its edge, up to 330 m, sinking a little all round. It is there by day, less at dusk and
+  under cloud, and not at night, in rain or in a hard wind (`warmth`). It lifts gliders and balloons (`P.lift` in `physics.js`). Twenty-eight terns turn in it with their wings held out, which is how it is seen.
+- **Its AI** is told what the place is for, and to make the glider up there: so wide a wing does not go between palm trunks. The island's map shows it.
+- **Simpler than life**: one such place, and it does not drift with the wind; while its rider runs, the wing is kept level with a slope that falls away to one side.
+
+### Ready to make, with no AI (27 December 2026)
+
+The build list offers four finished things to anybody (`things/ready.js`): a glider, a sky lantern, a balloon, a raft. They are designs in the lines an AI writes, go up by the
+same door (`make` in `view.js`) and hold to the same physics. It says where a thing stood up when that is out of sight, and how to begin.
+
+- **The glider** is no use on a beach: on the island it is set down on Tern Brow, and the way there is told as they walk (`wayWords`). Taken on the brow, its nose and the eye turn down the open side.
+- **The balloon's basket** is helped into with the board key (`T.basketNear`, `T.climbIn`); a jump over so small a rim was a trick. While the burner is held the glass says how warm the air is: about 40 seconds till it lifts.
+- With no AI connected the list says "connect an AI", not "ask your AI".
 
 ### Machines that do a job (25 December 2026)
 
@@ -2606,6 +2627,10 @@ from the front, the three-quarter and the side.
 - Nothing points a first visitor to the body button.
 - There is nothing to do yet but move. Stage 6 gives survival its reason.
 - No full-screen button yet. The standing hint is long.
+- **With keys the same** (27 December 2026): E does what the wide button would, and the standing line says it first ("E up to space", "E land on the Moon"); high over a
+  place Q goes on up to space. Before this nothing told a person with a keyboard that the sky leads anywhere, or how to land. Who asks for the ground, by
+  E, the button or the list, is set down on it: the ship used to be left hovering, on the Moon 85 m up, and stepping off it was a fall with no way back aboard.
+  Whoever flies down by hand keeps the ship. A ship out of reach says which key brings it (Y, the skiff).
 
 ### Space (25 December 2026, `src/game/space/`)
 

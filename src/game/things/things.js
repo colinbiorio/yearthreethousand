@@ -263,6 +263,16 @@ export function createThings({ most = 2400, trunks = null, wind = [0, 0, 0], sit
   /** the balloon they stand in: how high it is, how much warmer its air, and how fast it goes up */
   T.ballooning = () => { const b = stood?.b; if (!b?.bags || !b.parts.some((x) => x.bag && x.d.n[3] > 1)) return null; return { b, up: Math.max(0, b.lo - P.floor(b.p[0], b.p[2])), over: Math.max(...b.parts.map((x) => x.over || 0)), rise: b.v[1], burning: !!b.burner }; };
   /** a glider on the ground that they stand by; and the one they hang under: how high, how fast through the air */
+  /** the basket of a balloon that stands within reach, and where its floor is: a jump over so small a rim is hard, so whoever asks is helped in */
+  T.basketNear = (p) => {
+    if (paddle || held || stood?.b.bags || (seat && !seat.rest)) return null;
+    for (const b of P.bodies) if (b.bags && b.lo - P.floor(b.p[0], b.p[2]) < 1.2 && b.parts.some((x) => x.bag && x.d.n[3] > 1)) {
+      let i = -1, wide = 0; b.parts.forEach((x, k) => { if (x.bag || x.d.form !== 'box') return; const [w, h, l] = x.d.n.slice(3, 6); if (h < 0.35 && Math.min(w, l) > 0.6 && w * l > wide) { wide = w * l; i = k; } }); if (i < 0) continue;
+      const o = b.at[i], [w, h, l] = b.parts[i].d.n.slice(3, 6), q = tmv(b.R, sub(p, o.p)); if (Math.hypot(Math.max(0, Math.abs(q[0]) - w / 2), Math.max(0, Math.abs(q[2]) - l / 2)) < 1.5 && Math.abs(q[1]) < 2.2) return { b, at: add(o.p, mv(b.R, [0, h / 2 + 0.03, 0])) };
+    }
+    return null;
+  };
+  T.climbIn = (person) => { const k = T.basketNear(person.p); if (!k) return false; person.p = [...k.at]; person.was = [...k.at]; person.v = [0, 0, 0]; person.dashT = 0; wake(k.b); return true; };
   T.gliderNear = (p, far = 1.8) => { if (!P.here.air || paddle) return null; let best = null; for (const b of P.bodies) if (b.parts.some((x) => isWing(x.d)) && b.m < 80 && b.wetness < 0.2) { const i = b.parts.findIndex((x) => isWing(x.d)), [w, , l] = b.parts[i].d.n.slice(3, 6), d = Math.min(...[0, 1, 2].map((up) => { const q = tmv(b.R, sub([p[0], p[1] + up, p[2]], b.at[i].p)); return Math.hypot(Math.max(0, Math.abs(q[0]) - w / 2), q[1], Math.max(0, Math.abs(q[2]) - l / 2)); })); if (d < far) { far = d; best = b; } } return best; };      // (from its wing, as it lies, to their feet, their chest or their hands held up)
   T.gliding = () => (paddle?.glide ? { b: paddle, high: Math.max(0, paddle.glide.high || 0), speed: paddle.glide.speed || 0, on: !!paddle.glide.on, rise: paddle.v[1] } : null);
   T.takeGlider = (p, yaw = null) => { const b = T.gliderNear(p); if (!b) return false; T.paddle(false); held = null; line = null; const i = b.parts.findIndex((x) => isWing(x.d)); { const n = mv(b.R, [0, 0, -1]), a = (yaw ?? Math.atan2(n[0], n[2])) + Math.PI, q = P.floor(p[0], p[2]); b.q = [0, Math.sin(a / 2), 0, Math.cos(a / 2)]; b.v = [0, 0, 0]; b.w = [0, 0, 0]; b.p = [p[0], b.p[1], p[2]]; P.put(b); const w = b.at[i].p; b.p = add(b.p, [p[0] - w[0], q + UNDER - w[1], p[2] - w[2]]); P.put(b); }      // (lifted level onto their shoulders, its nose the way they look)
@@ -293,7 +303,7 @@ export function createThings({ most = 2400, trunks = null, wind = [0, 0, 0], sit
     return { ...s, local: [mid[0], y, mid[2]], face };
   }
   /** they sit on a swing: which way it has them face (or null for as they like); undefined when they do not */
-  T.seated = () => { if (!seat || seat.rest || seat.b.glide?.on) return undefined; if (!seat.face) return null; const w = mv(seat.b.R, seat.face); return Math.atan2(w[0], w[2]); };
+  T.seated = () => { if (!seat || seat.rest || seat.b.glide && (seat.b.glide.on || (seat.b.glide.high || 0) < 1)) return undefined; if (!seat.face) return null; const w = mv(seat.b.R, seat.face); return Math.atan2(w[0], w[2]); };
   /** they stand on something that hangs by cords and is lighter than what it hangs from: a swing's seat */
   T.swing = () => seat?.rest ? null : seat ? seat.b : (stood && P.cords.some((k) => k.B && (k.A === stood.b ? k.B : k.B === stood.b ? k.A : stood.b).m > stood.b.m) ? stood.b : null);
   T.paddle = (on, yaw = 0) => { crank = null; if (seat && !on) flung = [...speedAt(seat.b, seat.b.p)]; seat = null; for (const b of P.bodies) { if (b.bags) b.burner = b.vent = 0; b.glide = null; } paddle = on ? T.afloat() || T.ballooning()?.b || T.swing() : null; if (paddle && !T.afloat() && !paddle.bags) seat = sitOn(stood, yaw); P.helm = null; if (paddle && P.hinges.some((k) => k.A === paddle && k.sail)) { const d = mv(paddle.R, hullOf(paddle).ahead); P.helm = { b: paddle, sign: d[0] * Math.sin(yaw) + d[2] * Math.cos(yaw) < 0 ? -1 : 1, ease: false }; } return !!paddle; };

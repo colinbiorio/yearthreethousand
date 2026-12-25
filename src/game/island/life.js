@@ -25,6 +25,7 @@
 // Birds in the air go as pure functions of time (where a flock's bird is at t);
 // the woodhens and turtles are stepped, with a seeded random, so the suite can
 // hold them to their ground.
+import { cleared } from './brow.js';
 export const PALM = { cell: 7, chance: 0.72, near: 170, trunk: 0.22 };
 
 // a number for a place (or anything counted), the same every time: [0, 1)
@@ -46,6 +47,7 @@ export function cover(ground, x, z) {
   if (s > 0.95) return 'rock';
   if (h < 2.9) return 'beach';
   if (h > 640) return 'moss';
+  if (cleared(x, z) >= 0.5) return 'grass';                 // Tern Brow (brow.js)
   const n = vnoise(x / 70, z / 70) * 0.7 + vnoise(x / 17, z / 17) * 0.3;
   if (h < 26 && s < 0.2 && n > 0.45) return 'grass';
   return s > 0.8 ? 'rock' : 'forest';
@@ -61,7 +63,7 @@ export function palmsNear(ground, x, z, r = PALM.near) {
     const px = (i + 0.15 + 0.7 * hash(i, j, 2)) * c, pz = (j + 0.15 + 0.7 * hash(i, j, 3)) * c;
     if ((px - x) ** 2 + (pz - z) ** 2 > r * r) continue;
     const kind = cover(ground, px, pz);
-    if (kind !== 'forest' && !(kind === 'grass' && hash(i, j, 7) < 0.22)) continue;    // the forest; a palm here and there on the flats
+    if (kind !== 'forest' && !(kind === 'grass' && hash(i, j, 7) < 0.22 && !cleared(px, pz))) continue;    // the forest; a palm here and there on the flats
     // its trunk 2.5 to 14 m (the forest's palms of every age: many short, a few emergent, as on the island)
     out.push({ x: px, z: pz, y: ground.height(px, pz), h: 2.5 + 11.5 * Math.pow(hash(i, j, 4), 1.3), lean: 0.12 * hash(i, j, 5), turn: 6.283 * hash(i, j, 6), id: i * 100003 + j });
   }
@@ -78,7 +80,7 @@ export function palmsIn(ground, x0, z0, x1, z1) {
   for (let j = Math.ceil(z0 / c); j * c < z1; j++) for (let i = Math.ceil(x0 / c); i * c < x1; i++) {
     if (hash(i, j, 1) > PALM.chance) continue;
     const px = (i + 0.15 + 0.7 * hash(i, j, 2)) * c, pz = (j + 0.15 + 0.7 * hash(i, j, 3)) * c, kind = cover(ground, px, pz);
-    if (kind !== 'forest' && !(kind === 'grass' && hash(i, j, 7) < 0.22)) continue;
+    if (kind !== 'forest' && !(kind === 'grass' && hash(i, j, 7) < 0.22 && !cleared(px, pz))) continue;
     out.push({ x: px, z: pz, y: ground.height(px, pz), h: 2.5 + 11.5 * Math.pow(hash(i, j, 4), 1.3), lean: 0.12 * hash(i, j, 5), turn: 6.283 * hash(i, j, 6), id: i * 100003 + j });
   }
   return out;
