@@ -59,3 +59,23 @@ export function newVersionNote(doc = document) {
   el.textContent = 'a new version is live — reloading';
   return el;
 }
+
+// WHERE THE PAGE WAS, across a reload (27 Dec 2026, found with a Claude at work in kode for a whole piece of work). Each
+// update reloads the founder's page by itself, many times on a working day, and anyone may reload theirs: it came back
+// at the home screen, out of kode, with the half-written message gone, while the coder went on working out of sight.
+// Now kode, left by the page going and not by the person, notes it was open and what stood in the composer, in this tab
+// only (sessionStorage), for the same account and a few minutes; main.js revealCode goes back in, and the words are there.
+export const KODE_WAS = 'y3k.kode.was', WAS_MS = 5 * 60_000;
+const tabStore = () => { try { return sessionStorage; } catch { return null; } };
+export function noteKode(who, draft, { store = tabStore(), now = Date.now() } = {}) {
+  if (!who) return;
+  try { store.setItem(KODE_WAS, JSON.stringify({ who, at: now, draft: String(draft || '').slice(0, 200_000) })); } catch { /* a private window, or no room: it opens at home */ }
+}
+/** What was noted, if it is this account's and fresh; `take` puts it away. */
+export function kodeWas(who, { store = tabStore(), now = Date.now(), take = false } = {}) {
+  try {
+    const m = JSON.parse(store.getItem(KODE_WAS) || 'null');
+    if (take) store.removeItem(KODE_WAS);
+    return m && who && m.who === who && now - m.at >= 0 && now - m.at < WAS_MS ? m : null;
+  } catch { return null; }
+}

@@ -172,7 +172,7 @@ export async function git(cwd, args, opts = {}) {
 // "@sr" "@src" "@src/c" is one listing, not three.
 const FILES_MAX = 20000;
 const WALK_AT_ONCE = 32, FILES_DEPTH = 8, FILES_KEEP_MS = 8000;
-const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'target', 'vendor', '__pycache__', 'venv', '.venv', 'out', 'coverage']);
+export const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'target', 'vendor', '__pycache__', 'venv', '.venv', 'out', 'coverage']);
 const filesKept = new Map();   // real folder → { at, files }
 export async function listFiles(cwd, most = FILES_MAX) {
   const kept = filesKept.get(cwd);
@@ -273,8 +273,35 @@ export async function gitStatus(cwd) {
   return out;
 }
 
-export async function gitDiff(cwd, { path, staged } = {}) {
-  const args = ['diff', '--no-color', '--no-ext-diff', '-U3'];
+// WHAT THE BRANCH HOLDS (0.3.78): its commits since it left the repository's main line, newest first. A coder commits as it
+// goes, and then `git status` has nothing to say of a whole evening's work. {branch from, commits: [{id, at, by, said, files, added, removed}]}
+const MAIN = ['refs/remotes/origin/HEAD', 'refs/remotes/origin/main', 'refs/remotes/origin/master', 'refs/heads/main', 'refs/heads/master'];
+export const COMMITS_MAX = 30;
+export async function gitCommits(cwd) {
+  let from = null, base = null;
+  for (const ref of MAIN) {
+    const r = await git(cwd, ['merge-base', ref, 'HEAD']);
+    if (r.code === 0 && /^[0-9a-f]{40,64}$/.test(r.stdout.trim())) { base = r.stdout.trim(); from = ref.replace(/^refs\/(remotes|heads)\//, '').replace(/^origin\/HEAD$/, 'origin'); break; }
+  }
+  if (!base) return { from: null, commits: [], more: false };   // (nothing to measure it from: a repository with one line of its own)
+  const r = await git(cwd, ['log', '--first-parent', '-m', '--no-show-signature', '--no-ext-diff', '--no-textconv', '--shortstat', '-n', String(COMMITS_MAX + 1), '--format=%x1e%H%x00%ct%x00%an%x00%s%x00', `${base}..HEAD`]);
+  if (r.code !== 0) return { error: r.stderr.trim().slice(0, 300) || 'git could not read the branch' };
+  const commits = r.stdout.split('\x1e').slice(1).map((rec) => {
+    const [id, at, by, said, stat = ''] = rec.split('\0'), n = (re) => Number(stat.match(re)?.[1] || 0);
+    return { id, at: Number(at) * 1000, by: by.slice(0, 80), said: said.slice(0, 300), files: n(/(\d+) files? changed/), added: n(/(\d+) insertion/), removed: n(/(\d+) deletion/) };
+  });
+  return { from, commits: commits.slice(0, COMMITS_MAX), more: commits.length > COMMITS_MAX };
+}
+
+export async function gitDiff(cwd, { path, staged, commit } = {}) {
+  // (one commit's own change; against its first parent, if it is a merge)
+  if (commit != null) {
+    if (!/^[0-9a-f]{7,64}$/.test(commit)) return { error: 'That is not a commit.' };
+    const r = await git(cwd, ['show', '--first-parent', '-m', '--format=', '--no-show-signature', '--no-color', '--no-ext-diff', '--no-textconv', '-U3', commit, '--', ...(path ? [path] : [])]);
+    return r.code === 0 ? { patch: r.stdout } : { error: r.stderr.trim().slice(0, 300) };
+  }
+  // (--no-textconv: a repository's own settings can name a program that turns a file into text, and none of its programs is run here)
+  const args = ['diff', '--no-color', '--no-ext-diff', '--no-textconv', '-U3'];
   if (staged) args.push('--cached');
   if (path) args.push('--', path);
   const r = await git(cwd, args);

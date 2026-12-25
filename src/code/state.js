@@ -96,6 +96,12 @@ function taskNumbers(a, e) {
 // before and after. Events read back from the engine's file carry no times,
 // so a reloaded turn has the tool's own duration or none.
 // `mark`: the newest item when it began; every item of this turn is newer.
+// SAID WHILE IT WORKS, AND READ WHILE IT WORKS (27 Dec 2026, watched with a real Claude: its transcript says
+// "absorbed_mid_turn"). Claude Code hands a waiting line to the coder with the next result of a tool, so its next words
+// have already heard it; the room said it waited for the end of the turn, an hour off, and the person stopped the work
+// to be heard, or thought they were not. The other coders do take it at the end, as far as we know, and say so still.
+function letGo(s, touch) { if (s.queued?.length) { for (const it of s.queued) { it.queued = false; touch(it); } s.queued = []; } }
+function readBy(s, touch) { if (s.stepped && s.provider === 'claude') letGo(s, touch); }
 function openTurn(s, at, queued = 0) {
   return { at: at || null, mark: itemNo, files: new Map(), tin: 0, tout: 0, cread: 0, cwrite: 0, ms: 0, apiMs: 0, costFrom: s.usage.cost?.totalUsd ?? null, costTo: null, queued };
 }
@@ -437,11 +443,12 @@ export function apply(S, e, { replay = false } = {}) {
       s.state = 'running'; s.turnFiles = new Set(); out.meta = true;
       break;
     case 'turn.ended': {
+      s.makingRoom = 0;
       s.usage.turns++;
       for (const it of s.byKey.values()) if (it.kind === 'assistant' && closeReply(it)) touch(it);
       s.openReply.clear();
       // what was followed up while it ran goes now: no longer waiting
-      if (s.queued?.length) { for (const it of s.queued) { it.queued = false; touch(it); } s.queued = []; }
+      letGo(s, touch);
       if (e.status !== 'success') {
         const n = item('turn-end', { status: e.status, error: e.error || null, auth: !!e.auth, at: e.t || null });
         s.items.push(n); touch(n);
@@ -465,9 +472,9 @@ export function apply(S, e, { replay = false } = {}) {
       const pics = (Array.isArray(e.pics) ? e.pics : []).filter((p) => p && typeof p.id === 'string' && /^[a-f0-9]{16}$/.test(p.id)).slice(0, 8)
         .map((p) => ({ id: p.id, w: picSide(p.w), h: picSide(p.h) }));
       const it = item('user', { text: e.text, images: e.images || 0, ...(pics.length ? { pics } : {}), withNote: !!e.withNote, auto: e.auto || null, at: e.t || null });
-      // FOLLOWED UP (slice 5): said while a turn is running, it waits for that turn's end (Claude Code's own queue),
-      // and is drawn as waiting until then
-      if (s.state === 'running' || s.state === 'waiting') { it.queued = true; (s.queued ||= []).push(it); }
+      // FOLLOWED UP (slice 5): said while a turn is running, it waits for the coder's next step (Claude Code) or for
+      // that turn's end (the others), and is drawn as waiting until then
+      if (s.state === 'running' || s.state === 'waiting') { it.queued = true; it.soon = s.provider === 'claude'; s.stepped = false; (s.queued ||= []).push(it); }
       s.items.push(it); touch(it);
       break;
     }
@@ -494,6 +501,7 @@ export function apply(S, e, { replay = false } = {}) {
         s.byKey.set('m:' + e.id, it);
         place(s, it, e.parentCallId);
         begun(s, it, touch);
+        if (!e.parentCallId) readBy(s, touch);
       }
       touch(it);
       break;
@@ -505,6 +513,7 @@ export function apply(S, e, { replay = false } = {}) {
         s.byKey.set('m:' + e.id, it);
         place(s, it, e.parentCallId);
         begun(s, it, touch);
+        if (!e.parentCallId) readBy(s, touch);
       }
       const i = e.block | 0;
       let b = it.blocks.find((x) => x.i === i);
@@ -559,6 +568,7 @@ export function apply(S, e, { replay = false } = {}) {
       }
       if (it) {
         Object.assign(it, { status: e.status, output: e.output || null, diff: e.diff || it.diff, exitCode: e.exitCode ?? null, ms: e.t && it.at ? e.t - it.at : null });
+        if (it.parentUid == null) s.stepped = true;
         touch(it);
       }
       // what this turn's edits did, file by file, for its summary
@@ -666,9 +676,12 @@ export function apply(S, e, { replay = false } = {}) {
     // null) and the full one follows a moment later; taken whole, it emptied
     // the ring and an open context panel for that round trip. A count already
     // known is kept until the next one.
+    case 'compact.started': s.makingRoom = e.t || Date.now(); out.meta = true; break;
     case 'usage.context':
       if (e.used == null && s.usage.context?.used != null) break;
-      s.usage.context = { used: e.used, limit: e.limit, percent: e.percent ?? (e.used && e.limit ? Math.round((100 * e.used) / e.limit) : null), breakdown: e.breakdown || null, ...(e.threshold > 0 ? { threshold: e.threshold } : {}) };
+      // (a step's own count, 0.3.72: the whole of it; what it is made of stands as last asked)
+      if (e.source === 'step') { s.usage.context = grown(s.usage.context, e); out.meta = true; break; }
+      s.usage.context = { used: e.used, limit: e.limit, percent: e.percent ?? (e.used && e.limit ? Math.round((100 * e.used) / e.limit) : null), breakdown: e.breakdown || null, ...(e.threshold > 0 ? { threshold: e.threshold } : {}), ...(Array.isArray(e.memory) ? { memory: e.memory } : s.usage.context?.memory ? { memory: s.usage.context.memory } : {}) };   // memory: the files Claude Code says it loaded (the Memory panel)
       out.meta = true;
       break;
     case 'usage.limits': {
@@ -774,7 +787,7 @@ export function apply(S, e, { replay = false } = {}) {
       touch(it);
       break;
     }
-    case 'compact': { const it = item('compact', { trigger: e.trigger, preTokens: e.preTokens }); s.items.push(it); touch(it); s.compactedAt = e.t || Date.now(); break; }
+    case 'compact': { s.makingRoom = 0; const it = item('compact', { trigger: e.trigger, preTokens: e.preTokens }); s.items.push(it); touch(it); s.compactedAt = e.t || Date.now(); break; }
     // a line the presence kept as it worked here (y3kode 0.3.26): shown under the composer with a strike for a day
     // (code-view.js keptCard); its time is the handle to strike it by
     case 'self.kept': {
@@ -837,9 +850,17 @@ export function openRequest(s) {
 // subagent's own newest); then a thought or a reply still being written.
 // Only this turn's items are read (newer than its mark), and the newest 80 at
 // most: it is asked once a second.
+// A step's own count laid on what was last asked: what has been said since is the conversation's part, and comes off what
+// is left before it makes room (y3kode 0.3.72).
+export function grown(c, e) {
+  const by = c?.used != null ? e.used - c.used : 0;
+  const parts = Array.isArray(c?.breakdown) && by ? c.breakdown.map((p) => (p?.kind === 'free' ? { ...p, tokens: Math.max(0, p.tokens - by) } : /^messages$/i.test(p?.name || '') ? { ...p, tokens: Math.max(0, p.tokens + by) } : p)) : c?.breakdown;
+  return { ...(c || {}), used: e.used, limit: e.limit, percent: e.percent, ...(parts ? { breakdown: parts } : {}) };
+}
 export function nowDoing(s) {
   if (!s) return '';
   if (s.waiting > 0) return 'Waiting on you';
+  if (s.makingRoom && s.state === 'running') return 'Making room in its memory';
   const mark = s.turn ? s.turn.mark : Infinity;
   const recent = [];
   for (let i = s.items.length - 1; i >= 0 && recent.length < 80; i--) {
@@ -873,7 +894,8 @@ function toolDoing(t) {
   const inp = t.input || {};
   const file = baseName(inp.file_path || inp.path || inp.notebook_path || t.preview?.path);
   switch (t.tkind) {
-    case 'bash': { const c = String(inp.command || '').trim().split('\n')[0]; return c ? 'Running ' + clip(c) : 'Running a command'; }
+    // (in the coder's own words for it, where it gave them: a command that begins with `cd` and a long path says nothing)
+    case 'bash': { const c = String(inp.command || '').trim().split('\n')[0], why = String(inp.description || '').trim(); if (why) return clip(why); return c ? 'Running ' + clip(c) : 'Running a command'; }
     case 'edit': case 'write': return file ? 'Editing ' + file : 'Editing a file';
     case 'read': return file ? 'Reading ' + file : 'Reading a file';
     case 'search': return 'Searching';
