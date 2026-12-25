@@ -2436,6 +2436,7 @@ const server = http.createServer(async (req, res) => {
     // THE STARS (src/universe.mjs): which have been reached; setting out for one, coming to it, turning back. Open like the ground is,
     // and it keeps nothing of who asks. A page says which star, never what is there.
     if (reqPath === '/api/universe' && req.method === 'GET') return json(200, universe.list());
+    if (reqPath.startsWith('/api/universe/grounds/') && req.method === 'GET') { const id = reqPath.slice(22); return /^[a-z0-9-]{1,40}$/.test(id) ? json(200, earthLight.grounds(id)) : json(404, { error: 'no such star' }); }
     if (reqPath.startsWith('/api/universe/') && req.method === 'POST') {
       const what = reqPath.slice(14), b = await readJsonBody(req, 512), id = String(b?.star || ''), ticket = String(b?.ticket || '').slice(0, 40);
       try {
@@ -5583,7 +5584,9 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // second call on a 429 is refused again at once, and on a 529 it is more
       // load on a provider that just said it has too much.
       if (!out.ok) {
-        console.error(`[upstream] stream ${pid} ${out.status} ${hideKeys(out.detail || '')}`); sse('error', { error: 'unavailable', ...upstreamRefused(pid, out) }); return res.end();
+        console.error(`[upstream] stream ${pid} ${out.status} ${hideKeys(out.detail || '')}`);
+        // asked, and it broke off or gave no answer in time: that may have been paid for, so the page does not buy it again by itself (src/brain.js fail; a named refusal is not asked again either way)
+        sse('error', { error: 'unavailable', ...upstreamRefused(pid, out), ...(['stream', 'timeout'].includes(out.status) ? { begun: true } : {}) }); return res.end();
       }
 
       // `reached`: where it reached (tags.mjs readsIn), or the rescue's own if it speaks instead (but for a wait, below)

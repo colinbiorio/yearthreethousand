@@ -757,6 +757,7 @@ export function createFightArt(scene, { lite = false } = {}) {
       scene.remove(root);
       for (const d of drawn.values()) unmake(d);
       for (const w of waves) w.m.material.dispose();
+      core.dispose(); halo.dispose();                    // (their places and colours, which are not their shape's: 27 Dec 2026, a long visit measured)
       for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); tex.dispose();
     },
   };

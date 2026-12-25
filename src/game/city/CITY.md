@@ -242,3 +242,13 @@ year. Low houses of brown brick, palms and figs at the edge, a small boat in the
 
 **What the gods are told of the land.** `src/land-year.mjs`. The month, in the visitor's words, and how the river, the fields or the sea stand then, in fixed words for each of the four cities; and
 not to go against it. Real Claudes were heard first without it: one had ripe millet in January, one a height for the flood, one a morning star nobody had told her of.
+
+## What a picture costs
+
+Measured on 27 December 2026 on an M2 Air at 2880 by 1640, with other work going on, so the shares hold better than the milliseconds. Of some 36 ms on the processional way, the light on each dot of the
+city's stuffs is about 25: the painted sheets are nearly nothing, the ground and the mud brick (`stage.js`) some 5 each, the shadows 3, the two boxes of light 2, the air 3. What follows from it:
+
+- What cannot be seen from there is not worked out: the grain by how wide a dot is, the fields where the town is, the Sun's shadow on what is turned away from it. Take the width of a dot (`dFdx`) outside the branch.
+- `mix.mjs` adds the light up in six pieces, one a picture, and shows it when it is whole. When new light has come it is done at once.
+- `light.js` `follow` is told what moves (`stage.js` `adoptAll`, every ten pictures); its small shadow map is drawn from that list.
+- With the browser's own edge smoothing on, the graphics chip there works out what is hidden behind other things in full, in whatever order it is drawn. So a stuff's cost counts even where a wall stands before it.
