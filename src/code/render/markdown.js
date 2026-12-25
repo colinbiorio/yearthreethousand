@@ -302,7 +302,31 @@ export function scanBlocks(text, st = { pos: 0, cut: 0, fence: null, blank: fals
 //  - an open code fence: one text node whose .data grows — no colouring, no
 //    new nodes — coloured once, when it closes
 //  - done: one last full pass, so a list the cut split draws as one list
-export function mdStream() {
+// WORDS THAT ARRIVE (27 Dec 2026): what has just been written is lit, and cools to the page's own colour in half a second
+// (desk.css .nw). The tail is drawn again for each few words, so each new stretch carries how long ago it came and its
+// light goes on from there. Letters are never hidden or moved: only their colour is on its way. `fresh()`: whether to.
+const COOLS = 520;
+export function lightEnd(nodes, came, now) {
+  // came: [[letters, when], …], oldest first: the last of the text, laid from its end backwards
+  let left = came.filter(([, t]) => now - t < COOLS).map(([n, t]) => [n, t]);
+  const texts = [];
+  const walk = (n) => { if (n.nodeType === 3) texts.push(n); else if (!/^(BUTTON|PRE)$/.test(n.nodeName || '')) for (const c of [...(n.childNodes || [])]) walk(c); };
+  for (const n of nodes) walk(n);
+  while (left.length && texts.length) {
+    const node = texts.pop(); let s = node.data || '';
+    if (!s.trim()) continue;
+    const parts = [];
+    while (s && left.length) {
+      const last = left.at(-1), k = Math.min(s.length, last[0]);
+      parts.unshift(h('span.nw', { style: `animation-delay:-${Math.round(now - last[1])}ms` }, s.slice(s.length - k)));
+      s = s.slice(0, s.length - k); last[0] -= k; if (last[0] <= 0) left.pop();
+    }
+    const at = node.parentNode; if (!at) continue;
+    node.data = s;
+    let next = node.nextSibling; for (const x of parts) at.insertBefore(x, next);
+  }
+}
+export function mdStream({ fresh = null } = {}) {
   const root = h('div.md');
   let src = '';
   let st = null;
@@ -310,6 +334,7 @@ export function mdStream() {
   let tail = [];        // the nodes the tail drew last time
   let live = null;      // { el, text, lang, start } while a fence is open
   let final = false;
+  let came = [];
 
   const reset = () => { while (root.firstChild) root.removeChild(root.firstChild); st = scanBlocks('', undefined); drawn = 0; tail = []; live = null; final = false; };
   reset();
@@ -317,9 +342,12 @@ export function mdStream() {
   function update(raw, done) {
     const text = String(raw || '').includes('\r') ? String(raw).replace(/\r\n?/g, '\n') : String(raw || '');
     if (final && text === src) return;
+    const src0 = src, on = !!src && !final && text.startsWith(src) && !!fresh?.();
     if (!text.startsWith(src) || final) reset();
+    if (on && text.length > src.length) { const t = performance.now(); came = came.filter(([, x]) => t - x < COOLS); came.push([text.length - src.length, t]); if (came.length > 12) came.shift(); } else if (!on) came = [];
     src = text;
     if (done) {
+      if (!src0) root.classList?.add('whole');   // (it came in one piece: code-view.js enter lets it arrive line by line)
       const full = markdown(text);
       while (root.firstChild) root.removeChild(root.firstChild);
       while (full.firstChild) root.appendChild(full.firstChild);
@@ -359,6 +387,7 @@ export function mdStream() {
     if (!RE_BLANK.test(rest)) {
       const part = markdown(rest);
       while (part.firstChild) { tail.push(part.firstChild); root.appendChild(part.firstChild); }
+      if (came.length) lightEnd(tail, came, performance.now());
     }
   }
   return { el: root, update };
