@@ -75,7 +75,8 @@ scene 8s:
 export function nameFrom(text) {
   const said = nameSpoken(text); if (said) return said;
   const t = String(text || '').trim();
-  if (!t || /[?/]/.test(t) || t.split(/\s+/).length > 3 || /^(?:an?|the|some|no|not|skip|later|hi|hey|hello)\b/i.test(t)) return null;
+  if (!t || /[?/]/.test(t) || t.split(/\s+/).length > 3 || /^(?:an?|the|some|no|not|skip|later|hi|hey|hello)\b/i.test(t)
+    || /^(?:hold(?:ing)?|show|become|be|make|turn|do|draw|give|play|dance|sing|let|let's|can|please|two|my|i|i'm|you)\s/i.test(t)) return null;      // ("hold my hand" is asked of it, and is not what it is called)
   const c = checkPresenceName(t); return c.error || c.reset ? null : c.name;
 }
 

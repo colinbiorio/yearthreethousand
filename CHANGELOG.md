@@ -10,6 +10,14 @@ top, and move "(latest)" to it.*
   and sink with it. Whoever cannot wait for September finds "the time of the year" in the game's menu while in Karnak: today, harvest, low river or the flood; the Sun, the stars, the fields and what people do go by it. The gods there
   know when the river is over the fields. Mended on the way: evening and night in Karnak come when the Sun is low, in every season, not at one fixed hour; and the visitor's AI is told of Karnak's dawn in its own words. How high the
   water stood is ours: no record we found says. Not tried on a real phone.
+- **2026-12-26** — **Snow has a shape, and the ice of Antarctica is whole** (`src/game/earth/land.js` `drift`, `ground.js` `sewn`, `frozen`; `test/undersea.test.mjs`). High snow in the day's light was so evenly
+  white that somebody set down on it could take it for nothing at all. It now lies as wind leaves it: long drifts, carved ridges, a fine ripple by the feet, blue in the hollows. Down the meridian of nought through
+  Antarctica the survey is torn, and a strip a hundred metres wide fell eight kilometres into the ice: it is laid level. And the flat shelves of ice there were drawn as open lakes; they are snow.
+- **2026-12-27** — **It holds a picture up on the word, not after it** (`server.mjs` "YOU CAN HOLD SOMETHING UP", `src/tags.mjs` `PICTURED`; `test/hands.test.mjs`). The first talks with a real Claude choosing its own
+  pictures: it chose well (a bee, "11" for eleven hives, a comet, a baby), about once in a reply, and held up nothing for a dog that had died or for a letter it was asked to write. But it put the mark after its word, as the one example it was
+  given did, so the picture came late. The example and the sentence are put right. And money, halves and fractions ("$20", "½", "2/3") are pictures too; they were read out as they stood.
+- **2026-12-27** — **"Hold my hand" is not a name** (`src/first.mjs` `nameFrom`; `test/first.test.mjs`). When the first card asked for a name, a short thing asked of it, such as "hold my hand" or "show me stars",
+  was kept as its name. Now its body does what was asked, and the card goes on waiting for a name.
 - **2026-12-26** — **The hard ones: a hug, a galloping horse, a city at night** (`src/wardrobe.mjs`; `test/wardrobe.test.mjs`). Said by name, with no account and no mind, the body could become about forty things, most of them
   standing still. Thirty-one more join them, most of them chosen for being hard: two hands held, two friends, a hug, a horse at full gallop, a peacock, an octopus, a skull, a waterfall, a storm. The surfer has a real wave over them now. A few words together
   are understood ("a hand holding a hand", "a horse running"). Nine older ones that were only a hint of the thing (heart, moon, galaxy, star, fire, ring, shell, DNA, infinity) are drawn anew.
