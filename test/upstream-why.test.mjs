@@ -139,7 +139,7 @@ await ok('OpenRouter\'s free models, out for the day, are neither a rate to wait
 await ok('the server sends the word, never the provider\'s text, on every brain path it was asked for', () => {
   const s = readFileSync(join(ROOT, 'server.mjs'), 'utf8');
   assert.match(s, /import \{ upstreamWhy \} from '\.\/upstream-why\.mjs';/);
-  assert.match(s, /sse\('error', \{ error: 'unavailable', \.\.\.upstreamRefused\(pid, out\) \}\)/, 'the stream\'s error event');
+  assert.match(s, /sse\('error', \{ error: 'unavailable', \.\.\.upstreamRefused\(pid, out\), \.\.\.\(\['stream', 'timeout'\]\.includes\(out\.status\) \? \{ begun: true \}/, 'the stream\'s error event');
   assert.match(s, /\[upstream\] byok \$\{pid\}[^\n]*return json\(200, \{ available: false, \.\.\.upstreamRefused\(pid, out\) \}\)/, 'the key, not streaming');
   // (and no turn on a key of the site's own to say it for: there is none since 2026-10-12)
   assert.ok(!/upstreamRefused\('anthropic', out\)|\[upstream\] anthropic /.test(s), 'a turn on the site\'s own key is back');
@@ -240,7 +240,7 @@ await ok('credit, rate, model and busy are asked once too, each with its own lin
   assert.match((await turn([refusedEvent('credit', 'openai')])).speech, /^Your OpenAI account is out of credit/);
 });
 
-await ok('a cut line before any words, or a reason the server could not name: asked again, as before', async () => {
+await ok('a provider never reached, or a reason the server could not name: asked again. One that was asked, or a cut line: never paid for twice', async () => {
   const a = await turn([refusedEvent('unreachable')]);
   assert.deepEqual(calls.map((c) => c.url), ['/api/brain/stream', '/api/brain']);
   assert.equal(a.speech, 'The second way.');
@@ -248,8 +248,11 @@ await ok('a cut line before any words, or a reason the server could not name: as
   assert.equal(calls.length, 2);
   assert.equal(b.speech, 'The second way.');
   // the stream simply ended, with neither done nor error
-  await turn([ev('mood', { mood: 'calm' })]);
-  assert.equal(calls.length, 2);
+  const c = await turn([ev('mood', { mood: 'calm' })]);
+  assert.equal(calls.length, 1);
+  assert.equal(c.speech, 'The connection dropped before the reply was finished. Try again.');
+  // the provider had been asked, and broke off while it was thinking
+  for (const e of [{ error: 'unavailable', reason: 'upstream', why: 'unreachable', provider: 'anthropic', begun: true }, { error: 'unavailable', reason: 'upstream', begun: true }]) { await turn([ev('error', e)]); assert.equal(calls.length, 1, 'bought again'); }
 });
 
 await ok('after words were said, never asked again: what the person saw was the reply stopping', async () => {
@@ -272,11 +275,11 @@ await ok('after words were said, never asked again: what the person saw was the 
   assert.ok(!('partly' in none));
 });
 
-await ok('the idle watchdog ends a stream that has gone silent, and the turn is asked once more', async () => {
+await ok('the idle watchdog ends a stream that has gone silent, and says so: its provider had been asked, so it is not bought again (27 Dec 2026)', async () => {
   const r = await turn([ev('mood', { mood: 'thinking' }), HANG]);
-  assert.deepEqual(calls.map((c) => c.url), ['/api/brain/stream', '/api/brain']);
+  assert.deepEqual(calls.map((c) => c.url), ['/api/brain/stream']);
   assert.ok(calls[0].signal.aborted, 'the silent stream was left open');
-  assert.equal(r.speech, 'The second way.');
+  assert.equal(r.speech, 'The connection dropped before the reply was finished. Try again.');
 });
 
 await ok('…but the server\'s pings are bytes: a long, silent think is not cut', async () => {
@@ -568,7 +571,7 @@ try {
   await ok('a stream the provider cuts partway: the words that came, then why', async () => {
     const s = await streamed({ messages, key: 'sk-ant-midway', provider: 'anthropic' });
     assert.ok(s.events.some((x) => x.event === 'text' && /about to/.test(x.data.text)));
-    assert.deepEqual(s.error, { error: 'unavailable', reason: 'upstream', why: 'busy', provider: 'anthropic' });
+    assert.deepEqual(s.error, { error: 'unavailable', reason: 'upstream', why: 'busy', provider: 'anthropic', begun: true });
     assert.ok(!LEAK.test(s.raw), s.raw);
   });
 

@@ -57,15 +57,22 @@ const taskTime = (ms, running) => {
 };
 // How far it has come: "4 tool uses · 14.1k tokens · 10.5s". While it runs,
 // the time counts on from when it started.
-export function taskStats(a, now = Date.now()) {
+export function taskStats(a, now = Date.now(), { time = true } = {}) {
   if (!a) return '';
   const parts = [];
   if (a.tools != null && taskName(a) !== 'shell') parts.push(`${a.tools} tool use${a.tools === 1 ? '' : 's'}`);
   if (a.tokens != null) parts.push(`${fmtTokens(a.tokens)} tokens`);
   const running = a.status === 'running';
   const ms = running ? (a.at ? now - a.at : a.ms) : (a.ms ?? (a.end && a.at ? a.end - a.at : null));
-  if (ms != null) parts.push(taskTime(ms, running));
+  if (ms != null && time) parts.push(taskTime(ms, running));
   return parts.join(' · ');
+}
+// How long one that is over took, alone ("1m 05s"); '' where nobody timed it (a conversation read back from before
+// its events carried their times). The Jobs panel says it in words (27 Dec 2026).
+export function taskTook(a) {
+  if (!a || a.status === 'running') return '';
+  const ms = a.ms ?? (a.end && a.at ? a.end - a.at : null);
+  return ms != null && ms >= 0 ? taskTime(ms, false) : '';
 }
 
 // Collapsible block: a head that toggles a body. It follows its default (which
@@ -206,6 +213,29 @@ function orbCard(it) {
     st === 'error' && out ? h('span.orb-why.muted', out.replace(/^The orb did not move:\s*/, '')) : null);
 }
 
+// A PIECE OF WORK OFFERED AS A THREAD (its `thread` tool, y3k-code/threads.mjs, y3kode 0.3.71): what it would be, the
+// whole brief it would be given folded under it, and Start. Nothing has begun until Start is pressed; once it has, the
+// card is the way to it.
+export const isThreadCall = (it) => it?.kind === 'tool' && typeof it.input?.brief === 'string' && /(^|_)y3k(__|_)thread$/i.test(String(it.name || ''));
+function threadCard(it, ctx) {
+  const i = it.input, title = String(i.title || 'A piece of work').replace(/\s+/g, ' ').trim().slice(0, 120), where = typeof i.folder === 'string' && i.folder ? i.folder : '';
+  if (it.status === 'error') return h('div.it.tl.orbcall.st-error', h('span.or-dot'), h('span.orb-what', 'a thread was not offered'), h('span.orb-why.muted', String(it.output?.text || '').slice(0, 300)));
+  const t = ctx.threadOf?.(it.callId) || null;
+  const go = h('button.btn' + (t ? '' : '.btn-allow'), { type: 'button', disabled: !t && it.status !== 'ok' }, t ? 'Open it' : 'Start');
+  const err = h('div.cv-note.err', { hidden: true });
+  go.addEventListener('click', async () => {
+    if (t) { ctx.openThread?.(t); return; }
+    if (go.disabled) return;
+    go.disabled = true; go.textContent = i.copy === true ? 'Making its copy…' : 'Beginning…'; err.hidden = true;
+    const r = await Promise.resolve(ctx.startThread?.(it)).catch(() => null);
+    if (r?.ok) { go.textContent = 'Begun'; return; }
+    go.disabled = false; go.textContent = 'Start'; err.textContent = r?.error || 'It did not begin.'; err.hidden = false;
+  });
+  const said = h('details.thr-brief', h('summary', 'What it would be told'), h('p', i.brief));
+  return h('div.it.pl.thr' + (t ? '.done' : ''), h('div.thr-top', h('span.thr-mark', { 'aria-hidden': 'true' }), h('div', h('div.thr-kind', t ? (t.done ? 'a thread, done' : 'a thread, begun') : 'offered as a thread of its own'), h('b.thr-title', title))),
+    where || i.copy === true ? h('div.muted.cv-small', [where, i.copy === true ? 'in a copy of its own, on a new branch' : ''].filter(Boolean).join(' · ')) : null, said, err, h('div.cv-acts', go));
+}
+
 // A picture the coder showed (its `show` tool, y3k-code/show.mjs, y3kode 0.3.64). The engine keeps a copy of the
 // file and answers the call with the name it keeps it by, `[picture <name> <wide>x<tall>]`: the view asks the engine
 // for it by that name (ctx.picture) and it is drawn here, where it was shown, over the line the coder wrote for it.
@@ -309,6 +339,7 @@ function userItem(it, ctx) {
 function toolCard(it, ctx) {
   if (isOrbCall(it)) return orbCard(it);
   if (isShowCall(it)) return showCard(it, ctx);
+  if (isThreadCall(it)) return threadCard(it, ctx);
   // An edit opens once it has happened (while it waits, its permission card
   // shows the change); a command opens while it runs or when it fails.
   const done = it.status === 'ok' || it.status === 'error';
@@ -616,7 +647,8 @@ export function updateItem(it, el, ctx) {
 
 export function renderItem(it, ctx) {
   switch (it.kind) {
-    case 'user': return userItem(it, ctx);
+    // (the room's own ask, code-view.js COMPACT_FOCUS: nobody typed it, so it is not drawn as their words)
+    case 'user': return /^\/compact Keep what matters to continuing/.test(it.text || '') ? h('div.it.sys', icon('compact'), 'Making room, and keeping what matters.') : userItem(it, ctx);
     case 'assistant': return assistant(it, ctx);
     case 'orion': return h('div.it.or.or-' + it.who,
       h('div.or-who', h('span.or-dot'), it.who === 'you' ? `you → ${it.name || ctx.companionName}` : (it.name || ctx.companionName), h('span.muted', ' · the coder does not see this')),

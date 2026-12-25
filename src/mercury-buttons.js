@@ -1989,13 +1989,14 @@ function startLoop() {
     if (r.canvas.width === w && r.canvas.height === h) return;
     r.canvas.width = stage.width = w; r.canvas.height = stage.height = h;
   };
-  // after a while of holding much less than it could: half the height, or the narrow width
+  // A third of a second of holding much less than it could, and it is cut to what it holds. (It waited for 240 pictures, and
+  // then only halved: whatever opened or closed made it whole, and for all of the next messages a label of 185 by 47 that
+  // was painted in every picture cost a copy of 2560 by 1536, 23 ms each. A long visit measured, 27 December 2026.)
   const easeAtlas = () => {
-    const W = r.canvas.width, H = r.canvas.height;
-    if (++calm < 240) return;
-    if (W > ATLAS_W && needW <= ATLAS_W && needA * 1.5 < ATLAS_W * H) sizeAtlas(ATLAS_W, H);
-    else if (H > ATLAS_H && needH <= H / 2) sizeAtlas(W, Math.max(ATLAS_H, H / 2));
-    else needW = needH = needA = calm = 0;
+    if (++calm < 20) return;
+    const W = r.canvas.width, H = r.canvas.height, w = needW <= ATLAS_W ? Math.min(W, ATLAS_W) : W;
+    let h = ATLAS_H; while (h < (w === W ? needH : (needA * 1.5) / w)) h *= 2;
+    if (w * h < W * H) sizeAtlas(w, h); else needW = needH = needA = calm = 0;
   };
   if (stage) { stage.width = stage.height = 1; sizeAtlas(ATLAS_W, ATLAS_H); }
   const firsts = [];    // bodies owed a first (or fresh) paint this pass

@@ -2,7 +2,7 @@
 // A stand-in for the GitHub CLI: signed in, two repositories, and a clone that
 // makes a real little git repository (with a hook-bearing settings file, so the
 // trust card has something to show).
-import { mkdirSync, writeFileSync, appendFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, appendFileSync, existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 const a = process.argv.slice(2);
@@ -15,6 +15,11 @@ if (a[0] === 'repo' && a[1] === 'list') {
     { nameWithOwner: 'bad name/../x', description: 'refused', isPrivate: false },
   ]));
   process.exit(0);
+}
+// the pull request of the branch (0.3.72): FAKE_GH_PR is a file with what GitHub says; none, and the branch has none
+if (a[0] === 'pr' && a[1] === 'view') {
+  if (process.env.FAKE_GH_PR && existsSync(process.env.FAKE_GH_PR)) { process.stdout.write(readFileSync(process.env.FAKE_GH_PR)); process.exit(0); }
+  process.stderr.write('no pull requests found for branch "main"\n'); process.exit(1);
 }
 if (a[0] === 'search' && a[1] === 'repos') { process.stdout.write(JSON.stringify([{ fullName: 'someone/found', description: `matched ${a[2]}`, visibility: 'public' }])); process.exit(0); }
 if (a[0] === 'repo' && a[1] === 'clone') {
