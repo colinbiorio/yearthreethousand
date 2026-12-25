@@ -27,4 +27,12 @@ ok('who is in the water by the way is lifted onto it after a moment, and not at 
   assert.ok(c.told.some((e) => e.of === 'up')); const [x, z] = P.xz(P.riverAt(OVER.v) - 20, OVER.v + 9); assert.equal(c.B.raft(x, -0.5, z, { swim: true, p: [x, -0.5, z] }), null);
 });
 ok('and both banks can be walked up out of the water, all along the city', () => { for (let v = -300; v <= 300; v += 10) { const r = P.riverAt(v); for (const s of [-1, 1]) for (let d = 40; d < 76; d += 0.5) { const a = P.groundAt(r + s * d, v), b = P.groundAt(r + s * (d + 0.5), v); assert.ok(b - a < 0.45, `${v} ${s} ${d}: ${(b - a).toFixed(2)}`); } } });
+// ---- and Oni, in Tyre: asked from the quay, she waits for whoever asked
+const { createOni } = await import('../src/game/tyre/oni.js');
+ok('Oni, asked to sail by somebody on the quay, waits until they are aboard, and then goes; and not for ever', () => {
+  const make = () => { const told = [], who = { p: new THREE.Vector3(), v: new THREE.Vector3(), yaw: Math.PI, speed: 0, still: 0 }, body = { p: [0, 0, 0], was: [0, 0, 0], yaw: 0, seated: false, grounded: true }, O = createOni({ root: new THREE.Group(), S, lite: true, who, tell: (e) => told.push(e.of || e.type), rand: (a = 1, b) => (b === undefined ? a * 0.5 : (a + b) / 2) }); let t = 0;
+    const step = (secs, on) => { for (let i = 0; i < secs * 60; i++) { t += STEP; if (on) { const [x, z] = O.world(0, 1); who.p.set(x, 1.2 + O.p.bob, z); O.raft(x, who.p.y + 0.6, z, {}); } body.p = [who.p.x, who.p.y, who.p.z]; O.update(STEP, t, body, 0); } }; const [x, z] = O.world(9, 0); who.p.set(x, 1.4, z); return { O, told, step }; };
+  for (const act of ['round', 'over']) { const c = make(); c.step(1); c.O.does[act](); c.step(12); assert.equal(c.O.g.mode, 'lie', act); assert.ok(c.told.includes('waits')); c.step(2.5, true); assert.equal(c.O.g.mode, 'go', act); assert.ok(c.told.includes(act)); }
+  const c = make(); c.step(1); c.O.does.round(); c.step(95); assert.equal(c.O.g.mode, 'lie'); assert.ok(!(c.O.g.askT > 0));
+});
 console.log(`babylon-way: ${n} checks passed`);
