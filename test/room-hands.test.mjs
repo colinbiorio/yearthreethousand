@@ -819,7 +819,7 @@ const sent = [];
 let doneWith = {}, streamDown = false;   // streamDown: the stream fails before a word, and the plain answer stands in
 globalThis.fetch = async (url, o) => {
   sent.push({ url: String(url), body: o?.body ? JSON.parse(o.body) : null });
-  if (streamDown && String(url) === '/api/brain/stream') return new Response('', { status: 503 });
+  if (streamDown && String(url) === '/api/brain/stream') return new Response('', { status: 500 });
   if (streamDown && String(url) === '/api/brain') {
     return new Response(JSON.stringify({ available: true, mood: 'calm', speech: 'On it.', ...doneWith }), { headers: { 'content-type': 'application/json' } });
   }
