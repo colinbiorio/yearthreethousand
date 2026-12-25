@@ -6,6 +6,10 @@ day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why
 top, and move "(latest)" to it.*
 
 - **2026-12-26** (latest) — **"Done" is whole again on a phone** (`styles.css`). In the panel for building with your own hands, the last button hung over the edge.
+- **2026-12-26** — **It listens** (`src/notice.mjs` `createHeed`, `whatWasTyped`; `test/listens.test.mjs`). It looked down while somebody typed, and the moment they stopped it looked about the room. Now, while they go
+  on, it holds still and comes a little nearer; each word they finish runs across its surface from where it came; it nods where a sentence ends. When they stop it looks up at them and waits five seconds, then lets go slowly. What
+  they send goes across the whole of it. Out loud it does the same, from the loudness its surface already moved to. What is being typed is looked at in the box for where a word ends, and only "word", "sentence", "sent" or "gone"
+  reaches the body: no model is asked and nothing is sent. None of it for less motion, in somebody else's room, or during a performance. Tried in a browser by typing; the voice only in the tests; no real phone.
 - **2026-12-26** — **With your own hands** (`src/game/byhand.js`, `src/game/things/hand.js`; GAME.md "With your own hands"). In the game things could be asked for,
   and now they can be put up by hand too: choose a post, a beam, a wall, a floor, a slope or a block, look where it goes, press. What runs from here to there takes two presses and fits by
   itself; what touches is joined; any piece can be taken up again. It is held still until you are done, and then it is the world's: it stands or it falls. One button asks your AI to go on
