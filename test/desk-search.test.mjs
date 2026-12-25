@@ -226,7 +226,7 @@ try {
     assert.match(view, /inside: deep \? async \(q\) => \{ const r = await cmd\(\{ cmd: 'workspace\.search', cwd: s\.cwd, q \}\); return r\?\.ok \? r : null; \} : null, open: \(path, line\) => \{ deck\.open\('files'\); panels\.files\.read\(path, line\); \}/);
     assert.equal(view.split("'workspace.search'").length, 2, 'asked in one place');
     assert.match(page, /'workspace\.read', 'workspace\.search', /);
-    assert.match(panels, /read: \(p, line = 0\) => \{ cwd = d\.session\(\)\?\.cwd \|\| cwd; read\(p, false, line\); \}/);
+    assert.match(panels, /read: \(p, line = 0\) => \{ chosen = null; cwd = d\.session\(\)\?\.cwd \|\| cwd; read\(p, false, line\); \}/);
     assert.match(css, /\.fl-at \{/); assert.match(css, /\.fd-row\.deep \.fd-note \{/);
     const said = [...finder.matchAll(/'([^'\n]*)'/g)].map((m) => m[1]).join('\n') + [...read('y3k-code/threads.mjs').split('words inside a trusted folder')[1].matchAll(/error: '([^']*)'/g)].join('\n');
     assert.doesNotMatch(said, /director|workspace/i);

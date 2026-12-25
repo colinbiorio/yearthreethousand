@@ -109,6 +109,21 @@ export function browse(p) {
   return { path: target, parent: target === home ? null : dirname(target), home, entries };
 }
 
+// A NEW FOLDER (0.3.79), for somebody who has no project yet: one plain name, in a folder that can be browsed. Nothing is made
+// here: this says where it would stand, or why it may not, by the rules a folder is opened by; the engine makes it on the yes.
+export function newFolder(parent, name, opts = {}) {
+  const home = real(homedir()) || homedir();
+  const at = real(parent || home);
+  if (!at || !(at === home || at.startsWith(home + sep))) return { error: 'Only inside your home folder.' };
+  const no = at === home ? null : refusalFor(at, opts);
+  if (no) return { error: no };
+  const n = String(name || '').trim();
+  if (!n || n.length > 80 || n.startsWith('.') || /[. ]$/.test(n) || /[\\/<>:"|?*]/.test(n) || /[^\P{C}]/u.test(n)) return { error: 'A plain name, please: no slashes, and no dot at the start or the end.' };
+  const path = join(at, n);
+  if (existsSync(path)) return { error: `There is already something called ${n} here.` };
+  return { path, name: n };
+}
+
 // A FOLDER OF MANY PROJECTS, SAID TO THE CODER AT THE START (0.3.59). Asked which of 68 copies was worked on last, a real
 // coder began with `git status` in every one, and sat seven minutes in that one command. So a folder that is no
 // repository itself and holds PROJECTS_MIN or more is described in a few lines: how many, which moved last (the time of

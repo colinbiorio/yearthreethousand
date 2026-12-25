@@ -206,7 +206,7 @@ export function createMapper({ emit, cwd = '', sessionId = null, modelLimit = nu
           type: 'permission.request', requestId: p.id, callId: p.tool?.callID || null, tool: p.permission, kind, title: (p.patterns || []).join(', '),
           input: md, risk: RISK[kind] || 'read', reason: null,
           preview: kind === 'edit' ? { path: md.filepath, diff: diff || [] } : kind === 'bash' ? { command: md.command || (p.patterns || [])[0], cwd } : kind === 'web' ? { url: (p.patterns || [])[0] } : {},
-          suggestions: (p.always || []).length ? [{ label: `Always allow ${p.always.join(', ')}`, scope: 'always' }] : [],
+          suggestions: (p.always || []).length ? [{ label: `Always allow ${p.always.join(', ')} in this project`, scope: 'always' }] : [],
         });
         return;
       }
@@ -281,6 +281,7 @@ export function createAdapter({ sid, cwd, emit, audit, bin, env, opts = {}, prov
   // the turn ends can no longer be answered: its card closes as cancelled.
   const mapper = createMapper({ emit: (e) => { if (e.type === 'turn.ended') { letGo(); setState('idle'); } emit(e); }, cwd });
   const pending = new Set(); // permission/question ids waiting on the person
+  const lasting = new Set(); // of those, the ones OpenCode offered an "always" for
   const letGo = () => { for (const id of pending) emit({ type: 'permission.resolved', requestId: id, decision: 'cancelled', by: 'cancelled' }); pending.clear(); };
 
   const setState = (s) => { if (s !== state) { state = s; emit({ type: 'session.state', state: s }); } };
@@ -367,7 +368,7 @@ export function createAdapter({ sid, cwd, emit, audit, bin, env, opts = {}, prov
               let e;
               try { e = JSON.parse(line.slice(5)); } catch { continue; }
               // a subagent's ask too (see createMapper): it waits on the person all the same
-              if (e.type === 'permission.asked' || e.type === 'question.asked') { if (e.properties?.id) { pending.add(e.properties.id); setState('waiting'); } }
+              if (e.type === 'permission.asked' || e.type === 'question.asked') { if (e.properties?.id) { pending.add(e.properties.id); if (e.properties.always?.length) lasting.add(e.properties.id); setState('waiting'); } }
               if (e.type === 'permission.replied') pending.delete(e.properties?.requestID);
               if (e.type === 'session.status' && e.properties?.sessionID === sessionId && e.properties.status?.type === 'busy' && state !== 'waiting') setState('running');
               mapper.handle(e);
@@ -482,13 +483,13 @@ export function createAdapter({ sid, cwd, emit, audit, bin, env, opts = {}, prov
 
   async function answerPermission({ requestId, decision, scope, message }) {
     if (!pending.has(requestId)) return { ok: false, error: 'That request is no longer waiting.' };
-    const reply = decision !== 'allow' ? 'reject' : scope === 'always' || scope === 'session' ? 'always' : 'once';
+    const reply = decision !== 'allow' ? 'reject' : (scope === 'always' || scope === 'session') && lasting.has(requestId) ? 'always' : 'once';   // (0.3.81: no more than the card offered)
     try {
       // a reason keeps the agent going (without one, OpenCode stops the turn)
       await api('POST', `/permission/${requestId}/reply`, { reply, ...(reply === 'reject' ? { message: message || 'The person declined this.' } : {}) });
     } catch (err) { return { ok: false, error: String(err?.message || err) }; }
-    pending.delete(requestId);
-    audit?.write('permission', { sid, tool: 'opencode', decision, scope: scope || 'once' });
+    pending.delete(requestId); lasting.delete(requestId);
+    audit?.write('permission', { sid, tool: 'opencode', decision, scope: reply === 'always' ? 'always' : 'once' });
     if (!pending.size && state === 'waiting') setState('running');
     return { ok: true };
   }

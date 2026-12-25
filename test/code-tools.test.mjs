@@ -53,6 +53,27 @@ const until = (pred, ms = 8000) => new Promise((res, rej) => {
   const un = engine.subscribe((e) => { if (pred(e)) { clearTimeout(t); un(); res(e); } });
 });
 
+console.log('a new folder:');
+await ok('made only on the yes, one plain name inside the home folder, and trusted by the same yes', async () => {
+  const mk = (name, parent) => cmd({ cmd: 'workspace.make', name, ...(parent ? { parent } : {}) });
+  const n = asked.length;
+  mkdirSync(join(HOME, 'work')); mkdirSync(join(HOME, '.keys')); mkdirSync(join(HOME, 'Library'));
+  symlinkSync(base, join(HOME, 'out'));
+  for (const bad of ['../up', 'a/b', '.hidden', 'dot.', 'a\\b', 'line\nbreak', '\u202Eabc', '   ']) assert.equal((await mk(bad)).ok, false, JSON.stringify(bad));
+  for (const at of [base, join(HOME, '.keys'), join(HOME, 'Library'), join(HOME, 'out'), join(HOME, 'nowhere')]) assert.equal((await mk('idea', at)).code, 'refused', at);
+  assert.match((await mk('work')).error, /already something called work/);
+  assert.equal(asked.length, n, 'the computer was asked about something that cannot be');
+  answer = false;
+  assert.equal((await mk('idea', join(HOME, 'work'))).code, 'declined');
+  assert.ok(!existsSync(join(HOME, 'work', 'idea')), 'made on a no');
+  answer = true;
+  const r = await mk(' idea ', join(HOME, 'work'));
+  assert.deepEqual([r.ok, r.name, r.path], [true, 'idea', join(realpathSync(HOME), 'work', 'idea')]);
+  assert.equal(asked.at(-1).d.make, true);
+  assert.ok(existsSync(r.path) && store.folders()[r.path].trusted);
+  assert.match((await import('../y3k-code/consent.mjs')).describe('folder.trust', asked.at(-1).d), /^Make a new folder, .*idea, and trust it\?/);
+});
+
 console.log('git:');
 
 await cmd({ cmd: 'workspace.open', path: repo });

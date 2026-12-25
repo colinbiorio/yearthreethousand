@@ -249,6 +249,8 @@ export function createOnboard(env) {
     copied = { ok, file };
     startWatch();
     env.redraw();
+    // what to do next is not left under the edge
+    setTimeout(() => globalThis.document?.querySelector?.('.ob-after')?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }), 60);
   }
 
   function stepsBlock() {
@@ -351,7 +353,7 @@ export function createOnboard(env) {
     const copy = h('button.btn.btn-allow.ob-copystart', { type: 'button' }, copied ? 'Copy it again' : 'Copy the start command');
     copy.addEventListener('click', () => copyStart());
     return h('div.cv-card.ob-path.ob-cmdpath',
-      h('div.ob-pathhead', h('span.cv-stepno', letter), h('b', title)),
+      h('div.ob-pathhead', letter ? h('span.cv-stepno', letter) : null, h('b', title)),
       h('div.muted.cv-small', 'One line to paste. It fetches y3kode, starts it, and connects it to this page.'),
       accessNote(),
       h('div.cv-acts.ob-left', copy),
@@ -461,16 +463,27 @@ export function createOnboard(env) {
       status);
   }
 
+  // THE WAY THAT WORKS COMES FIRST (27 Dec 2026, looked at as a newcomer): while the app is not published, its card stood on
+  // top with a button that could not be pressed and six kinds of computer, and the line that does start y3kode was under
+  // the edge. Then the line leads, and the app is one sentence below it.
+  function ways() {
+    const phone = plat?.os === 'ios' || plat?.os === 'android';
+    const builds = Array.isArray(setupV?.builds) ? setupV.builds : [];
+    const unpublished = builds.length > 0 && !builds.some((b) => safeHref(b?.url)) && !safeHref(setupV?.appUrl);
+    const app = desktopPath();   // (asked for in any case: it finds out which computer this is)
+    if (phone) return [app];     // a phone or tablet has no Terminal to paste into: the computer is the way
+    if (!unpublished) return [app, commandPath()];
+    return [commandPath({ title: 'Start it from Terminal', letter: null }), h('div.muted.cv-small.ob-later', 'The desktop app isn\'t published yet. It will need no Terminal.')];
+  }
+
   // The first-run card: two ways in, one button each.
   function firstRun({ unpaired = false } = {}) {
     if (setupV === undefined) getSetup();
     checkAccess();
     return h('div.cv-center.ob-first',
-      hero('Get y3kode on this computer', 'y3kode runs the coding tools you already use — Claude Code, Codex, Gemini CLI, OpenCode — on your own computer, signed in as you. You see every step, and every change before it happens.'),
+      hero('Get y3kode on this computer', 'It runs Claude Code, Codex, Gemini CLI or OpenCode on your own computer, signed in as you, where you can see every step.'),
       unpaired ? h('div.cv-note.warn', 'This browser was disconnected from y3kode — pair again below.') : null,
-      desktopPath(),
-      // a phone or tablet has no Terminal to paste into: the computer is the way
-      plat?.os === 'ios' || plat?.os === 'android' ? null : commandPath());
+      ways());
   }
 
   // A saved pairing that cannot reach its engine: most often, it is simply not
@@ -508,8 +521,7 @@ export function createOnboard(env) {
       hero('y3kode isn\'t running on this computer', 'This browser is paired with it. Start it again, and this page connects by itself.'),
       // the desktop app is the way that needs no Terminal and no browser
       // permission — so it is offered here too, where a paired browser lands
-      desktopPath(),
-      commandPath({ title: 'Or start it from Terminal', letter: 'B' }),
+      ways(),
       h('div.cv-card', h('div.cv-acts.ob-left', again), status));
   }
 

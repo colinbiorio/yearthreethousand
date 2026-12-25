@@ -519,6 +519,21 @@ console.log('\nGemini:');
     assert.ok(w.events.some((e) => e.type === 'tool.result' && e.callId === 'edit-1' && e.status === 'denied' && e.seq > p.seq));
   });
 
+  await ok('two kinds of "always": the one pressed is the one given, and none named is the plain yes', async () => {
+    for (const [pick, gives, said] of [[1, 'proceed_always_tool', 'session'], [0, 'proceed_always', 'session'], [undefined, 'proceed_once', 'once'], [9, 'proceed_once', 'once']]) {
+      reset();
+      const from = w.events.length;
+      await w.cmd({ cmd: 'session.send', sid: st.sid, text: 'two ways' });
+      const next = (f) => w.until((e) => w.events.indexOf(e) >= from && f(e));
+      const p = await next((e) => e.type === 'permission.request');
+      assert.deepEqual(p.suggestions.map((x) => x.label), ['Allow for this session', 'Allow every edit']);
+      await w.cmd({ cmd: 'permission.answer', sid: st.sid, requestId: p.requestId, decision: 'allow', scope: 'session', pick });
+      await next((e) => e.type === 'turn.ended');
+      assert.equal(logOf(GEMINI_LOG).filter((x) => x.kind === 'answer').pop().result.outcome.optionId, gives);
+      assert.equal(w.events.find((e) => e.type === 'permission.resolved' && e.requestId === p.requestId).scope, said);
+    }
+  });
+
   await ok('Esc cancels, and a question left open is answered so the turn can end', async () => {
     await w.cmd({ cmd: 'session.send', sid: st.sid, text: 'go slow' });
     await w.until((e) => e.type === 'message.delta' && /Looking/.test(e.text) && e.seq > 0);
@@ -526,6 +541,12 @@ console.log('\nGemini:');
     const end = await w.until((e) => e.type === 'turn.ended' && e.status === 'interrupted');
     assert.ok(end);
     assert.ok(logOf(GEMINI_LOG).some((x) => x.kind === 'in' && x.msg.method === 'session/cancel' && x.msg.id === undefined), 'a notification, as ACP requires');
+  });
+
+  await ok('how its folder begins is said, and set back to asking', async () => {
+    const a = await w.cmd({ cmd: 'session.allowed', sid: st.sid }); assert.equal(a.ok, true, a.error); assert.deepEqual([a.unlisted, a.begins, a.rules], [true, 'acceptEdits', []]);
+    assert.equal((await w.cmd({ cmd: 'session.takeBack', sid: st.sid, rule: 'begins' })).now.begins, 'ask');
+    assert.equal((await w.cmd({ cmd: 'session.takeBack', sid: st.sid, rule: 'other' })).ok, false);
   });
 
   await ok('the mode can go to plan, never to "auto"', async () => {

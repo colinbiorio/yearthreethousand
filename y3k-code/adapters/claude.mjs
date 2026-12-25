@@ -36,6 +36,7 @@ import { PROVIDERS } from '../providers.mjs';
 import { HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_MIN, HANDS_HOOK_SOURCE, HANDS_WEB_TOOLS, HANDS_OUTWARD_TOOLS, HOOK_FILE, HOOK_TIMEOUT_S, HANDS_SANDBOX_MIN, HANDS_SANDBOX_PLATFORMS, HANDS_SANDBOX_NEARBY, versionAtLeast, hookCommand, webVerdict } from '../hands.mjs';
 import { playwrightCaches, SECRETISH, checkLookUrl } from '../look.mjs';
 import { nearbyName } from '../browser.mjs';
+import { allowedOf } from '../allowed.mjs';
 import { SITE_ORIGINS, PORTS } from '../http.mjs';
 
 // y3k's generic modes → Claude Code's. ('default' is what the control channel
@@ -876,12 +877,14 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   }
 
   // --- the preview shown on a permission card, computed BEFORE asking ---------
+  let opened = [];   // the folders open to it besides its own (setFolders)
   function previewFor(name, input = {}) {
     const kind = toolKind(name);
     const abs = (p) => (p ? (isAbsolute(p) ? p : resolvePath(cwd, p)) : p);
     try {
       // A PREVIEW READS ONLY INSIDE THE FOLDER (diff.mjs previewable): outside it, the card names the path, no diff
-      if ((name === 'Edit' || name === 'Write') && !previewable(abs(input.file_path), cwd)) return { path: input.file_path, diff: null, outside: true };
+      // (0.3.82: or inside one the person opened beside it)
+      if ((name === 'Edit' || name === 'Write') && ![cwd, ...opened].some((f) => previewable(abs(input.file_path), f))) return { path: input.file_path, diff: null, outside: true };
       if (name === 'Edit') {
         const d = editPreview(abs(input.file_path), input.old_string, input.new_string, !!input.replace_all);
         return { path: input.file_path, diff: d ? [d] : null };
@@ -1267,11 +1270,15 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     setState('waiting');
   }
 
+  // WHAT AN OFFER GIVES, AND FOR HOW LONG (0.3.81). It said "Always allow" of a rule that goes with the conversation, and the
+  // same words of one saved for this folder, for everybody who has the repository, or for every folder there is.
   function suggestionLabel(s) {
-    if (s.type === 'setMode') return `Switch to ${fromClaude(s.mode) || s.mode} for this session`;
-    if (s.type === 'addRules') return `Always allow ${(s.rules || []).map((x) => x.toolName + (x.ruleContent ? `(${x.ruleContent})` : '')).join(', ')}`;
-    if (s.type === 'addDirectories') return `Allow access to ${(s.directories || []).join(', ')}`;
-    return s.type;
+    const [kept, where] = { localSettings: [true, 'in this folder'], projectSettings: [true, 'here, for everybody with this repository'], userSettings: [true, 'in every folder'] }[s.destination] || [false, 'for this conversation'];
+    if (s.type === 'setMode') return `Switch to ${{ acceptEdits: 'accept edits' }[fromClaude(s.mode)] || fromClaude(s.mode) || s.mode} ${where}`;
+    const rules = (s.rules || []).map((x) => x.toolName + (x.ruleContent ? `(${x.ruleContent})` : '')).join(', ');
+    if (s.type === 'addRules') return `${{ deny: kept ? 'Never allow' : 'Refuse', ask: 'Ask each time about' }[s.behavior] || (kept ? 'Always allow' : 'Allow')} ${rules} ${where}`;
+    if (s.type === 'addDirectories') return `${kept ? 'Always allow' : 'Allow'} access to ${(s.directories || []).join(', ')} ${where}`;
+    return [s.type, rules || s.behavior || '', where].filter(Boolean).join(' ');
   }
 
   // --- lifecycle ---------------------------------------------------------------
@@ -1570,6 +1577,24 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     let stood = null; try { stood = JSON.parse(listed.stdout); } catch { /* an older one: what it loaded is what is known */ }
     return { ok: true, style, styles: kitSaid.styles, skills: skillsOf(kitSaid.skills, kitSaid.commands), plugins: pluginsOf(stood, kitSaid.plugins) };
   }
+  // WHAT IT MAY DO UNASKED here, and the hooks (0.3.80, allowed.mjs), as it holds them now.
+  async function allowed() {
+    const g = await control({ subtype: 'get_settings' });
+    if (!g.ok || !Array.isArray(g.response?.sources)) return { ok: false, error: 'This Claude Code does not say what it has been allowed: run claude update in Terminal.' };
+    return { ok: true, ...allowedOf(g.response.sources) };
+  }
+  // FOLDERS BESIDES ITS OWN (0.3.82), for this conversation alone: Claude Code reads in them as in its own and asks before it
+  // changes anything there, by the same mode. Held in its own flags, so nothing is written in any folder. The whole list each
+  // time; none shuts them again (tried on 2.1.332, live, both ways). What it then holds is read back.
+  async function setFolders(list) {
+    const r = await control({ subtype: 'apply_flag_settings', settings: { permissions: { additionalDirectories: list } } });
+    if (!r.ok) return { ok: false, error: r.error || 'Claude Code did not take it.' };
+    const g = await control({ subtype: 'get_settings' }), flags = g.ok && Array.isArray(g.response?.sources) ? g.response.sources.find((x) => x?.source === 'flagSettings') : null;
+    const held = flags?.settings?.permissions?.additionalDirectories || [];
+    if (JSON.stringify([...held].sort()) !== JSON.stringify([...list].sort())) return { ok: false, error: 'This Claude Code cannot open another folder from here yet: run claude update in Terminal.' };
+    opened = [...list];
+    return { ok: true };
+  }
   // THE STYLE, kept for the folder as Claude Code's own /config keeps it (its update_settings: outputStyle, in the folder's
   // .claude/settings.local.json), in effect from its next step. It says yes to any name, so only one it listed is sent, and
   // what is in effect is read back.
@@ -1590,18 +1615,23 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   }
 
   // The tool runs with exactly the input the card showed; the page cannot change it.
-  function answerPermission({ requestId, decision, scope, message }) {
+  // ONE BUTTON, ONE THING (0.3.80). A card often offers several: "Always allow Bash(npm test)", "Allow access to …", "Switch to
+  // acceptEdits for this session". Every one of them was given, whichever was pressed: a yes for one command also let every
+  // file be changed unasked (found on trial, 27 Dec 2026). `pick` is the place of the one that was. A page that does not
+  // say which, where there were several, gets the plain yes and nothing kept.
+  function answerPermission({ requestId, decision, scope, message, pick }) {
     const p = pendingTheirs.get(requestId);
     if (!p) return { ok: false, error: 'That request is no longer waiting.' };
     pendingTheirs.delete(requestId);
-    let response;
+    let response, given = [];
     if (p.kind === 'plan') {
       response = decision === 'allow' ? { behavior: 'allow', updatedInput: p.input } : { behavior: 'deny', message: message || 'Not yet — keep planning.' };
     } else if (decision === 'allow') {
       response = { behavior: 'allow', updatedInput: p.input };
-      if ((scope === 'always' || scope === 'session') && p.rules?.length) {
+      if (scope === 'always' || scope === 'session') given = (p.rules || []).filter((_, i, all) => (Number.isInteger(pick) ? i === pick : all.length === 1));
+      if (given.length) {
         // (the hands' "always" is this session's: their rules were made so when they were offered)
-        response.updatedPermissions = scope === 'session' || opts.hands ? p.rules.map((r) => ({ ...r, destination: 'session' })) : p.rules;
+        response.updatedPermissions = scope === 'session' || opts.hands ? given.map((r) => ({ ...r, destination: 'session' })) : given;
       }
     } else {
       response = { behavior: 'deny', message: message || 'The person declined this.' };
@@ -1610,8 +1640,9 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     // what the yes really lasts, for the page and the record: the hands' "always" is this conversation's; a yes to a
     // host lasts the conversation whatever the button said (Claude Code's sandbox keeps it so), unless it is kode's
     // "always" with the rule Claude Code offered, which is saved as it always was
-    const saved = !opts.hands && scope === 'always' && !!p.rules?.length;
-    const kept = opts.hands && scope === 'always' ? 'session' : decision === 'allow' && p.lasts === 'session' && !saved ? 'session' : scope || 'once';
+    const saved = !opts.hands && scope === 'always' && given.length > 0;
+    // (0.3.81: and an offer lasts as long as Claude Code keeps it, whatever the page called it)
+    const kept = opts.hands && scope === 'always' ? 'session' : given.length ? (/^(local|project|user)Settings$/.test(given[0].destination) ? 'always' : 'session') : decision === 'allow' && p.lasts === 'session' && !saved ? 'session' : decision === 'allow' && p.rules?.length && !given.length ? 'once' : scope || 'once';
     emit({ type: 'permission.resolved', requestId, decision: decision === 'allow' ? 'allow' : 'deny', scope: kept, by: 'user' });
     audit?.write('permission', { sid, tool: p.tool, decision, scope: kept, input: p.input });
     if (!pendingTheirs.size && state === 'waiting') setState('running');
@@ -1693,7 +1724,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   }
 
   return {
-    caps: CAPS, start, send, interrupt, stopTask, sideAsk, sideStop, kit, setStyle, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
+    caps: CAPS, start, send, interrupt, stopTask, sideAsk, sideStop, kit, setStyle, allowed, setFolders, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
     contextUsage, limits, mcpToggle, mcpReconnect, up, carriesSystem, setSystemAppend,
     get state() { return state; }, get providerSessionId() { return sessionId; },
     get background() { return bgCalls.size; },   // (0.3.52) commands and helpers still working in the background: the computer stays awake for them
