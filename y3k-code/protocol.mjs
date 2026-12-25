@@ -90,6 +90,12 @@ export const COMMANDS = {
   'workspace.recent': {},
   'workspace.forget': { path: S(4096) },
   'workspace.files': { cwd: S(4096), q: S(200, false) },
+  // the Files panel (0.3.71): a trusted folder's own, listed and read
+  'workspace.tree': { cwd: S(4096), path: S(4096, false) },
+  'workspace.read': { cwd: S(4096), path: S(4096) },
+  // the threads beside the conversation (0.3.71, threads.mjs)
+  'thread.list': {},
+  'thread.set': { sid: S(64), done: B(), drop: B() },
   'git.status': { cwd: S(4096) },
   'git.diff': { cwd: S(4096), path: S(4096, false), staged: B() },
   'github.repos': { q: S(200, false) },
@@ -98,7 +104,7 @@ export const COMMANDS = {
   // (For the page: every line into a hands conversation waits for the computer's 'hands.room' yes, with `from` or
   // without, and none is stamped as typed by a person; only `from: 'room'` is drawn as the room's. A hands
   // conversation is one from its start: session.resume with hands of one that is kode's is refused, 'not-hands'.)
-  'session.start': { provider: S(40), cwd: S(4096), model: S(120, false), effort: S(20, false), mode: S(20, false), title: S(200, false), handoff: O(), aside: B(), self: O(), hands: B() },
+  'session.start': { provider: S(40), cwd: S(4096), model: S(120, false), effort: S(20, false), mode: S(20, false), title: S(200, false), handoff: O(), aside: B(), self: O(), hands: B(), thread: O() },   // (thread, 0.3.71: { title, copy, offer }: a piece of work with a memory of its own)
   'session.send': { sid: S(64), text: S(200000), attachments: A(), handoff: O(), self: O(), from: S(20, false) },
   'session.interrupt': { sid: S(64) },
   'session.stop': { sid: S(64) },

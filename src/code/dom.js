@@ -76,6 +76,7 @@ const ICONS = {
   stop: 'M7 7h10v10H7z',
   send: 'M12 19V5M6 11l6-6 6 6',
   close: 'M6 6l12 12M18 6 6 18',
+  popout: 'M9 5H6a1.5 1.5 0 0 0-1.5 1.5v11A1.5 1.5 0 0 0 6 19h11a1.5 1.5 0 0 0 1.5-1.5V15M13 5h6v6M19 5l-8 8',
   chevron: 'M9 6l6 6-6 6',
   plus: 'M12 5v14M5 12h14',
   history: 'M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4M12 8v4.5l3 2',

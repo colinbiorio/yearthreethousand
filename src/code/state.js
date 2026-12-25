@@ -391,6 +391,7 @@ export function apply(S, e, { replay = false } = {}) {
       // the presence's hands (y3kode 0.3.27): a conversation reached for from
       // its room, never taken for the conversation here (code-view.js handsFromRoom)
       if (e.hands) s.hands = true;
+      if (e.thread) s.thread = e.thread;   // a thread (y3kode 0.3.71): beside the conversation, and never taken for it
       // continuing another session (Continue it, or gone back to before a
       // message): which one, and up to which of the person's messages — the
       // view draws that conversation above this one (code-view.js linkPrior)
