@@ -996,7 +996,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       mid: h('div.cv-mid'),
       main: h('div.cv-main'),
       scroll: h('div.cv-scroll'),
-      below: h('button.cv-below', { type: 'button', hidden: true, title: 'Go to the newest line, and follow it' }, icon('down'), h('span', 'newest')),
+      below: h('button.cv-below', { type: 'button', hidden: true, title: 'Go to the newest line, and follow it' }, glyph('down'), h('span', 'newest')),
       list: h('div.cv-list'),
       homeEl: h('div.cv-home'),
       dock: h('div.cv-dock'),
@@ -1194,7 +1194,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       toCoder: (l) => { if (dockUi?.ta) shellToCoder(l); else toast('Open a conversation first.'); },
       // (a skill's name begins the message: what was being written follows it. A line laid ready in the terminal is run by the person.)
       begin2: (text) => { if (!dockUi?.ta) { toast('Open a conversation first.'); return; } setDraft(text + draft.replace(/^\/[\w:.-]+\s*/, '')); dockUi.ta.focus?.(); },
-      line: (text) => { deck.open('term'); panels.term.put(text); },
+      line: (text) => { deck.open('term'); panels.term.put(text); }, pour: () => pourShelf(),
       page: (cwd, path) => { deck.open('pages'); panels.pages.open({ cwd, path }); }, words: (cwd, path) => { deck.open('files'); panels.files.lookIn(cwd, path); },
       ask: (text) => { if (!dockUi?.ta) { toast('Open a conversation first.'); return; } setDraft(draft.trim() ? draft.replace(/\s*$/, '\n\n') + text : text); dockUi.ta.focus?.(); },
       // (27 Dec 2026: what a panel keeps on this device, where one was in a folder and the terminal's lines)
@@ -1232,7 +1232,22 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     wearLight();
     // (a row under the pointer gives its solid a push)
     root.addEventListener?.('pointerover', (e) => { const r = e.target.closest?.('.th-row, .pv-one'); if (r && !r.contains(e.relatedTarget)) { const c = r.querySelector('.dk-solid'); if (c) solids?.push(c); } });
-    if (shelf.parentNode !== ui.desk) ui.desk.appendChild(shelf);   // (drawn in the house's metal ink and not poured: at this size the pour's lines ran together)
+    if (shelf.parentNode !== ui.desk) ui.desk.appendChild(shelf);
+    if (typeof ResizeObserver === 'function') { shelfSeen = new ResizeObserver(() => pourShelf(true)); shelfSeen.observe(shelf); }
+  }
+  // THE SHELF IN UNIMAT (30 Dec 2026; Colin: "change all the glyphs to unimat"; until then they were drawn in the metal's ink:
+  // at this size the pour's lines ran together). Its glyphs are poured as the toolbar's are, and are as large as their places
+  // are tall: a short window sets them closer. Poured when the desk is first out, sized again when the shelf's height changes.
+  let shelfSeen = null, shelfSize = 0;
+  function pourShelf(measure = false) {
+    if (!shelf || !deck?.desk) return;
+    if (measure || !shelfSize) {
+      const tall = shelf.firstElementChild?.offsetHeight || 0; if (!tall) return;
+      const size = Math.max(20, Math.min(28, tall - 3));
+      if (size !== shelfSize) { shelfSize = size; for (const g of shelf.querySelectorAll('.cv-g')) { g.dataset.size = String(size); poured.get(g)?.setSize?.(size); } }
+    }
+    pourIn(shelf);
+    for (const panel of root?.querySelectorAll?.('.dk-panel') || []) pourIn(panel);   // the panels' own buttons
   }
   // THE DESK IS LIT BY THE ORB (27 Dec 2026): the colours it wears now, asked of it every few seconds (it tells nobody when
   // they change), are the light on the panels (desk.css --t1, --t2) and the sun of the Jobs panel (orrery.js).
@@ -1250,7 +1265,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     clearTimeout(tintTimer); tintTimer = 0; tints = [];
     finder?.close(); finder = null;
     deck?.destroy(); wellSeen?.disconnect(); wellSeen = null;
-    solids?.destroy(); deck = null; solids = null; panels = null; shelf = null; tabs.clear(); panel.docked = false;
+    solids?.destroy(); deck = null; solids = null; panels = null; shelfSeen?.disconnect(); shelfSeen = null; shelfSize = 0; shelf = null; tabs.clear(); panel.docked = false;
   }
   // desk.css is asked for with the room, once: the front door never carries it
   let styled = false;
@@ -1282,6 +1297,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (jobs) { if (!busy && jobs.classList.contains('runs')) { jobs.classList.remove('landed'); void jobs.offsetWidth; jobs.classList.add('landed'); } jobs.classList.toggle('runs', busy); }   // (the last of them is in: its glyph rings once)
     root?.classList.toggle('dk-jobs', !!deck.desk && deck.isOpen('jobs'));   // (what the Jobs panel says is not said twice, over the box: desk.css)
     const b = bar?.right?.querySelector?.('.cv-deskbtn'); if (b) { const on = !!deck.desk; b.setAttribute('aria-pressed', String(on)); b.title = on ? DESK_TITLE.on : DESK_TITLE.off; b.classList.toggle('on', on); }
+    pourShelf();
   }
   // What the panels hear of the stream: which threads there are changes with these; a turn's end may have changed files.
   function deskHears(e) {
@@ -1430,6 +1446,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       inside: deep ? async (q) => { const r = await cmd({ cmd: 'workspace.search', cwd: s.cwd, q }); return r?.ok ? r : null; } : null, open: (path, line) => { deck.open('files'); panels.files.read(path, line); },
       past: versionAtLeast(hello?.version, '0.3.75') ? async (q, before) => { const r = await cmd({ cmd: 'session.search', q, ...(before ? { before } : {}) }); return r?.ok ? r : null; } : null, reopen: openPast, ago: (t) => (t ? timeAgo(t) : ''),
       files: s?.cwd ? async (q) => ((await cmd({ cmd: 'workspace.files', cwd: s.cwd, q }))?.files || []).filter((f) => !f.endsWith('/')).map((f) => ({ group: 'Files', label: f, icon: 'file', run: () => { if (panels.threads.able()) { deck.open('files'); panels.files.read(f); } else { setDraft((draft ? draft.replace(/\s*$/, ' ') : '') + '@' + f + ' '); dockUi?.ta?.focus(); } } })) : null });
+    pourIn(root?.querySelector?.('.fd'));   // its glass
   }
   const plainNote = (t) => String(t || '').replace(/\s+/g, ' ').slice(0, 80);
 
@@ -1608,6 +1625,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     renderControls(s);
     arrange(ui.bar, [bar.row, s ? bar.row2 : null]);
     pourIn(ui.bar);      // the modes
+    pourIn(ui.below);
+    pourShelf();
   }
 
   // ONE CONVERSATION, FOREVER (Colin, 2026-10-29: "no new chats -- no
@@ -1711,7 +1730,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const p = S.providers.find((x) => x.id === s.provider);
     if (!holds(bar.name)) keyed(bar.name, [s.sid, s.named ? s.title : '', !!viewingSid].join('|'), () => nameChip(s));
     keyed(bar.folder, [s.sid, s.cwd, s.branch, s.git?.files?.length || 0, s.git?.ahead || 0, (s.folders || []).join()].join('|'),
-      () => h('span.cv-chip.cv-folder', { title: foldersOf(s).join('\n') }, icon('folder'), h('span', folderName(s.cwd) + (s.folders?.length ? ` +${s.folders.length}` : '')), gitChip(s)));
+      () => h('span.cv-chip.cv-folder', { title: foldersOf(s).join('\n') }, chipGlyph('folder'), h('span', folderName(s.cwd) + (s.folders?.length ? ` +${s.folders.length}` : '')), gitChip(s)));
     keyed(bar.provider, [s.sid, s.provider, s.state === 'ended' ? 'off' : s.state === 'running' ? 'run' : 'ok', p?.label, p?.version].join('|'), () => providerChip(s));
     if (!holds(bar.model)) keyed(bar.model, [s.sid, s.model, off, JSON.stringify(modelOptions(s.provider))].join('|'), () => modelSelect(s));
     if (!holds(bar.effort)) keyed(bar.effort, [s.sid, s.model, s.effort, off, JSON.stringify(modelOptions(s.provider).find((o) => o.id === s.model)?.efforts || null)].join('|'), () => effortSelect(s));
@@ -1732,7 +1751,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   const NAME_MAX = 80;
   function nameChip(s) {
     const b = h('button.cv-chip.cv-name' + (s.named ? '' : '.unnamed'), { type: 'button', title: s.named ? 'Rename this conversation' : 'Name this conversation', disabled: !!viewingSid },
-      icon('pencil'), h('span', (s.named || s.thread) && s.title ? s.title : 'name it'));
+      chipGlyph('pencil'), h('span', (s.named || s.thread) && s.title ? s.title : 'name it'));
     b.addEventListener('click', () => editName(s));
     return b;
   }
@@ -2290,7 +2309,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!s.branch) return null;
     const n = s.git?.files?.length || 0;
     const b = h('button.cv-branch.cv-gitbtn', { type: 'button', title: n ? `${n} changed file${n === 1 ? '' : 's'} — see the changes` : 'No uncommitted changes' },
-      icon('branch'), s.branch, n ? h('span.cv-gitn', String(n)) : null, s.git?.ahead ? h('span.muted', ` ↑${s.git.ahead}`) : null);
+      chipGlyph('branch'), s.branch, n ? h('span.cv-gitn', String(n)) : null, s.git?.ahead ? h('span.muted', ` ↑${s.git.ahead}`) : null);
     b.addEventListener('click', (e) => { e.stopPropagation(); toggleDrawer('changes'); });
     return b;
   }
@@ -2358,7 +2377,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
         return true;
       },
     });
-    return h('span.cv-sel', icon('agent'), wrap);
+    return h('span.cv-sel', chipGlyph('agent'), wrap);
   }
 
   // A QUESTION WITH TWO ANSWERS, in the pane's own glass: a scrim over the
@@ -2996,7 +3015,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // drawn again at the foot of the conversation.)
     lastUid = 0;
     for (const it of items) if (it.uid > lastUid) lastUid = it.uid;
-    if (!items.length) ui.list.appendChild(emptySession(s));
+    if (!items.length) pourIn(ui.list.appendChild(emptySession(s)));
     olderButton();
     if (sync > from) prepend(s, from);
     stepsAway(s);
@@ -3123,7 +3142,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   }
 
   function emptySession(s) {
-    return h('div.cv-empty', h('div.cv-emptymark', icon('laptop')), h('div.cv-emptytitle', `${AGENT_NAME[s.provider] || 'The coder'} is ready in ${folderName(s.cwd)}`),
+    return h('div.cv-empty', h('div.cv-emptymark', glyph('laptop')), h('div.cv-emptytitle', `${AGENT_NAME[s.provider] || 'The coder'} is ready in ${folderName(s.cwd)}`),
       h('div.muted', `${MODE_INFO[s.mode]?.long || ''} — ${MODE_INFO[s.mode]?.hint || ''}`),
       viewingSid || s.thread ? null : h('div.cv-starts', { role: 'group', 'aria-label': 'Ways to begin' }, STARTS.map((t) => {
         const b = h('button.cv-start', { type: 'button' }, t);
@@ -3231,8 +3250,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // where there is no liquid (no WebGL2; the tests' page). A pour is let go as soon as its host has left the page, and
   // every one as the room closes. A host poured lights its button (.lit), which then drops the look it stood in with.
   const poured = new Map();     // host -> the mount's handle
+  // (the mark that it is poured goes with it: a host that comes back to the page is poured again, not left bare)
+  function letGoPour(g) { try { poured.get(g)?.destroy(); } catch { /* gone */ } poured.delete(g); g.classList.remove('mercury'); }
   function pourIn(el) {
-    for (const [g, hd] of poured) if (!g.isConnected) { try { hd.destroy(); } catch { /* gone */ } poured.delete(g); }
+    for (const g of [...poured.keys()]) if (!g.isConnected) letGoPour(g);
     const pour = globalThis.window?.Y3K?.liquid?.pour;
     if (!el || !pour || !globalThis.document?.body?.classList.contains('merc-sdf')) return;
     for (const g of el.querySelectorAll('[data-pour]:not(.mercury)')) {
@@ -3241,7 +3262,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       if (!cfg) continue;
       g.classList.add('mercury');
       let hd = null;
-      try { hd = pour(g, { ...cfg, visibleWhen: () => !!root }); } catch { hd = null; }
+      const head = g.closest('.dk-head')?.parentNode;   // (a panel's buttons show with a hand or the keys on it, and are drawn only then)
+      try { hd = pour(g, { ...cfg, visibleWhen: head ? () => !!root && head.matches(':hover, :focus-within') : () => !!root }); } catch { hd = null; }
       if (!hd) { g.classList.remove('mercury'); continue; }
       poured.set(g, hd);
       g.closest('button, label')?.classList.add('lit');
@@ -3256,7 +3278,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (want) g.dataset.tint = want; else delete g.dataset.tint;
     poured.get(g)?.setTint?.(colour || [1, 1, 1]);
   }
-  function letGoPours() { for (const hd of poured.values()) { try { hd.destroy(); } catch { /* gone */ } } poured.clear(); }
+  function letGoPours() { for (const g of [...poured.keys()]) letGoPour(g); chipGlyphs.clear(); }
+  // A chip of the top box is made anew when what it says changes (the folder's, with every file the coder touches); its
+  // glyph goes from the old one to the new, or it would be drawn plain again for a moment each time.
+  const chipGlyphs = new Map();
+  function chipGlyph(name) { if (!chipGlyphs.has(name)) chipGlyphs.set(name, glyph(name)); return chipGlyphs.get(name); }
   // Chromium 123+ grows a textarea with its text in CSS (field-sizing), with no
   // measuring at all; elsewhere fit() measures, and only when the text changes.
   const FIELD_SIZING = typeof CSS !== 'undefined' && !!CSS.supports?.('field-sizing', 'content');
@@ -5437,7 +5463,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   }
 
   function hero(title, sub) {
-    return h('div.cv-hero', h('div.cv-heromark', icon('laptop')), h('h2.cv-title', title), sub ? h('p.cv-sub', sub) : null);
+    return h('div.cv-hero', h('div.cv-heromark', glyph('laptop')), h('h2.cv-title', title), sub ? h('p.cv-sub', sub) : null);
   }
 
   // A pairing is saved (y3k-code:pair): connect with it, dropping whatever was
@@ -5513,12 +5539,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       b.addEventListener('click', () => chooseFolder(f.path));
       recent.appendChild(b);
     }
-    const gh = h('button.btn', { type: 'button' }, icon('github'), ' From GitHub…');
+    const gh = h('button.btn', { type: 'button' }, glyph('github'), ' From GitHub…');
     gh.addEventListener('click', () => { home.screen = 'github'; home.gh = null; home.ghTyped = undefined; loadRepos(''); });
-    const browse = h('button.btn.cv-pick' + (S.recent.length ? '' : '.btn-allow'), { type: 'button' }, icon('folder'), ' Choose a folder…');
+    const browse = h('button.btn.cv-pick' + (S.recent.length ? '' : '.btn-allow'), { type: 'button' }, glyph('folder'), ' Choose a folder…');
     // In the desktop app the OS's own picker chooses (the page never names the
     // path); in a browser, a list of the folders in your home folder.
-    const fresh = canMake() ? h('button.btn', { type: 'button' }, icon('plus'), ' New folder…') : null;
+    const fresh = canMake() ? h('button.btn', { type: 'button' }, glyph('plus'), ' New folder…') : null;
     fresh?.addEventListener('click', () => { home.screen = 'browse'; home.browse = null; home.making = true; loadBrowse(null); });
     browse.addEventListener('click', async () => {
       if (transport?.kind === 'desktop') { afterOpen(await cmd({ cmd: 'workspace.pick' })); return; }
@@ -5655,7 +5681,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const back = h('button.btn', { type: 'button' }, 'Back');
     back.addEventListener('click', () => { home.screen = 'folders'; redrawHome(); });
     const making = home.making && canMake() && !b.error;
-    const more = !making && canMake() && !b.error ? h('button.btn', { type: 'button' }, icon('plus'), ' New folder…') : null;
+    const more = !making && canMake() && !b.error ? h('button.btn', { type: 'button' }, glyph('plus'), ' New folder…') : null;
     more?.addEventListener('click', () => { home.making = true; redrawHome(); });
     return h('div.cv-center.cv-wide', h('div.cv-card', crumbs, making ? makeRow(b) : null, find ? h('div.cv-keyrow', find) : null, b.error ? h('div.cv-note.err', b.error) : null, list, h('div.cv-acts', back, more, making ? null : use)));
   }

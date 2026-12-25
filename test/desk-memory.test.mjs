@@ -221,7 +221,7 @@ try {
     const cv = src('src/code/code-view.js');
     assert.match(cv, /\['files', 'Files', 'files', 'left', false, [^\]]+\],\n    \['memory', 'Memory', 'memory', 'left', false, /);
     assert.match(cv, /memory: createMemory\(d\)/); assert.match(cv, /files: 'folder', memory: 'file'/); assert.match(cv, /panels\.memory\.draw\(\)/);
-    assert.match(src('src/code/render/unimat.js'), /\n  memory: \{ d: '/); assert.match(src('src/code/render/unimat.js'), /\n  memory: \{ size: 24/);
+    assert.match(src('src/code/render/unimat.js'), /\n  memory: \{ d: '/); assert.match(src('src/code/render/unimat.js'), /\n  memory: \{ \.\.\.SMALL, /);
     const page = await import('../src/code/protocol.js'), eng = await import('../y3k-code/protocol.mjs');
     assert.ok(page.COMMANDS.includes('workspace.memory') && Object.hasOwn(eng.COMMANDS, 'workspace.memory'));
     assert.match(src('y3k-code/adapters/claude.mjs'), /Array\.isArray\(c\.memoryFiles\) \? \{ memory: /);
