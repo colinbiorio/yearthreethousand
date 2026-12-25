@@ -22,8 +22,10 @@ export const CANAL = { half: 5.2, deep: 1.7 };
 /** the canals, [u, v] from corner to corner: one leaves the river in the north and goes east through the wall, one goes west */
 export const CANALS = [[[-350, -560], [220, -556], [700, -566], [1180, -560], [1800, -566], [2900, -590]], [[-440, 330], [-760, 336], [-1180, 330], [-1900, 336], [-2900, 360]]];
 export const WALL = { w: -1180, e: 1180, n: -800, s: 720, thick: 6.5, tall: 11, gap: 7.2, outer: 3.7, low: 7.6, step: 19 };
-const off = (u, v, l) => { let b = Infinity; for (let i = 0; i + 1 < l.length; i++) { const [p, q] = l[i], [r, s] = l[i + 1], du = r - p, dv = s - q, k = clamp(((u - p) * du + (v - q) * dv) / (du * du + dv * dv), 0, 1); b = Math.min(b, Math.hypot(u - p - du * k, v - q - dv * k)); } return b; };
-export const offCanal = (u, v) => Math.min(...CANALS.map((l) => off(u, v, l))) - CANAL.half;
+const off = (u, v, l) => { let b = Infinity; for (let i = 0; i + 1 < l.length; i++) { const p = l[i][0], q = l[i][1], du = l[i + 1][0] - p, dv = l[i + 1][1] - q, k = clamp(((u - p) * du + (v - q) * dv) / (du * du + dv * dv), 0, 1), x = u - p - du * k, y = v - q - dv * k; b = Math.min(b, x * x + y * y); } return Math.sqrt(b); };
+export const offCanal = (u, v) => Math.min(off(u, v, CANALS[0]), off(u, v, CANALS[1])) - CANAL.half;
+// (the ground is asked for hundreds of times in every picture: a canal is reckoned only where one is near)
+const byCanal = (v) => (v > -606 && v < -540) || (v > 314 && v < 376);
 // the eight gates, by the names the city's own list gives them: which wall, and where along it
 export const GATES = [['ishtar', 'n', 230], ['king', 'n', -760], ['marduk', 'e', -250], ['zababa', 'e', 330], ['urash', 's', 230], ['enlil', 's', 760], ['shamash', 's', -760], ['adad', 'w', 145]].map(([id, side, at]) => ({ id, side, at, u: side === 'e' ? WALL.e : side === 'w' ? WALL.w : at, v: side === 'n' ? WALL.n : side === 's' ? WALL.s : at }));
 /** metres outside the great wall's line (less than nought: within) */
@@ -34,7 +36,8 @@ export const offWater = (u, v) => Math.min(offRiver(u, v), offCanal(u, v), moat(
 
 // ---- the ways: [half its width, from, to]. None was paved yet
 export const WAYS = [[8, [230, -860], [230, 145]], [6, [230, 145], [230, 780]], [7, [230, 145], [-326, 145]], [4.5, [230, 218], [118, 218]], [5, [230, -250], [1240, -250]], [5, [230, 330], [1240, 330]], [4.5, [760, 330], [760, 780]], [6, [-464, 145], [-1240, 145]], [4.5, [-760, 145], [-760, -860]], [4.5, [-760, 145], [-760, 780]]];
-export const offWay = (u, v) => Math.min(...WAYS.map(([w, a, b]) => off(u, v, [a, b]) - w));
+const LINES = WAYS.map(([w, a, b]) => [w, [a, b]]);
+export const offWay = (u, v) => { let b = Infinity; for (const q of LINES) b = Math.min(b, off(u, v, q[1]) - q[0]); return b; };
 // ---- the great places, in the city's frame: { u, v, hu, hv } (its middle, half its size)
 export const PLACES = {
   ziggurat: { u: -4, v: -28, hu: 186, hv: 153 }, esagil: { u: -20, v: 218, hu: 43, hv: 39 }, court: { u: 74, v: 218, hu: 48, hv: 46 }, ferry: { u: -318, v: 145, hu: 16, hv: 17 }, westferry: { u: -472, v: 145, hu: 16, hv: 17 }, brickyard: { u: 330, v: -505, hu: 78, hv: 30 },
@@ -50,17 +53,17 @@ export function lived(u, v) {
 // ---- the ground: a plain a little over the water, and under the city what a thousand years of mud brick leave: a mound
 /** the heaps old walls have become: [u, v, how wide, how tall] */
 export const HEAPS = (() => { const R = dice(41), l = []; for (let i = 0; i < 400 && l.length < 26; i++) { const u = -1120 + R() * 2240, v = -740 + R() * 1400; if (lived(u, v) > 0.34 || offWater(u, v) < 45 || offWay(u, v) < 30 || inPlace(u, v, 40)) continue; l.push([u, v, 18 + R() * 26, 1.6 + R() * 3.4]); } return l; })();
-const mound = (u, v) => 3.6 * ss(1, 0, Math.hypot((u - 330) / 640, (v - 40) / 640)) + 2.2 * ss(1, 0, Math.hypot((u + 730) / 360, (v - 110) / 360));
+const len = (x, y) => Math.sqrt(x * x + y * y), mound = (u, v) => 3.6 * ss(1, 0, len((u - 330) / 640, (v - 40) / 640)) + 2.2 * ss(1, 0, len((u + 730) / 360, (v - 110) / 360));
 export function groundAt(u, v) {
-  const r = offRiver(u, v), k = Math.min(offCanal(u, v), moat(u, v));
+  const r = offRiver(u, v), k = Math.min(byCanal(v) ? offCanal(u, v) : 99, moat(u, v));
   let h = 2.5 + mound(u, v) * ss(6, 90, r) + 0.5 * (chance(u / 70, v / 70 + 5) - 0.5);
-  if (outside(u, v) < 0) for (const [a, b, q, t] of HEAPS) { const d = Math.hypot(u - a, v - b) / q; if (d < 1) h += t * ss(1, 0.1, d) * (0.8 + 0.4 * chance(u / 6, v / 6)); }
+  if (outside(u, v) < 0) for (const p of HEAPS) { const q = p[2], x = u - p[0], y = v - p[1]; if (x > q || x < -q || y > q || y < -q) continue; const d = len(x, y) / q; if (d < 1) h += p[3] * ss(1, 0.1, d) * (0.8 + 0.4 * chance(u / 6, v / 6)); }
   // level where something great stands on it
-  for (const b of Object.values(PLACES)) { const d = Math.max(Math.abs(u - b.u) - b.hu, Math.abs(v - b.v) - b.hv); if (d < 22) h += (levelAt(b) - h) * ss(22, 2, d); }
+  for (const b of GREAT) { const d = Math.max(Math.abs(u - b.u) - b.hu, Math.abs(v - b.v) - b.hv); if (d < 22) h += (levelAt(b) - h) * ss(22, 2, d); }
   h = r < 9 ? Math.min(h, r < 0 ? Math.max(-RIVER.deep, r * 0.24) : r * 0.29) : h; if (r >= 9 && r < 20) h = 2.61 + (h - 2.61) * ss(9, 20, r);
   if (k < 5) h = Math.min(h, k < 0 ? Math.max(-CANAL.deep, k * 0.62) : Math.min(h, k * 0.72)); return h;
 }
-const levels = new Map(), levelAt = (b) => { if (!levels.has(b)) levels.set(b, b.hu === 16 ? 2.6 : b === PLACES.brickyard ? 3.4 : 2.5 + mound(b.u, b.v)); return levels.get(b); };
+const GREAT = Object.values(PLACES), levels = new Map(), levelAt = (b) => { if (!levels.has(b)) levels.set(b, b.hu === 16 ? 2.6 : b === PLACES.brickyard ? 3.4 : 2.5 + mound(b.u, b.v)); return levels.get(b); };
 export const levelOf = (k) => levelAt(PLACES[k]);
 export const landAt = (x, z) => groundAt(...uv(x, z));
 
@@ -77,7 +80,8 @@ export function layOver(x, z, h) {
 export const inLot = (x, z) => x * x + z * z < 6500 * 6500;
 
 // ---- who comes, and where they stand: on the west bank, the water before them, and over it the tower
-export const ARRIVE = (() => { const [x, z] = xz(-474, 141), [a, b] = xz(-120, 60); return { x, z, y: 2.6, yaw: Math.atan2(a - x, b - z) }; })();
+/** where somebody is set down: on the west bank, before the place where the bricks lie down over the river (libittu.js OVER), and facing along it */
+export const ARRIVE = (() => { const [x, z] = xz(riverAt(145) - 78, 145), [a, b] = xz(0, 145); return { x, z, y: 2.6, yaw: Math.atan2(a - x, b - z) }; })();
 export const PARTS = ['ferry', 'euphrates', 'ziggurat', 'esagil', 'festival', 'gates', 'merkes', 'brickyard', 'groves', 'ramparts', 'canal', 'plain', 'over'];
 /** which part of the city a place is in (../../there.mjs BABYLON_PARTS; gods.mjs has the same names) */
 export function partOf(x, y, z) {

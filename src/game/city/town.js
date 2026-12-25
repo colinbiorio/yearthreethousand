@@ -61,7 +61,7 @@ const holy = (a, c) => (a > SETI.a0 - 5 && a < SETI.a1 + 5 && c > SETI.c0 - 5 &&
 const wall = (a, c) => (Math.abs(a - T.a0 + 3.5) < 8 || Math.abs(a - T.a1 - 3.5) < 8) && c > T.c0 - 12 && c < T.c1 + 12 || (Math.abs(c - T.c0 + 3.5) < 8 || Math.abs(c - T.c1 - 3.5) < 8) && a > T.a0 - 12 && a < T.a1 + 12;
 const free = (a, c, m = 1.2) => !built(a, c, m) && !holy(a, c) && !wall(a, c) && !(Math.abs(c) < 15 && a < 0);
 // `n` trees round the edge of each village, where there is no house
-const edged = (seed, n, from) => { const r = rnd(seed); return HAMLETS.flatMap(([a, c], v) => Array.from({ length: n }, (_, i) => { const way = from + ((i + r() * 0.7) / n) * 2 * Math.PI, d = hamletEdge(v, way) - 0.8 - r() * 2.4; return { a: a + Math.cos(way) * d, c: c + Math.sin(way) * d, k: 0.7 + r() * 0.5, yaw: r() * 6.28, lod: 1, up: true }; })); };
+const edged = (seed, n, from) => { const r = rnd(seed); return HAMLETS.flatMap(([a, c], v) => Array.from({ length: n }, (_, i) => { const way = from + ((i + r() * 0.7) / n) * 2 * Math.PI, d = hamletEdge(v, way) - 0.8 - r() * 2.4; return { a: a + Math.cos(way) * d, c: c + Math.sin(way) * d, k: 0.7 + r() * 0.5, yaw: r() * 6.28, lod: 1, up: true }; }).filter((t) => Math.hypot(t.a - hearthsOut[v][0], t.c - hearthsOut[v][2]) > 3)); };
 export const palms = (() => {
   const r = rnd(23), list = [], one = (a, c, far) => { if (far) a += bend(c); if (far || free(a, c)) list.push({ a, c, k: 0.72 + r() * 0.55, yaw: r() * 6.28, lod: far ? 2 : a < -20 && Math.abs(c) < 130 ? 0 : 1 }); };
   for (const s of [-1, 1]) { for (let a = -118; a < -82; a += 7.1) for (const c of [22, 36, 49.5]) one(a + r() * 1.2, s * (c + r() * 1.2)); for (let c = 20; c < 320; c += 7 + r() * 9) one(RIVER.shore + 3 + r() * 3, s * c); for (let i = 0; i < 13; i++) one(-60 + r() * 40 - (s > 0 ? 52 : 0), s * (48 + r() * 70)); }
@@ -71,11 +71,11 @@ export const palms = (() => {
   // groves along the dikes, over the river and past the town
   for (let g = 0; g < 26; g++) { const west = g % 2 === 0, a = west ? -690 - r() ** 1.5 * 1500 : T.a1 + 170 + r() * 900, c = (r() - 0.5) * 2600, w = 0.35 + r() * 0.5, n = 5 + Math.floor(r() * 12); for (let i = 0; i < n; i++) { const t = (i - n / 2) * (7 + r() * 5); one(a + t * w + r() * 6, c + t * (1 - w) + r() * 6, true); } }
   for (let i = 0; i < 46; i++) one(-60 + r() * 420, (r() > 0.5 ? 1 : -1) * (520 + r() * 700), true);
-  return [...list.filter((p) => p.lod < 2 || hamletAt(p.a, p.c, 14) < 0), ...edged(41, 9, 0)];
+  return [...list.filter((p) => p.lod < 2 || hamletAt(p.a, p.c, 45) < 0), ...edged(41, 9, 0)];
 })();
 export const figs = (() => {
   const r = rnd(77), list = [], one = (a, c, far) => { if (far) a += bend(c); if (far || free(a, c, 2.6)) list.push({ a, c, k: 0.75 + r() * 0.6, yaw: r() * 6.28, lod: far ? 2 : 1 }); };
   for (let i = 0; i < 34; i++) one(LAKE.a0 - 24 + r() * 160, r() > 0.5 ? LAKE.c1 + 8 + r() * 16 : LAKE.c0 - 7 - r() * 12); for (let i = 0; i < 44; i++) one(T.a0 + 14 + r() * (T.a1 - T.a0 - 28), T.c0 + 12 + r() * (T.c1 - T.c0 - 24)); for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) one(-104 + r() * 40, s * (70 + r() * 60)); for (let a = -117; a < -82; a += 11.3) for (const c of [28.5, 43, 56]) one(a + r() * 2, s * (c + r() * 2)); }
   for (const h of lots) if (h.kind === 'yard' && h.k % 3 === 1 && Math.min(h.a1 - h.a0, h.c1 - h.c0) > 7.5) list.push({ a: (h.a0 + h.a1) / 2, c: (h.c0 + h.c1) / 2, k: 0.6 + r() * 0.3, yaw: r() * 6.28, lod: 1 });
-  for (let i = 0; i < 90; i++) one(i % 2 ? -680 - r() ** 1.4 * 1700 : T.a1 + 150 + r() * 1100, (r() - 0.5) * 2800, true); return [...list.filter((p) => p.lod < 2 || hamletAt(p.a, p.c, 14) < 0), ...edged(43, 3, 0.4)];
+  for (let i = 0; i < 90; i++) one(i % 2 ? -680 - r() ** 1.4 * 1700 : T.a1 + 150 + r() * 1100, (r() - 0.5) * 2800, true); return [...list.filter((p) => p.lod < 2 || hamletAt(p.a, p.c, 45) < 0), ...edged(43, 3, 0.4)];
 })();

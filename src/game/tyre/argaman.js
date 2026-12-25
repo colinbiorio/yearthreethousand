@@ -8,6 +8,9 @@ import { kit, SHEET } from '../city/build.js';
 import { partOfDay, seasonOf } from '../city/day.mjs';
 import { when } from '../solar/clock.js';
 import { LIFT, hoursOf } from './hours.js';
+import { bring, createLead } from '../city/lead.js';
+import { createTrail } from '../city/trail.js';
+import { LEADS, apart, ways } from './guide.js';
 
 const PI = Math.PI, TAU = PI * 2, wrap = (v) => v - TAU * Math.round(v / TAU), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (dt, s) => 1 - Math.exp(-dt / s);
 /** a garment with nobody in it: a long robe, two sleeves, a head cloth. Facing +z, its feet (it has none) at 0 */
@@ -45,18 +48,22 @@ export function createArgaman({ root, S, lite, who, tell, rand }) {
   function step(o, dt, tx, tz, top) {          // toward a point, turning as it goes
     const dx = tx - o.x, dz = tz - o.z, d = Math.hypot(dx, dz); if (d < 0.12) { o.v = 0; return true; } const off = wrap(Math.atan2(dx, dz) - o.yaw); o.yaw += clamp(off, -4 * dt, 4 * dt); o.v += (top * (Math.abs(off) > 1 ? 0.25 : 1) - o.v) * ease(dt, 0.25); const s = Math.min(d, o.v * dt); o.x += dx / d * s; o.z += dz / d * s; return false;
   }
+  // one of them takes somebody somewhere (guide.js)
+  const trail = createTrail({ root, lite }), lead = createLead({ id: 'argaman', places: LEADS, ways, who, tell, apart: (p) => apart(p), pick: () => { const o = bring(list.filter((q) => q.fall < 0.1), who, ways); if (o) { o.want = null; o.jar = 0; o.y = footAt(o.x, o.z, 99); } return o; }, home: (o) => [o.stops[0][0], o.stops[0][1]],
+    free: (o) => { o.going = true; o.stop = 0; o.next = null; o.last = false; o.v = 0; if (dist(o) > 70) { const s = o.stops[0]; o.going = null; o.x = s[0]; o.z = s[1]; o.yaw = s[2]; o.y = footAt(s[0], s[1], 0); o.t = s[4]; } } });
   /** the light has gone, or come (hours.js): whoever is near walks to what they do now, and the rest are there already */
   function turnTo(part) {
-    const first = !g.part, season = seasonOf(when()); g.part = part; for (const o of list) { const h = hoursOf(o.job, o.n, part, season, o.all); if (!first && h.stops === o.stops) continue; o.now = h.now; o.stops = h.stops; o.stop = 0; o.next = null; o.last = false; o.jar = 0; const s = o.stops[0]; if (first || dist(o) > 70) { o.going = null; o.x = s[0]; o.z = s[1]; o.yaw = s[2]; o.y = footAt(s[0], s[1], 0); o.t = rand(4, s[4]); o.hung = s[3] === 'hung' ? 1 : 0; } else { o.going = true; o.t = 0; } }
+    const first = !g.part, season = seasonOf(when()); g.part = part; for (const o of list) { const h = hoursOf(o.job, o.n, part, season, o.all); if (!first && h.stops === o.stops) continue; o.now = h.now; o.stops = h.stops; o.stop = 0; o.next = null; o.last = false; o.jar = 0; if (lead.is(o)) continue; const s = o.stops[0]; if (first || dist(o) > 70) { o.going = null; o.x = s[0]; o.z = s[1]; o.yaw = s[2]; o.y = footAt(s[0], s[1], 0); o.t = rand(4, s[4]); o.hung = s[3] === 'hung' ? 1 : 0; } else { o.going = true; o.t = 0; } }
   }
   return {
-    g, list, mesh, nearest,
+    g, list, mesh, nearest, lead,
     update(dt, t, night) {
       if (asked) { fields.set(asked[0], waysTo(asked[1], asked[2])); asked = null; } g.heed = Math.max(0, g.heed - dt); g.ring = Math.max(0, g.ring - dt); g.hush = Math.max(0, g.hush - dt); g.talk = Math.max(0, g.talk - dt); g.calm += dt; if ((g.actT -= dt) < 0) g.act = null; if (!g.heed && !g.act && !g.talk) g.with = null; if (g.calm > 40) g.hits = 0;
-      const part = partOfDay(night); if (part !== g.part) turnTo(part);
+      const part = partOfDay(night); if (part !== g.part) turnTo(part); trail.step(dt);
       list.forEach((o, i) => {
         let arms = 'idle', d = dist(o); if (o.down > 0) { o.down -= dt; o.v = 0; } o.fall += ((o.down > 0 ? 1 : 0) - o.fall) * ease(dt, o.down > 0 ? 0.13 : 0.5);
         if (o.fall > 0.25) { /* it lies there */ }
+        else if (lead.is(o)) { const k = lead.step(dt, lead.hold(g.with === o && (g.heed > 0 || g.talk > 0)), night); arms = k === 'show' ? 'offer' : k === 'wait' ? 'stop' : 'idle'; if (k === 'walk' && lead.on()) trail.add(o.x, o.y, o.z); }
         else if (o.want) { arms = 'idle'; const at2 = o.want(); if (step(o, dt, at2[0], at2[1], Math.hypot(at2[0] - o.x, at2[1] - o.z) > 4 ? 2.6 : 1.4)) o.yaw += clamp(wrap(Math.atan2(who.p.x - o.x, who.p.z - o.z) - o.yaw), -3 * dt, 3 * dt); if (g.ring <= 0 && !(g.with === o && g.act)) o.want = null; }
         else if (g.with === o || (g.hush > 0 && d < 45)) { o.v = 0; o.yaw += clamp(wrap(Math.atan2(who.p.x - o.x, who.p.z - o.z) - o.yaw), -2.6 * dt, 2.6 * dt); if (g.with === o && g.talk > 0) arms = Math.sin(t * 1.3 + i) > 0.2 ? 'sell' : 'idle'; }
         else if (o.going) { const s = o.stops[o.stop], F = field(s[0], s[1]); arms = o.jar ? 'carry' : 'idle'; if (F) { if (!o.next || Math.hypot(o.next[0] - o.x, o.next[1] - o.z) < 0.7) { o.next = onward(F, o.x, o.z); if (!o.next) o.last = true; } const to = o.last ? s : o.next; if (d < 1.1 && !o.last) { o.v = 0; o.yaw += clamp(wrap(Math.atan2(who.p.x - o.x, who.p.z - o.z) - o.yaw), -3 * dt, 3 * dt); if ((o.wait = (o.wait || 0) + dt) > 3) { o.wait = 0; o.x += Math.cos(o.yaw) * 0.02; step(o, dt * 4, to[0], to[1], 1.2); } } else if (step(o, dt, to[0], to[1], 1.15 + 0.3 * o.hash) && o.last) { o.going = null; o.next = null; o.last = false; o.t = s[4] * (0.7 + 0.6 * o.hash); if (o.job === 'carry') o.jar = 0; } } else o.v = 0; }
@@ -74,15 +81,15 @@ export function createArgaman({ root, S, lite, who, tell, rand }) {
       if (b.kind === 'tone' || b.kind === 'bind') { g.hush = 4; tell({ type: 'line', id: 'argaman', of: b.kind === 'tone' ? 'bell' : 'bind' }); return; }
       o.down = 3.4 + rand(1.5); o.want = null; g.hush = 5; if (g.with === o) g.with = null; if (b.kind === 'ring') b.thing.mode = 'back'; if (b.kind === 'arrow') b.thing.life = 0; evs.push({ type: 'spark', at: [body.p[0] + o.x - who.p.x, o.y + 1, body.p[2] + o.z - who.p.z] }); tell({ type: 'cloth', of: 'fall', at: { x: o.x, y: o.y + 0.6, z: o.z } }); tell({ type: 'line', id: 'argaman', of: b.kind === 'fire' || b.kind === 'ember' ? 'fire' : g.hits > 3 ? 'more' : 'first' });
     },
-    heed(secs) { g.heed = secs; g.with ||= nearest(6)?.o || null; if (g.with) g.with.want = null; }, speak(secs) { g.talk = secs; g.heed = Math.min(g.heed, secs + 1); },
-    does: {
+    heed(secs) { g.heed = secs; lead.heard(secs); g.with ||= (lead.on() && dist(lead.g.o) < 9 ? lead.g.o : nearest(6)?.o) || null; if (g.with) g.with.want = null; }, speak(secs) { g.talk = secs; g.heed = Math.min(g.heed, secs + 1); },
+    does: { ...lead.does,
       greet: () => { g.act = 'greet'; g.actT = 3; }, offer: () => { g.act = 'offer'; g.actT = 6; }, stop: () => { g.act = 'stop'; g.actT = 5; g.hush = 5; tell({ type: 'line', id: 'argaman', of: 'hush' }); }, fall: () => { const o = g.with || nearest(20)?.o; if (o) { o.down = 4; tell({ type: 'cloth', of: 'fall', at: { x: o.x, y: o.y + 0.6, z: o.z } }); } },
       come: () => { const o = g.with || nearest(60)?.o; if (!o) return; g.with = o; g.act = 'idle'; g.actT = 14; o.want = () => { const a = Math.atan2(o.x - who.p.x, o.z - who.p.z); return [who.p.x + Math.sin(a) * 1.3, who.p.z + Math.cos(a) * 1.3]; }; },
       gather: () => { const near = [...list].sort((a, b) => dist(a) - dist(b)).slice(0, 12); g.ring = 16; g.hush = 0; near.forEach((o, i) => { const a = i / near.length * TAU; o.want = () => { for (const r of [2.4, 1.8, 1.2]) { const x = who.p.x + Math.sin(a) * r, z = who.p.z + Math.cos(a) * r; if (onLand(x, z)) return [x, z]; } return [o.x, o.z]; }; }); },
-      go: () => { g.heed = 0; g.talk = 0; g.with = null; g.act = null; },
+      go: () => { g.heed = 0; g.talk = 0; g.with = null; g.act = null; if (lead.on()) lead.stop(); },
     },
     /** what the one they speak to does (gods.mjs SEEN) */
     doing: () => { const o = g.with || nearest(5)?.o; return !o ? null : o.now ? `now ${o.now}` : o.job; },
-    dispose() { root.remove(mesh, pots); geo.dispose(); pot.dispose(); mat.dispose(); pots.material.dispose(); mesh.dispose(); pots.dispose(); },
+    dispose() { trail.dispose(); root.remove(mesh, pots); geo.dispose(); pot.dispose(); mat.dispose(); pots.material.dispose(); mesh.dispose(); pots.dispose(); },
   };
 }
