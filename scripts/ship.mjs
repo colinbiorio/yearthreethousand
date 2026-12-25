@@ -9,9 +9,9 @@
 //   npm run ship -- 39        merge PR #39 into main (gh pr merge) and wait for it
 //   npm run ship -- --watch   wait for whatever origin/main is now; push nothing
 //
-// Every push to main is a Render deploy (render.yaml, autoDeploy): the site
-// answers 502 for a minute or three, then comes back on the new commit, which
-// /api/health says (`commit`, server.mjs). This waits for that commit, twice
+// A push to main goes live by itself once every test has passed on it, four or
+// five minutes later (swap.mjs, SWAP.md, since 27 December 2026): the site
+// changes to the new commit without being away, which /api/health says (`commit`, server.mjs). This waits for that commit, twice
 // in a row so a flapping deploy does not count, then reloads every tab of the
 // site open in Safari or Chrome on this Mac (osascript; nothing if neither is
 // running). The founder's page reloads itself as well, on any device

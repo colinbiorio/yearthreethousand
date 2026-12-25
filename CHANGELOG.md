@@ -6,6 +6,8 @@ day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why
 top, and move "(latest)" to it.*
 
 - **2026-12-27** (latest) — **At the end of a performance its bar goes before the buttons of home come back** (`styles.css`). For the second or so in which its lights went home, the player's bar and home's own buttons lay over one another.
+- **2026-12-27** — **The site changes without being away: switched on** (`render.yaml`, `SWAP.md`, `swap.mjs`, `test/swap.test.mjs`). Since 4:58 PM Eastern Render starts `swap.mjs`, and updates nothing by itself. `render.yaml` says the same, because Render sets the service by it.
+  A merge to main now goes live once the whole suite has passed on it, some four or five minutes later. Switching it on was one ordinary update, 25 seconds away.
 - **2026-12-27** — **A job on GitHub marks what is good to go live** (`.github/workflows/live.yml`; `SWAP.md`, `test/swap.test.mjs`). It runs the whole suite on each new main, and when all four parts have passed it moves the branch `live` to that commit, forward only.
   It may write to the repository in that one step, holds no secret, and only a push to main starts it. `swap.mjs` reads the branch once it is switched on in Render; until then nothing does, and updates go as they did.
 - **2026-12-27** — **A performance begins without a stop in Firefox** (`src/sound-ready.js`, `main.js`).

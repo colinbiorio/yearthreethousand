@@ -44,10 +44,10 @@ function rig(o = {}) {
 const never2 = (r) => { let on = 0; for (const l of r.log()) { assert.ok(!l.startsWith('TWO'), 'two had the data together: ' + r.log().join(', ')); on += l.startsWith('on') ? 1 : -1; assert.ok(on === 0 || on === 1, r.log().join(', ')); } };
 
 try {
-  console.log('switched off:');
-  await ok('nothing starts it: npm start and Render\'s own file are what they were', () => {
+  console.log('as Render has it:');
+  await ok('Render starts it and updates nothing by itself, and npm start is still the server alone', () => {
     const at = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-    assert.equal(JSON.parse(at('package.json')).scripts.start, 'node server.mjs'); assert.match(at('render.yaml'), /startCommand: npm start\n/); assert.match(at('render.yaml'), /autoDeploy: true\n/);
+    assert.equal(JSON.parse(at('package.json')).scripts.start, 'node server.mjs'); assert.match(at('render.yaml'), /startCommand: node swap\.mjs\b/); assert.match(at('render.yaml'), /autoDeploy: false\b/);
     assert.ok(!/swap\.mjs/.test(at('server.mjs')));
   });
 
@@ -57,7 +57,7 @@ try {
     const parts = (f) => readFileSync(new URL('../.github/workflows/' + f, import.meta.url), 'utf8').match(/  part:\n[\s\S]*?test-part\.mjs[^\n]*\n/)[0]; assert.equal(parts('live.yml'), parts('tests.yml'), 'the same tests as before a landing');
   });
 
-  console.log('switched on:');
+  console.log('at work:');
   await ok('GitHub\'s own answer is read, and one with no `live` in it', () => {
     const p = (s) => (s.length + 4).toString(16).padStart(4, '0') + s;
     assert.deepEqual(readRefs(p(sha('a') + ' refs/heads/live\n') + p(sha('b') + ' refs/heads/main\n') + '0000'), { main: sha('b'), live: sha('a') });
