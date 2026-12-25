@@ -225,7 +225,7 @@ export function createAdapter({ sid, cwd, emit, audit, bin, env, opts = {}, apiK
   function ask(rpcId, kind, card) {
     const requestId = `cx-${++askNo}`;
     return new Promise((resolve) => {
-      asks.set(requestId, { resolve, kind, rpcId, itemId: card.callId });
+      asks.set(requestId, { resolve, kind, rpcId, itemId: card.callId, lasting: !!card.suggestions?.length });
       emit({ type: 'permission.request', requestId, ...card });
       setState('waiting');
     });
@@ -235,7 +235,7 @@ export function createAdapter({ sid, cwd, emit, audit, bin, env, opts = {}, apiK
     const cmdCard = (command, cwdHere, reason) => ({
       callId: p.itemId || null, tool: 'shell', kind: 'bash', title: command, input: { command, cwd: cwdHere }, risk: 'exec',
       preview: { command, cwd: cwdHere }, reason: reason || null,
-      suggestions: [{ label: 'Allow commands like this for this session', scope: 'session' }],
+      suggestions: [{ label: 'Allow this same command for this conversation', scope: 'session' }],
     });
     switch (method) {
       case 'item/commandExecution/requestApproval': {
@@ -248,7 +248,7 @@ export function createAdapter({ sid, cwd, emit, audit, bin, env, opts = {}, apiK
         const a = await ask(rpcId, 'edit', {
           callId: p.itemId, tool: 'apply_patch', kind: 'edit', title: diffs.map((d) => String(d.path).split(/[\\/]/).pop()).join(', ') || 'files', input: { files: diffs.map((d) => d.path) }, risk: 'write',
           preview: { diff: diffs, path: diffs[0]?.path }, reason: p.reason || null,
-          suggestions: [{ label: 'Allow edits for this session', scope: 'session' }],
+          suggestions: [{ label: 'Allow changes to these files for this conversation', scope: 'session' }],
         });
         return { decision: a.decision === 'allow' ? (a.scope === 'once' ? 'accept' : 'acceptForSession') : 'decline' };
       }
@@ -388,9 +388,10 @@ export function createAdapter({ sid, cwd, emit, audit, bin, env, opts = {}, apiK
     const a = asks.get(requestId);
     if (!a) return { ok: false, error: 'That request is no longer waiting.' };
     asks.delete(requestId);
-    a.resolve({ decision: decision === 'allow' ? 'allow' : 'deny', scope: scope || 'once', message });
-    emit({ type: 'permission.resolved', requestId, decision: decision === 'allow' ? 'allow' : 'deny', scope: scope || 'once', by: 'user' });
-    audit?.write('permission', { sid, tool: a.kind, decision, scope: scope || 'once' });
+    const kept = decision === 'allow' && a.lasting && (scope === 'session' || scope === 'always') ? 'session' : 'once';   // (0.3.81: no more than the card offered)
+    a.resolve({ decision: decision === 'allow' ? 'allow' : 'deny', scope: kept, message });
+    emit({ type: 'permission.resolved', requestId, decision: decision === 'allow' ? 'allow' : 'deny', scope: kept, by: 'user' });
+    audit?.write('permission', { sid, tool: a.kind, decision, scope: kept });
     if (!asks.size && state === 'waiting') setState('running');
     return { ok: true };
   }

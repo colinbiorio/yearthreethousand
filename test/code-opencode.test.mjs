@@ -43,7 +43,7 @@ await ok('the edit asks with its diff on the card', () => {
 await ok('the command asks with the command on the card, and what "always" would allow', () => {
   const p = of('permission.request').find((e) => e.kind === 'bash');
   assert.equal(p.preview.command, 'echo hi');
-  assert.deepEqual(p.suggestions.map((s) => s.label), ['Always allow echo *']);
+  assert.deepEqual(p.suggestions.map((s) => s.label), ['Always allow echo * in this project']);
   assert.equal(p.risk, 'exec');
 });
 
