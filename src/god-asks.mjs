@@ -13,7 +13,7 @@ export const ASKS = {
   oni: [act('take me round the island', 'round'), act('take me over to the shore', 'over'), act('bow', 'bow'), act('toss your head', 'toss')],
   sefer: [act('dance', 'dance'), act('stand in your order', 'stand'), act('scatter', 'scatter')],
   massartu: [act('draw the figures of the stars', 'draw'), act('come here', 'come'), act('go up on the tower', 'top')],
-  libittu: [act('become a lion', 'lion'), act('become a tower', 'tower'), act('greet me', 'greet'), act('fall', 'fall')],
+  libittu: [act('become a lion', 'lion'), act('become a tower', 'tower'), act('be people again', 'people'), act('greet me', 'greet'), act('fall', 'fall')],
   umamu: [act('come here', 'come'), act('lie down', 'lie'), act('bow', 'bow'), act('call', 'call')],
   // ZHOU
   zhong: [act('ring', 'ring'), act('go round me', 'round'), act('follow me', 'follow')],
