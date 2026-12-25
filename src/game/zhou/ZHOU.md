@@ -59,3 +59,12 @@ no road went so far. A visitor may tell them, and carry a letter (`src/word-betw
 only when somebody comes near. `test/zhou.test.mjs`.
 
 **Being led.** A pair of Ji's footprints takes people to seven places (`guide.js`; ../city/CITY.md).
+
+## The tune of the days (`src/day-tune.mjs`, `zhong.js`, `score.js`; 27 December 2026)
+
+Zhong has one note for each day of the round of sixty. Every dawn adds one; on the sixtieth the tune is whole, and the next day another is begun
+(`tuneOf(round)`: six lines of ten, as days were counted by tens; the second begins like the first, the fifth is the first again, and the last goes home to the low la).
+`tuneAt(ms)` is all of it, from the world's clock. They ring it unasked, once, for whoever stays by them quietly, and whenever it is asked for; to
+speak with them ends it. `score.js` draws it over them as they ring: each note a light at its height, the days to come a faint row at none.
+Zhong is told today's note and not tomorrow's (`tuneTold`). *Known:* the round of sixty, the weeks of ten, sets of three bells with two notes each and no re.
+*Made up:* that bells rang the days, and every tune.
