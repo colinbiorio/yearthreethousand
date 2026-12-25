@@ -217,7 +217,7 @@ export function createThings({ most = 2400, trunks = null, wind = [0, 0, 0], sit
   T.mark = () => (P.fire.lit || S.list.length || P.bodies.some((b) => !b.asleep) ? '' : `${P.stamp}:${T.list.length}:${P.bodies.length}`);
   /** all that bear a name: "all cottages", "every tower" */
   T.allNamed = (name) => { const w = /^(?:all|every|each)(?: of)?(?: (?:the|my|our|your|those|these))?\s+(.+)$/.exec(String(name || '').toLowerCase().trim()); if (!w) return null; if (/^(it|things?|of it|everything)$/.test(w[1])) return []; const s = w[1].replace(/ies$/, 'y').replace(/(?<=[^s])s$/, ''); return T.list.filter((t) => t.name.toLowerCase().includes(s)); };
-  T.named = (name) => { const w = String(name || '').toLowerCase().replace(/^(the|a|an|my|our|your)\s+/, '').trim(); if (!w || /^(it|that|this|last)$/.test(w)) return T.list.at(-1) || null; return [...T.list].reverse().find((t) => t.name.toLowerCase().includes(w) || w.split(' ').some((x) => x.length > 3 && t.name.toLowerCase().includes(x))) || null; };
+  T.named = (name) => { const w = String(name || '').toLowerCase().replace(/^(the|a|an|my|our|your)\s+/, '').trim(); if (!w || /^(it|that|this|last)$/.test(w)) return T.list.at(-1) || null; const bare = (t) => t.name.toLowerCase().replace(/^(the|a|an|my|our|your)\s+/, '').trim(), just = [...T.list].reverse().find((t) => bare(t) === w); if (just) return just; return [...T.list].reverse().find((t) => t.name.toLowerCase().includes(w) || w.split(' ').some((x) => x.length > 3 && t.name.toLowerCase().includes(x))) || null; };
 
   // ---- a body, against all of it (world.js solve asks this of every step it takes)
   T.solve = (s, floorHere) => {

@@ -100,6 +100,7 @@ import { createDronesArt } from './drones-art.js';          // SHOW
 import { LOOK_UP } from './drones.js';
 import { createThings } from './things/things.js';
 import { createThingsArt } from './things/things-art.js';
+import { change as changeIt, createPast } from './things/change.js';
 import { partsOf, voiceOf } from './things/voice.js';
 import { loadThings, saveThings, SITES, loadLiving, saveLiving } from './things/kept.js';
 import { createLiving } from './living/living.js';
@@ -538,7 +539,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     listBuilds(false); planEnd(); if (hands) return; if (K.place === 'city' || K.place === 'road') { say('nothing is built here: the city stands as it stood', 3); return; } if (K.aboard) { say('step off the ship to build'); return; }
     const V = K.void, turn = ++handsT, mod = await import('./byhand.js').catch(() => null); if (turn !== handsT || !root || !K || K.void !== V || hands || K.aboard) return; if (!mod) { say('that did not come through · try once more', 4); return; }
     const T = thingsHere(); if (!T) { say('nothing can be built here', 3); return; }
-    hands = mod.createByHand({ scene: V.scene, camera: K.camera, eye: () => [K.body.p[0], K.body.p[1] + 0.7, K.body.p[2]], yaw: () => K.eye.yaw, floor: (x, z) => (K.world.ground ? K.world.ground.height(x, z) : 0), sea: T.physics.sea, T: () => K?.world.things, el: $('.game-plan'), touch: () => touch, key: (id) => keyLabel(input.bindings.keys[id][0] || input.bindings.keys[id][1]) || '', esc, say, sound: (n, loud) => sound.play(n, null, loud), kept: () => { still = 0; keepThings(); seatHint(); }, who: () => 'your AI', thumb: (w) => { const b = $('#game-t-put'); if (!b) return; b.hidden = !w; if (w) b.textContent = w; root.classList.toggle('by-thumb', !!w); }, ask: heart ? askIt : null });
+    hands = mod.createByHand({ scene: V.scene, camera: K.camera, eye: () => [K.body.p[0], K.body.p[1] + 0.7, K.body.p[2]], yaw: () => K.eye.yaw, floor: (x, z) => (K.world.ground ? K.world.ground.height(x, z) : 0), sea: T.physics.sea, T: () => K?.world.things, el: $('.game-plan'), touch: () => touch, key: (id) => keyLabel(input.bindings.keys[id][0] || input.bindings.keys[id][1]) || '', esc, say, past, undo, sound: (n, loud) => sound.play(n, null, loud), kept: () => { still = 0; keepThings(); seatHint(); }, who: () => 'your AI', thumb: (w) => { const b = $('#game-t-put'); if (!b) return; b.hidden = !w; if (w) b.textContent = w; root.classList.toggle('by-thumb', !!w); }, ask: heart ? askIt : null });
     say('', 0); hands.step(0); seatHint();
   }
   // what is asked for them goes where they would have typed it, and what they had begun to type stays theirs
@@ -846,7 +847,10 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     sound.play('wood', null, 0.35); say(`${r.t.name} · ${r.said || (r.noair ? 'there is no air here: it cannot live in the open · build a glasshouse for it' : r.dry ? 'the ground is too dry here: it waits for rain, or for water led to it' : r.poor ? 'it has poor ground here and may not do well' : `${r.t.list.length > 1 ? `${r.t.list.length} seeds are` : 'the seed is'} in the ground`)}${r.m > 9 ? ` · ${r.m} m off` : ''}`, 7); thingsT = performance.now() + 2500; return r;
   }
   // several at once: one goes up after another, so that no picture waits for them. `laid()`: what is left of it, all now (they are going elsewhere)
-  function layOne() { const { design, at } = lay.jobs.shift(), r = lay.T.build(design, at); if (r.did === 'up') lay.up += 1; else lay.no.push(design.name); return r; }
+  // every change to what is built here, by hand or by its AI, can be taken back, the last first (things/change.js)
+  const past = createPast();
+  function undo() { const T = K?.world.things, was = T && past.back(T); still = 0; if (was) { keepThings(); thingsT = performance.now() + 1500; sound.play('wood', null, 0.4); } say(was ? `${was} · taken back` : 'there is nothing to take back', 3); return was; }
+  function layOne() { const { design, at } = lay.jobs.shift(), r = past.of(lay.T, 'what was put up', () => lay.T.build(design, at), lay.jobs); if (r.did === 'up') lay.up += 1; else lay.no.push(design.name); return r; }
   function laid() { if (!lay) return; while (lay.jobs.length) layOne(); lay = null; thingsT = performance.now() + 500; }
   // THE EYE GOES ROUND TO IT: what is built by the nearest water may be behind whoever asked, and it goes up only once. The first hand on
   // the view, or the first step, and it is theirs again. Never for somebody who asked their device for less motion: they get the words.
@@ -865,17 +869,17 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (!root || !K || !b) return null; if ('work' in b) { work = b.work ? { who: String(b.work.who).slice(0, 40), thing: b.work.thing || '', t: performance.now() } : null; return null; }
     if (K.space) { say('nothing is built out here yet · come down to the ground first', 4); return null; }          // SPACE
     const T = thingsHere(); if (!T) { say('nothing can be built here', 3); return null; }
-    const many = b.unbuild && T.allNamed(b.unbuild); if (many?.length) { for (const t of many) T.remove(t); say(`${many.length === 1 ? many[0].name : `${many.length} of them`}, taken down`, 4); }
-    else if (b.unbuild) { const t = T.named(b.unbuild); if (t) { T.remove(t); say(`${t.name}, taken down`, 3); } else { const a = livingHere()?.named(b.unbuild); if (a) { livingHere().remove(a); say(`${a.name}, gone back to the earth`, 3); } } }
+    const many = b.unbuild && T.allNamed(b.unbuild); if (b.undo) undo(); if (many?.length) { past.of(T, 'what was taken down', () => { for (const t of many) T.remove(t); return true; }); say(`${many.length === 1 ? many[0].name : `${many.length} of them`}, taken down`, 4); }
+    else if (b.unbuild) { const t = T.named(b.unbuild); if (t) { past.of(T, `${t.name}, taken down`, () => { T.remove(t); return true; }); say(`${t.name}, taken down`, 3); } else { const a = livingHere()?.named(b.unbuild); if (a) { livingHere().remove(a); say(`${a.name}, gone back to the earth`, 3); } } }
     for (const k of ['kindle', 'douse']) if (b[k]) { const t = T.named(b[k]); if (t) fireOn(t, k === 'kindle'); }
     if (b.weather) { const W = weatherHere(); still = 0; say(W?.ask(b.weather) ? { clear: 'the sky will clear', cloudy: 'cloud is coming over', wind: 'the wind is getting up', drizzle: 'cloud is coming over · a little rain with it', rain: 'cloud is coming over · rain behind it', downpour: 'dark cloud is coming over · heavy rain behind it', storm: 'a storm is coming · what stands loose may not stand after it' }[b.weather] : 'there is no weather here', 5); }
     if (b.change) {
-      const t = T.named(b.change.name), r = t ? T.alter(t, b.change) : null; still = 0; if (r?.did === 'up') { sound.play('wood', null, 0.6); keepThings(); thingsT = performance.now() + 2500; }
+      const t = T.named(b.change.name), r = t ? past.of(T, `${t.name}, changed`, () => changeIt(T, t, b.change, K.eye.yaw + Math.PI)) : null; still = 0; if (r?.did === 'up') { sound.play('wood', null, 0.6); keepThings(); thingsT = performance.now() + 2500; }
       if (hands && t && r?.did === 'up' && hands.held().has(t.id)) hands.also(t); say(!t ? 'there is nothing by that name here to change' : r.did === 'up' ? `${t.name}, changed · ${heavy(t.kg)}` : r.did === 'full' ? `there is no room for that where ${t.name} stands` : r.did === 'heavy' ? 'there is no more room for things here · take one down first, under build' : `${t.name} is as it was`, 5); if (!b.build && !b.grow) return r;
     }
     if (!b.build) { if (b.grow) return grow(b.grow); keepThings(); return null; }
     if (b.more || b.build.stands || b.build.toward) { laid(); const at = K.aboard ? K.aboard.p : K.body.p, jobs = T.lay([b.build, ...(b.more || [])], { p: [...at], yaw: K.eye.yaw + Math.PI }); lay = { T, jobs, n: jobs.length, up: 0, no: [], t: 0, to: jobs[0]?.at.yaw ?? 0 }; see = still0?.matches || !jobs.length ? null : { to: lay.to, t: 5 }; still = 0; say(`${jobs.length} to put up · they go up one after another`, 4); return { did: 'laid', n: jobs.length }; }
-    const p = K.aboard ? K.aboard.p : K.body.p, r = T.build(b.build, { p: [...p], yaw: K.eye.yaw + Math.PI, round: b.build.round ? livingHere()?.middle(b.build.round) || T.middle(b.build.round) : null }); still = 0;
+    const p = K.aboard ? K.aboard.p : K.body.p, r = past.of(T, b.build.name, () => T.build(b.build, { p: [...p], yaw: K.eye.yaw + Math.PI, round: b.build.round ? livingHere()?.middle(b.build.round) || T.middle(b.build.round) : null })); still = 0;
     if (r.did !== 'up') { say(r.did === 'full' || r.did === 'heavy' ? 'there is no more room for things here · take one down first, under build' : 'that could not be built', 5); return r; }
     const pull = T.physics.here.g / 9.81; const m = Math.round(Math.hypot(...(([b0]) => [b0.p[0] - p[0], b0.p[2] - p[2]])(T.bodies(r.t))));
     sound.play('wood', null, 0.7); say(`${r.t.name} · ${heavy(r.t.kg)}${pull < 0.95 || pull > 1.05 ? `, as ${pull < 1 ? 'light' : 'heavy'} here as ${heavy(r.t.kg * pull)} on the Earth` : ''}${m > 9 ? ` · ${m} m off` : ''}${r.t.dry ? T.physics.sea === null ? ' · there is no water here, so it stands on the ground' : ' · there is no deep water near, so it stands on the ground' : ''}${r.t.noWater ? (T.physics.here.burns ? ' · there is no higher ground near to lead water from' : ' · there is no water here to lead to it') : ''}`, 7); thingsT = performance.now() + 2500; if (b.grow) grow(b.grow); return r;          // (and what lives in it, once it stands: a glasshouse)
@@ -1762,7 +1766,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
         else if (a === 'level' || a === 'platform') { plan.choice = a; planStep(); }
       });
       on(window, 'keydown', (e) => {
-        if (hands && root && !root.inert && !menu.isOpen() && !e.repeat && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable) { const n = /^(?:Digit|Numpad)([1-6])$/.exec(e.code); if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); hands.act('press'); } else if (n) hands.act(`shape:${hands.LIST[n[1] - 1]}`); return; }
+        if (hands && root && !root.inert && !menu.isOpen() && !e.repeat && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable) { const n = /^(?:Digit|Numpad)([1-7])$/.exec(e.code); if (e.code === 'KeyZ' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); hands.act('undo'); } else if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); hands.act('press'); } else if (n) hands.nth(+n[1]); return; }
         if (!plan || !root || root.inert || menu.isOpen() || e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable) return;
         if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); planPlace(); }
         else if ((e.code === 'Digit1' || e.code === 'Numpad1') && plan.r?.did === 'steep') { plan.choice = 'level'; planStep(); }
@@ -1772,7 +1776,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       on(el, 'click', (e) => {
         const btn = e.target.closest?.('[data-build],[data-thing],[data-fire]'); if (!btn || btn.disabled) return;
         if (e.detail > 0) focusCanvas();
-        if (btn.dataset.thing) { const T = K.world.things, t = T?.at(+btn.dataset.thing); listBuilds(false); if (t) { T.remove(t); keepThings(); say(`${t.name}, taken down`, 3); } return; }
+        if (btn.dataset.thing) { const T = K.world.things, t = T?.at(+btn.dataset.thing); listBuilds(false); if (t) { past.of(T, `${t.name}, taken down`, () => { T.remove(t); return true; }); keepThings(); say(`${t.name}, taken down`, 3); } return; }
         if (btn.dataset.living) { const T = K.world.living, t = T?.at(+btn.dataset.living); listBuilds(false); if (t) { T.remove(t); keepThings(); say(`${t.name}, gone back to the earth`, 3); } return; }
         if (btn.dataset.fire) { const t = K.world.things?.at(+btn.dataset.fire); listBuilds(false); if (t) fireOn(t, !K.world.things.burning(t)); return; }
         const k = btn.dataset.build; listBuilds(false);

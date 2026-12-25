@@ -10,6 +10,10 @@ top, and move "(latest)" to it.*
   spell something from the conversation comes back to it for a few seconds, faint, inside its own lights: a bee, the sea, whatever its AI held up on a word. Each comes twice and no more, turn about with its own pieces, and goes at a
   word or a touch. Which words have a picture is a short list in the page; after a line that carries something heavy, nothing comes back for the rest of that conversation. It is kept in the page, sent nowhere, and forgotten with the
   conversation. No model is asked. None of it for less motion. A phone left alone still draws half as often.
+- **2026-12-26** — **Changing what stands** (`src/game/things/change.js`, `src/game/byhand.js`, `src/build.mjs`; GAME.md "Changing what stands"). Whatever has been built in the game, by hand or by
+  your AI, can be moved, copied, stretched by a side, or made of something else, one piece or all of it, by looking at it and pressing. Undo takes back the last change, your AI's too. Asked, your AI does the same
+  in one line without drawing the thing again. A thing called by its exact name is now the one that is changed, not a later one with a longer name. Not tried on a real phone. Test: `test/change.test.mjs`.
+- **2026-12-26** — **"Done" is whole again on a phone** (`styles.css`). In the panel for building with your own hands, the last button hung over the edge.
 - **2026-12-26** — **It listens** (`src/notice.mjs` `createHeed`, `whatWasTyped`; `test/listens.test.mjs`). It looked down while somebody typed, and the moment they stopped it looked about the room. Now, while they go
   on, it holds still and comes a little nearer; each word they finish runs across its surface from where it came; it nods where a sentence ends. When they stop it looks up at them and waits five seconds, then lets go slowly. What
   they send goes across the whole of it. Out loud it does the same, from the loudness its surface already moved to. What is being typed is looked at in the box for where a word ends, and only "word", "sentence", "sent" or "gone"

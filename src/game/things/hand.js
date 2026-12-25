@@ -32,10 +32,10 @@ export function frameOf(T, t) {
 const upright = (F) => F.R[4] > 0.98;
 
 /** what the eye rests on, from `from` along `dir`: a piece (its thing, and which it is in the design) or the ground: { p, n, m, t, i, part } or null */
-export function look(T, from, dir, floor, reach = REACH, water = null) {
+export function look(T, from, dir, floor, reach = REACH, water = null, not = null) {
   let best = null;
   for (const b of T.physics.bodies) {
-    const c = sub(b.p, from), k = Math.max(0, Math.min(reach, dot(c, dir))), off = sub(c, mul(dir, k)); if (dot(off, off) > b.r * b.r) continue;
+    if (b.thing === not) continue; const c = sub(b.p, from), k = Math.max(0, Math.min(reach, dot(c, dir))), off = sub(c, mul(dir, k)); if (dot(off, off) > b.r * b.r) continue;
     b.at.forEach((o, q) => { const h = ray(o, from, dir, best ? best.m : reach); if (h) best = { m: h.t, n: h.n, p: add(from, mul(dir, h.t)), t: T.at(b.thing), i: b.parts[q].i, part: b.parts[q], b }; });
   }
   const top = (x, z) => Math.max(floor(x, z), water ?? -Infinity); let was = 0;
@@ -107,7 +107,7 @@ const qOf = (F, q) => { const y = qaxis([0, 1, 0], F.yaw); return [y[3] * q[0] +
 export function touched(T, F, piece) { const { o } = solidIn(F, piece), out = []; for (const b of T.physics.bodies) { const t = T.at(b.thing); if (!t || out.includes(t)) continue; const d = sub(b.p, o.p); if (dot(d, d) < (b.r + o.r + NEAR) ** 2 && b.at.some((k) => touch(o, k, NEAR))) out.push(t); } return out; }
 // a thing with nothing in it that turns, runs or is tied can become part of another
 const plain = (t) => !t.design.turns?.length && !t.design.cords?.length && !t.design.works?.length && !t.design.streams?.length && !t.design.ditches?.length && t.design.on !== 'water';
-const freshName = (T) => { const used = new Set(T.list.map((t) => t.name)); let k = 1, n = NAME; while (used.has(n)) n = `${NAME} ${++k}`; return n.slice(0, NAME_MAX); };
+export const freshName = (T) => { const used = new Set(T.list.map((t) => t.name)); let k = 1, n = NAME; while (used.has(n)) n = `${NAME} ${++k}`; return n.slice(0, NAME_MAX); };
 
 /** Put it there: { did: 'up', t } as part of what it touches (several plain things become one by it), or by itself; else 'much', 'full', 'heavy', 'tree' */
 export function place(T, F, piece) {
