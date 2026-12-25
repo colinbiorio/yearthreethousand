@@ -83,7 +83,9 @@ body.kode-desk .cv-slashwrap, body.kode-desk .cv-keys { left: 50%; margin-left: 
   background: linear-gradient(178deg, rgba(41, 44, 56, 0.95), rgba(18, 19, 26, 0.97)); box-shadow: 0 26px 70px rgba(0, 0, 0, 0.55), 0 4px 16px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.13); transition: box-shadow 0.25s ease, scale 0.25s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .dk-layer > .dk-panel.in { animation: dk-rise 0.3s cubic-bezier(0.18, 0.9, 0.24, 1); }
 @keyframes dk-rise { from { opacity: 0; scale: 0.96; } }
-.dk-layer > .dk-panel.held { scale: 1.012; box-shadow: 0 44px 110px rgba(0, 0, 0, 0.62), 0 8px 26px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
+/* (held, it moves and turns, and Firefox draws a turning shadow anew for every frame: with the wide one, 22 frames a second for
+   60. A small one while it is held, and taken at once: a shadow easing from one to the other cost the same.) */
+.dk-layer > .dk-panel.held { scale: 1.012; transition: scale 0.25s cubic-bezier(0.2, 0.9, 0.3, 1); box-shadow: 0 18px 24px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
 .dk-layer > .dk-panel > .dk-size { display: block; position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; cursor: nwse-resize; touch-action: none; }
 .dk-size::after { content: ''; position: absolute; right: 6px; bottom: 6px; width: 7px; height: 7px; border-right: 1.5px solid rgba(206, 218, 240, 0.5); border-bottom: 1.5px solid rgba(206, 218, 240, 0.5); border-radius: 0 0 4px 0; }
 .dk-seat { flex: 0 0 74px; border-radius: 18px; border: 1.5px dashed rgba(190, 210, 245, 0.45); background: rgba(150, 180, 240, 0.07); animation: dk-in 0.2s ease; }
@@ -130,6 +132,7 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 .th-row:hover .th-acts, .th-row:focus-within .th-acts { opacity: 1; pointer-events: auto; }
 .th-act { width: 27px; height: 27px; display: grid; place-items: center; border: 0; border-radius: 9px; background: none; color: #aab3c1; cursor: pointer; }
 .th-act:hover { background: rgba(255, 255, 255, 0.1); color: #fff; } .th-act .ic { width: 14px; height: 14px; }
+.th-act:disabled { opacity: 0.45; cursor: default; }   /* (a job's stop, once asked: 27 Dec 2026) */
 .th-group { display: flex; align-items: center; gap: 5px; margin: 9px 0 2px 8px; padding: 0; font: inherit; font-size: 0.715rem; font-weight: 500; color: #858e9d; background: none; border: 0; text-align: left; }
 .dk-body button.th-group.th-group { cursor: pointer; font-size: 0.715rem; color: #858e9d; } .th-group .ic { width: 11px; height: 11px; transition: transform 0.2s ease; } .th-group[aria-expanded="true"] .ic { transform: rotate(90deg); }
 .th-new { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; padding: 9px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 13px; background: rgba(255, 255, 255, 0.03); color: #dfe4ec; font: inherit; font-size: 0.85rem; cursor: pointer; transition: background 0.18s ease, border-color 0.18s ease; }
@@ -162,10 +165,58 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 .fl-row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fl-row i { font-style: normal; color: #7f8896; font-size: 0.74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fl-row .ic { width: 13px; height: 13px; flex: none; color: #8b94a3; transition: transform 0.18s ease; } .fl-row[aria-expanded="true"] .ic { transform: rotate(90deg); }
 .fl-row:hover { background: rgba(255, 255, 255, 0.055); } .fl-row:disabled { opacity: 0.4; cursor: default; }
+/* the Memory panel (panels.js createMemory, 27 Dec 2026): each file, its state as a mark and in words (never colour alone) */
+.mm-note { flex: 1; min-width: 0; line-height: 1.4; } .mm-list { display: flex; flex-direction: column; gap: 1px; }
+.mm-row { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: #d8dde6; font: inherit; font-size: 0.82rem; text-align: left; }
+.dk-body button.mm-row { cursor: pointer; } button.mm-row:hover { background: rgba(255, 255, 255, 0.055); } button.mm-row:disabled { cursor: default; } .mm-row.out { color: #aab2bf; }
+.mm-name { display: flex; align-items: baseline; gap: 7px; min-width: 0; } .mm-name b { font-weight: 500; white-space: nowrap; } .mm-name i { flex: 1; min-width: 0; font-style: normal; color: #7f8896; font-size: 0.74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mm-name em { margin-left: auto; flex: none; font-style: normal; color: #7f8896; font-size: 0.72rem; }
+.mm-says { display: flex; align-items: baseline; gap: 6px; font-size: 0.75rem; color: #98a1af; line-height: 1.35; } .mm-mark { flex: none; width: 1em; text-align: center; color: #aab2bf; }
+.mm-mark.s-loaded { color: #8fd6a8; } .mm-mark.s-changed { color: #f0c36a; } .mm-mark.s-off, .mm-mark.s-shut { color: #7f8896; }
+.mm-of { padding: 0 2px 8px; } .mm-text { margin: 0; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: #d8dde6; tab-size: 2; }
+.mm-row:focus-visible, .mm-text:focus-visible { outline: 1.5px solid rgba(214, 224, 244, 0.85); outline-offset: -1.5px; }
 .fl-code { display: flex; align-items: flex-start; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; }
 .fl-code pre { margin: 0; font: inherit; } .fl-nums { flex: none; text-align: right; padding-right: 12px; color: #596172; user-select: none; -webkit-user-select: none; position: sticky; left: 0; } .fl-text { tab-size: 2; color: #dce1ea; outline: none; user-select: text; -webkit-user-select: text; }
 
 /* --- the terminal --- */
+/* --- a pull request: its checks as beads on a ring that turns while one runs, and rests when all have answered --- */
+.p-pr .dk-body { gap: 2px; } .pr-top { display: flex; align-items: center; gap: 14px; } .pr-ring { width: 92px; height: 92px; flex: none; overflow: visible; }
+.pr-ring text { fill: #eef1f6; font-size: 13px; font-weight: 600; } .pr-line { fill: none; stroke: rgba(190, 206, 238, 0.16); stroke-width: 1; }
+.pr-turn { transform-origin: 50px 50px; } .pr-ring.run .pr-turn { animation: pr-turn 14s linear infinite; } @keyframes pr-turn { to { transform: rotate(360deg); } }
+.pr-bead { fill: #6f7886; transition: fill 0.5s ease; } .pr-bead.is-pass { fill: #9be8a0; } .pr-bead.is-fail { fill: #ff9a8f; } .pr-bead.is-run { fill: #8fdcff; animation: dk-beat 1.1s ease-in-out infinite alternate; }
+.pr-ring.good .pr-line { stroke: rgba(155, 232, 160, 0.45); } .pr-ring.bad .pr-line { stroke: rgba(255, 154, 143, 0.4); }
+.pr-what { min-width: 0; display: flex; flex-direction: column; gap: 3px; } .pr-title { font-weight: 560; font-size: 0.92rem; line-height: 1.32; color: #f2f4f8; overflow-wrap: anywhere; }
+.pr-branch, .pr-size, .pr-facts { font-size: 0.765rem; color: #939cab; overflow-wrap: anywhere; } .pr-facts { display: flex; gap: 10px; flex-wrap: wrap; } .pr-ok { color: #9be8a0; } .pr-bad { color: #ffaba2; }
+.pr-say { margin-top: 10px; font-size: 0.87rem; color: #b9efbd; } .pr-say.run { color: #a9d8f5; } .pr-say.bad { color: #ffaba2; }
+.pr-acts { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 6px; } .pr-acts .th-act { width: auto; height: auto; padding: 6px 12px; font-size: 0.8rem; text-decoration: none; color: #e6eaf2; background: rgba(255, 255, 255, 0.07); border-radius: 10px; }
+.pr-acts .th-act:hover { background: rgba(255, 255, 255, 0.13); }
+.pr-check { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-radius: 9px; color: #d6dbe5; font-size: 0.82rem; text-decoration: none; } a.pr-check:hover { background: rgba(255, 255, 255, 0.05); }
+.pr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pr-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: #6f7886; } .pr-dot.is-pass { background: #9be8a0; } .pr-dot.is-fail { background: #ff9a8f; } .pr-dot.is-run { background: #8fdcff; }
+
+/* a line found from an earlier day (code-view.js openPast): lit a moment, where it was said */
+.cv-found { animation: cv-found 2.5s ease-out; } @keyframes cv-found { 0%, 45% { filter: brightness(1.45); outline: 1.5px solid rgba(172, 198, 250, 0.75); outline-offset: 5px; border-radius: 16px; } 100% { filter: none; outline: 1.5px solid transparent; outline-offset: 5px; } }
+/* its skills, plugins and style (panels.js createKit) */
+.kt-h { margin: 16px 0 8px; font-size: 0.765rem; color: #939cab; } .kt-h:first-child { margin-top: 2px; } .kt-styles { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 7px; }
+.kt-style { font: inherit; font-size: 0.8rem; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.09); background: rgba(255, 255, 255, 0.045); color: #cdd4e0; cursor: pointer; transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease; } .kt-style:hover { background: rgba(255, 255, 255, 0.1); }
+.kt-style.on { color: #f6f9ff; border-color: rgba(172, 198, 250, 0.6); background: linear-gradient(120deg, rgba(172, 198, 250, 0.3), rgba(172, 198, 250, 0.12)); } .kt-style.busy { opacity: 0.6; } .kt-style:focus-visible, .kt-skill:focus-visible { outline: 2px solid rgba(172, 198, 250, 0.8); outline-offset: 2px; }
+.kt-find { width: 100%; box-sizing: border-box; font: inherit; font-size: 0.82rem; padding: 7px 12px; margin-bottom: 6px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04); color: #f4f6fa; outline: none; } .kt-find:focus { border-color: rgba(172, 198, 250, 0.5); }
+.kt-skill { display: block; width: 100%; box-sizing: border-box; height: auto; text-align: left; padding: 7px 8px; border: 0; border-radius: 10px; background: none; color: #d6dbe5; cursor: pointer; font: inherit; content-visibility: auto; contain-intrinsic-size: auto 54px; } .kt-skill:hover { background: rgba(255, 255, 255, 0.055); }
+.kt-skill b { font-weight: 560; font-size: 0.84rem; color: #f2f4f8; overflow-wrap: anywhere; } .kt-skill em { font-style: normal; font-weight: 400; color: #939cab; } .kt-skill i { font-style: normal; font-size: 0.74rem; color: #939cab; margin-left: 8px; } .kt-skill span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; font-size: 0.775rem; line-height: 1.4; color: #a3acba; }
+.kt-plug { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; } .kt-plug > div { min-width: 0; } .kt-plug b { font-weight: 560; font-size: 0.84rem; color: #f2f4f8; } .kt-plug span { display: block; font-size: 0.765rem; color: #939cab; overflow-wrap: anywhere; } .kt-plug.off b { color: #939cab; }
+.kt-plug .th-act { flex: none; width: auto; height: auto; padding: 6px 12px; font-size: 0.78rem; color: #e6eaf2; background: rgba(255, 255, 255, 0.075); border-radius: 999px; } .kt-own { margin-top: 6px; }
+/* what is running, to look at (panels.js createPreview) */
+.pv-one { padding: 10px 0 12px; } .pv-one + .pv-one { border-top: 1px solid rgba(255, 255, 255, 0.07); } .pv-top { display: flex; align-items: center; gap: 12px; } .pv-what { min-width: 0; }
+.pv-title { display: block; font-weight: 560; font-size: 0.9rem; color: #f2f4f8; overflow-wrap: anywhere; } .pv-at { margin-top: 2px; font-size: 0.765rem; color: #939cab; overflow-wrap: anywhere; }
+.pv-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; } .pv-acts .th-act { width: auto; height: auto; min-height: 28px; padding: 6px 12px; font-size: 0.8rem; color: #e6eaf2; background: rgba(255, 255, 255, 0.075); border-radius: 999px; } .pv-acts .th-act:hover { background: rgba(255, 255, 255, 0.13); } .pv-rest { margin-top: 12px; }
+/* asked beside it (panels.js createSide, 27 Dec 2026) */
+.p-side .dk-body { gap: 0; padding-bottom: 0; } .sd-list { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; padding-bottom: 10px; } .sd-list:not(.none) .sd-first { display: none; } .sd-first { line-height: 1.5; margin: auto 0; }
+.sd-one { animation: sd-in 0.32s cubic-bezier(0.2, 0.8, 0.3, 1) both; } @keyframes sd-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+.sd-q { width: fit-content; max-width: 92%; margin-left: auto; padding: 7px 12px; border-radius: 14px 14px 5px 14px; background: linear-gradient(120deg, rgba(172, 198, 250, 0.2), rgba(172, 198, 250, 0.09)); color: #f1f4fa; font-size: 0.86rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sd-a { margin-top: 9px; color: #dce1ea; font-size: 0.87rem; line-height: 1.55; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; } .sd-a > :first-child { margin-top: 0; } .sd-a > :last-child { margin-bottom: 0; }
+.sd-wait { display: flex; align-items: center; gap: 9px; margin-top: 9px; color: #a9d8f5; font-size: 0.8rem; } .sd-err { margin-top: 9px; color: #ffaba2; font-size: 0.84rem; line-height: 1.45; }
+.sd-acts { display: flex; gap: 6px; margin-top: 7px; } .sd-acts .th-act { width: auto; height: auto; min-height: 26px; padding: 4px 10px; font-size: 0.75rem; color: #c6cedb; background: rgba(255, 255, 255, 0.055); } .sd-acts .th-act:hover { background: rgba(255, 255, 255, 0.12); }
+.sd-line { position: sticky; bottom: 0; display: flex; align-items: flex-end; gap: 6px; padding: 12px 0 11px; background: linear-gradient(transparent, #171921 24%); }
+.sd-in { flex: 1; min-width: 0; resize: none; border: 1px solid rgba(255, 255, 255, 0.11); border-radius: 13px; outline: none; padding: 8px 12px; background: rgba(255, 255, 255, 0.045); color: #f4f6fa; font: inherit; font-size: 0.86rem; line-height: 1.4; caret-color: #9fc4ff; } .sd-in:focus { border-color: rgba(172, 198, 250, 0.55); } .sd-in::placeholder { color: #8a93a2; } .sd-line .th-act { width: 34px; height: 34px; }
+
 .p-term .dk-body { font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; gap: 0; padding-bottom: 0; cursor: text; }
 .tm-list { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding-bottom: 8px; }
 .tm-cmd { display: flex; align-items: baseline; gap: 8px; color: #f2f4f8; } .tm-cmd > b, .tm-line > b { color: #9fc4ff; font-weight: 600; } .tm-cmd > span:nth-child(2) { overflow-wrap: anywhere; flex: 1; } .tm-one.bad .tm-cmd > b { color: #ff9d92; }
@@ -195,10 +246,15 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 .fd-row { display: flex; align-items: center; gap: 11px; padding: 8px 10px; border-radius: 12px; cursor: pointer; } .fd-row .ic { width: 15px; height: 15px; flex: none; color: #909aaa; }
 .fd-row.on { background: linear-gradient(100deg, rgba(172, 198, 250, 0.2), rgba(172, 198, 250, 0.07)); } .fd-row.on .ic { color: #fff; }
 .fd-name { color: #eef1f6; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; } .fd-note { margin-left: auto; color: #858e9d; font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 48%; }
+/* words found inside a file (⌘K's "In files"): the line itself is what is read, so it has the room, on a phone too */
+.fd-row.deep .fd-name { flex: 0 1 38%; color: #c9d0dc; font-size: 0.82rem; } .fd-row.deep .fd-note { margin-left: 0; flex: 1 1 0; max-width: none; color: #eef1f6; font: 0.76rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.fd-more { padding: 5px 10px 2px 36px; color: #808998; font-size: 0.74rem; }
+.fl-code { position: relative; } .fl-at { position: absolute; left: 0; right: 0; height: 1.55em; background: rgba(172, 198, 250, 0.16); border-left: 2px solid #acc6fa; pointer-events: none; }
 .fd-none { padding: 22px; text-align: center; color: #8d96a5; font-size: 0.88rem; }
 
 @media (max-width: 900px) { .fd-wrap { inset: var(--hole-t, 0) var(--hole-r, 0) var(--hole-b, 0) var(--hole-l, 0); padding: 14px 10px 10px; border-radius: 20px; } .fd { max-height: 100%; } .fd-note, .fd-top kbd { display: none; } }
 .dk-tab:focus-visible, .dk-btn:focus-visible, .th-open:focus-visible, .th-act:focus-visible, .th-new:focus-visible, .fl-row:focus-visible, .th-group:focus-visible { outline: 1.5px solid rgba(214, 224, 244, 0.85); outline-offset: -1.5px; }
-@media (hover: none) { .dk-btn, .th-acts, .tm-acts .cv-link { opacity: 1; } .th-acts { position: static; transform: none; pointer-events: auto; background: none; padding: 0; } .th-row { display: flex; align-items: center; } .th-open { min-width: 0; min-height: 48px; } .th-act, .dk-btn { width: 40px; height: 40px; } .fl-row { min-height: 40px; } .tm-in, .th-brief, .fd-in { font-size: 16px; } }
-:root[data-motion="less"] :is(.dk-panel, .dk-panel *, .dk-tab, .dk-tip, .fd-wrap, .fd, .dk-seat, .thr-mark::before, .tm-wait i) { animation: none !important; transition: none !important; }
-@media (prefers-reduced-motion: reduce) { :is(.dk-panel, .dk-panel *, .dk-tab, .dk-tip, .fd-wrap, .fd, .dk-seat, .thr-mark::before, .tm-wait i) { animation: none !important; transition: none !important; } }
+@media (max-width: 900px) { .fd-row.deep { flex-wrap: wrap; row-gap: 2px; } .fd-row.deep .fd-name { flex: 1 1 60%; } .fd-row.deep .fd-note { display: block; flex: 1 1 100%; padding-left: 26px; } }
+@media (hover: none) { .dk-btn, .th-acts, .tm-acts .cv-link { opacity: 1; } .th-acts { position: static; transform: none; pointer-events: auto; background: none; padding: 0; } .th-row { display: flex; align-items: center; } .th-open { min-width: 0; min-height: 48px; } .th-act, .dk-btn { width: 40px; height: 40px; } .fl-row { min-height: 40px; } .tm-in, .th-brief, .fd-in, .sd-in { font-size: 16px; } .sd-acts .th-act { min-height: 40px; padding: 8px 14px; } }
+:root[data-motion="less"] :is(.dk-panel, .dk-panel *, .dk-tab, .dk-tip, .fd-wrap, .fd, .dk-seat, .thr-mark::before, .tm-wait i, .sd-one, .pr-turn, .pr-bead) { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { :is(.dk-panel, .dk-panel *, .dk-tab, .dk-tip, .fd-wrap, .fd, .dk-seat, .thr-mark::before, .tm-wait i, .sd-one, .pr-turn, .pr-bead) { animation: none !important; transition: none !important; } }
