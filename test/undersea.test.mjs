@@ -5,7 +5,7 @@ import * as B from '../src/game/sea/bed.mjs';
 import * as A from '../src/game/earth/aurora.mjs';
 import { createBody, stepBody, DIVE } from '../src/game/body.js';
 import { createWorld } from '../src/game/world.js';
-import { blanksOf, createEarthGround, SEAZ } from '../src/game/earth/ground.js';
+import { blanksOf, createEarthGround, frozen, SEAZ, sewn } from '../src/game/earth/ground.js';
 import { HEAD, SIDE, frameOf, packRaw, stepAt, unpackRaw } from '../src/game/earth/lay.mjs';
 import { createDeep } from '../src/game/sea/deep.js';
 const IDLE = { move: [0, 0], yaw: 0, pitch: 0 }; let n = 0; const ok = async (name, f) => { await f(); n++; console.log('  ✓', name); };
@@ -51,5 +51,12 @@ await ok('nothing of it is fetched before it is wanted, and nothing of it flicke
   const land = readFileSync(new URL('../src/game/earth/land.js', import.meta.url), 'utf8'), view = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8'), a = readFileSync(new URL('../src/game/earth/aurora.js', import.meta.url), 'utf8');
   assert.ok(!/^import .*(under|aurora)\.js'/m.test(land) && /import\('\.\/aurora\.js'\)/.test(land) && /import\('\.\.\/sea\/under\.js'\)/.test(land)); assert.ok(!/^import .*sea\//m.test(view) && /import\('\.\/sea\/deep\.js'\)/.test(view));
   for (const [, k] of a.matchAll(/(?:[+-]|\*) ?t \* ([\d.]+)/g)) assert.ok(+k < 1, `a pattern goes by ${k} times a second`);
+});
+await ok('the ice of Antarctica has no torn strip in it, and its flat shelves are no lakes; a true cliff elsewhere stands', () => {
+  const torn = () => { const h = new Float32Array(SIDE * SIDE).fill(2880); for (let j = 0; j < SIDE; j++) for (const [i, v] of [[100, 700], [101, -3900], [102, -8400], [103, -8400], [104, -3900], [105, 700]]) h[j * SIDE + i] = v; return h; };
+  const mid = sewn(torn(), 12, 3369); assert.ok(Math.min(...mid) > 2879 && Math.max(...mid) < 2881); assert.ok(Math.min(...sewn(torn(), 12, 1089)) < -8000, 'only down there');
+  const edge = new Float32Array(SIDE * SIDE).fill(2880); for (let j = 0; j < SIDE; j++) for (let i = SIDE - 6; i < SIDE; i++) edge[j * SIDE + i] = 2880 - 2200 * (i - SIDE + 7); assert.ok(Math.min(...sewn(edge, 12, 3369)) > 2879, 'at the edge of a square');
+  const slope = Float32Array.from({ length: SIDE * SIDE }, (_, k) => (k % SIDE) * 30); assert.deepEqual([...sewn(slope.slice(), 12, 3369)], [...slope], 'a mountain is left as it is');
+  assert.ok(frozen(-80, 50) && frozen(72, 3000)); assert.ok(!frozen(46.5, 372) && !frozen(61, 5) && !frozen(-16, 3812));
 });
 console.log(`sea: ${n} checks passed`);

@@ -207,7 +207,7 @@ Checked by `test/city.test.mjs` (the plan, the town, the ways, the blows, coming
 
 ## The parts of a day
 
-`day.mjs` holds what all four cities share: which part of the day it is (the game has three lights, so day, dusk and night, and no dawn), and the
+`day.mjs` holds what all four cities share: which part of the day it is (the game has four lights: dawn, day, dusk and night), and the
 season, which is the true one of the game's own date. What each does with it is its own: Karnak in `remet-life.js`, Tyre in `../tyre/hours.js`, Babylon in
 `../babylon/hours.js`, Zhouyuan in `../zhou/ji.js`. When the light changes, whoever is near walks to what they do then, and the rest are there already.
 
@@ -215,3 +215,30 @@ Known: in the song called "Seventh Month" (Shijing 154), sung of this same count
 are mended before the sowing. The third month in Babylon, about June, had a name that means the month of the brick mould; mud brick needs the sun to dry. Ships
 mostly kept to harbour in the winter in this sea, though never all of them. Imagined: everything about how clothes, bricks and footprints spend an
 evening. `test/city-day.test.mjs` walks through every hour, season and trade.
+
+**Dawn.** In Karnak it is reckoned, not painted: it begins two or three minutes before the Sun is up (`stage.js` BEFORE), on whatever day it is, and runs for fifty.
+The temple's axis is laid to where the Sun comes up at midwinter, so in the days round the solstice it rises behind the gap in the great gate. The light of a low eastern Sun off the
+stone was never reckoned beforehand (there is a file for the afternoon and one for the evening), so at dawn a plain share of it stands in (`light.js` PLAIN): enough, for so weak a Sun.
+In the other three cities the Sun is painted low in the south-east, where it is in winter. Known: the first rite in the temple was at first light; what came up just before the sun was
+written down in Babylon (from later texts); by night and early in the morning the air goes out from the land, which helps a ship out; a song from Qi, some centuries later, has the
+cock and the full court, and somebody dressing before the east is bright. Only Zhouyuan has a cock: hens were not yet common in the other three. Imagined: who stands where.
+
+**The season in Karnak.** `remet-life.js` YEAR and SEASONS. Fresh figs and grapes are for summer and autumn; in winter and spring the stall has dates and figs dried on
+cords. In winter two people have a fire by day. In spring, the harvest, the porters carry sacks instead of jars (in the tomb of Paheri at El Kab the grain is hurried to the boats before
+the river rises).
+
+
+**The flood.** `year.mjs`, `land.js` setRiver. The river goes by the game's date. *Known:* it began to rise in June, brought red-brown silt from July, stood over the fields into October
+and had gone from them when they sowed; towns stood out of it like islands and boats went over the plain (Herodotus II 97, five centuries later). *Made:* every height. No source we could
+read gives the level at the landing for these years (the marks on the quay begin about 943 BC); ours goes up and down by about five metres, and the true river did more. Under water the
+fields lie 1.6 m below the city's ground, as low land beside a mound does; the rest of the year they are drawn level with it, as they were before there was a flood here. The groves stand
+where they stood, in water. The green water that came before the red is left out. In the menu, in Karnak, a visitor may ask for another
+time of the year (`door.js` TIMES): the Sun, the stars, the fields, the fruit and the people go by it; a feast is still kept on its true day. Evening and night are now when the Sun is as low
+as at midwinter's, not at one fixed hour.
+
+**The villages on mounds.** `land.js` HAMLETS, `town.js` farms, `around.js` villages and mounds. *Known:* in the flood only the places where people lived stood out of the water, on natural
+hills or raised mounds, like islands (Herodotus II 97; Strabo XVII 1, 4, both centuries later). *Made:* the eight here, where each lies, its size, its houses. They stand among their fields all
+year. Low houses of brown brick, palms and figs at the edge, a small boat in the flood, and a fire and its smoke from the evening on. Nobody is seen in them yet.
+
+**What the gods are told of the land.** `src/land-year.mjs`. The month, in the visitor's words, and how the river, the fields or the sea stand then, in fixed words for each of the four cities; and
+not to go against it. Real Claudes were heard first without it: one had ripe millet in January, one a height for the flood, one a morning star nobody had told her of.
