@@ -218,7 +218,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   const lost = (what) => (e) => { if (!gone) console.error(`[city] ${what} could not be fetched`, e); };
   let hour = name; const line = createLine({ at: fileAt, already: already.files, by: { 'milky-way': () => air.pictures('milkyWay'), moon: () => air.pictures('moon') }, now: () => { const [a] = bodyAt ? toCity(bodyAt[0], bodyAt[2]) : [-160]; return { hour, inside: a > -14 && a < 90 }; } });
   // (a program is made for the scene as it is lit: so not before the first update has lit it)
-  let begin = null, held = false, seenIt = false; const begun = new Promise((r) => { begin = r; }), warm = async (o) => { await begun; if (!gone) await aside(renderer, o, seer, scene, { gone: () => gone }); };
+  let begin = null, held = false, seenIt = false; const begun = new Promise((r) => { begin = r; }), warm = async (o) => { await begun; if (gone) return; air?.dress(o); o.traverse(lightOn); await aside(renderer, o, seer, scene, { gone: () => gone }); };
   const statues = createStatues({ root, lite, line, warm, on: () => shades.again() }); statues.ready.catch(lost('the statues'));
   // (the Milky Way and the Moon's face, a third of all there is, wait for the night, or for a quick line with nothing left to bring)
   const now = { light: name, S3: [0.6, 0.7, 0.9], K3: [2.4, 2.1, 1.7], x: 1, dir: [0.5, 0.5, 0.5] };          // the light just now, for the people's things (remet-town.js)
@@ -232,7 +232,9 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   // at night the eye goes by the fires it is turned to, each by how large its lit wall stands in the view: or a gate with fires before it would be white from the river
   const way = new THREE.Vector3(), seen = (camera, a, c, under) => { camera.getWorldDirection(way); const [da, dc] = toCity(way.x, way.z); let sum = 0; for (const [fa, fy, fc] of fires) { if ((fa > 14 && Math.abs(fc) < 52) !== under > 0.5) continue; const x = fa - a, y = fy - camera.position.y, z = fc - c, d = Math.hypot(x, y, z) || 1, on = (x * da + y * way.y + z * dc) / d; if (on > 0.8) sum += Math.min(1, (14 / d) ** 2) * Math.min(1, (on - 0.8) / 0.1); } return sum * (FIRE / 25) * 0.12; };
   const moves = new THREE.Layers(); moves.set(LAYER.moving);
-  function adoptAll() { const list = []; scene.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine) && o.layers.test(moves)) list.push(o); if (!o.isMesh || o.userData.city || o.userData.citySeen) return; let lit = false; for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && !m.transparent && m.blending === THREE.NormalBlending && (adopt(m) || m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) lit = true; if (lit) { o.userData.citySeen = true; o.layers.enable(LAYER.moving); list.push(o); } }); shades.follow(list); }
+  // whatever has come in takes the city's light, and is of what moves: said of one thing, before its programs are made ready (warm) or once it is in the scene
+  function lightOn(o) { if (!o.isMesh || o.userData.city || o.userData.citySeen) return false; let lit = false; for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && !m.transparent && m.blending === THREE.NormalBlending && (adopt(m) || m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) lit = true; if (lit) { o.userData.citySeen = true; o.layers.enable(LAYER.moving); } return lit; }
+  function adoptAll() { const list = []; scene.traverse((o) => { lightOn(o); if ((o.isMesh || o.isPoints || o.isLine) && o.layers.test(moves)) list.push(o); }); shades.follow(list); }
 
   const V = {
     scene, drops, place: 'city', root, parts, U,

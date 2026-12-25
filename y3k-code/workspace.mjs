@@ -172,7 +172,7 @@ export async function git(cwd, args, opts = {}) {
 // "@sr" "@src" "@src/c" is one listing, not three.
 const FILES_MAX = 20000;
 const WALK_AT_ONCE = 32, FILES_DEPTH = 8, FILES_KEEP_MS = 8000;
-const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'target', 'vendor', '__pycache__', 'venv', '.venv', 'out', 'coverage']);
+export const SKIP_DIRS = new Set(['node_modules', 'dist', 'build', 'target', 'vendor', '__pycache__', 'venv', '.venv', 'out', 'coverage']);
 const filesKept = new Map();   // real folder → { at, files }
 export async function listFiles(cwd, most = FILES_MAX) {
   const kept = filesKept.get(cwd);

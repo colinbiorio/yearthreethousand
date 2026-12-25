@@ -188,6 +188,9 @@ function adopt(material) {
   material.needsUpdate = true;
 }
 
+// a thing and all it is made of; how many things that was. (Before its programs are made ready too: a program made without the air is not the one it is drawn with.)
+function dress(what) { let n = 0; what.traverse((o) => { const m = o.material; if (!m) return; n += 1; if (Array.isArray(m)) m.forEach(adopt); else adopt(m); }); return n; }
+
 // ---- the passes' own shaders
 const QUAD_VERT = 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }';
 // the sky as seen: across, the angle round from the light (finest toward it); up, from the zenith down to the horizon
@@ -522,6 +525,7 @@ export function canDrawTrueSky(renderer) {
 // the scene's: its numbers are not used, it only says "this scene has air"), and
 //   update({ camera, t, key, fill, sea, scene, indoor }) once a frame, before the picture: the tables, the lights,
 //   the exposure, the wrapped sky, the stars; it adopts whatever materials have come into the scene
+//   dress(thing): the same for one thing, before it is in the scene, so that the programs made ready for it are the ones it is drawn with
 //   pictures('milkyWay' or 'moon', or both): asks for the Milky Way's picture and for the Moon's face (1.9 MB in all), once; a
 //   promise, kept when they have come. They are asked for at once, unless the place says `later`: then when it calls for them
 //   state: what view.js and the buildings ask after (the key's and the sky's colours in the picture's units, how
@@ -907,7 +911,7 @@ export function createTrueSky({ renderer, lite = false, lat, lon, ground = null,
       sea.uSeaLight.value.set(0.86 + (mu - 0.86) * (all > 0 ? Math.min(1, beam / all) : 0), 1, 0, 0);
     }
     // whatever has come into the scene since stands in the same air
-    if (scene) { let n = 0; scene.traverse((o) => { const m = o.material; if (!m) return; n += 1; if (Array.isArray(m)) m.forEach(adopt); else adopt(m); }); seen = n; }
+    if (scene) seen = dress(scene);
     cpu += (performance.now() - began - cpu) * 0.05;       // what this cost the page's own thread, lately (ms)
     return L;
   }
@@ -1029,7 +1033,7 @@ void main() {
     return { id, w, h, lux, law, dmag: -2.5 * Math.log10(lux / law), law10, dmag10: -2.5 * Math.log10(lux / law10), rings: ringed, eyeLat, sunLat, alpha: a, km: d, sunKm: r, sunLux: E, phi: globePhi(id, a), sunK, top: top * sunK, sub, across: across * pixel, down: down * pixel, limb: V.limb, tan: V.tan, pixel, map: G.map, mapIn: u.uGMapIn.value, px: p };
   }
   const api = {
-    dome, fog, day, state, update, peek, cost, nightOnGpu, moonOnGpu, globeOnGpu, askGlobeMap: (id) => { const G = GLOBE.find((x) => x.id === id); if (G) askMap(G); return G ? G.map : null; }, tables: { sky: [SW, SH], air: [AN, AW], made },
+    dome, fog, day, state, update, dress, peek, cost, nightOnGpu, moonOnGpu, globeOnGpu, askGlobeMap: (id) => { const G = GLOBE.find((x) => x.id === id); if (G) askMap(G); return G ? G.map : null; }, tables: { sky: [SW, SH], air: [AN, AW], made },
     parts: { stars, dome, uniforms: { dome: U.dome, stars: STAR_U, ap: U.ap }, eye: { camera: null } },      // a probe's handles (nothing in the game reads them)
     debug: { night: true, veils: true, rods: true, glare: true, globes: true },      // a probe's switches, to measure what each part costs (and `glare`: the key's veil, off for a telescope's view)
     // stops added to the exposure. Nothing in the game sets it: a probe does (a dark glass, to look at the Sun's own
