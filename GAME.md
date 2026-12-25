@@ -2597,6 +2597,8 @@ true land and heights, no city, road or field of today, in the same year as the 
   over the Earth's own curve, worked out off the page's thread by the same numbers the foot stands on. What lies there is
   asked of the picture of the Earth, the warmth and the slope: sand, grass, forest floor, rock, snow; spruce, broad trees,
   palms, thorn trees, ferns and grass, each tree in its own place for everyone. A landed ship stands in a clearing.
+- **Snow** lies in drifts and carved ridges, as the wind leaves it (`land.js` `drift`): looks only, the foot stands on the ground under it. Where the
+  survey is torn, down the meridian of nought through Antarctica, `ground.js` `sewn` lays it level; flat ice (`frozen`) is never a lake.
 - **Places made by hand keep their ground**: a line in `door.js` OWN, and a ship that comes near goes there instead.
 - **Not yet**: rivers are only as wide as the surveys show them, a lake is walked on, there are no animals and no weather.
 

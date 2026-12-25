@@ -6,9 +6,12 @@ import * as THREE from 'three';
 import { DROPS, createDrops } from '../rings.js';
 import { clock, ERA } from '../solar/clock.js';
 import { CITY, AXIS, RIVER, LAKE, HALL, columns, kings, fires, toCity, toWorld, underRoof, partOf, landAt, lineTo } from './plan.js';
+import { setRiver } from './land.js';
+import { cityDay, riverOn } from './year.mjs';
+import { boatAt } from './remet-life.js';
 import { build, columnKit, kingBase } from './stone.js';
 import { createStatues } from './statues.js';
-import { town, storehouses, palmKit, figKit, boatKit, staffs, hills, ground, river } from './around.js';
+import { town, villages, mounds, storehouses, palmKit, figKit, boatKit, staffs, hills, ground, river, OUT } from './around.js';
 import { BUMP_GLSL, NOISE_GLSL } from './noise.js';
 import { palms, figs, GARDENS } from './town.js';
 import { createUnderfoot, FIELD_GLSL, SEASON } from './underfoot.js';
@@ -27,8 +30,13 @@ import { shadeOf, sunAt } from '../space/events.mjs';
 // a few minutes later it is there. Near midwinter that is over the temple's own axis, which is laid to where the Sun comes up then
 const BEFORE = -1.2, KEPT = { dawn: 50 };          // (KEPT: how many minutes a light runs on before it begins again; 20 where nothing is said: long enough for the Sun to clear the gate)
 export const HOURS = { dawn: 4.6, pale: 13.1, dusk: 14.72, night: 18.6 };
-const risen = {};          // (a day's dawn is looked for once)
-export const instantOf = (name, now = Date.now()) => { const d = new Date(now), h = HOURS[name] ?? HOURS.pale, day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - ERA; if (name === 'dawn') { if (risen.day !== day) { risen.day = day; risen.at = sunAt(BEFORE, CITY.lat, CITY.lon, day); } return risen.at; } return day + h * 3600000; };
+// (evening is when the Sun has gone down to EVENING degrees, as it has at midwinter at the hour above, and night the same while after it: at one fixed hour the September Sun stood 15 degrees up)
+const EVENING = 5.15, sun = {};          // (a day's dawn and evening are looked for once)
+export const instantOf = (name, now = Date.now(), on = null) => {
+  const day = cityDay(now, on) - ERA; if (sun.day !== day) { sun.day = day; sun.up = sun.low = 0; }
+  if (name === 'dawn') return (sun.up ||= sunAt(BEFORE, CITY.lat, CITY.lon, day)); if (name !== 'dusk' && name !== 'night') return day + (HOURS[name] ?? HOURS.pale) * 3600000;
+  sun.low ||= sunAt(EVENING, CITY.lat, CITY.lon, day + 11 * 3600000, undefined, true); return sun.low + (name === 'night' ? HOURS.night - HOURS.dusk : 0) * 3600000;
+};
 const DUST = 4.5e-4;                                      // what a metre of the hall's air gives back of the Sun's light that crosses it
 const FIRE = 2600;                                        // candela, a bowl of burning fat and wood: some half a square metre of flame at 5,000 cd/m2 and more
 
@@ -168,14 +176,14 @@ function banners(at) {
 // whether programs can be made ready aside (has(): three's own check warns in the console wherever they cannot)
 const ASIDE = (r) => typeof r.compileAsync === 'function' && !!r.extensions?.has?.('KHR_parallel_shader_compile'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // `already`: what was asked for before this file had come (door.js): the first files of the line, and the air's tables
-export async function createCity({ renderer, lite = false, light = 'pale', own = false, page = null, already = {} }) {
+export async function createCity({ renderer, lite = false, light = 'pale', own = false, page = null, on = null, already = {} }) {
   const scene = new THREE.Scene(), root = new THREE.Group(), geos = [], mats = [], time = { value: 0 }, drops = createDrops(DROPS); root.rotation.y = -AXIS; scene.add(root); root.updateMatrixWorld(true);
   let sky = null; try { sky = await import('../sky.js'); } catch (e) { console.error('[city] the sky could not be fetched', e); }
   let name = HOURS[light] ? light : 'pale', bias = 0, indoor = 1, gone = false, adoptN = 0;
   // (`own`: the address asks for the world's own hour, ?sky=true: the city keeps it)
   STEPS.n = lite ? 1 : 20;
-  const setClock = () => { if (!own && clock.pinned === null) clock.set(instantOf(name)); };
-  setClock();
+  const setClock = () => { if (!own && clock.pinned === null) clock.set(instantOf(name, Date.now(), on)); };
+  setClock(); setRiver(riverOn(clock.when())); boatAt(RIVER.level);          // (the river as it stands on that day: before anything is made)
   await already.tables;
   const air = sky && sky.canDrawTrueSky(renderer) ? sky.createTrueSky({ renderer, lite, later: true, lat: CITY.lat, lon: CITY.lon, shade: shadeOf, ground: { height: () => -5, hides: (p, s) => { const [a, c] = toCity(p.x, p.z), [da, dc] = toCity(s[0], s[2]); return lineTo([a, p.y, c], [da, s[1], dc], 260) < 260; } } }) : null;
   const key = new THREE.DirectionalLight(0xffffff, 2), fill = new THREE.HemisphereLight(0xffffff, 0x6b5a40, 1); scene.add(key, key.target, fill); key.castShadow = false;
@@ -191,10 +199,11 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   parts.great = many(columnKit('great').geometry(), columns.filter((c) => c.great), paint, (c) => [c.a, 0, c.c, 0]); parts.north = many(columnKit('north').geometry(), columns.filter((c) => !c.great && c.c < 0), paint, (c) => [c.a, 0, c.c, 0]); parts.south = many(columnKit('south').geometry(), columns.filter((c) => !c.great && c.c > 0), paint, (c) => [c.a, 0, c.c, 0]); void turn;
   parts.bases = many(kingBase().geometry(), kings, paint, (k) => [k.a, 0, k.c, k.turn ? Math.PI / 2 : Math.PI, k.tall / 11]);
   const st = staffs(); parts.staffs = mesh(st.K.geometry(), paint); const cloth = clothMaterial(time); mats.push(cloth); parts.cloth = mesh(banners(st.at), cloth, false);
-  town(lite).forEach((K, i) => { parts['town' + i] = mesh(K.geometry(), paint); }); parts.stores = mesh(storehouses().geometry(), paint);
-  for (const lod of [0, 1, 2]) { const at = (p) => [p.a, p.lod > 1 ? landAt(p.a, p.c) - 0.05 : 0, p.c, p.yaw, p.k], P = palms.filter((p) => p.lod === lod), F = figs.filter((p) => p.lod === lod); parts['palms' + lod] = many(palmKit(lite ? Math.max(1, lod) : lod).geometry(), P, paint, at); if (F.length) parts['figs' + lod] = many(figKit(lite || lod > 1).geometry(), F, paint, at); }
+  town(lite).forEach((K, i) => { parts['town' + i] = mesh(K.geometry(), paint); }); villages().forEach(([K, y], i) => { const o = parts['village' + i] = mesh(K.geometry(), paint); o.position.y = y; }); parts.stores = mesh(storehouses().geometry(), paint);
+  for (const lod of [0, 1, 2]) { const at = (p) => [p.a, p.lod > 1 || p.up || RIVER.over ? landAt(p.a, p.c) - 0.05 : 0, p.c, p.yaw, p.k], P = palms.filter((p) => p.lod === lod), F = figs.filter((p) => p.lod === lod); parts['palms' + lod] = many(palmKit(lite ? Math.max(1, lod) : lod).geometry(), P, paint, at); if (F.length) parts['figs' + lod] = many(figKit(lite || lod > 1).geometry(), F, paint, at); }
   parts.boats = many(boatKit().geometry(), [0, 1, 2], paint, (i) => [[-197, -203, -199][i], RIVER.level - 0.25, [-21, 24, 52][i], [1.62, 1.5, 1.7][i], [1, 1.25, 0.85][i]]);
-  const gm = groundMaterial(time, lite), hm = hillMaterial(lite), W = createWater(time, far3), rm = W.material(); mats.push(gm, hm, rm); parts.ground = mesh(ground(), gm); parts.hills = mesh(hills(), hm, false); parts.hills.rotation.y = AXIS;
+  if (RIVER.over) parts.out = many(boatKit().geometry(), OUT, paint, ([a, c, yaw, k]) => [a, RIVER.level - 0.25, c, yaw, k]);
+  const gm = groundMaterial(time, lite), hm = hillMaterial(lite), W = createWater(time, far3), rm = W.material(); mats.push(gm, hm, rm); parts.ground = mesh(ground(), gm); parts.mounds = mesh(mounds(), gm); parts.hills = mesh(hills(), hm, false); parts.hills.rotation.y = AXIS;
   parts.river = mesh(river(), rm, false); parts.river.userData.water = true;
   { const L = LAKE, g = new THREE.PlaneGeometry(L.a1 - L.a0, L.c1 - L.c0, 1, 1); g.rotateX(-Math.PI / 2); g.translate((L.a0 + L.a1) / 2, L.level, (L.c0 + L.c1) / 2); parts.lake = mesh(g, rm, false); parts.lake.userData.water = true; }
   const feet = createUnderfoot({ root, lite, time });
@@ -233,7 +242,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
     read: () => ({ held, paint: sheets.map((t) => t.image.width), gods: !!gods, sky: air?.read?.().milkyWay ?? null, level, bias: air?.bias ?? 0, light: name, when: clock.when(), triangles: Object.fromEntries(Object.entries(parts).map(([k, o]) => [k, Math.round((o.geometry.index?.count || 0) / 3) * (o.count || 1)])) }),
     update(t, camera) {
       const dt = Math.min(0.1, Math.max(0, t - time.value)); time.value = t;
-      if (!own && clock.pinned === null) { const past = clock.when() - instantOf(name); if (past > (KEPT[name] || 20) * 60000 || past < -60000) setClock(); }          // (an hour kept: the light asked for does not run out; nor is it lost when the city is made again and the old one, as it goes, gives the real time back)
+      if (!own && clock.pinned === null) { const past = clock.when() - instantOf(name, Date.now(), on); if (past > (KEPT[name] || 20) * 60000 || past < -60000) setClock(); }          // (an hour kept: the light asked for does not run out; nor is it lost when the city is made again and the old one, as it goes, gives the real time back)
       const L = air ? air.update({ camera, t, key, fill, sea: sun, scene, indoor: 1 }) : null, x = air ? air.state.exposure : 1;
       if (!air) sun.uSun.value.set(...toWorldDir(name)); const dir = sun.uSun.value;
       key.target.position.copy(camera.position); key.position.copy(dir).multiplyScalar(400).add(camera.position); key.target.updateMatrixWorld(); key.updateMatrixWorld();

@@ -5,10 +5,10 @@
 //
 // The year turns here as it did: they sowed when the flood had gone down, in November; the corn is a hand high at midwinter,
 // stands to the chest in March, is gold and cut in April, and after that the land lies in stubble until the river comes. (Known:
-// that order, emmer, barley and flax, clover for the beasts. Made: the weeks, and which strip has what. Not here yet: the
-// flood itself, July to October, when all of this was a lake.)
+// that order, emmer, barley and flax, clover for the beasts. Made: the weeks, and which strip has what. When the
+// river is over the fields, August to October, none of it is there: year.mjs.)
 import * as THREE from 'three';
-import { RIVER, SLIDE, bend, hash, landAt, seasonOf, westOf } from './land.js';
+import { HAMLETS, RIVER, SLIDE, bend, hash, landAt, seasonOf, westOf } from './land.js';
 import { NOISE_GLSL } from './noise.js';
 import { adopt } from './light.js';
 
@@ -16,6 +16,7 @@ import { adopt } from './light.js';
 export const SEASON = { value: new THREE.Vector4(0.4, 0, 0, 0) };
 
 // ---- where a place lies in the fields, for the ground and for what grows on it
+const f0 = (v) => v.toFixed(1);
 export const FIELD_GLSL = `
 uniform vec4 uSeason; uniform float uTime;
 // basins held in by dikes, each ploughed its own way in long narrow strips, one crop beside another: how far along and across its strip a place
@@ -36,7 +37,9 @@ vec3 cityCrop( float kind, float shade ) {
   return kind < 0.93 ? vec3( 0.150, 0.102, 0.062 ) : vec3( 0.235, 0.190, 0.105 );
 }
 // the trodden earth of the town and the temple; the desert, west and east, where the flood stops
-float cityTown( vec2 g, float n0 ) { vec2 tc = vec2( ( g.x - 118.0 ) / 300.0, ( g.y - 78.0 ) / 400.0 ); return g.x > -400.0 ? 1.0 - smoothstep( 0.93, 1.03, length( max( abs( tc ) - 0.42, 0.0 ) ) / 0.58 + ( n0 - 0.47 ) * 0.42 ) : 0.0; }
+${HAMLETS.map(([a, c, r], i) => `const vec3 VIL${i} = vec3( ${f0(a)}, ${f0(c)}, ${f0(r)} );`).join(' ')}
+float cityVillage( vec2 g ) { float d = 1.0e4; ${HAMLETS.map((_, i) => `d = min( d, distance( g, VIL${i}.xy ) - VIL${i}.z );`).join(' ')} return 1.0 - smoothstep( 9.0, 15.0, d ); }
+float cityTown( vec2 g, float n0 ) { vec2 tc = vec2( ( g.x - 118.0 ) / 300.0, ( g.y - 78.0 ) / 400.0 ); return max( cityVillage( g ), g.x > -400.0 ? 1.0 - smoothstep( 0.93, 1.03, length( max( abs( tc ) - 0.42, 0.0 ) ) / 0.58 + ( n0 - 0.47 ) * 0.42 ) : 0.0 ); }
 float cityWest( vec2 g, float bk, float n0 ) {
   float gd = length( g ), wd = - g.x / max( gd, 1.0 ), sand = mix( - bk, gd, g.y > 0.0 ? smoothstep( -0.035, 0.32, wd ) : smoothstep( 0.57, 0.84, wd ) ) + 420.0 * ( n0 - 0.5 ) - 260.0 * ( cN( g * 0.0016 ) - 0.5 );
   return smoothstep( 4080.0, 4210.0, sand ) * step( bk, -600.0 );
@@ -133,7 +136,7 @@ export function createUnderfoot({ root, lite = false, time }) {
       const [a, y, c] = eye, b = bend(c), up = y - Math.max(0, landAt(a, c)); SEASON.value.set(...seasonOf(ms)); U.uEyeC.value.set(a, y, c); U.uBend.value.set(b, (bend(c + 40) - bend(c - 40)) / 80, c); U.uFeet.value.set(...feet);
       // the middle of the town is a long way from any field; over the hills there is none
       const tc = Math.hypot(Math.max(0, Math.abs((a - 118) / 300) - 0.42), Math.max(0, Math.abs((c - 78) / 400) - 0.42)) / 0.58, west = westOf(a, c), out = a < -400 || tc > 0.5, stony = west > 4300 || west < -3950 || landAt(a, c) > 2.7;
-      crops[0].visible = up < 9 && out && !(west > 5200); crops[1].visible = up < 26 && out && !(west > 5200); stones.visible = up < 16 && stony; if (stones.visible) lay(a, c); else was = '';
+      crops[0].visible = up < 9 && out && !(west > 5200) && !RIVER.over; crops[1].visible = up < 26 && out && !(west > 5200) && !RIVER.over; stones.visible = up < 16 && stony; if (stones.visible) lay(a, c); else was = '';
     },
     dispose() { for (const o of made) { o.geometry.dispose(); o.material.dispose(); } sg.dispose(); sm.dispose(); stones.dispose(); },
   };

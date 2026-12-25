@@ -86,7 +86,7 @@ import { createTownArt } from './town-art.js';
 import { createFolkArt } from './folk-art.js';
 import { BEEN_KEY, SHOWS, STAY, readBeen, showFrom, shownAt, toldOf } from '../show.mjs';
 import { toSpace, CLIMB, SPACE_KEY } from './space/door.js';                 // SPACE
-import { openCity, cityWorld, cityArrival, cityLine, cityEdge, cityMooring, CITY_AT, CITY_NAME } from './city/door.js';     // CITY
+import { openCity, cityWorld, cityArrival, cityLine, cityEdge, cityMooring, CITY_AT, CITY_NAME, TIMES, askTime, timeOfYear } from './city/door.js';     // CITY
 import { cameTo } from './road/came.js';                 // ROAD
 import { lightEarth, ownAt, degrees, AIR, ENTER, MOVE_ON } from './earth/door.js';                 // EARTH
 import { givenUp, outOfDate } from './earth/patience.mjs';
@@ -303,6 +303,12 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     say(st.mode === 'creative'
       ? (touch ? 'creative: jump again in the air to fly' : `creative: ${input.device === 'pad' ? padLabel(b.pad.fly) : keyLabel(b.keys.fly[0] || b.keys.fly[1])} flies, or a second jump in the air`)
       : 'survival: the ground takes you back', 5);
+  }
+  // CITY: another time of the year: the river is another height, so the city is made again where they stand (or on the landing, if that is under water now)
+  async function yearTo(t) {
+    if (K.place !== 'city' || placing || t === timeOfYear()) return; if (K.void.busy?.()) { say('one of the gods is answering you · in a moment', 3); return; }
+    if (K.aboard) { say('step off the ship first', 3); return; }
+    askTime(t); K.at.city = { p: [...K.body.p], yaw: K.body.yaw }; K.place = ''; await placeTo('city', false); if (root && K.place === 'city') say({ today: 'today · the river is as high as the day has it', harvest: 'April · the corn is cut, and the river is low', 'low river': 'June · the river is as low as it gets', 'the flood': 'September · the river stands over the fields' }[t], 6);
   }
   function lightTo(name) { st.light = K.void.setLight(name); K.figure.setEnv(LIGHTS[st.light].env); root.dataset.light = st.light; still = 0; save(); }
   function openMenu() {
@@ -1758,6 +1764,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (K.worn !== worn(st, airless())) dress();                   // chosen somewhere else since it was last here
 
     menu = createMenu({ input, storage, getMode: () => K.body.mode, setMode: (m) => modeTo(m, false), getLight: () => st.light, setLight: lightTo,
+      getTime: () => (K.place === 'city' && !TRUE_SKY ? { all: Object.keys(TIMES), now: timeOfYear() } : null), setTime: yearTo,          // CITY
       getSpot: () => (K.place === 'earth' && !K.space ? spotNow() : st.spot), getPlace: () => (K.space ? 'space' : K.void.city?.near(K.body.p) ? K.void.city.id : K.place), setPlace: (p) => { if (p === 'space') leaveAir(true); else if (p === 'tyre' || p === 'babylon' || p === 'zhou') import('./earth/cities.mjs').then((c) => placeTo('earth', true, c.wayTo(p))); else placeTo(p); }, hasTown: () => townThere(cmd), getSound: () => worldHeard(), setSound: (v) => { setHeard(v); sound.on = v; still = 0; }, getBeside: heart ? () => st.beside : null, setBeside: (on) => { st.beside = on; save(); still = 0; }, getLit: () => st.lit.length, setLit: () => { sendAway(K.combat, K.guards || []); K.guards = null; K.called = false; K.journey?.again(); st.lit = []; save(); still = 0; }, where: () => (K.place === 'island' ? { p: [...K.body.p], yaw: K.body.yaw } : null),
       onClose: () => { menuShut = performance.now(); input.clear(); standing = ''; } });
     chooser = createChooser({ get: () => ({ kind: st.kind, look: st.looks[st.kind] }), set: wear, turn: (by) => { turned += by; },
