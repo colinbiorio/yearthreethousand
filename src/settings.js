@@ -16,6 +16,7 @@ import { consent } from './consent.js';
 import { wayBack } from './way-back.js';
 import { myCopy } from './my-copy.js';
 import { livedOn, setLived, LIVED_SAID } from './lived.mjs';
+import { accountLeft } from './ship.js';
 import { onOwnPlan, getBrainConfig, setBrainConfig, keyFor, forgetKey, checkOwnBrain, forgetAccount, signOut, keyFields } from './brain.js';
 import { askWho, SOMEONE, NOBODY, NO_ANSWER } from './door.js';
 import { pickFreeModel, isFreeModel } from './openrouter.js';
@@ -1224,7 +1225,7 @@ function kommandPane() {
             const d = await r.json().catch(() => ({}));
             if (!r.ok) { msg.textContent = d.error || 'That did not work. Nothing was deleted.'; go.disabled = false; return; }
             msg.textContent = 'Account deleted.';
-            forgetAccount();   // its keys go with it (brain.js)
+            accountLeft(); forgetAccount();   // its keys go with it (brain.js), and nothing is noted as the page goes (ship.js)
             setTimeout(() => location.reload(), 900);
           } catch {
             msg.textContent = 'Could not reach the server. Nothing was deleted.';

@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { rankOf, runsOf, saysOf } from '../src/code/steps.js';
-import { noteKode, kodeWas, forgetKode, KODE_WAS, WAS_MS } from '../src/ship.js';
+import { noteKode, kodeWas, forgetKode, accountLeft, KODE_WAS, WAS_MS } from '../src/ship.js';
 let passed = 0; const ok = (n, f) => { f(); passed += 1; console.log('  ✓ ' + n); };
 let uid = 0;
 const tool = (tkind, o = {}) => ({ uid: ++uid, kind: 'tool', tkind, status: 'ok', input: {}, children: [], ms: 1000, ...o });
@@ -54,5 +54,17 @@ ok('those words do not stay in the tab: gone after their minutes, and with the a
   m.set(KODE_WAS, 'not json'); forgetKode({ store }); assert.equal(m.size, 0);
   const brain = readFileSync(new URL('../src/brain.js', import.meta.url), 'utf8');
   assert.match(brain, new RegExp(`function forgetWait\\(\\) \\{[^\\n]*removeItem\\('${KODE_WAS}'\\)`), 'a sign-out leaves them');
+});
+ok('signed out with kode open: the page going notes nothing again', () => {
+  const m = new Map(), store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
+  try {
+    noteKode('me', 'half', { store }); assert.equal(m.size, 1); forgetKode({ store }); accountLeft();
+    noteKode('me', 'half', { store }); assert.equal(m.size, 0, 'written again after the sign-out');
+  } finally { accountLeft(false); }
+  // each way an account's time in a page ends says so before the page loads again
+  const read = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), brain = read('brain.js');
+  const out = brain.slice(brain.indexOf('export async function signOut('), brain.indexOf('// Called at the door'));
+  assert.ok(out.indexOf('accountLeft();') > out.indexOf('catch { return false; }'), 'a sign-out with no yes from the site stops the notes');
+  assert.match(brain, /export const reloadPage = \(\) => \{ accountLeft\(\); try/); assert.match(read('settings.js'), /accountLeft\(\); forgetAccount\(\);/);
 });
 console.log(`\n${passed} passed`);

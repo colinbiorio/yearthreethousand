@@ -6721,6 +6721,7 @@ body.in-void:not(.airden) .chat-air { visibility: hidden; }
 /* the build list: a second row of the bar, the five buildings, those not made yet greyed */
 .game-build { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; padding: 2px 0 1px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
 .game-build[hidden] { display: none; }
+@media (min-width: 561px) { .game-build { row-gap: 20px; } }          /* a second line stands clear under the window's edge, which would cut through it */
 .game-build .login-alt[disabled] { opacity: 0.42; cursor: default; }
 .game-build .login-alt small { margin-left: 5px; font-size: 0.66rem; letter-spacing: 0.02em; }
 .game-build .game-build-down { color: #f2c9b8; }

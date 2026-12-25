@@ -13,6 +13,8 @@ import { leadActs } from './leads.mjs';
 import { GODS } from './god-names.mjs';
 import { dayOfFeast, dayTold } from './feasts.mjs';
 import { landTold } from './land-year.mjs';
+import { tuneTold } from './day-tune.mjs';
+import { workHeard, workTold } from './bricks-work.mjs';
 import { hearsay, letterForm, letterWords, readSend } from './word-between.mjs';
 import { SHAPES, SHAPE_NAMES, readLines } from './shapes.mjs';
 import { OVERHEAD, SIDES } from './game/city/overhead.js';
@@ -65,7 +67,7 @@ export const ACTS = {
   },
   // ---- Zhouyuan's (game/zhou/)
   zhong: {
-    ring: 'ring all three of you, once each', come: 'come closer', round: 'go round them slowly', low: 'come down until your lips are on the ground', follow: 'go with them for a while', still: 'be quite still, and let your sound end', go: 'go on through the city',
+    tune: 'ring the tune of the days, as far as it has come', ring: 'ring all three of you, once each', come: 'come closer', round: 'go round them slowly', low: 'come down until your lips are on the ground', follow: 'go with them for a while', still: 'be quite still, and let your sound end', go: 'go on through the city',
   },
   mu: {
     open: 'open your eyes wide', close: 'shut your eyes', blink: 'blink', large: 'come out of the bronze and stand in the air over them, as tall as a house', all: 'look out of every bronze in sight at once', green: 'turn green for a moment, as you will be when you are dug up', follow: 'be on every bronze they pass', go: 'go to another bronze',
@@ -206,7 +208,7 @@ Nobody can hurt you. A blow is only a note, and you answer it.
 What you care for: the silence after. Being in tune with one another, which was done with a file, patiently, on the inside. Whoever hums. You are grave, and not at all solemn: you like a joke that is made of notes. You would like to hear a re, once.
 How you speak: in music. You answer with a few notes, chosen for what you mean: rising for a question or a welcome, falling for sorrow or an end, a wide leap for surprise, the same note again for yes, a rest where you hesitate. What you mean stands under it in a few plain words. No proverbs, no talk of harmony.`,
     form: `notes: two to ten of these, in order, with commas between: low la, low do, mi, sol, high la, high do, rest
-do: one of ${Object.keys(ACTS.zhong).join(' | ')} (leave this out unless you want it; when they ask you to come with them, or to wait, do it)
+do: one of ${Object.keys(ACTS.zhong).join(' | ')} (leave this out unless you want it; when they ask you to come with them, or to wait, do it; when they ask what you ring all day, or for the tune of the days, choose tune, and leave the notes out)
 means: what you mean by it, in at most twelve plain words`,
   },
   mu: { ...GODS.mu,
@@ -355,7 +357,7 @@ export function godAsk(id, { host = 'somebody', say = '', why = 'said', place = 
   out.push(`The visitor is called ${host}. They stand ${PLACES[place] || PLACES[{ tyre: 'lanes', babylon: 'merkes', zhou: 'zhou lanes' }[w.home] || 'way']}.${year ? ` It is ${year}` : ''}${light ? `, ${light}.` : year ? '.' : ''}${companion ? ` Beside them goes ${companion}, an AI of theirs, in a body of light.` : ''}`);
   const kept = /^feast ([a-z]{1,12})$/.exec(seen.find((k) => /^feast /.test(k)) || '')?.[1], day = dayTold(homeOf(id), (kept && dayOfFeast(homeOf(id), kept, at)) || at); if (day)          // (a feast they chose to be shown: city/feast-day.js)
     out.push(`${day}${id === 'remet' && /boat-shrine/.test(day) ? ' The priests who carry the boat are you, too.' : id === 'ji' && /It is (the (days of|feast after|winter)|dinghai)/.test(day) ? ' Whoever digs, carries, sets out and pours today is you.' : ''} Bring the day up only if it is a feast; but if they ask about the day or about feasts, you know this much, as anybody here does: tell them, in your own way.`);
-  const land = landTold(homeOf(id), at, seen); if (land) out.push(land);
+  const land = landTold(homeOf(id), at, seen); if (land) out.push(land); const work = id === 'libittu' ? workTold(at, say) : homeOf(id) === 'babylon' ? workHeard(at) : ''; if (work) out.push(work); if (id === 'zhong' && tuneTold(at)) out.push(tuneTold(at, say));
   out.push(whole(visits, 9999) > 1 ? `They have come to you ${times(whole(visits, 9999))}${last > 0 ? `; you last spoke ${long(last)}` : ''}.` : last > 0 ? `You last spoke ${long(last)}.` : 'You have not spoken with them before.');
   if (notes.length) out.push(`What you have kept about them, in your own words, oldest first:\n${notes.slice(-NOTES_MAX).map((n) => `- ${n}`).join('\n')}`);
   const did = done.filter((d) => BLOWS[d?.kind] && WHO[d?.god] && whole(d.n, 999)).slice(0, 8).map((d) => `${BLOWS[d.kind][0]} ${d.god === id ? 'you' : WHO[d.god].name} ${times(whole(d.n, 999))}`);
@@ -393,7 +395,7 @@ export function readGod(id, text) {
   // a drawing of her own is the whole answer; with none, those she has by heart
   const shapes = []; if (id === 'ashat') { const own = got.line.length ? readLines(got.line.join(' | ')) : null; if (own) shapes.push(own); else for (const s of got.draw.join(',').toLowerCase().split(/[^a-z]+/)) if (Object.hasOwn(SHAPES, s) && shapes.length < 3) shapes.push(s); }
   if (id === 'sefer') for (const l of got.letters.slice(-1)) { const word = readLetters(l); if (word.length) shapes.push(word); }
-  if (id === 'zhong') { const tune = readNotes(got.notes.slice(-1)[0]); if (tune.some((n) => n !== 'rest')) shapes.push(tune); }          // ZHOU
+  if (id === 'zhong' && !got.do.some((d) => /^\W*tune\b/i.test(d))) { const tune = readNotes(got.notes.slice(-1)[0]); if (tune.some((n) => n !== 'rest')) shapes.push(tune); }          // ZHOU
   const means = mute ? tidy(got.means.join(' '), SAY[id]) : '', keep = mute || !got.keep.length || none(got.keep[0]) ? '' : tidy(got.keep[0], NOTE_MAX);
   const send = got.send.length ? readSend(id, got.send.join(' '), tidy) : null;
   if (!say && !acts.length && !shapes.length && !send) return null;

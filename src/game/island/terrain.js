@@ -39,6 +39,7 @@
 // with two shadow maps.
 import * as THREE from 'three';
 import { SEA, SEA_OPTICS_GLSL } from './sea.js';
+import { clearedGLSL } from './brow.js';
 import { SEA_WAVES_GLSL, SEA_SURFACE_GLSL } from './water.js';
 
 const num = (x) => { const t = Number(x).toPrecision(8); return /[.e]/.test(t) ? t : t + '.0'; };
@@ -568,6 +569,7 @@ wSand = max( wSand, isleSea * ( 1.0 - isleReef ) );
 float isleRest = ( 1.0 - wCliff ) * clamp( 1.0 - wSand - wShore, 0.0, 1.0 );
 float wRock = wRockS * isleRest;
 float wGrass = smoothstep( 0.43, 0.47, isleCtl.r ) * smoothstep( 26.6, 25.4, isleH ) * smoothstep( 0.215, 0.185, isleSlope ) * ( isleRest - wRock );
+wGrass = max( wGrass, ${clearedGLSL('isleW.xz')} * ( isleRest - wRock ) );          // Tern Brow (brow.js)
 float wLitter = max( 0.0, isleRest - wRock - wGrass );
 wSand *= ( 1.0 - wCliff ); wShore *= ( 1.0 - wCliff );
 // the two it is most made of (the second less the third, so nothing jumps where they change places), without branches:

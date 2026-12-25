@@ -11,6 +11,7 @@
 // swims, rising to breathe.
 import * as THREE from 'three';
 import { PALM, palmsNear, flocksOf, ternAt, nearTernAt, NEAR_TERNS, tropicsOf, tropicAt, createHens, stepHens, createTurtles, stepTurtles } from './life.js';
+import { BROW, SOARING, soarAt } from './brow.js';
 import { createPalms, plantsFrame } from './plants.js';
 import { createFarForest } from './far.js';
 
@@ -114,6 +115,13 @@ export function createLife(scene, { lite = false, ground, shape, look = null }) 
   const terns = add(birdGeo(0.95, 0.42), birdMat(lin(0.14, 0.14, 0.16), lin(0.92, 0.92, 0.9), 9.5, 0), nTerns);
   const tropicMesh = add(birdGeo(1.1, 0.5, 0.42), birdMat(lin(0.95, 0.95, 0.93), lin(0.97, 0.97, 0.96), 5.5, 1), tropics.length);
 
+  // ---- Tern Brow (brow.js): the terns that turn in the rising air, their wings held out; and a strip of cloth on a pole, by which the wind is seen
+  const soaring = add(birdGeo(0.95, 0.42), birdMat(lin(0.14, 0.14, 0.16), lin(0.92, 0.92, 0.9), 5.5, 1), SOARING); let warm = 0;
+  const pole = add(new THREE.CylinderGeometry(0.035, 0.05, 6, 7).translate(0, 3, 0), new THREE.MeshStandardMaterial({ color: new THREE.Color(0.42, 0.33, 0.14), roughness: 0.7 }), 1);
+  const strip = new THREE.PlaneGeometry(0.42, 2.6, 1, 14).rotateX(-Math.PI / 2).rotateZ(Math.PI / 2).translate(0, 5.75, 1.3); strip.setAttribute('aX', new THREE.BufferAttribute(new Float32Array(strip.attributes.position.count).map((_, i) => strip.attributes.position.getZ(i) / 2.6), 1));
+  const pennant = add(strip, moving(new THREE.MeshStandardMaterial({ color: new THREE.Color(0.75, 0.2, 0.06), roughness: 0.85, side: THREE.DoubleSide }), 'transformed.x += aX * 0.32 * sin(position.z * 3.2 - uTime * 7.0); transformed.y -= aX * aX * 0.5;'), 1);
+  { const x = BROW.x + BROW.way[0] * 14 + BROW.way[1] * 15, z = BROW.z + BROW.way[1] * 14 - BROW.way[0] * 15; M.makeTranslation(x, ground.height(x, z) - 0.2, z); for (const m of [pole, pennant]) { m.setMatrixAt(0, M); m.count = 1; m.instanceMatrix.needsUpdate = true; } pole.userData.at = [x, z]; }
+
   // ---- the woodhens and the turtles
   const hensOf = createHens(7), hens = add(henGeo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), hensOf.hens.length);
   const turtleList = createTurtles(ground, shape), turtles = add(turtleGeo(), moving(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }),
@@ -146,6 +154,9 @@ export function createLife(scene, { lite = false, ground, shape, look = null }) 
       terns.count = n; terns.instanceMatrix.needsUpdate = true;
       tropics.forEach((b, k) => { const q = tropicAt(b, t, ground); E.set(0, q.yaw, q.bank, 'YXZ'); Q.setFromEuler(E); M.compose(V.set(q.x, q.y, q.z), Q, S.setScalar(1.4)); tropicMesh.setMatrixAt(k, M); });
       tropicMesh.count = tropics.length; tropicMesh.instanceMatrix.needsUpdate = true;
+      warm += ((world?.warm || 0) - warm) * (1 - Math.exp(-0.2 * dt)); soaring.count = Math.round(SOARING * Math.min(1, warm * 2));
+      for (let k = 0; k < soaring.count; k++) { const b = soarAt(k, t); E.set(0, b.yaw, b.bank, 'YXZ'); Q.setFromEuler(E); M.compose(V.set(b.x, b.y, b.z), Q, S.setScalar(2)); soaring.setMatrixAt(k, M); } soaring.instanceMatrix.needsUpdate = true;
+      { const w = world?.things?.physics.wind || [2.6, 0, 4.2], [x, z] = pole.userData.at; Q.setFromAxisAngle(V.set(0, 1, 0), Math.atan2(w[0], w[2])); M.compose(V.set(x, ground.height(x, z) - 0.2, z), Q, S.setScalar(1)); pennant.setMatrixAt(0, M); pennant.instanceMatrix.needsUpdate = true; }
       stepHens(hensOf, ground, body, Math.min(dt, 0.1));
       let h = 0;
       for (const hen of hensOf.hens) {
@@ -159,7 +170,7 @@ export function createLife(scene, { lite = false, ground, shape, look = null }) 
       turtles.count = turtleList.length; turtles.instanceMatrix.needsUpdate = true;
     },
     // what the view reads (the smoke): how many of each are drawn
-    counts: () => ({ palms: list.length, whole: palms.count, far: far ? far.read() : null, terns: terns.count, tropicbirds: tropicMesh.count, hens: hens.count, turtles: turtles.count }),
+    counts: () => ({ palms: list.length, whole: palms.count, far: far ? far.read() : null, terns: terns.count, tropicbirds: tropicMesh.count, soaring: soaring.count, hens: hens.count, turtles: turtles.count }),
     hens: hensOf, turtles: turtleList,
     dispose() { palms.dispose(); far?.dispose(); scene.remove(group); for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); },
   };
