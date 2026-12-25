@@ -83,6 +83,8 @@ export const FIRES = [...GATES.flatMap((g) => { const ns = g.side === 'n' || g.s
 /** every box in a body's way */
 export const solids = [...homes, ...walls, ...towers, ...gates, ...stairs, ...ziggurat, ...flights, ...precinct, ...holy, ...landings, ...bridges, ...stacks, ...trunks];
 const CELL = 16, cells = new Map(), NONE = []; for (const b of solids) { const c = Math.abs(Math.cos(b.yaw)), s = Math.abs(Math.sin(b.yaw)), rx = b.hx * c + b.hz * s + 1.2, rz = b.hx * s + b.hz * c + 1.2; for (let i = Math.floor((b.x - rx) / CELL); i <= Math.floor((b.x + rx) / CELL); i++) for (let j = Math.floor((b.z - rz) / CELL); j <= Math.floor((b.z + rz) / CELL); j++) { const k = i * 4096 + j; (cells.get(k) || cells.set(k, []).get(k)).push(b); } }
+/** something that is not there every day is put among what stands (work.js); gives back how to take it away */
+export function putThere(b) { const k = Math.floor(b.x / CELL) * 4096 + Math.floor(b.z / CELL), all = []; for (const i of [-4096, 0, 4096]) for (const j of [-1, 0, 1]) { const l = cells.get(k + i + j) || cells.set(k + i + j, []).get(k + i + j); l.push(b); all.push(l); } return () => { for (const l of all) { const n = l.indexOf(b); if (n >= 0) l.splice(n, 1); } }; }
 export const near = (x, z) => cells.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL)) || NONE;
 export const inRock = (x, y, z, m = 0) => near(x, z).some((b) => y > b.y0 && y < b.y1 + m && inBoxed(b, x, z, m));
 /** where a foot stands there, that comes at height `y` */
