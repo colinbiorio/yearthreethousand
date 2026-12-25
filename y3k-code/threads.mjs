@@ -14,12 +14,16 @@
 // the engine makes inside the trusted folder (.y3k/threads/<name>), on a branch of its own. Nothing here merges, pushes
 // or deletes a branch.
 import { mkdirSync, lstatSync, realpathSync, writeFileSync } from 'node:fs';
+import { constants as FS } from 'node:fs';
 import { readdir, open as openFile, lstat, realpath } from 'node:fs/promises';
 import { join, relative, sep, basename, resolve } from 'node:path';
-import { git } from './workspace.mjs';
+import { git, listFiles, SKIP_DIRS } from './workspace.mjs';
 import { hide } from './hide.mjs';
 
-export const TITLE_MAX = 120, BRIEF_MAX = 6000, REPORT_MAX = 1400, TOLD_MOST = 6;
+// What a thread came to, kept short: how it begins, where the outcome is, and how it ends (0.3.73: only the end was kept,
+// and a real report began in the middle of a word).
+export function reportOf(t) { const s = String(t || ''); return s.length <= REPORT_MAX ? s : s.slice(0, 960).replace(/\s+\S*$/, '') + ' … ' + s.slice(-(REPORT_MAX - 970)).replace(/^\S*\s+/, ''); }
+export const TITLE_MAX = 120, BRIEF_MAX = 12000, REPORT_MAX = 1400, TOLD_MOST = 6;
 const flat = (s, n) => String(s ?? '').replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 // (every angle bracket in what is not the engine's own is turned, so nothing said can close the frame it stands in)
 const turned = (s, n) => String(s ?? '').replace(/</g, '‹').replace(/>/g, '›').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, n);
@@ -105,7 +109,7 @@ export const READ_MAX = 400 * 1024, LIST_MAX = 800;
 const PRIVATE = /^(?:\.env(?!\.(?:example|sample|template)$).*|.*\.(?:pem|key|p12|pfx|keychain|keychain-db|kdbx|jks)|id_(?:rsa|dsa|ecdsa|ed25519)|\.netrc|\.npmrc|\.pypirc|\.git-credentials|credentials(?:\.json)?|secrets?\.(?:json|ya?ml|toml))$/i;
 export const isPrivate = (name) => PRIVATE.test(String(name || ''));
 // a path asked for → the real one, inside the folder and reached through nothing hidden but the ordinary dot-files
-async function inFolder(root, path) {
+export async function inFolder(root, path) {
   const p = resolve(root, String(path || '.'));
   if (p !== root && !p.startsWith(root + sep)) return null;
   const full = await realpath(p).catch(() => null);
@@ -135,4 +139,87 @@ export async function readText(root, path) {
     if (got.subarray(0, 8000).includes(0)) return { path: relative(root, full).split(sep).join('/'), size: st.size, binary: true };
     return { path: relative(root, full).split(sep).join('/'), size: st.size, text: hide(got.toString('utf8')), cut: st.size > READ_MAX };
   } catch { return { error: 'That file could not be read.' }; } finally { await fd?.close().catch(() => {}); }
+}
+
+// ---- words inside a trusted folder's files (⌘K's "In files", 0.3.73) ---------------------------------------------------
+// (27 Dec 2026: written by a real Claude in a thread of its own, on trial in kode.)
+//
+// WHAT IS NEVER OPENED. The files are the ones the "@" lists (workspace.mjs listFiles: what git tracks or would add, or a
+// bounded walk where there is no repository), and of those only a file the Files panel would show: no name in its path
+// that isPrivate, nothing of .git, no dot-folder and none of SKIP_DIRS, no folder reached through a link (its real path
+// is the path asked, by inFolder: asked once a folder, not once a file), and the file itself not a link (opened
+// O_NOFOLLOW) and not binary. One rule, the panel's, and it is applied before a file is opened; nothing is read and then
+// left out. What is searched is what the panel shows: the first READ_MAX of a file with hide.mjs over it, so a line
+// number here is the line there, and a line that matches only in what is dotted out is no hit (else a key could be
+// spelled out a letter at a time by asking).
+//
+// THE WORDS are plain text, any case; never a pattern, never handed to a program (no git grep: it cannot be given this
+// rule's list of files, and a pathspec written to resemble it would be a second rule).
+//
+// BOUNDS. SEARCH_HITS hits and SEARCH_PER_FILE of one file, each line cut to SEARCH_LINE about the word; SEARCH_MS in
+// all, the listing included, then what was found with more: true; a newer question from the same asker (`who`) ends an
+// older one. Files are read SEARCH_AT_ONCE at a time through the promises, so the engine answers everything else
+// meanwhile, and a file that will not come (one iCloud has not brought down) costs its time and no more.
+// MEASURED (27 Dec 2026, M2 Air, 8 GB, node 24, while other work ran on it: load 8 to 18). This repository's copy
+// (1,203 files): words that are nowhere, 50 to 450 ms (170 to 450 with the listing to make; once 1.1 s at load 18); a
+// common word ("const", 60 hits) 24 to 50 ms. A made folder of 20,000 small files, no repository: the whole of it in
+// 0.55 to 0.8 s at the quietest, 4 to 19 s at the busiest (the system's own grep took 0.9 to 4 s then), so there the
+// answer comes at 1.5 s with more: true and what the first files held; a word in every file, 1 to 12 ms. The loop was
+// held 9 ms at most between two of its turns when quiet (22 to 260 ms at load 13 to 18, the machine's doing).
+export const SEARCH_HITS = 60, SEARCH_PER_FILE = 4, SEARCH_MS = 1500, SEARCH_LINE = 200, SEARCH_MIN = 3, SEARCH_AT_ONCE = 16;
+const asking = new Map();   // who asks → their newest question
+const NOFOLLOW = FS.O_NOFOLLOW || 0;
+async function matterOf(full) {   // a file's words as the panel would show them, or null: a link, not a file, binary, empty
+  let fd = null;
+  try {
+    if (!NOFOLLOW && !(await lstat(full)).isFile()) return null;
+    fd = await openFile(full, FS.O_RDONLY | NOFOLLOW);
+    const st = await fd.stat();
+    if (!st.isFile() || !st.size) return null;
+    const buf = Buffer.allocUnsafe(Math.min(st.size, READ_MAX));
+    const { bytesRead } = await fd.read(buf, 0, buf.length, 0);
+    const got = buf.subarray(0, bytesRead);
+    return got.subarray(0, 8000).includes(0) ? null : got.toString('utf8');
+  } catch { return null; } finally { await fd?.close().catch(() => {}); }
+}
+function hitsIn(path, raw, low, per) {
+  if (!raw.toLowerCase().includes(low)) return [];
+  const out = [], lines = hide(raw).split('\n');
+  for (let i = 0; i < lines.length && out.length < per; i++) {
+    let l = lines[i], at = l.toLowerCase().indexOf(low);
+    if (at < 0) continue;
+    if (l.length > 4000) { const from = Math.max(0, at - 1000); l = l.slice(from, from + 4000); at -= from; }   // (a minified line is a megabyte)
+    const lead = l.length - l.trimStart().length, from = at - lead > SEARCH_LINE - low.length - 20 ? at - 40 : lead;
+    const text = l.slice(from, from + SEARCH_LINE).replace(/[\u0000-\u001f\u007f]/g, ' ').trimEnd();
+    out.push({ path, line: i + 1, text: (from > lead ? '…' : '') + text + (l.length > from + SEARCH_LINE ? '…' : '') });
+  }
+  return out;
+}
+export async function searchText(root, q, { who = '', ms = SEARCH_MS, most = SEARCH_HITS, list = listFiles } = {}) {
+  const low = String(q ?? '').trim().toLowerCase(), mine = {}, until = Date.now() + ms;
+  if (low.length < SEARCH_MIN || /[\n\r\0]/.test(low)) return { hits: [], more: false };
+  asking.set(who, mine);
+  const over = () => asking.get(who) !== mine || Date.now() >= until;
+  const late = (p) => { let t; return Promise.race([p, new Promise((r) => { t = setTimeout(r, Math.max(0, until - Date.now()), null); })]).finally(() => clearTimeout(t)); };
+  const hits = []; let more = false;
+  try {
+    const files = await late(Promise.resolve(list(root)).catch(() => []));
+    if (!files) return { hits, more: true };
+    const dirs = new Map();   // a folder of the path → may its files be opened
+    const dirOk = (d) => { if (!dirs.has(d)) dirs.set(d, d === '' ? Promise.resolve(true) : d.split('/').some((s) => !s || s.startsWith('.') || SKIP_DIRS.has(s) || isPrivate(s)) ? Promise.resolve(false) : inFolder(root, d).then((full) => full === resolve(root, d), () => false)); return dirs.get(d); };
+    const one = async (f) => {
+      const cut = f.lastIndexOf('/'), name = f.slice(cut + 1);
+      if (!name || name === '.git' || isPrivate(name) || f.includes('\\') || !(await dirOk(cut < 0 ? '' : f.slice(0, cut)))) return [];
+      const raw = await matterOf(join(root, f));
+      return raw ? hitsIn(f, raw, low, SEARCH_PER_FILE) : [];
+    };
+    for (let i = 0; i < files.length; i += SEARCH_AT_ONCE) {
+      if (over()) { more = true; break; }
+      const got = await late(Promise.all(files.slice(i, i + SEARCH_AT_ONCE).map(one)));
+      if (!got) { more = true; break; }
+      for (const h of got.flat()) { if (hits.length >= most) { more = true; break; } hits.push(h); }
+      if (more) break;
+    }
+    return { hits, more };
+  } finally { if (asking.get(who) === mine) asking.delete(who); }
 }
