@@ -46,6 +46,7 @@ import { pourModelMark, thinkModelMark, liquid } from './mercury-mount.js';
 import { createIntro } from './intro.js';
 import { createPortal } from './portal.js';
 import { mindEnding } from './minds-end.mjs';
+import { createOnTheWord, wordsIn } from './tone.mjs';
 import { scrubTags, beatSplitter, colorOf, parseKommand, colorAnchors } from './tags.mjs';
 import { CHAT_IMAGE_MAX, MB } from './media-rules.mjs';
 import { shrinkPicture } from './picture.js';
@@ -1329,6 +1330,7 @@ const aloud = () => Date.now() < aloudUntil;
 // at work, or back and not yet told: the room does not go live meanwhile, and they are not used on the air
 const handsAtWork = () => !!roomHands?.working || handsBack.length > 0 || handsTelling;
 let unsaid = '';           // what was left of a reply they cut in on, until the next turn is over (cutin.mjs)
+let handsNow = null;      // what its body has still to do on its words (tone.mjs createOnTheWord)
 let replySpeaker = null;   // the reply speaking now, so leaving the room can cut it off
 let typedOver = null;      // all of the reply is on the page and it is only being read aloud: a line typed now ends the reading (sendChat)
 // Continuous voice conversation state (see the chat controls below).
@@ -2330,12 +2332,13 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
 
   let finished = false;
   let watchdog = 0;
-  const over = () => { speaker.stop(); finish(); };
+  const over = () => { onWord.end(false); speaker.stop(); finish(); };
   const finish = () => {
     if (holding && !moved()) { clearTimeout(watchdog); watchdog = setTimeout(finish, 2000); return; }   // waiting for them to finish, not stuck
     if (finished) return; // idempotent — late/double end callbacks are harmless
     finished = true;
     clearTimeout(watchdog);
+    onWord.end(!stale() && (speaker.reached() === null || !speaker.left()));      // what was marked and not yet done
     if (replySpeaker === speaker) replySpeaker = null;
     if (typedOver === over) typedOver = null;
     // the voice has stopped either way, so its pulse goes with it
@@ -2420,6 +2423,10 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
   // precisely the information a beat is made of. It rides the stream instead,
   // and the body moves on the word it was written beside.
   const beats = beatSplitter();
+  // …ON THE WORD, AS IT IS SAID (26 December 2026; tone.mjs): the text of a mark comes well before the voice does
+  let written = '';
+  handsNow?.end(false); const onWord = handsNow = createOnTheWord({ reached: () => speaker.reached(), play: (b) => { if (!stale()) body.beat(b.beat, b.n); } });
+  const moveOn = (r) => { for (const b of r.beats) onWord.add(b, wordsIn(scrubTags(written + r.text.slice(0, b.at)))); written += r.text; };
   const feed = (t) => {
     if (!t) return;
     captionText += t; if (!holding) showCaption(scrubTags(captionText), 'y3k');
@@ -2480,7 +2487,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
         gotStream = true;
         speedReadout.text(t);
         const r = beats.push(t);
-        for (const b of r.beats) body.beat(b.beat, b.n);
+        moveOn(r);
         hear(r);
       },
     });
@@ -2535,7 +2542,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
 
   // Release whatever the splitter was holding behind a possible mark — a
   // dangling '~fla' at the end of a reply was never a beat, so it is speech.
-  if (gotStream) { const r = beats.end(); for (const b of r.beats) body.beat(b.beat, b.n); hear(r); }
+  if (gotStream) { const r = beats.end(); moveOn(r); hear(r); }
   if (gotStream) flush(true);              // speak the trailing partial sentence
   else if (speech && !byCard) pushSpeak(speech);   // non-stream / local-brain fallback: speak the whole reply
   allIn = true;

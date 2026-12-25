@@ -1182,6 +1182,11 @@ export const MAX_BEATS = 12;
 // ~do name~ is a mark and is never said, kept or not.
 // The movements every presence begins with (holo-moves.mjs) are marks without the `do` too: models write ~sigh~.
 export const FIRST_MOVE_NAMES = ['gasp', 'nod', 'shake', 'laugh', 'sigh', 'bow', 'jump', 'wave', 'lean', 'scatter', 'glimmer', 'heartbeat', 'wonder'];
+// ~show 🌙~ holds a picture up (held-up.js): an emoji or two, or a number, and nothing else, so that "~show me~" is still speech.
+const PICTURED = '[\\p{Extended_Pictographic}\\p{Regional_Indicator}\\p{Emoji_Modifier}\\u200d\\ufe0f\\u20e3\\u{e0020}-\\u{e007f}0-9:.,%°+]';
+const SHOW_RE = new RegExp(`^~\\s*show\\s+(${PICTURED}{1,16})\\s*~`, 'iu'), SHOW_ALL = new RegExp(`~\\s*show\\s+(${PICTURED}{1,16})\\s*~`, 'giu');
+const SHOW_PARTIAL = new RegExp(`^~\\s*show(?:\\s+(?:${PICTURED}|\\p{Cs}){0,16})?\\s*$`, 'iu');      // (Cs: half of an emoji, when the stream was cut inside it)
+export const isPicture = (s) => /[\p{Extended_Pictographic}\p{Regional_Indicator}0-9]/u.test(String(s || ''));
 const BEAT_RE = /^~\s*(?:do\s+([a-z]{2,14})|([a-z]+)(?:\s+(\d))?)\s*~/i;
 // What a tilde could still GROW into if more text arrives. Checked only where a
 // complete mark was NOT found, which is the whole trick: tested against the end
@@ -1191,7 +1196,7 @@ const BEAT_PARTIAL = /^~\s*(?:do\s+[a-z]{0,14}|[a-z]{0,9}(?:\s+\d?)?)\s*$/i;
 // A mark is short, so a long tail is not still growing into one. The length
 // is checked first because the pattern has three runs of spaces that overlap:
 // '~' and 2,000 spaces took 10 s to test, on every chunk of a stream.
-const BEAT_PARTIAL_MAX = 24;
+const BEAT_PARTIAL_MAX = 24, SHOW_PARTIAL_MAX = 44;
 const beatN = (d) => (d == null ? 5 : Math.max(0, Math.min(9, +d)));
 
 // how it says what follows, and a silence (tone.mjs): marks of its voice, not its body
@@ -1199,7 +1204,7 @@ const isTone = (name) => { const n = String(name).toLowerCase(); return n === 'p
 
 // Strip beats from a finished string (history, captions, anything already whole).
 export function stripBeats(s) {
-  return String(s || '').replace(/~\s*(?:do\s+([a-z]{2,14})|([a-z]+)(?:\s+\d)?)\s*~/gi, (m, move, name) =>
+  return String(s || '').replace(SHOW_ALL, (m, p) => (isPicture(p) ? '' : m)).replace(/~\s*(?:do\s+([a-z]{2,14})|([a-z]+)(?:\s+\d)?)\s*~/gi, (m, move, name) =>
     move || FIRST_MOVE_NAMES.includes(String(name).toLowerCase()) || isTone(name) || Object.prototype.hasOwnProperty.call(BEATS, String(name).toLowerCase()) ? '' : m);
 }
 
@@ -1228,6 +1233,13 @@ export function beatSplitter() {
       if (t < 0) { text += buf.slice(i); i = buf.length; break; }
       text += buf.slice(i, t);
       const rest = buf.slice(t);
+      const held = SHOW_RE.exec(rest.slice(0, 60));
+      if (held && isPicture(held[1])) {
+        i = t + held[0].length;
+        if (fired < MAX_BEATS) { fired += 1; beats.push({ beat: 'show', n: held[1], at: text.length }); }
+        if (!text || /\s$/.test(text)) { if (buf[i] === ' ') i += 1; else if (i >= buf.length) eatSpace = true; }
+        continue;
+      }
       const m = BEAT_RE.exec(rest);
       if (m) {
         const name = (m[1] || m[2]).toLowerCase();
@@ -1236,7 +1248,7 @@ export function beatSplitter() {
         if (does || isTone(name) || Object.prototype.hasOwnProperty.call(BEATS, name)) {
           if (!does && isTone(name)) {
             if (toned < MAX_TONES) { toned += 1; if (text.length > from) parts.push({ text: text.slice(from) }); from = text.length; parts.push(name === 'pause' ? { gap: gapOf(m[3]) } : { tone: name }); }
-          } else if (fired < MAX_BEATS) { fired += 1; beats.push(does ? { beat: 'do', n: name } : { beat: name, n: beatN(m[3]) }); }
+          } else if (fired < MAX_BEATS) { fired += 1; beats.push(does ? { beat: 'do', n: name, at: text.length } : { beat: name, n: beatN(m[3]), at: text.length }); }
           // A mark BETWEEN words leaves the space on both sides of it; eat one,
           // but only where the text already broke, so "twice~hush~and" does not
           // become one word.
@@ -1244,6 +1256,7 @@ export function beatSplitter() {
         } else text += m[0];                 // ~approximately~ is a word, not a mark
         continue;
       }
+      if (!final && rest.length <= SHOW_PARTIAL_MAX && SHOW_PARTIAL.test(rest)) { buf = rest; return out(); }
       if (!final && rest.length <= BEAT_PARTIAL_MAX && BEAT_PARTIAL.test(rest)) { buf = rest; return out(); }
       text += '~'; i = t + 1;                // "~5 minutes" — a lone tilde is a tilde
     }

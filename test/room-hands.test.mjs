@@ -1122,10 +1122,12 @@ function replyRig() {
     let busy = false, roomGen = 1, typedOver = null, ownBody = () => {}, replySpeaker = null, currentMood = 'calm', voiceMode = false;
     const nothing = () => {}, no = () => false, setTimeout = () => 0, clearTimeout = nothing, hearing = { spoke() {} };
     const setMoodTag = nothing, thinkModelMark = nothing, noteAnswered = nothing, showThinking = nothing, applyRoom = nothing, applyBodyBlock = nothing, armListen = nothing;
+    // its marks are done as they come here: the wait for the word is hands.test.mjs's
+    let handsNow = null; const createOnTheWord = ({ play }) => ({ add: (m) => play(m), end() {} }), wordsIn = () => 0;
     const roomPick = () => null, answeredBy = () => null, onOwnPlan = no, flushQueued = () => { log.order.push('queue'); return false; }, tryHandsBack = no, wakeCanShow = no, scrubTags = (t) => t;
     const settings = { getActive: () => null, speakWith: () => ({}) };
     // its words end when the test says so (log.ended); with none pushed, at once (src/voice.js)
-    const voice = { speaker: ({ onEnd }) => { let said = 0; return { push: (t) => { said += 1; log.spoken.push(t); }, end: () => { if (said) log.ended = onEnd; else onEnd(); } }; } };
+    const voice = { speaker: ({ onEnd }) => { let said = 0; return { reached: () => null, left: () => '', push: (t) => { said += 1; log.spoken.push(t); }, end: () => { if (said) log.ended = onEnd; else onEnd(); } }; } };
     const beatSplitter = () => ({ push: (t) => ({ beats: [], text: t }), end: () => ({ beats: [], text: '' }) });
     const showCaption = (t) => { log.caption.push(t); };
     const waits = { said: () => { log.said = (log.said || 0) + 1; log.order.push('counted'); }, tryNow: () => { log.tries += 1; return true; } };

@@ -9,6 +9,12 @@ top, and move "(latest)" to it.*
   ancient cities, what somebody did was forgotten when they left. Now each god leaves one small thing where they met, and another where a blow was struck, found on coming back: a loaf
   put by, a stroke on a potsherd for every visit, a brick with their footprint in it, a cup gone green. A god they have been with before turns to them. All of it is kept on that person's own
   device, seen by nobody else, not part of what a god's mind is told, and taken away by "forget me" or with the account. The things are fetched when there is one to show.
+- **2026-12-26** — **Its body talks with its hands** (`src/held-up.js`, `src/tone.mjs` `createOnTheWord`, `src/voice.js` `reached`; `test/hands.test.mjs`). In ordinary conversation its AI can write `~show 🌙~`
+  beside a word, and some of the body's own lights leave it, come together next to it as that picture, in its colours, and go home a moment later: any emoji, or a number. On a
+  phone, where there is no room beside it, it opens in the middle and shows it inside itself. A second one soon after is the first turning into it. It is
+  a mark in the reply it was writing anyway, so no model is asked anything more. And every mark it makes in its words (`~flare~`, `~nod~`, this) is now done on the word as the voice says it; it was done when the text came,
+  which is before the voice has got there. Where there is no voice they are done one after another. For less motion the lights do not fly: they go out and come on in the picture. Fetched the first time there is one. Tried with
+  replies written ahead, and with a stand-in for the voice; not yet with a mind that chooses for itself, a real voice, or a real phone.
 - **2026-12-25** — **A slow phone is noticed at once, and is given fewer lights** (`src/gfx.js`, `src/body.js` `lights`, `src/holo-stage.js` `few`; `test/gfx.test.mjs`). With no graphics chip at all, a
   performance ran at five to nine frames a second, and the page took half a minute to go down to Smooth. Slower than five a second it never did, because a window held too few frames to be judged. Now ten frames a
   second or fewer is a crawl: one window of it goes straight to Smooth, and the next to an even thirty and fewer pixels. The last two steps of Smooth also draw fewer of the body's lights, six in ten and then about one in
