@@ -21,7 +21,7 @@ export const EVENTS = [
   'engine.hello', 'provider.status', 'consent.pending', 'consent.resolved', 'workspace.recent',
   'error', 'notice',
   // a session's life
-  'session.started', 'session.ready', 'session.state', 'session.ended', 'session.title',
+  'session.started', 'session.ready', 'session.state', 'session.ended', 'session.title', 'session.folders',
   'turn.started', 'turn.ended',
   // what is said (an anchor: where in the vendor's own conversation a message
   // of the person's stands, so the screen can go back to just before it)
@@ -94,6 +94,7 @@ export const COMMANDS = {
   // the Files panel (0.3.71): a trusted folder's own, listed and read
   'workspace.tree': { cwd: S(4096), path: S(4096, false) },
   'workspace.read': { cwd: S(4096), path: S(4096) },
+  'workspace.picture': { cwd: S(4096), path: S(4096) },   // (0.3.84)
   // ⌘K's "In files" (0.3.73): plain words looked for in a trusted folder's own files
   'workspace.search': { cwd: S(4096), q: S(200) },
   'workspace.serving': { cwd: S(4096) },   // (0.3.76: what listens on this computer from a trusted folder)
@@ -139,6 +140,7 @@ export const COMMANDS = {
   'session.setModel': { sid: S(64), model: S(120) },
   'session.kit': { sid: S(64) },   // (0.3.77: its skills, plugins and output styles)
   'session.style': { sid: S(64), style: S(60) },
+  'session.folders': { sid: S(64), path: S(4096), open: B(true) },   // (0.3.82: a folder besides its own, opened to it or shut)
   'session.allowed': { sid: S(64) },   // (0.3.80: what it may do unasked in this folder, and its hooks)
   'session.takeBack': { sid: S(64), rule: S(24) },   // (its id, as session.allowed gave it)
   'session.setEffort': { sid: S(64), effort: S(20) },

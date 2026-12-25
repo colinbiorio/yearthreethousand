@@ -67,9 +67,15 @@ export function newVersionNote(doc = document) {
 // only (sessionStorage), for the same account and a few minutes; main.js revealCode goes back in, and the words are there.
 export const KODE_WAS = 'y3k.kode.was', WAS_MS = 5 * 60_000;
 const tabStore = () => { try { return sessionStorage; } catch { return null; } };
-export function noteKode(who, draft, { store = tabStore(), now = Date.now() } = {}) {
-  if (!who) return;
-  try { store.setItem(KODE_WAS, JSON.stringify({ who, at: now, draft: String(draft || '').slice(0, 200_000) })); } catch { /* a private window, or no room: it opens at home */ }
+// …AND NOT AFTER THE ACCOUNT HAS LEFT (27 Dec 2026). A sign-out forgets these words and then loads the page again, and kode,
+// still open, noted them again as the page went. Whoever ends the account's time in this page says so first (brain.js
+// signOut and reloadPage, settings.js's account deleted): from then on this page writes none.
+let left = false;
+export const accountLeft = (yes = true) => { left = yes; };
+export const hasLeft = () => left;
+export function noteKode(who, draft, { store = tabStore(), now = Date.now(), kept = null } = {}) {   // (kept: the pictures and files beside the words, code/kept-files.js)
+  if (!who || left) return;
+  try { store.setItem(KODE_WAS, JSON.stringify({ who, at: now, draft: String(draft || '').slice(0, 200_000), ...(kept ? { kept } : {}) })); } catch { /* a private window, or no room: it opens at home */ }
 }
 // Its few minutes over, or the account signed out, the words do not stay behind in the tab (27 Dec 2026).
 export function forgetKode({ store = tabStore(), now = null } = {}) {

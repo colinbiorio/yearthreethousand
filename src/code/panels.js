@@ -17,6 +17,11 @@ export const THREADS_ENGINE = '0.3.71';
 export const PR_ENGINE = '0.3.73';
 export const JOBS_STOP_ENGINE = '0.3.73';   // the first y3kode that can stop one job (session.stopTask)
 const btn = (cls, title, kids, fn) => { const b = h('button.' + cls, { type: 'button', title }, kids); b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); }); return b; };
+// what a file can be seen as, by its name (pages.js draws it): a page, a document, a drawing, a picture, or nothing
+export function kindOf(path) {
+  const x = /\.([a-z0-9]+)$/i.exec(String(path || ''))?.[1]?.toLowerCase();
+  return x === 'html' || x === 'htm' ? 'page' : x === 'md' || x === 'markdown' ? 'doc' : x === 'svg' ? 'drawing' : /^(png|jpe?g|gif|webp)$/.test(x || '') ? 'picture' : null;
+}
 const plain = (s, n) => String(s || '').replace(/[`*_#>]+/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 // the first few words of what is asked: a thread's name until it is given another
 export function titleOf(text, most = 56) {
@@ -149,7 +154,9 @@ export function createThreads(d) {
       if (r.ok) { form = null; draw(); return; }
       go.disabled = false; go.textContent = 'Begin'; err.textContent = r.error; err.hidden = false;
     }
-    const el = h('div.th-form', what, folders.length > 1 ? h('label.th-field', icon('folder'), where) : null,
+    const free = h('div.muted.cv-small.th-free'), sayFree = () => { free.textContent = d.threadMode?.(where.value || here) || ''; };   // (how much it may do on its own)
+    where.addEventListener('change', sayFree); sayFree();
+    const el = h('div.th-form', what, folders.length > 1 ? h('label.th-field', icon('folder'), where) : null, free,
       h('label.th-field.th-copy', copy, h('span', 'in a copy of its own', h('i', 'a new branch, so nothing here is written over'))), err, h('div.cv-acts', no, go));
     what.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); run(); } else if (e.key === 'Escape') { e.stopPropagation(); no.click(); } });
     form = { el }; draw(); el.scrollIntoView?.({ block: 'nearest' }); what.focus({ preventScroll: true });
@@ -268,7 +275,63 @@ export function keepPlace(places, cwd, open, reading) {
   return JSON.stringify({ v: 1, f: Object.fromEntries([...places].map(([k, p]) => [k, { o: p.open, ...(p.reading ? { r: p.reading } : {}) }])) });
 }
 
+// MORE THAN ONE FOLDER (27 Dec 2026; the engine's session.folders, y3kode 0.3.82). A site and the server it speaks to are often
+// two repositories, and a conversation held one: the other was reached for by its full path, asked about file by file. Here
+// each folder it has is a chip, a press looks in it, and "+ folder" opens one more to this conversation and to no other.
+export const FOLDERS_ENGINE = '0.3.82';
+export const foldersOf = (s) => (s?.cwd ? [s.cwd, ...(s.folders || []).filter((f) => f !== s.cwd)] : []);
 export function createFiles(d) {
+  let sidWas = null, chosen = null, adding = null, busy = '', chipsWas = '';   // chosen: the folder looked in, when it is not the conversation's own
+  const rooms = h('div.fl-rooms', { role: 'toolbar', 'aria-label': 'Folders' }), more = h('div.fl-more');
+  const home = () => d.session()?.cwd || null;
+  const named = (path) => (cwd && cwd !== home() ? cwd.replace(/[\\/]$/, '') + '/' + path : path);   // (its own are said from its folder, another's in full)
+  const canAdd = () => { const s = d.session(); return !!s && (s.provider || 'claude') === 'claude' && !s.hands && !s.thread && d.least(d.version(), FOLDERS_ENGINE); };
+  function look(c) { chosen = c === home() ? null : c; adding = null; q = ''; if (find) find.value = ''; plus(); draw(); chips(); }
+  async function open(path) {
+    const s = d.session(); if (!s || busy) return;
+    busy = path; plus();
+    const t = await Promise.resolve(d.cmd({ cmd: 'workspace.open', path })).catch(() => null);   // (trusted on the computer first, if it was not)
+    const r = t?.ok ? await Promise.resolve(d.cmd({ cmd: 'session.folders', sid: s.sid, path: t.path, open: true })).catch(() => null) : t;
+    busy = '';
+    if (!r?.ok) { if (adding) adding.error = r?.code === 'declined' ? 'It was not trusted on the computer, so it stays shut.' : r?.error || 'No answer came.'; plus(); return; }
+    if (d.session()?.sid !== s.sid) return;
+    d.session().folders = r.folders;   // (the stream says it too, a moment later)
+    look(t.path);
+  }
+  async function shut(path) {
+    const s = d.session(); if (!s || busy) return;
+    busy = path;
+    const r = await Promise.resolve(d.cmd({ cmd: 'session.folders', sid: s.sid, path, open: false })).catch(() => null);
+    busy = '';
+    if (!r?.ok) { d.toast(r?.error || 'It could not be closed.'); return; }
+    if (d.session()?.sid === s.sid) d.session().folders = r.folders;
+    if (chosen === path) look(home()); else chips();
+    d.toast(`${d.folderName(path)} is closed to this conversation. What it has read there it still knows.`);
+  }
+  async function step(path) {
+    const r = await Promise.resolve(d.cmd({ cmd: 'workspace.browse', ...(path ? { path } : {}) })).catch(() => null);
+    if (!adding) return;
+    adding.at = r?.ok ? r : null; adding.error = r?.ok ? '' : r?.error || 'It could not be read.'; plus();
+  }
+  function plus() {
+    if (!adding) { swap(more); return; }
+    const have = foldersOf(d.session()), at = adding.at, sep = /[\\/]/;
+    const row = (f, name, act, ic = 'folder') => { const b = h('button.fl-row', { type: 'button', title: f, disabled: !!busy }, icon(ic), h('span', name)); b.addEventListener('click', act); return b; };
+    const known = d.recent().filter((f) => f.path && !have.includes(f.path)).slice(0, 8);
+    const here = at?.path && !have.includes(at.path) && at.path !== at.home ? btn('btn.btn-allow', `Open ${at.path}`, busy ? 'Opening…' : `Open ${at.path.split(sep).pop()}`, () => open(at.path)) : null;
+    if (here) here.disabled = !!busy;
+    swap(more, h('div.fl-add', h('p.muted.cv-small', 'For this conversation alone. It reads there as it does in its own folder, and changes files there by the same rule: ', h('b', d.modeWord?.() || 'as it is set'), '.'),
+      busy ? h('div.muted.cv-small', { role: 'status' }, `Opening ${d.folderName(busy)}. If it is new here, your computer asks you first.`) : null, adding.error ? h('div.cv-note.err', adding.error) : null,
+      at ? [h('div.fl-at2', at.path), at.parent ? row(at.parent, '..', () => step(at.parent), 'back') : null, (at.entries || []).map((e) => row(e.path, e.name, () => step(e.path)))]
+        : [known.map((f) => row(f.path, f.name || d.folderName(f.path), () => open(f.path))), row('', 'Another folder…', () => step(''), 'plus')],
+      h('div.cv-acts', btn('btn', 'Leave it', 'Cancel', () => { adding = null; plus(); rooms.querySelector?.('.fl-plus')?.focus?.(); }), here)));
+  }
+  function chips() {
+    const all = foldersOf(d.session()), can = canAdd(), on = cwd || home(), sig = JSON.stringify([all, can, on]); if (sig === chipsWas) return; chipsWas = sig;
+    swap(rooms, all.length > 1 || can ? all.map((f, i) => { const b = h('button.fl-room' + (f === on ? '.on' : ''), { type: 'button', title: f, 'aria-pressed': String(f === on) }, icon('folder'), h('span', d.folderName(f))); b.addEventListener('click', () => look(f));
+      return i ? h('span.fl-roomed', b, btn('fl-shut', `Close ${d.folderName(f)} to this conversation`, icon('close'), () => shut(f))) : b; }) : null,
+      can ? btn('fl-room.fl-plus', 'Open another folder to this conversation', '+ folder', () => { adding = adding ? null : { at: null, error: '' }; plus(); if (adding) more.scrollIntoView?.({ block: 'nearest' }); }) : null);
+  }
   let cwd = null, at = '', reading = null, q = '', asked = 0, wait = 0;
   let places = null;   // read once from the device, then held here: with no storage (a private window) it lasts as long as the room
   const place = (c) => (places ||= readPlaces(d.kept?.(FILES_KEY))).get(c) || { open: [], reading: null };
@@ -309,11 +372,12 @@ export function createFiles(d) {
       tree = h('div.fl-tree');
     }
     const again = btn('dk-btn', 'Read the folder again', icon('loop'), () => { kept.clear(); drawTree(); });
-    if (find.parentNode?.parentNode !== d.body('files')) swap(d.body('files'), h('div.fl-top', find, again), tree);
+    chips();
+    if (find.parentNode?.parentNode !== d.body('files')) swap(d.body('files'), rooms, more, h('div.fl-top', find, again), tree);
     if (q || !able()) {
       const r = await d.cmd({ cmd: 'workspace.files', cwd, q });
       if (mine !== asked) return;
-      swap(tree, r?.ok ? (r.files || []).filter((f) => !f.endsWith('/')).map((f) => { const b = h('button.fl-row', { type: 'button', title: f }, icon('file'), h('span', f.split('/').pop()), h('i', f.split('/').slice(0, -1).join('/'))); b.addEventListener('click', () => (able() ? read(f) : d.mention(f))); return b; }) : h('div.muted.cv-small', r?.error || 'could not be read'),
+      swap(tree, r?.ok ? (r.files || []).filter((f) => !f.endsWith('/')).map((f) => { const b = h('button.fl-row', { type: 'button', title: f }, icon('file'), h('span', f.split('/').pop()), h('i', f.split('/').slice(0, -1).join('/'))); b.addEventListener('click', () => (able() ? read(f) : d.mention(named(f)))); return b; }) : h('div.muted.cv-small', r?.error || 'could not be read'),
         r?.ok && !r.files?.length ? h('div.muted.cv-small', 'Nothing by that name.') : null, able() ? null : h('div.muted.cv-small', `With y3kode ${THREADS_ENGINE} the folder opens here and its files can be read. Now, a press writes one into your message.`));
       return;
     }
@@ -322,7 +386,7 @@ export function createFiles(d) {
     swap(tree, r?.ok ? [r.entries.map((e) => line(e, '', 0)), r.more ? h('div.muted.cv-small', `and ${r.more} more`) : null] : h('div.muted.cv-small', r?.error || 'could not be read'));
   }
   async function read(path, remembered = false, line = 0) {   // (`line`: where ⌘K found its words; it is marked and brought into sight)
-    if (!able()) { d.mention(path); return; }
+    if (!able()) { d.mention(named(path)); return; }
     if (!cwd) { cwd = d.session()?.cwd || null; if (!cwd) return; }
     const mine = ++asked; reading = path;
     const r = await d.cmd({ cmd: 'workspace.read', cwd, path });
@@ -333,18 +397,21 @@ export function createFiles(d) {
     const name = path.split('/').pop();
     d.say('files', name, path.split('/').slice(0, -1).join('/') || d.folderName(cwd));
     const back = btn('dk-btn', 'Back to the folder', icon('back'), () => drawTree().then(() => [...tree.querySelectorAll('.fl-row')].find((x) => x.dataset.path === path)?.focus()));
-    const ask = btn('btn.fl-ask', 'Write it into your message', 'mention', () => d.mention(path));
+    const ask = btn('btn.fl-ask', 'Write it into your message', 'mention', () => d.mention(named(path)));
     const n = r?.text ? r.text.split('\n').length - (r.text.endsWith('\n') ? 1 : 0) : 0;
     const mark = line > 0 && line <= n ? h('i.fl-at', { 'aria-hidden': 'true', style: { top: `calc(${line - 1} * 1.55em)` } }) : null;
     const code = r?.ok && r.text != null ? h('div.fl-code', mark, h('pre.fl-nums', { 'aria-hidden': 'true' }, Array.from({ length: n }, (_, i) => i + 1).join('\n')), h('pre.fl-text', { tabindex: '0', 'aria-label': name }, r.text.length < 120000 ? highlight(r.text, langOf(name)) : r.text)) : null;
-    swap(d.body('files'), h('div.fl-top', back, h('span.fl-path', { title: path }, path), code ? (() => { const c = btn('btn.fl-ask', 'Copy the file', 'copy', () => copyText(r.text, c)); return c; })() : null, ask),
+    swap(d.body('files'), h('div.fl-top', back, h('span.fl-path', { title: path }, path), code ? (() => { const c = btn('btn.fl-ask', 'Copy the file', 'copy', () => copyText(r.text, c)); return c; })() : null, r?.ok && d.page && kindOf(path) ? btn('btn.fl-ask', 'Shows it in the Pages panel, as it will look', 'see it', () => d.page(cwd, path)) : null, ask),
       code || h('div.muted.cv-small', r?.ok ? (r.binary ? `Not words: ${Math.round(r.size / 1024)} KB.` : 'Empty.') : r?.error || 'could not be read'), r?.cut ? h('div.muted.cv-small', 'Only its beginning is shown: it is a long file.') : null);
     if (code && mark) mark.scrollIntoView?.({ block: 'center' });
   }
   function draw() {
     if (!d.up('files')) return;
-    const c = d.session()?.cwd || null;
-    if (c === cwd && (c == null) === (at === null)) return;
+    const s = d.session();
+    if ((s?.sid || null) !== sidWas) { sidWas = s?.sid || null; chosen = null; adding = null; plus(); }
+    if (chosen && !foldersOf(s).includes(chosen)) chosen = null;   // (closed, here or on another screen)
+    const c = chosen || s?.cwd || null;
+    if (c === cwd && (c == null) === (at === null)) { chips(); return; }
     if (c !== cwd) { kept.clear(); openDirs.clear(); q = ''; if (find) find.value = ''; }
     cwd = c;
     if (!c) { at = null; d.say('files', 'Files', ''); swap(d.body('files'), h('div.muted.cv-small', 'The folder of the conversation on screen is shown here.')); return; }
@@ -355,7 +422,7 @@ export function createFiles(d) {
   }
   // (what the coder wrote since: the folder is read again when a turn ends, if it is in sight)
   function changed() { kept.clear(); if (d.up('files') && cwd && !reading && !q) drawTree(); }
-  return { show() { if (cwd === null) at = ''; const c = cwd; cwd = undefined; if (reading && c === (d.session()?.cwd || null)) { cwd = c; read(reading); } else draw(); }, hide() { clearTimeout(wait); }, draw, read: (p, line = 0) => { cwd = d.session()?.cwd || cwd; read(p, false, line); }, changed };
+  return { show() { if (cwd === null) at = ''; const c = cwd; cwd = undefined; if (reading && c && foldersOf(d.session()).includes(c)) { cwd = c; read(reading); } else draw(); }, hide() { clearTimeout(wait); }, draw, read: (p, line = 0) => { chosen = null; cwd = d.session()?.cwd || cwd; read(p, false, line); }, lookIn: (c, p) => { chosen = c === home() ? null : c; cwd = c; chips(); read(p); }, changed };
 }
 
 // ---- A TERMINAL in the conversation's folder: a line, its answer ------------------------------------------------------------

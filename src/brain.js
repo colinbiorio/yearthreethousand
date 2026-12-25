@@ -16,6 +16,7 @@ import { showFrom } from './show.mjs';
 import { buildFrom } from './build.mjs';
 import { ownDeclined, ownChoice, ownChoiceFor, recentOwnFailure, ownLive, roomPick, roomChosen, roomEffort } from './own-brain.js';
 import { oneClickHere } from './openrouter.js';
+import { accountLeft } from './ship.js';
 import { LOGIN } from './code/sign-in.js';
 
 const BRAIN_KEY = 'y3k.brain'; // localStorage: { provider, key, model }
@@ -150,8 +151,8 @@ export function forgetAccount() {
 }
 // The wait its presence set in this tab (src/wait.mjs WAIT_KEY): it goes with the account here, and in every other tab as
 // that one hears whose this browser is now (watchOwner).
-// And what kode kept over a reload (ship.js KODE_WAS), and remarks not sent yet (code/remarks.js).
-function forgetWait() { try { sessionStorage.removeItem('y3k.wait'); sessionStorage.removeItem('y3k.kode.was'); sessionStorage.removeItem('y3k.kode.remarks'); } catch { /* no storage */ } }
+// And what kode kept over a reload (ship.js KODE_WAS; the pictures and files beside it, code/kept-files.js DB), and remarks not sent yet (code/remarks.js).
+function forgetWait() { try { sessionStorage.removeItem('y3k.wait'); sessionStorage.removeItem('y3k.kode.was'); sessionStorage.removeItem('y3k.kode.remarks'); } catch { /* no storage */ } try { globalThis.indexedDB?.deleteDatabase('y3k-kode-box'); } catch { /* none */ } }
 // A SIGN-OUT COUNTS ONLY ON THE SITE'S YES ({ ok: true }, auth.mjs). With no answer the session may still stand, and
 // what this browser keeps would be forgotten for someone who is still signed in here. So it goes once the site has
 // said yes; false says that nothing was forgotten.
@@ -162,6 +163,7 @@ export async function signOut(who = null) {
     const d = await r.json();
     if (!r.ok || d?.ok !== true) return false;
   } catch { return false; }
+  accountLeft();   // (the page loads again: what goes with it is not noted for the way back, ship.js)
   // (on the terms card nobody has claimed this browser yet: what it keeps may be another account's, and is not theirs to forget.
   // What a guest kept goes with any sign-out, as the site's own words say: the next guest would think on it)
   let owner = null;
@@ -200,7 +202,7 @@ export function claimBrowser(account) {
 // the session's and writes nothing (409, reason 'reload': a page whose
 // storage could not be watched, or a turn already on its way): the
 // conversation reloads then too (respond, streamRequest).
-export const reloadPage = () => { try { globalThis.location?.reload?.(); } catch { /* no page (tests) */ } };
+export const reloadPage = () => { accountLeft(); try { globalThis.location?.reload?.(); } catch { /* no page (tests) */ } };
 // …and so does every other door that carries keyFields (2026-10-12). Only the
 // conversation read the word: airden blamed the provider, chess and a match
 // toasted the bare word 'reload', a post said it could not write, Code's note

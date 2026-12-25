@@ -877,12 +877,14 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   }
 
   // --- the preview shown on a permission card, computed BEFORE asking ---------
+  let opened = [];   // the folders open to it besides its own (setFolders)
   function previewFor(name, input = {}) {
     const kind = toolKind(name);
     const abs = (p) => (p ? (isAbsolute(p) ? p : resolvePath(cwd, p)) : p);
     try {
       // A PREVIEW READS ONLY INSIDE THE FOLDER (diff.mjs previewable): outside it, the card names the path, no diff
-      if ((name === 'Edit' || name === 'Write') && !previewable(abs(input.file_path), cwd)) return { path: input.file_path, diff: null, outside: true };
+      // (0.3.82: or inside one the person opened beside it)
+      if ((name === 'Edit' || name === 'Write') && ![cwd, ...opened].some((f) => previewable(abs(input.file_path), f))) return { path: input.file_path, diff: null, outside: true };
       if (name === 'Edit') {
         const d = editPreview(abs(input.file_path), input.old_string, input.new_string, !!input.replace_all);
         return { path: input.file_path, diff: d ? [d] : null };
@@ -1268,11 +1270,15 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     setState('waiting');
   }
 
+  // WHAT AN OFFER GIVES, AND FOR HOW LONG (0.3.81). It said "Always allow" of a rule that goes with the conversation, and the
+  // same words of one saved for this folder, for everybody who has the repository, or for every folder there is.
   function suggestionLabel(s) {
-    if (s.type === 'setMode') return `Switch to ${fromClaude(s.mode) || s.mode} for this session`;
-    if (s.type === 'addRules') return `Always allow ${(s.rules || []).map((x) => x.toolName + (x.ruleContent ? `(${x.ruleContent})` : '')).join(', ')}`;
-    if (s.type === 'addDirectories') return `Allow access to ${(s.directories || []).join(', ')}`;
-    return s.type;
+    const [kept, where] = { localSettings: [true, 'in this folder'], projectSettings: [true, 'here, for everybody with this repository'], userSettings: [true, 'in every folder'] }[s.destination] || [false, 'for this conversation'];
+    if (s.type === 'setMode') return `Switch to ${{ acceptEdits: 'accept edits' }[fromClaude(s.mode)] || fromClaude(s.mode) || s.mode} ${where}`;
+    const rules = (s.rules || []).map((x) => x.toolName + (x.ruleContent ? `(${x.ruleContent})` : '')).join(', ');
+    if (s.type === 'addRules') return `${{ deny: kept ? 'Never allow' : 'Refuse', ask: 'Ask each time about' }[s.behavior] || (kept ? 'Always allow' : 'Allow')} ${rules} ${where}`;
+    if (s.type === 'addDirectories') return `${kept ? 'Always allow' : 'Allow'} access to ${(s.directories || []).join(', ')} ${where}`;
+    return [s.type, rules || s.behavior || '', where].filter(Boolean).join(' ');
   }
 
   // --- lifecycle ---------------------------------------------------------------
@@ -1577,6 +1583,18 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     if (!g.ok || !Array.isArray(g.response?.sources)) return { ok: false, error: 'This Claude Code does not say what it has been allowed: run claude update in Terminal.' };
     return { ok: true, ...allowedOf(g.response.sources) };
   }
+  // FOLDERS BESIDES ITS OWN (0.3.82), for this conversation alone: Claude Code reads in them as in its own and asks before it
+  // changes anything there, by the same mode. Held in its own flags, so nothing is written in any folder. The whole list each
+  // time; none shuts them again (tried on 2.1.332, live, both ways). What it then holds is read back.
+  async function setFolders(list) {
+    const r = await control({ subtype: 'apply_flag_settings', settings: { permissions: { additionalDirectories: list } } });
+    if (!r.ok) return { ok: false, error: r.error || 'Claude Code did not take it.' };
+    const g = await control({ subtype: 'get_settings' }), flags = g.ok && Array.isArray(g.response?.sources) ? g.response.sources.find((x) => x?.source === 'flagSettings') : null;
+    const held = flags?.settings?.permissions?.additionalDirectories || [];
+    if (JSON.stringify([...held].sort()) !== JSON.stringify([...list].sort())) return { ok: false, error: 'This Claude Code cannot open another folder from here yet: run claude update in Terminal.' };
+    opened = [...list];
+    return { ok: true };
+  }
   // THE STYLE, kept for the folder as Claude Code's own /config keeps it (its update_settings: outputStyle, in the folder's
   // .claude/settings.local.json), in effect from its next step. It says yes to any name, so only one it listed is sent, and
   // what is in effect is read back.
@@ -1623,7 +1641,8 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     // host lasts the conversation whatever the button said (Claude Code's sandbox keeps it so), unless it is kode's
     // "always" with the rule Claude Code offered, which is saved as it always was
     const saved = !opts.hands && scope === 'always' && given.length > 0;
-    const kept = opts.hands && scope === 'always' ? 'session' : decision === 'allow' && p.lasts === 'session' && !saved ? 'session' : decision === 'allow' && p.rules?.length && !given.length ? 'once' : scope || 'once';
+    // (0.3.81: and an offer lasts as long as Claude Code keeps it, whatever the page called it)
+    const kept = opts.hands && scope === 'always' ? 'session' : given.length ? (/^(local|project|user)Settings$/.test(given[0].destination) ? 'always' : 'session') : decision === 'allow' && p.lasts === 'session' && !saved ? 'session' : decision === 'allow' && p.rules?.length && !given.length ? 'once' : scope || 'once';
     emit({ type: 'permission.resolved', requestId, decision: decision === 'allow' ? 'allow' : 'deny', scope: kept, by: 'user' });
     audit?.write('permission', { sid, tool: p.tool, decision, scope: kept, input: p.input });
     if (!pendingTheirs.size && state === 'waiting') setState('running');
@@ -1705,7 +1724,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   }
 
   return {
-    caps: CAPS, start, send, interrupt, stopTask, sideAsk, sideStop, kit, setStyle, allowed, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
+    caps: CAPS, start, send, interrupt, stopTask, sideAsk, sideStop, kit, setStyle, allowed, setFolders, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
     contextUsage, limits, mcpToggle, mcpReconnect, up, carriesSystem, setSystemAppend,
     get state() { return state; }, get providerSessionId() { return sessionId; },
     get background() { return bgCalls.size; },   // (0.3.52) commands and helpers still working in the background: the computer stays awake for them
