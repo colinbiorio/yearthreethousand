@@ -22,10 +22,11 @@ export function createBones(rig, shape) {
     b.name = n; b.position.set(J[0] - at[0], J[1] - at[1], J[2] - at[2]); par.add(b); bones.push(b); node[n] = b; held[n] = b.position.clone();
   });
   const skeleton = new THREE.Skeleton(bones, shape.J.map((J) => new THREE.Matrix4().makeTranslation(-J[0], -J[1], -J[2])));
+  const worn = new Set();
   return { skeleton, node, rest: held, id: ID,
     // a surface that follows them (its corners carry skinIndex and skinWeight); it hangs in the rig, so it is where the body is
-    skin(geo, mat) { const m = new THREE.SkinnedMesh(geo, mat); m.bindMode = 'attached'; rig.rig.add(m); m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; return m; },
-    dispose() { skeleton.dispose(); } };
+    skin(geo, mat) { const m = new THREE.SkinnedMesh(geo, mat); worn.add(geo); m.bindMode = 'attached'; rig.rig.add(m); m.bind(skeleton, new THREE.Matrix4()); m.frustumCulled = false; return m; },
+    dispose() { skeleton.dispose(); for (const g of worn) g.dispose(); } };          // (the surfaces were made for this one: with only the skeleton given back, about 1 MB stayed on the card for each body put away)
 }
 // corners of a mesh, chosen, as a geometry: `use(v)` says which corners may be drawn (a face needs all four), `more` its own attributes
 export function geometryOf(m, pos, nor, quadsKept, more = {}) {
