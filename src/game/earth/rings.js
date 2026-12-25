@@ -1,7 +1,7 @@
 // rings.js: THE GROUND ROUND THE EYE, WORKED OUT OFF THE PAGE (a module worker; land.js draws what it sends). Ten rings of ground, the
 // inmost's points 4 m apart, each further one's twice as far, out to two hundred kilometres. A ring moves by whole steps of its own
 // points, so a point's height never changes as the eye passes; toward a ring's edge its heights ease into the next one's, so they meet.
-import { createEarthGround } from './ground.js';
+import { SEAZ, createEarthGround } from './ground.js';
 import { RINGS, clamp01, countryAt, depthOf, forestAt, pxOf, pyOf, SIDE, warmth } from './lay.mjs';
 
 export function createRings({ lat, lon, tint, lite = false, get, open, onCome = () => {}, ground = null }) {
@@ -13,6 +13,8 @@ export function createRings({ lat, lon, tint, lite = false, get, open, onCome = 
     const e = (H2 + 2) * r.S, x0 = ci * r.S, z0 = cj * r.S; let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
     for (const [x, z] of [[-e, -e], [0, -e], [e, -e], [-e, 0], [e, 0], [-e, e], [0, e], [e, e]]) { G.frame.from(x0 + x, z0 + z, ll); let X = pxOf(r.depth, ll[1]); const Y = pyOf(r.depth, ll[0]), w = SIDE * 2 ** r.depth, X0 = pxOf(r.depth, lon); if (X - X0 > w / 2) X -= w; else if (X0 - X > w / 2) X += w; a = Math.min(a, X); b = Math.max(b, X); c = Math.min(c, Y); d = Math.max(d, Y); }
     let n = 0, miss = 0; for (let y = Math.floor(c / SIDE); y <= Math.floor(d / SIDE); y++) for (let x = Math.floor(a / SIDE); x <= Math.floor(b / SIDE) && n < 60; x++) { n++; if (y >= 0 && y < 2 ** r.depth && !G.square(r.depth, x, y) && !G.lost(r.depth, x, y)) miss++; }
+    // the sea's floor comes from shallower squares than a near ring's own (ground.js SEAZ)
+    if (!G.dry && r.depth > SEAZ && G.earth && !G.square(SEAZ, Math.floor(pxOf(SEAZ, G.frame.from(x0, z0, ll)[1]) / SIDE), Math.floor(pyOf(SEAZ, ll[0]) / SIDE)) && !G.lost(SEAZ, Math.floor(pxOf(SEAZ, ll[1]) / SIDE), Math.floor(pyOf(SEAZ, ll[0]) / SIDE))) miss++;
     return miss;
   }
   function fill(r, ci, cj) {
@@ -38,7 +40,7 @@ export function createRings({ lat, lon, tint, lite = false, get, open, onCome = 
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
       if (o && i >= o[0] && i < o[2] && j >= o[1] && j < o[3]) continue;
       const a = j * V + i, q = (j + 1) * M + i + 1, H = r.h, h0 = H[q], h1 = H[q + 1], h2 = H[q + M], h3 = H[q + M + 1], top = Math.max(h0, h1, h2, h3), low = Math.min(h0, h1, h2, h3);
-      if (G.dry || top > (r.k < 3 ? -26 : 0)) { land[n] = a; land[n + 1] = a + V; land[n + 2] = a + 1; land[n + 3] = a + 1; land[n + 4] = a + V; land[n + 5] = a + V + 1; n += 6; }
+      if (G.dry || top > (r.k < 3 ? (sunk ? -2e4 : -26) : 0)) { land[n] = a; land[n + 1] = a + V; land[n + 2] = a + 1; land[n + 3] = a + 1; land[n + 4] = a + V; land[n + 5] = a + V + 1; n += 6; }
       if (!G.dry && low < 0.6) { sea[m] = a; sea[m + 1] = a + V; sea[m + 2] = a + 1; sea[m + 3] = a + 1; sea[m + 4] = a + V; sea[m + 5] = a + V + 1; m += 6; }
     }
     return { land: land.slice(0, n), sea: sea.slice(0, m) };
@@ -59,8 +61,9 @@ export function createRings({ lat, lon, tint, lite = false, get, open, onCome = 
   /** one round of work for an eye at (x, z), `high` over the ground: at most a few rings; null where all is as it should be */
   // A ring is drawn only from its own squares: until they have come the ring outside it stands in its place, so the ground sharpens
   // as it is lit and no point of it is ever moved after.
-  function step(x, z, high) {
-    const low = Math.max(0, Math.min(RINGS.count - 3, Math.ceil(Math.log2(Math.max(high, 1) * 0.55 / (H2 * RINGS.first))))), changed = new Set(), t = Date.now(); let news = false;
+  let sunk = false;          // (the eye is under the sea: the ground there is drawn however deep it lies)
+  function step(x, z, high, under = false) {
+    const low = Math.max(0, Math.min(RINGS.count - 3, Math.ceil(Math.log2(Math.max(high, 1) * 0.55 / (H2 * RINGS.first))))), changed = new Set(), t = Date.now(); let news = under !== sunk; if (news) { sunk = under; for (const r of rings) r.hole = '?'; }
     for (let k = RINGS.count - 1; k >= 0; k--) {
       const r = rings[k], q = RINGS.move * r.S, ci = Math.round(x / q) * RINGS.move, cj = Math.round(z / q) * RINGS.move, up = rings[k + 1], was = r.on;
       if (k < low || (up && !up.on)) { if (k >= low) ask(r, ci, cj); r.on = false; }
@@ -71,7 +74,7 @@ export function createRings({ lat, lon, tint, lite = false, get, open, onCome = 
       }
       if (r.on !== was) { changed.add(k); if (k && rings[k - 1].on) changed.add(k - 1); }
     }
-    if (!changed.size) return null;
+    if (!changed.size && !news) return null;
     const list = [];
     for (let k = RINGS.count - 1; k >= 0; k--) {
       const r = rings[k]; if (!r.on) { if (changed.has(k)) list.push({ k, on: false }); continue; }
@@ -87,7 +90,7 @@ if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScop
   let R = null, eye = null, due = null;
   const go = () => {
     due = null; if (!R || !eye) return; let o = null;
-    try { o = R.step(eye.x, eye.z, eye.high); } catch (e) { self.postMessage({ failed: String(e?.stack || e) }); return; }
+    try { o = R.step(eye.x, eye.z, eye.high, !!eye.under); } catch (e) { self.postMessage({ failed: String(e?.stack || e) }); return; }
     if (o) { const give = []; for (const r of o.list) for (const v of Object.values(r)) if (ArrayBuffer.isView(v)) give.push(v.buffer); self.postMessage({ list: o.list, waiting: R.ground.waiting() }, give); due = setTimeout(go, 0); }
   };
   self.onmessage = ({ data }) => {

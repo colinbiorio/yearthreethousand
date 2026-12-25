@@ -151,3 +151,9 @@ export function ahead(body, lat, lon, ms) {
   if (body !== 'earth') return [nextCrossing(body, lat, lon, ms)].filter(Boolean);
   return [nextSunHid(lat, lon, ms), nextMoonHid(lat, lon, ms), ...meetings(lat, lon, ms).slice(0, 3), nextShower(lat, ms)].filter(Boolean).sort((a, b) => a.at - b.at);
 }
+/** the next instant the Sun comes up through `want` degrees at a place; or ms itself, where `now` (its height, and its height a little later) says it will do.
+ *  Where it does not come up through that today, the instant it is nearest to it */
+export function sunAt(want, lat, lon, ms, now = () => false) {
+  const alt = (x) => sky(lat, lon, x, S1, { ids: ['sun'], refraction: false }).sun.alt, step = HOUR / 6; let a = alt(ms), far = 1e9, at = ms; if (now(a, alt(ms + step / 2))) return ms;
+  for (let x = ms + step; x < ms + 24.2 * HOUR; x += step) { const b = alt(x); if (a < want && b >= want) return x - step * (b - want) / (b - a); if (Math.abs(b - want) < far) { far = Math.abs(b - want); at = x; } a = b; } return at;
+}

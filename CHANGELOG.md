@@ -10,6 +10,34 @@ top, and move "(latest)" to it.*
   are understood ("a hand holding a hand", "a horse running"). Nine older ones that were only a hint of the thing (heart, moon, galaxy, star, fire, ring, shell, DNA, infinity) are drawn anew.
   On an upright screen every made form is drawn with larger lights (`src/body.js` `made`): all of them were faint on a phone. Each was drawn, looked at on the body at a computer's size and a phone's, and drawn again until it read at a glance. Two lessons from it are now told to every mind that shapes its
   body: light has no dark, so an eye socket or a stripe is a gap or a deeper colour; and a leg that bends is one tube, or it comes apart at the knee. No request, no cost. Not tried on a real phone.
+- **2026-12-26** — **Dawn** (`src/game/lights.js`, `island/island.js`, `space/events.mjs` `sunAt`, `city/stage.js`, `city/remet-life.js`, `tyre/hours.js`, `babylon/hours.js`, `zhou/ji.js`; CITY.md "The parts of a day";
+  `test/city-day.test.mjs`). The game had three lights and now has four: dawn is the first of them in the menu, in every place. In Karnak it is the true one: the Sun comes up a few minutes after you arrive, and near midwinter
+  it does so over the line the temple is built on, behind the gap in the great gate. The four old cities have a morning: bread is set out and offerings are carried to the temple; in Tyre cloth is laid out; in Babylon the stacks of
+  brick get up, and the watcher looks for what rises just before the Sun; in Zhouyuan a cock crows. Karnak has its seasons too: dates and dried figs and a fire by day in winter, sacks of grain at the boats in spring. Mended on the
+  way: on a slow machine, when Karnak was drawn anew in fewer details, the light that had been chosen could be lost. The other three lights are as they were. Not tried on a real phone.
+- **2026-12-26** — **The open ocean is an ocean** (`src/game/earth/lay.mjs` `waterRound`, `earth/land.js`, `worlds/land.js`; `test/earth.test.mjs`). Somebody who chose a random place on the
+  Earth stood in a white nothing. The water there was never drawn: each ring of it was given the sea floor's bounds, and over deep sea the floor is kilometres down, so the page took the
+  water for out of sight. The sea has its own bounds now, at its own level, on the Earth and on the other worlds that have one.
+- **2026-12-26** — **Nobody is left waiting for a ground that never comes** (`src/game/earth/patience.mjs`, `door.js`, `view.js` `placeTo`, `space/space.js`; `test/patience.test.mjs`).
+  Coming down somewhere on the Earth waited on two things on the side, the note that somebody had come and the picture of the Earth, and if either went unanswered they stood in the void
+  for good with the ground ready. The note is now waited for a moment only, everything else has its time, and a ground that does not come puts the ship back up over it. While it is being lit
+  they can turn back (S, or the wide button on a phone) or choose another place on the map, which did nothing until then. A page older than the site is told to open again.
+- **2026-12-26** — **Time passing over what is built** (`src/game/things/age.js`, `foot-art.js`, `things-art.js`; GAME.md "Time passing over what is built"). What people build in the game grows old by
+  real days: silver wood, moss, rust, green copper, grass and small flowers at its foot, and snow that lies on roofs. It is looks only, so nothing made is lost to it. A new tool, a brush, makes fresh what they look
+  at, and their AI can do the same or make a thing old at once. Undo now leaves the tool in the hand as it was. Not tried on a real phone. Test: `test/age.test.mjs`.
+- **2026-12-26** — **A day in the old cities** (`src/game/city/day.mjs`, `src/game/tyre/hours.js`, `src/game/babylon/hours.js`, `src/game/zhou/ji.js`; CITY.md "The parts of a day"; `test/city-day.test.mjs`).
+  Karnak had its market by day and its fires at dusk; in Tyre, Babylon and Zhouyuan people did the same at every hour. Now Tyre's garments fold up their stalls at dusk and look at the sea, and at night hang themselves by
+  the sleeves on the dyers' frames; Babylon's people of brick sit round fires, and sleep as neat stacks; in Zhouyuan fewer footprints come at night, with lamps, and rope is twisted by the houses. The true season shows in
+  the work: no bricks are moulded in winter, most who carry from the ships mend sailcloth, and long grass is carried in for the roofs. A god who is spoken to is told what that one of them was doing.
+- **2026-12-26** — **Under the sea, and the northern lights** (`src/game/sea/`, `src/game/earth/aurora.js`; GAME.md; `test/undersea.test.mjs`).
+  The wild Earth's sea can be gone down into, on foot or by ship, to its true floor: coral reefs, kelp forests, eighteen kinds of creature by their depth, the light going red first, and seven
+  real fields of hot springs in the dark. By night in the far north and south the northern lights hang where their ring is thought to have stood in 974 BC. Their own AI can take somebody to
+  the Great Barrier Reef, a kelp forest, the hot springs or the lights. Coasts the survey had written down as a metre of land over the water are water again. Not tried on a real phone.
+- **2026-12-26** — **The quiet between words** (`src/quiet-life.mjs` `lateness`, `createRecall`; `src/held-up.js`, `src/body.js` `dream`, `drowse`; `test/quiet-life.test.mjs`). It had one rest for noon and for three in
+  the morning, and nothing that had been said left a mark on it. Now, late, it breathes slowly, its light is low and it stirs less than half as often, with a piece of its own for the night and one for early morning. And in a quiet
+  spell something from the conversation comes back to it for a few seconds, faint, inside its own lights: a bee, the sea, whatever its AI held up on a word. Each comes twice and no more, turn about with its own pieces, and goes at a
+  word or a touch. Which words have a picture is a short list in the page; after a line that carries something heavy, nothing comes back for the rest of that conversation. It is kept in the page, sent nowhere, and forgotten with the
+  conversation. No model is asked. None of it for less motion. A phone left alone still draws half as often.
 - **2026-12-26** — **Changing what stands** (`src/game/things/change.js`, `src/game/byhand.js`, `src/build.mjs`; GAME.md "Changing what stands"). Whatever has been built in the game, by hand or by
   your AI, can be moved, copied, stretched by a side, or made of something else, one piece or all of it, by looking at it and pressing. Undo takes back the last change, your AI's too. Asked, your AI does the same
   in one line without drawing the thing again. A thing called by its exact name is now the one that is changed, not a later one with a longer name. Not tried on a real phone. Test: `test/change.test.mjs`.

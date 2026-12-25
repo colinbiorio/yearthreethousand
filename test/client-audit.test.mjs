@@ -1468,6 +1468,7 @@ const makeHandle = new Function('d', `
   // waits since 23 Dec: its own wait to come back by itself, src/wait.mjs)
   let busy = false, roomGen = 0, hostAside = null, queued = [], lastSaid = '', roomHands = null, waits = null; const camOwners = new Set();
   const room = d.room;
+  const recalls = { heard() {} };
   ${fnOf('handle')}
   return { handle };
 `);

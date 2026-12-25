@@ -542,7 +542,7 @@ function roomRig({ browse = true, listening = false, voiceMode = false, waits = 
     let busy = false, roomGen = 0, hostAside = null, queued = [], voiceMode = d.voiceMode, heardThisListen = false, lastInterim = '', dictation = null;
     // its hands are not offered in this rig (room-hands.test.mjs has them), and so bring nothing back
     let lastSaid = '', roomHands = null;
-    const thereOf = () => null, asksToSee = () => false, looksTo = () => null;   // where they are in the game (src/there.mjs)
+    const thereOf = () => null, asksToSee = () => false, looksTo = () => null, recalls = { heard() {} };   // where they are in the game (src/there.mjs)
     const handsHere = () => false, tryHandsBack = () => false, waits = d.waits;
     const stopVoiceMode = () => { voiceMode = false; };
     const camOwners = new Set(), hearing = { tell: () => null }, passedBy = () => false, lived = { for: () => null };   // (who is spoken to: address.test.mjs; a life in lucid: lived.test.mjs)

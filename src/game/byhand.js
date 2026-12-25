@@ -5,17 +5,17 @@ import * as THREE from 'three';
 import { holoMaterial, TINTS } from './blueprint.js';
 import { glyphSvg } from './glyphs.js';
 import { MATTER } from '../build.mjs';
-import { alongTo, drawn, madeOf, setWhole, sideOf, stretch, wayOut, whole } from './things/change.js';
+import { alongTo, brush, drawn, madeOf, setWhole, sideOf, stretch, wayOut, whole } from './things/change.js';
 import { SHAPES, SIZES, STUFF, ahead, frameFor, frameOf, hold, look, pick, pieceOf, place, release, snap, solidIn, touched } from './things/hand.js';
 
 // what is done to what stands (things/change.js): `two`: a press takes hold, a press sets it down
-const TOOLS = { take: 'take this piece up', move: 'move the whole of it', copy: 'one more like it', stretch: 'draw a side out', paint: 'make it of something else', undo: 'take the last change back' };
+const TOOLS = { take: 'take this piece up', move: 'move the whole of it', copy: 'one more like it', stretch: 'draw a side out', paint: 'make it of something else', undo: 'take the last change back', care: 'brush it clean' };
 const LIST = Object.keys(SHAPES), DOES = Object.keys(TOOLS), SWATCH = { pine: '#c79a62', oak: '#94683c', bamboo: '#c9b45e', thatch: '#bf9c4a', limestone: '#cfc6ae', granite: '#8d8f94', brick: '#a5553d', glass: '#a9d6de', iron: '#5d6168' };
 const ICONS = {
   post: '<path d="M10 3h4v18h-4zM6 21h12"/>', beam: '<path d="M3 9h18v5H3zM6 14v6M18 14v6"/>', wall: '<path d="M4 5h16v14H4zM4 9.7h16M4 14.3h16M10 5v4.7M15 9.7v4.6M9 14.3V19"/>',
   floor: '<path d="M2.5 14L9 8h12.5L15 14zM2.5 14v3H15v-3M15 17l6.5-6V8"/>', slope: '<path d="M3 19L20 6M3 19h17V6"/>', block: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.500M12 12L4 7.500M12 12v9"/>',
   move: '<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>', copy: '<path d="M8 8h12v12H8zM4 16V4h12"/>', stretch: '<path d="M4 6v12M8 12h12M16 8l4 4-4 4"/>', paint: '<path d="M4 4h13v6H4zM17 7h3v6h-9v3M9 16h4v5H9z"/>',
-  undo: '<path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 8"/>', tools: '<path d="M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9M4 4l5 5"/>',
+  undo: '<path d="M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 8"/>', care: '<path d="M15 3l6 6-6 6-6-6zM9 9l-6 9 3 3 9-6M6 15l3 3"/>', tools: '<path d="M14 6a4 4 0 0 0 5 5l-9 9-3-3 9-9M4 4l5 5"/>',
   take: '<path d="M12 14V3M8 7l4-4 4 4M5 13v7h14v-7"/>', finish: '<path d="M12 3l1.900 5.600L19.500 10.500l-5.600 1.900L12 18l-1.900-5.600L4.500 10.500l5.600-1.900zM19 16v4M17 18h4"/>',
 };
 const icon = (id, px = 20) => (ICONS[id] ? `<svg viewBox="0 0 24 24" width="${px}" height="${px}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[id]}</svg>` : glyphSvg(id, px));
@@ -65,6 +65,7 @@ export function createByHand(view) {
     if (!t) { tell('look at something that stands'); return; }
     if (S.tool === 'move' || S.tool === 'copy') { const w = whole(W, t); if (!w) { tell('that one has fallen over'); return; } S.carry = { t, w, copy: S.tool === 'copy' }; S.turn = 0; }
     else if (S.tool === 'stretch') { const s = sideOf(h), p = t.design.pieces[h.i]; if (!s || !p || !drawn(p, s, 0.1)) { tell('that piece has no side to draw out'); return; } S.side = { ...s, t, i: h.i, piece: p, design: t.design, p: [...h.p], way: wayOut(s), by: 0 }; }
+    else if (S.tool === 'care') { let n = 0; view.past.of(W, `${t.name}, brushed`, () => (n = brush(W, t, h.p)) > 0); if (n) { view.sound('sand', 0.4); view.kept(); } }
     else if (S.tool === 'paint') after(view.past.of(W, `${t.name}, changed`, () => madeOf(W, t, S.all ? null : h.i, S.of)), t);
     key = '';
   }
@@ -94,7 +95,7 @@ export function createByHand(view) {
     ids.add(t.id); hold(T(), ids); let p = null; view.past.of(T(), 'a piece, taken up', () => (p = pick(T(), h)) !== null); if (!p) { tell('that one turns, and is held by what turns it'); return; } S.own = p; S.turn = 0; view.sound('wood', 0.4); view.kept();
   }
   const choose = (k) => { if (!SHAPES[k]) return; S.shape = k; S.tool = ''; S.own = S.a = S.carry = S.side = null; key = ''; };
-  const wield = (k) => { S.tool = k; S.own = S.a = S.carry = S.side = null; S.turn = 0; if (k === 'undo') { S.tool = 'move'; back(); } key = ''; };
+  const wield = (k) => { if (k === 'undo') { back(); key = ''; return; } S.tool = k; S.own = S.a = S.carry = S.side = null; S.turn = 0; key = ''; };
   /** done: it is let go, and is the world's. Answers the thing, so that the page can see how it does */
   function done() { if (!open) return null; open = false; const W = T(), t = mine !== null && W?.at(mine); if (W) release(W, ids); for (const m of [mesh, rim, dot, taken]) { view.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } view.el.hidden = true; view.el.classList.remove('by-hand'); view.thumb?.(''); return t || null; }
   function finish() { const t = mine !== null && T().at(mine); if (!t) { tell('put something up first, and it can go on with it'); return; } const ok = view.ask?.(`finish what I started building here with my own hands: ${t.name}`); if (ok) tell(`${view.who()} looks at it`, 6000); }
@@ -102,17 +103,17 @@ export function createByHand(view) {
   function panel() {
     const el = view.el, t = view.touch(), W = S.tool && !S.own, name = S.hit?.t?.name, held = S.own || S.a || S.carry || S.side;
     const said = !W ? (S.own ? 'in your hand · put it where it belongs' : S.a ? `and to where${measure()}` : two() ? `a ${S.shape} · from where?` : `a ${S.shape} · look where it goes`) : S.carry ? `${S.carry.t.name} · look where it goes` : S.side ? `${S.side.by >= 0 ? 'out' : 'in'} by ${Math.abs(S.side.by).toFixed(1)} m` : `${TOOLS[S.tool]}${name ? ` · ${name}` : ''}`;
-    const say = performance.now() < lineT ? line : said, main = !W ? (S.own || !two() ? 'put it here' : S.a ? 'to here' : 'from here') : S.carry ? 'put it here' : S.side ? 'to here' : { take: 'take it up', move: 'move this', copy: 'copy this', stretch: 'this side', paint: S.all ? `all of ${S.of}` : `this, of ${S.of}` }[S.tool], can = taken.visible || held;
+    const say = performance.now() < lineT ? line : said, main = !W ? (S.own || !two() ? 'put it here' : S.a ? 'to here' : 'from here') : S.carry ? 'put it here' : S.side ? 'to here' : { take: 'take it up', move: 'move this', copy: 'copy this', stretch: 'this side', paint: S.all ? `all of ${S.of}` : `this, of ${S.of}`, care: 'brush here' }[S.tool], can = taken.visible || held;
     const k = [say, main, S.shape, S.size, S.of, can, !!S.own, !!S.a, !!S.carry, !!S.side, S.tool, S.all, t].join('|'); if (k === key && !el.hidden) return; key = k; el.hidden = false; el.dataset.did = 'up'; el.classList.add('by-hand'); view.thumb?.(t ? main : ''); const cap = (s) => (s && !t ? `<kbd>${view.esc(s)}</kbd>` : ''), kn = view.key;
     const b = (act, body, extra = '', label = '') => `<button type="button" class="game-plan-btn${extra}" data-hand="${act}"${label ? ` aria-label="${label}" title="${label}"` : ''}>${body}</button>`, focus = el.contains(document.activeElement) ? document.activeElement.dataset.hand : '';
     const kind = `${b('of', `<i class="hand-of" style="background:${SWATCH[S.of]}"></i><span>${S.of}</span>`, '', `made of ${S.of}: another`)}${b('size', `<span>${SIZES[S.size]}</span>`, '', `${SIZES[S.size]}: another size`)}`;
     const row = W ? DOES.map((q, i) => b('tool:' + q, icon(q, 22) + cap(String(i + 1)), q === S.tool ? ' pick' : '', TOOLS[q])) : LIST.map((q, i) => b('shape:' + q, icon(q, 22) + cap(String(i + 1)), !S.own && q === S.shape ? ' pick' : '', q)), sorts = W ? (S.tool === 'paint' ? kind.slice(0, kind.indexOf('</button>') + 9) + b('all', `<span>${S.all ? 'all of it' : 'one piece'}</span>`) : '') : kind;
-    const other = b('other', icon(W ? 'block' : 'tools', 18) + `<span>${W ? 'build' : 'change'}</span>` + cap('7'), '', W ? 'put up something new' : 'change what stands');
+    const other = b('other', icon(W ? 'block' : 'tools', 18) + `<span>${W ? 'build' : 'change'}</span>` + cap(W ? '8' : '7'), '', W ? 'put up something new' : 'change what stands');
     el.innerHTML = `<p class="game-plan-say" role="status">${view.esc(say)}</p>
       <div class="game-plan-row hand-shapes"><span role="group" aria-label="${W ? 'what is done to it' : 'shape'}">${row.join('')}</span>${t ? '' : sorts}</div>
       <div class="game-plan-row hand-does">${other}${t ? sorts : ''}${(W ? S.carry : !two() || S.own) ? b('turn', icon('turn', 18) + cap(kn('board')), '', 'turn it') : ''}${held ? b('take', icon('cancel', 18) + `<span>${S.own ? 'put away' : 'start again'}</span>` + cap(kn('whirl')), '', S.own ? 'put away' : 'start again') : ''}${t ? '' : b('press', `<span>${main}</span>` + cap('enter'), ' main')}${view.ask && !held ? b('finish', icon('finish', 18) + `<span>${view.esc(view.who())}, finish it</span>`, mine === null ? ' off' : '', `${view.esc(view.who())}, finish it`) : ''}${b('done', '<span>done</span>' + cap(kn('menu')))}</div>`;
     if (focus) el.querySelector(`[data-hand="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
   }
   function act(a) { if (a === 'press') press(); else if (a === 'turn') turn(); else if (a === 'take') take(); else if (a === 'finish') finish(); else if (a === 'of') { S.of = STUFF[(STUFF.indexOf(S.of) + 1) % STUFF.length]; if (S.own) S.own = { ...S.own, of: S.of }; } else if (a === 'size') S.size = (S.size + 1) % 3; else if (a.startsWith('shape:')) choose(a.slice(6)); else if (a.startsWith('tool:')) wield(a.slice(5)); else if (a === 'undo') back(); else if (a === 'all') S.all = !S.all; else if (a === 'other') { if (S.tool) choose(S.shape); else wield('move'); } key = ''; }
-  return { step, act, /** its keys: 1 to 6 what is in the row, 7 the other row */ nth: (n) => act(n === 7 ? 'other' : S.tool ? `tool:${DOES[n - 1]}` : `shape:${LIST[n - 1]}`), done, move, held: () => ids, mine: () => mine, /** what its AI has made of it since is held as well */ also: (t) => { ids.add(t.id); hold(T(), ids); }, read: () => ({ shape: S.shape, size: S.size, of: S.of, turn: S.turn, own: S.own, from: S.a && S.a.p, at: S.at?.p, piece: S.piece, tool: S.tool, carry: S.carry && { name: S.carry.t.name, at: S.carry.at }, side: S.side && { by: S.side.by, k: S.side.k }, on: S.on.map((t) => t.name), hit: S.hit && { t: S.hit.t?.name || null, i: S.hit.i, m: S.hit.m }, mine, held: [...ids], line }), LIST };
+  return { step, act, /** its keys: 1 to 6 what is in the row, 7 the other row (with tools in hand 7 is the brush, and 8 goes back) */ nth: (n) => act(n === 8 || (n === 7 && !S.tool) ? 'other' : S.tool ? `tool:${DOES[n - 1]}` : `shape:${LIST[n - 1]}`), done, move, held: () => ids, mine: () => mine, /** what its AI has made of it since is held as well */ also: (t) => { ids.add(t.id); hold(T(), ids); }, read: () => ({ shape: S.shape, size: S.size, of: S.of, turn: S.turn, own: S.own, from: S.a && S.a.p, at: S.at?.p, piece: S.piece, tool: S.tool, carry: S.carry && { name: S.carry.t.name, at: S.carry.at }, side: S.side && { by: S.side.by, k: S.side.k }, on: S.on.map((t) => t.name), hit: S.hit && { t: S.hit.t?.name || null, i: S.hit.i, m: S.hit.m }, mine, held: [...ids], line }), LIST };
 }

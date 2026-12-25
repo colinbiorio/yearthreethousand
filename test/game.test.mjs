@@ -1478,8 +1478,8 @@ await okAsync('the door: the void\'s code is asked for once, a world chosen agai
 
 console.log('the void: the lights, the sheet, the page');
 
-ok('three lights, each with everything the void and a body in it are drawn from', () => {
-  assert.deepEqual(LIGHT_NAMES, ['pale', 'dusk', 'night']);
+ok('four lights, each with everything the void and a body in it are drawn from', () => {
+  assert.deepEqual(LIGHT_NAMES, ['dawn', 'pale', 'dusk', 'night']);
   const fields = Object.keys(LIGHTS.pale).sort();
   for (const k of ['zenith', 'horizon', 'glow', 'glowAmt', 'glowDir', 'band', 'floor', 'line', 'lineAmt', 'f0', 'mote', 'moteSolid', 'stars', 'key', 'keyAmt', 'env', 'fill', 'fillAmt']) assert.ok(fields.includes(k), k);
   for (const name of LIGHT_NAMES) {

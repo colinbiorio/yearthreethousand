@@ -17,9 +17,49 @@ import { readHolo } from './holo.mjs';
 export const MOMENTS = ['rest', 'thinking', 'return'];
 export const KEPT_EACH = 4;                  // of its own for one moment; one more, and the oldest goes
 const AWAY_MS = 10 * 60000;                  // gone this long, and coming back is a return
+const DREAM_S = 9;                           // how long a thing that was said stays with it (held-up.js SLOW)
 const THINK_S = 1.8;                         // a thought shorter than this is not worth turning into anything for
 const REST_S = [35, 100];                    // of plain quiet before one, and between two
 const FRESH_MS = 20000;                      // a return is greeted while it is one
+
+// THE HOUR, AND WHAT WAS TALKED ABOUT (26 December 2026). It had one rest for noon and for three in the morning, and nothing
+// that had been said left any mark on it. Now, late, it breathes slowly and stirs less often; and in a quiet spell something
+// from the conversation comes back to it: a bee, a lighthouse, faint, inside its own lights, and gone again (held-up.js).
+/** 0 by day, 1 in the middle of the night. h: hours, 0 to 24 */
+export function lateness(h) { h = Number.isFinite(h) ? ((h % 24) + 24) % 24 : 12; const up = (a, b) => { const v = Math.max(0, Math.min(1, (h - a) / (b - a))); return v * v * (3 - 2 * v); }; return h >= 12 ? up(20, 23.5) : 1 - up(4.5, 8); }
+const inHours = (p, h) => !p.hours || (p.hours[0] <= p.hours[1] ? h >= p.hours[0] && h < p.hours[1] : h >= p.hours[0] || h < p.hours[1]);
+
+// things a line can be about that have a small picture: plain, and good to be reminded of
+const THINGS = `🐝 bee bees beehive hive|🍯 honey|🌙 moon|⭐ star stars|☀️ sun sunrise sunset sunshine|🌧️ rain rained raining rainy|❄️ snow snowed snowing snowflake|🌈 rainbow|🌊 sea ocean waves|🏖️ beach|⛰️ mountain mountains|🌲 forest pine|🌳 tree trees oak
+🌻 sunflower sunflowers|🌹 rose roses|🌷 tulip tulips|🍁 autumn maple|🍄 mushroom mushrooms|🐦 bird birds|🦉 owl owls|🦋 butterfly butterflies|🐟 fish fishing|🐋 whale whales|🐬 dolphin dolphins|🐢 turtle turtles|🐙 octopus|🦊 fox foxes|🐻 bear bears
+🐺 wolf wolves|🐴 horse horses|🐘 elephant elephants|🦒 giraffe|🐧 penguin penguins|🐸 frog frogs|🐈 cat cats kitten|🐕 dog dogs puppy|🍎 apple apples|🍋 lemon lemons|🍓 strawberry strawberries|🍞 bread baking|🎂 birthday cake|☕ coffee|🍵 tea|🍕 pizza
+🎸 guitar|🎹 piano|🎻 violin|🥁 drum drums drummer|📖 book books novel|✉️ letter letters|🔑 key keys|🕯️ candle candles|🏮 lantern lanterns|⛵ sailing sailboat|🚂 train trains|✈️ airplane flight|🚲 bicycle bike cycling|🚀 rocket spaceship|🔭 telescope
+🗿 statue|🏰 castle|⛺ camping tent|🔥 campfire bonfire|♟️ chess|⚽ soccer football|🏀 basketball|🎨 painting painted paint|📷 camera photograph|🧵 sewing thread|🧶 knitting|🪁 kite kites|⚓ anchor harbor harbour|🌍 earth planet|🪐 saturn`;
+const PICTURE_OF = new Map(THINGS.split(/[|\n]/).flatMap((l) => { const [pic, ...words] = l.trim().split(' '); return words.map((w) => [w, pic]); }));
+const HEAVY = /\b(?:died|dies|die|dying|dead|deaths?|kill\w*|funeral|buried|cancer|tumou?r|suicid\w*|grie[fv]\w*|passed away|lost (?:my|our|her|his|their)|miscarr\w*|abus\w*|hospital|hospice|overdose|crying|cried|heartbroken|divorce\w*|miss (?:him|her|them)|put (?:him|her|them|it) down)\b/i;
+const KEEPS = 6, TWICE = 2;
+
+/** What there is of the conversation to come back to. Kept in the page, never sent, and gone with the conversation. */
+export function createRecall(random = Math.random) {
+  let things = [], hushed = false, last = null;
+  const add = (pic) => { if (hushed || !pic) return; things = things.filter((t) => t.pic !== pic); things.push({ pic, left: TWICE }); if (things.length > KEEPS) things.shift(); };
+  return {
+    /** a line of theirs. One that carries something heavy, and nothing comes back for the rest of this conversation. */
+    heard(line) {
+      if (typeof line !== 'string') return; if (HEAVY.test(line)) { hushed = true; things = []; return; }
+      for (const w of line.slice(0, 2000).toLowerCase().match(/[a-z]+/g) || []) add(PICTURE_OF.get(w));
+    },
+    /** a picture its AI held up on a word */
+    showed: (pic) => { if (typeof pic === 'string' && !/^\d/.test(pic)) add(pic); },
+    /** one of them, not the one before when there is another; each comes twice and no more */
+    next() {
+      const rest = things.filter((t) => t.pic !== last), from = rest.length ? rest : things; if (!from.length) return null;
+      const t = from[Math.floor(random() * from.length)]; t.left -= 1; if (t.left <= 0) things = things.filter((o) => o !== t); last = t.pic; return t.pic;
+    },
+    forget() { things = []; hushed = false; last = null; },
+    get size() { return things.length; },
+  };
+}
 export const luck3 = (random = Math.random) => [random(), random(), random()];
 
 /** A piece as it is seen: only what the body itself does. null when nothing of it can be read. */
@@ -76,6 +116,30 @@ scene 26s:
   z = mix(z0, ring ? far*sin(a) : z0*.52, k)
   turn x (.25 + .3*luck2)*k
   turn z (luck3 - .5)*.9*k` },
+  { id: 'first-stars', when: 'rest', hours: [21, 5], title: 'its own night sky', text: `hologram: its own night sky
+scene 34s:
+  stand body
+  k = smooth(0, .34, s)*(1 - smooth(.72, 1, s))
+  a = i*tau*61 + t*.05 + luck*tau
+  far = 8.5*sqrt(r)
+  bright = exp(-9*w)
+  x = mix(x0, far*cos(a), k)
+  y = mix(y0, far*sin(a)*.75, k)
+  z = mix(z0, -1.5*q, k)
+  glow = 1 - .7*k + k*bright*(1.1 + .3*sin(t*(.3 + .5*q) + w*tau*40))
+  size = 1 + k*(.9*bright - .3)` },
+  { id: 'first-dawn', when: 'rest', hours: [5, 9], title: 'a low sun coming up', text: `hologram: a low sun coming up
+scene 30s:
+  stand body
+  k = smooth(0, .28, s)*(1 - smooth(.78, 1, s))
+  sea = q > .55
+  up = mix(-2.6, 1.4 + luck, smooth(.15, .8, s))
+  a = i*tau*61
+  far = 7.5*sqrt(r)
+  x = mix(x0, sea ? far*cos(a) : x0*.42 + (luck2 - .5)*2, k)
+  y = mix(y0, sea ? -2.2 + .16*sin(x0*1.3 + t*.8 + luck3*tau) : up + y0*.42, k)
+  z = mix(z0, sea ? far*sin(a)*.8 : z0*.42 - 1, k)
+  glow = 1 - k*(sea ? .75 : .6 - .15*smooth(.2, .8, s))` },
   { id: 'first-knot', when: 'thinking', title: 'a thread it is following', text: `hologram: a thread it is following
 scene 30s:
   stand body
@@ -106,11 +170,11 @@ scene 6s:
 
 /** stage: body.stage · still(): nobody is talking, typing or doing anything here · free(): the body is at home and nothing
  *  else has it · thinking(): it is working something out · moves(): its library · greet(): tell the body somebody is back */
-export function createQuietLife({ stage, still, free, thinking, moves = () => ({}), greet = () => {}, colorOf, random = Math.random, now = () => performance.now() }) {
-  let mine = [], ready = {}, making = null, on = null, thought = 0, quiet = 0, wait = 0, back = -Infinity, came = -Infinity, was = {}, set = 0; const failed = {};
-  const next = () => { wait = REST_S[0] + random() * (REST_S[1] - REST_S[0]); };
+export function createQuietLife({ stage, still, free, thinking, moves = () => ({}), greet = () => {}, recall = null, dream = () => false, wake = () => {}, drowse = () => {}, hour = () => 12, colorOf, random = Math.random, now = () => performance.now() }) {
+  let mine = [], ready = {}, making = null, on = null, thought = 0, quiet = 0, wait = 0, dreaming = 0, dreamt = false, back = -Infinity, came = -Infinity, was = {}, set = 0; const failed = {};
+  const next = () => { wait = (REST_S[0] + random() * (REST_S[1] - REST_S[0])) * (1 + 1.2 * lateness(hour())); };
   next();
-  const of = (when) => { const own = mine.filter((p) => p.when === when); return own.length ? own : FIRST_QUIET.filter((p) => p.when === when); };
+  const of = (when) => { const own = mine.filter((p) => p.when === when); return own.length ? own : FIRST_QUIET.filter((p) => p.when === when && inHours(p, hour())); };
   /** Another than the last time, when there is another. */
   function choose(when) { const all = of(when), others = all.filter((p) => p.id !== was[when]), from = others.length ? others : all; return from[Math.floor(random() * from.length)] || null; }
   const drop = (when) => { const r = ready[when]; delete ready[when]; if (r && r.kept !== stage.film) r.kept.free(); };
@@ -144,6 +208,9 @@ export function createQuietLife({ stage, still, free, thinking, moves = () => ({
   function tick(dt) {
     if (on && stage.film !== on.kept) on = null;       // something else took the stage
     const can = free(), calm = can && still(), t = can && thinking();
+    // something of what was said, in its own lights, for a few seconds; a word or a touch, and it is let go
+    if (dreaming > 0) { dreaming -= dt; if (!calm || t || on) { dreaming = 0; wake(); } else if (dreaming <= 0) { next(); quiet = 0; } }
+    drowse(calm && !t && !on && quiet > 15 ? lateness(hour()) : 0);
     thought = t ? thought + dt : 0; quiet = calm && !t && !on ? quiet + dt : 0;
     if (on) {
       const stay = can && (on.when === 'thinking' ? t : on.when === 'rest' ? calm : !t);
@@ -154,7 +221,12 @@ export function createQuietLife({ stage, still, free, thinking, moves = () => ({
     if (!can || stage.on) return;
     if (now() - back < FRESH_MS && !t && ready.return) { back = -Infinity; begin('return'); return; }
     if (thought > THINK_S && ready.thinking) { begin('thinking'); return; }
-    if (quiet > wait && ready.rest && !stage.moving?.()) { begin('rest'); return; }
+    if (dreaming > 0) return;
+    if (quiet > wait && !stage.moving?.()) {
+      const it = !dreamt && recall?.next(); dreamt = !!it && !!dream(it);      // turn about: something said, then a piece of its own
+      if (dreamt) { dreaming = DREAM_S; return; }
+      if (ready.rest) { begin('rest'); return; }
+    }
     const want = MOMENTS.filter((m) => !ready[m] && !(failed[m] > 3)), first = now() - back < FRESH_MS ? 'return' : 'thinking';
     if (want.length && !making) prepare(want.includes(first) ? first : want[0]);
   }

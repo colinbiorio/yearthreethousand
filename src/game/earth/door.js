@@ -2,6 +2,7 @@
 import { anchorOf, depthOf, frameOf } from './lay.mjs';
 import { isMade, landable, worldAt } from '../worlds/recipe.mjs';
 import { nameAt } from '../worlds/moons.mjs';
+import { orElse, within } from './patience.mjs';
 export const AIR = 9000, ENTER = 5200, MOVE_ON = 44000;      // m up where a ship leaves the air there; where one coming down is let into it; m from an anchor where the next is made ready (past any corner of its own country, 39 km)
 /** places on the Earth that are made by hand, each by its own files: a ship that comes within `near` m of one is taken to it, and
  *  first light leaves that ground to it. A new one is a line here (`place`: its name in state.js PLACES). `by`: how near a ship that
@@ -13,11 +14,16 @@ export const degrees = (lat, lon, body) => `${body ? `${worldAt(body)?.name || '
 export function cleanSpot(s) { return s && Number.isFinite(s.lat) && Number.isFinite(s.lon) && Math.abs(s.lat) <= 90 && Math.abs(s.lon) <= 180 ? { lat: s.lat, lon: s.lon, yaw: Number.isFinite(s.yaw) ? s.yaw : 0, ...(landable(s.body) || isMade(s.body) ? { body: s.body } : {}) } : null; }
 
 /** a country, lit: { site, ground, land, x, z, first } ; `high`: m over it the eye will be; or it throws */
-export async function lightEarth({ lat, lon, high = 0, body }, { renderer, lite, light, alive = () => true, tell = () => {} }) {
-  const said = () => fetch('/api/earth/light', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lat, lon, ...(body ? { body } : {}) }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+export function lightEarth(at, o) {
+  let on = true; const { alive = () => true } = o, p = lit(at, { ...o, alive: () => on && alive() }); p.then((E) => { if (!on) E?.land.dispose(); }, () => {});
+  return within(p, 100000, 'the ground').finally(() => { on = false; });
+}
+async function lit({ lat, lon, high = 0, body }, { renderer, lite, light, alive }) {
+  // (that somebody came is a note on the side: the ground never waits for it longer than a moment)
+  const said = () => fetch('/api/earth/light', { signal: AbortSignal.timeout(20000), method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ lat, lon, ...(body ? { body } : {}) }) }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (body) return (await import('../worlds/door.js')).lightWorld({ body, lat, lon, high }, { renderer, lite, light, alive }, said());
   const [{ createEarthGround }, { createLand, tintFor }] = await Promise.all([import('./ground.js'), import('./land.js')]), a = anchorOf(lat, lon), ground = createEarthGround(a), [x, z] = ground.frame.to(lat, lon);
-  const lit = said();
+  const note = said();
   const tint = await tintFor(a.lat, a.lon); if (!alive()) return null;
   let land = null;
   try {
@@ -31,6 +37,6 @@ export async function lightEarth({ lat, lon, high = 0, body }, { renderer, lite,
       if (known && land.has(need) && (high >= 400 || since > 9000 || !land.trees.read().waiting)) break; if (since > 75000) throw new Error('the ground did not come');
       await new Promise((r) => setTimeout(r, 90));
     }
-    return { make: (o) => createLand({ ...o, ground, tint }), site: a.site, lat: a.lat, lon: a.lon, ground, tint, land, x, z, first: (await lit)?.first === true };
+    return { make: (o) => createLand({ ...o, ground, tint }), site: a.site, lat: a.lat, lon: a.lon, ground, tint, land, x, z, first: (await orElse(note, 1200))?.first === true };
   } catch (e) { land?.dispose(); throw e; }
 }
