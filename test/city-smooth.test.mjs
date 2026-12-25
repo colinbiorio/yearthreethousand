@@ -1,5 +1,6 @@
 // THE OLD CITIES WITHOUT A HITCH (src/game/city/mix.mjs, aside.mjs; the ground of babylon/plan.js and zhou/plan.js): what was done in one breath is done in
 // pieces, and comes to the same. No picture is drawn here.
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { unlog } from '../src/game/city/light-code.js';
 import { add, createMixer, PIECES } from '../src/game/city/mix.mjs';
@@ -52,5 +53,11 @@ await ok('the ground of Zhouyuan and of Babylon is what the long way of finding 
   }
   // heights taken from the grounds as they were before
   for (const [M, x, z, h] of KNOWN) assert.ok(Math.abs(M.landAt(x, z) - h) < 1e-9, `${x}, ${z}`);
+});
+// (a program made ready before a thing wears the air and the city's light is thrown away, and made again in the picture it is first seen in)
+await ok('what comes into Karnak is dressed before its programs are made ready', () => {
+  const read = (f) => readFileSync(new URL('../src/game/' + f, import.meta.url), 'utf8'), warm = read('city/stage.js').match(/warm = async \(o\) => \{(.*?)\};/s)[1];
+  const at = ['await begun', 'air?.dress(o)', 'o.traverse(lightOn)', 'await aside('].map((k) => warm.indexOf(k)); assert.ok(at.every((x, i) => x >= 0 && (!i || x > at[i - 1])), at.join());
+  assert.match(read('sky.js'), /\bupdate, dress, peek\b/);
 });
 console.log(`city-smooth: ${n} checks passed`);

@@ -53,6 +53,8 @@
 // "show <file>" (and "show <file> :: a line about it") calls y3k's show tool as Claude Code calls a tool of a server
 // it was started with (--mcp-config): the call goes to that server for real, and what the server answers is the
 // tool's result, word for word (0.3.64).
+// "one more waits" ends its turn and then goes on with another by itself, making room in the middle, as Claude Code 2.1.332
+// does for a line that reached it as the turn was ending (27 Dec 2026, 0.3.72).
 import { readFileSync, writeFileSync, appendFileSync, readdirSync, existsSync, mkdirSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { dirname, join } from 'node:path';
@@ -190,6 +192,18 @@ async function turn(text) {
   const mine = ++turns;
   interrupted = false;
   remember(text);
+  if (/one more waits/.test(text)) {
+    const over = () => out({ type: 'result', subtype: 'success', is_error: false, result: 'ok', session_id: sessionId, usage: {}, total_cost_usd: 0, duration_ms: 5 });
+    const nap = (ms) => new Promise((r) => setTimeout(r, ms)), usage = (n) => ({ input_tokens: n, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 });
+    out({ type: 'stream_event', event: { type: 'message_start', message: { id: 'q1', model: 'fake' } }, parent_tool_use_id: null });
+    out({ type: 'assistant', message: { id: 'q1', model: 'fake', role: 'assistant', content: [{ type: 'text', text: 'first' }], usage: usage(1000) }, parent_tool_use_id: null });
+    over(); await nap(120);
+    out({ type: 'stream_event', event: { type: 'message_start', message: { id: 'q2', model: 'fake' } }, parent_tool_use_id: null });
+    out({ type: 'assistant', message: { id: 'q2', model: 'fake', role: 'assistant', content: [{ type: 'text', text: 'second' }], usage: usage(90000) }, parent_tool_use_id: null });
+    await nap(60); out({ type: 'system', subtype: 'status', status: 'compacting' }); await nap(60);
+    out({ type: 'system', subtype: 'compact_boundary', compact_metadata: { trigger: 'auto', pre_tokens: 90000 } });
+    over(); return;
+  }
   if (process.env.FAKE_CLAUDE_SCENARIO === 'signedout') {
     const err = 'Failed to authenticate. API Error: 401 OAuth access token has expired. Re-authenticate to continue.';
     for (const attempt of [1, 2]) out({ type: 'system', subtype: 'api_retry', attempt, max_retries: 10, retry_delay_ms: 500, error_status: 401, error: 'authentication_failed', session_id: sessionId });
@@ -524,6 +538,13 @@ function heardLine(line) {
         mode = r.mode;
         ok(m.request_id, { mode });
         return out({ type: 'system', subtype: 'status', status: null, permissionMode: mode, session_id: sessionId });
+      // (stop_task, as 2.1.332 answers it: yes, then the task's own notification says it was stopped; FAKE_CLAUDE_NO_STOP
+      // refuses, as it does for a task it no longer has)
+      case 'stop_task':
+        log({ kind: 'stop-task', pid: process.pid, task: r.task_id });
+        if (process.env.FAKE_CLAUDE_NO_STOP) return out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: `No task found with ID: ${r.task_id}` } });
+        ok(m.request_id);
+        return out({ type: 'system', subtype: 'task_notification', task_id: r.task_id, tool_use_id: { abg1: 'toolu_bga', bsh1: 'toolu_bgs' }[r.task_id], status: 'stopped', summary: 'Task stopped', session_id: sessionId });
       case 'interrupt':
         interrupted = true;
         if (waiting) { out({ type: 'control_cancel_request', request_id: waiting.id }); waiting.resolve({ behavior: 'deny' }); waiting = null; }

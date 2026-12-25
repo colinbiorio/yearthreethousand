@@ -40,7 +40,7 @@ export const EVENTS = [
   // rapid (Claude Code's fast mode) and ultracode, as the coder reports them (0.3.25)
   'fast.changed', 'ultracode.changed',
   // the folder
-  'files.changed', 'git.status', 'compact',
+  'files.changed', 'git.status', 'compact', 'compact.started',
   // the coder moving the orb (orb.mjs): the page moves it and answers orb.done
   'orb.move',
   // its own memory, for the one who codes (orb.mjs, 0.3.26): the page keeps or recalls and answers self.done; a line
@@ -93,11 +93,16 @@ export const COMMANDS = {
   // the Files panel (0.3.71): a trusted folder's own, listed and read
   'workspace.tree': { cwd: S(4096), path: S(4096, false) },
   'workspace.read': { cwd: S(4096), path: S(4096) },
+  // ⌘K's "In files" (0.3.73): plain words looked for in a trusted folder's own files
+  'workspace.search': { cwd: S(4096), q: S(200) },
+  // the Memory panel (0.3.73, memory.mjs): the memory files a trusted folder keeps, and how each is loaded
+  'workspace.memory': { cwd: S(4096) },
   // the threads beside the conversation (0.3.71, threads.mjs)
   'thread.list': {},
   'thread.set': { sid: S(64), done: B(), drop: B() },
   'git.status': { cwd: S(4096) },
   'git.diff': { cwd: S(4096), path: S(4096, false), staged: B() },
+  'github.pr': { cwd: S(4096) },   // the pull request of the branch a trusted folder is on, and its checks (0.3.72)
   'github.repos': { q: S(200, false) },
   'github.clone': { repo: S(200), dest: S(4096, false) },
   // hands (0.3.27): the presence's hands, reached for from its room; from: 'room', a line the presence wrote there.
@@ -107,6 +112,7 @@ export const COMMANDS = {
   'session.start': { provider: S(40), cwd: S(4096), model: S(120, false), effort: S(20, false), mode: S(20, false), title: S(200, false), handoff: O(), aside: B(), self: O(), hands: B(), thread: O() },   // (thread, 0.3.71: { title, copy, offer }: a piece of work with a memory of its own)
   'session.send': { sid: S(64), text: S(200000), attachments: A(), handoff: O(), self: O(), from: S(20, false) },
   'session.interrupt': { sid: S(64) },
+  'session.stopTask': { sid: S(64), taskId: S(200) },   // (0.3.73: one job of a conversation, stopped from its row in the Jobs panel; the turn goes on)
   'session.stop': { sid: S(64) },
   'session.setMode': { sid: S(64), mode: S(20) },
   // keep going (0.3.11): the switch; on keeps the conversation on the screen
