@@ -51,7 +51,7 @@ async function run(id, text) {
   const f = join(cwd, 'hello.txt');
   const old = readFileSync(f, 'utf8');
   const res = await ask('session/request_permission', { sessionId: sid, toolCall: { toolCallId: 'edit-1', status: 'pending', title: 'Edit hello.txt', kind: 'edit', content: [{ type: 'diff', path: f, oldText: old, newText: old.replace('world', 'y3k'), _meta: { kind: 'modify' } }], locations: [{ path: f }] },
-    options: [{ optionId: 'proceed_always', name: 'Allow for this session', kind: 'allow_always' }, { optionId: 'proceed_once', name: 'Allow', kind: 'allow_once' }, { optionId: 'cancel', name: 'Reject', kind: 'reject_once' }] });
+    options: [{ optionId: 'proceed_always', name: 'Allow for this session', kind: 'allow_always' }, ...(/two ways/.test(text) ? [{ optionId: 'proceed_always_tool', name: 'Allow every edit', kind: 'allow_always' }] : []), { optionId: 'proceed_once', name: 'Allow', kind: 'allow_once' }, { optionId: 'cancel', name: 'Reject', kind: 'reject_once' }] });
   log({ kind: 'answer', result: res });
   if (prompt.cancelled) return;
   if (res.outcome?.outcome === 'selected' && res.outcome.optionId !== 'cancel') {

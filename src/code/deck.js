@@ -402,6 +402,7 @@ export function createDeck({ root, main, kinds, wide = () => false, store = null
     open, close, toggle, isOpen, setFold, float, setDesk, fit, flush,
     light,
     floats: (id) => desk && st.p[id].side === 'float',
+    get over() { return desk ? null : over; },   // the one standing over the conversation, in a narrower window
     get desk() { return desk; }, get wants() { return st.desk; },
     body: (id) => make(id).body,
     acts: (id) => make(id).acts,
