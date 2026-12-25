@@ -278,7 +278,7 @@ await ok('the diff is on the card BEFORE anything is allowed', () => {
   assert.deepEqual(d.hunks[0].lines, [' hello', '-world', '+y3k']);
   assert.equal(d.added, 1);
   assert.equal(d.removed, 1);
-  assert.ok(perm.suggestions.some((s) => /acceptEdits/.test(s.label)));
+  assert.ok(perm.suggestions.some((s) => s.label === 'Switch to accept edits for this conversation'));
 });
 
 await ok('the note went first, once, framed', () => {

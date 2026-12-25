@@ -345,6 +345,9 @@ async function turn(text) {
   const answer = await new Promise((resolve) => { waiting = { id: req.request_id, resolve }; });
   log({ kind: 'permission-answer', pid: process.pid, answer });
   if (interrupted || mine !== turns) return;   // (stopped, and the next line perhaps begun already)
+  // (a setMode it was given is taken, and said, as 2.1.332 does)
+  const to = answer.behavior === 'allow' && (answer.updatedPermissions || []).find((x) => x.type === 'setMode')?.mode;
+  if (to) { mode = to; out({ type: 'system', subtype: 'status', status: null, permissionMode: mode, session_id: sessionId }); }
   if (answer.behavior === 'allow') {
     const inp = answer.updatedInput;
     const before = readFileSync(inp.file_path, 'utf8');
@@ -514,6 +517,7 @@ function heardLine(line) {
       // (FAKE_CLAUDE_FLAG_MS: take that long to answer a switch, so a test can act while one is on its way)
       case 'apply_flag_settings': {
         Object.assign(flags, r.settings || {});
+        if (r.settings?.permissions) log({ kind: 'flag-permissions', permissions: r.settings.permissions });
         const ms = Number(process.env.FAKE_CLAUDE_FLAG_MS) || 0;
         if (!ms) return ok(m.request_id);
         setTimeout(() => ok(m.request_id), ms);
@@ -526,7 +530,8 @@ function heardLine(line) {
           ...(U === 'absent' ? {} : { ultracode: asked && U !== 'unavailable', ultracodeRequested: asked, ultracodeAvailable: U !== 'unavailable' }) },
           // (as 2.1.332: each source with its settings, read from the files as they stand; the person's own is made up here)
           sources: [{ source: 'userSettings', settings: { permissions: { allow: ['Bash(mine:*)'] }, hooks: { Stop: [{ hooks: [{ type: 'command', command: 'say mine' }] }] } } },
-            ...[['projectSettings', 'settings.json'], ['localSettings', 'settings.local.json']].flatMap(([source, name]) => { try { return [{ source, settings: JSON.parse(readFileSync(`${process.cwd()}/.claude/${name}`, 'utf8')) }]; } catch { return []; } })] });
+            ...[['projectSettings', 'settings.json'], ['localSettings', 'settings.local.json']].flatMap(([source, name]) => { try { return [{ source, settings: JSON.parse(readFileSync(`${process.cwd()}/.claude/${name}`, 'utf8')) }]; } catch { return []; } }),
+            ...(flags.permissions && !process.env.FAKE_CLAUDE_ONE_FOLDER ? [{ source: 'flagSettings', settings: { permissions: flags.permissions } }] : [])] });
       }
       // (as 2.1.332: it says yes to any style; FAKE_CLAUDE_STYLE is one that another setting holds)
       case 'reload_output_styles': return ok(m.request_id, { available_output_styles: ['default', 'Concise', 'Mine'] });

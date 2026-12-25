@@ -77,11 +77,21 @@ try {
       two.subscribe((e) => seen.push(e)); const until = async (f) => { for (let i = 0; i < 400; i++) { const x = seen.find(f); if (x) return x; await new Promise((r) => setTimeout(r, 20)); } throw new Error('timed out'); };
       try {
         const repo = folder(); writeFileSync(join(repo, 'hello.txt'), 'hello\n'); await two.handle({ cmd: 'workspace.open', path: repo });
-        const { sid } = await two.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask' }); await two.handle({ cmd: 'session.send', sid, text: 'hello' });
+        let { sid } = await two.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask' }); await two.handle({ cmd: 'session.send', sid, text: 'hello' });
         const card = await until((e) => e.type === 'permission.request'); assert.equal(card.suggestions.length, 2);
         assert.equal((await two.handle({ cmd: 'permission.answer', sid, requestId: card.requestId, decision: 'allow', scope, ...(pick === undefined ? {} : { pick }) })).ok, true);
         assert.equal((await until((e) => e.type === 'permission.resolved')).scope, said);
         let got = null; for (let i = 0; i < 200 && !got; i++) { got = readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).find((l) => l.kind === 'permission-answer'); if (!got) await new Promise((r) => setTimeout(r, 20)); }
+        if (pick === 0) {   // the conversation goes on accepting edits; the folder does not begin the next one so
+          await until((e) => e.type === 'mode.changed' && e.mode === 'acceptEdits');
+          assert.equal((await two.handle({ cmd: 'session.allowed', sid })).begins, 'ask');
+          await until((e) => e.type === 'turn.ended');
+          const again = await two.handle({ cmd: 'session.rewind', sid, cut: 0 }); assert.equal(again.mode, 'acceptEdits', again.error); sid = again.sid;
+          assert.equal((await two.handle({ cmd: 'session.allowed', sid })).begins, 'ask', 'nor when it goes back to an earlier message');
+          assert.equal((await two.handle({ cmd: 'session.setMode', sid, mode: 'acceptEdits' })).ok, true);
+          assert.equal((await two.handle({ cmd: 'session.allowed', sid })).begins, 'acceptEdits', 'the switch is the person\'s own word');
+          const undone = await two.handle({ cmd: 'session.takeBack', sid, rule: 'begins' }); assert.equal(undone.now.begins, 'ask');
+        }
         assert.match(JSON.stringify(got.answer), /"allow"/); assert.deepEqual([...JSON.stringify(got.answer).matchAll(/"type":"(setMode|addRules)"/g)].map((m) => m[1]), want);
       } finally { await two.stop?.(); }
     }
@@ -90,9 +100,17 @@ try {
     const { renderItem } = await import('../src/code/render/items.js'), told = [];
     const it = { uid: 1, kind: 'permission', requestId: 'r', tool: 'Bash', tkind: 'bash', input: { command: 'ls' }, preview: { command: 'ls' }, suggestions: [{ label: 'Always allow Bash(ls)', scope: 'always' }, { label: 'Switch to acceptEdits for this session', scope: 'session' }] };
     const draw = (picks) => renderItem(it, { agentName: 'Claude', picks: () => picks, answerPermission: (_, d, scope, m, pick) => told.push([d, scope, pick]) }).querySelectorAll('.btn-always');
-    const a = draw(true); assert.equal(a.length, 2); a[1].dispatch('click');
-    const b = draw(false); assert.equal(b.length, 1); assert.equal(b[0].textContent, 'All of this: Always allow Bash(ls) · Switch to acceptEdits for this session'); b[0].dispatch('click');
-    assert.deepEqual(told, [['allow', 'session', 1], ['allow', 'always', undefined]]);
+    const a = draw('each'); assert.equal(a.length, 2); a[1].dispatch('click');
+    const b = draw('all'); assert.equal(b.length, 1); assert.equal(b[0].textContent, 'All of this: Always allow Bash(ls) · Switch to acceptEdits for this session'); b[0].dispatch('click');
+    const c = draw('first'); assert.deepEqual(c.map((x) => x.textContent), ['Always allow Bash(ls)'], 'an older one that gives the first: the first alone stands there'); c[0].dispatch('click');
+    assert.deepEqual(told, [['allow', 'session', 1], ['allow', 'always', undefined], ['allow', 'always', 0]]);
+  });
+
+  await ok('a thread begins no more freely than the conversation it came from, and its card says how freely', async () => {
+    const { lessFree } = await import('../src/code/state.js'), { renderItem } = await import('../src/code/render/items.js');
+    assert.deepEqual([['auto', 'ask'], ['ask', 'auto'], ['acceptEdits', 'plan'], ['auto', 'auto'], ['odd', 'auto']].map((x) => lessFree(...x)), ['ask', 'ask', 'plan', 'auto', 'plan']);
+    const it = { uid: 2, kind: 'tool', name: 'mcp__y3k__thread', callId: 'c', status: 'ok', input: { title: 'T', brief: 'Do it.' } };
+    assert.match(renderItem(it, { threadMode: () => 'Ask before every change' }).textContent, /Ask before every change/);
   });
 
   console.log('\nthe panel:');
@@ -111,7 +129,12 @@ try {
     assert.match(body.textContent, /It may never.*\.\/secrets/); assert.match(body.textContent, /after Edit, Write echo done/);
     backs()[0].dispatch('click'); backs()[1].dispatch('click'); await tick();
     assert.deepEqual(asked.filter((m) => m.cmd === 'session.takeBack'), [{ cmd: 'session.takeBack', sid: 's1', rule: full.rules[0].id }]); assert.equal(backs().length, 4); assert.match(told[0], /asks again/);
-    for (const [x, ver, re] of [[null, 'new', /Open a conversation/], [{ sid: 'c', provider: 'codex' }, 'new', /Only Claude Code/], [{ sid: 'd', provider: 'claude' }, 'old', /newer y3kode/]]) { s = x; v = ver; const n = asked.length; p.draw(); await tick(); assert.match(body.textContent, re); assert.equal(asked.length, n); }
+    assert.doesNotMatch(body.textContent, /How a new conversation/); full.begins = 'auto'; p.show(); await tick();
+    assert.match(body.textContent, /How a new conversation here begins.*Auto\./); backs()[0].dispatch('click'); await tick(); assert.equal(asked.at(-1).rule, 'begins'); assert.match(told.at(-1), /asks first/);
+    s = { ...s, mode: 'ask' }; p.draw(); s = { ...s, mode: 'auto' }; const looks = asked.length; p.draw(); await new Promise((r) => setTimeout(r, 450)); assert.equal(asked.length, looks + 1, 'the switch moved: it looks again');
+    const kept = full.rules; Object.assign(full, { unlisted: true, rules: [] }); s = { sid: 'g', provider: 'gemini' }; p.draw(); await tick();
+    assert.match(body.textContent, /begins.*Auto\..*only Claude Code/); assert.equal(backs().length, 1, 'another coder: how it begins, and the way back'); delete full.unlisted; full.rules = kept;
+    for (const [x, ver, re] of [[null, 'new', /Open a conversation/], [{ sid: 'c', provider: 'codex' }, 'old', /newer y3kode/], [{ sid: 'd', provider: 'claude' }, 'old', /newer y3kode/]]) { s = x; v = ver; const n = asked.length; p.draw(); await tick(); assert.match(body.textContent, re); assert.equal(asked.length, n); }
   });
 } finally { rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 60 }); }
 console.log(`\n${passed} passed`); process.exit(0);
