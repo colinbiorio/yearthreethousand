@@ -8,7 +8,7 @@
 import { dominantHz } from './plate.mjs';   // what the sand plate hears: the voice's dominant frequency (2026-10-22)
 import { pickVoice } from './voice-pick.mjs';   // which of the device's voices is the free one (2026-11-18)
 import { endsOf, tellingOf, endingNotice, endedNotice } from './voice-ends.mjs';   // a service that is closing
-import { toneOf, paceOf } from './tone.mjs';   // how it says something
+import { toneOf, paceOf, wordsIn } from './tone.mjs';   // how it says something
 import { kokoro, kokoroVoiceOf } from './kokoro.js';   // a free voice that lives on this device (2026-11-18)
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -587,7 +587,7 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
       if (!started) { started = true; onStart?.(); }
       const done = () => { active -= 1; sounding -= 1; if (!cancelled) { piece.upTo = text.length; onChunk?.(text, 'end'); if (!sounding) nextLine(); } maybeFinish(); };
       u.onboundary = (e) => { if (Number(e?.charIndex) >= 0) piece.upTo = e.charIndex + (e.charLength || 0); };
-      u.onstart = () => { piece.at = 0; if (!cancelled) onChunk?.(text, 'start', 0); };
+      u.onstart = () => { piece.at = 0; piece.from = performance.now(); if (!cancelled) onChunk?.(text, 'start', 0); };
       u.onend = done; u.onerror = done;
       window.speechSynthesis.speak(u);
     }
@@ -665,6 +665,17 @@ export function createVoice({ onTranscript, onListeningChange, onLevel, onNotice
         try { if (ctx.state === 'suspended') ctx.resume(); window.speechSynthesis?.resume(); } catch { /* ignore */ }
         for (const [t, how] of kept.splice(0)) this.push(t, how);
         maybeFinish();
+      },
+      /** how many words it has begun, the one under way too; null before there is any sound (tone.mjs createOnTheWord) */
+      reached() {
+        let n = null;
+        for (const p of said) {
+          if (p.at === null || (p.long && ctx.currentTime < p.at)) break;
+          // a browser voice that says where it is is believed; one that does not is taken to speak as most do
+          const upTo = p.long ? p.text.length * Math.min(1, (ctx.currentTime - p.at) / p.long) : p.upTo || Math.min(p.text.length, (performance.now() - p.from) * 0.0145);
+          n = (n || 0) + wordsIn(p.text.slice(0, Math.floor(upTo) + 1));
+        }
+        return n;
       },
       /** its voice is sounding now */
       aloud: () => !paused && !cancelled && said.some((p) => p.at !== null && (p.long ? ctx.currentTime >= p.at && ctx.currentTime < p.at + p.long : p.upTo < p.text.length)),
