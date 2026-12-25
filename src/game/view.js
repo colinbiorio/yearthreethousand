@@ -131,6 +131,7 @@ const worn = (st, sealed = false) => st.kind + ' ' + JSON.stringify(st.looks[st.
 const LEARNED = 14, THUMBED = 4;        // seconds of moving after which the standing hint is put away
 // the island's middle: its flat map is a globe laid flat about it (wrap.js, until the planets are built)
 const MID = midOf(SHAPE.extent);
+const GLIDE_VIEW = 9;
 const IDLE = { move: [0, 0], look: [0, 0], zoom: 0, jump: false, jumpPressed: false, dash: false, flyToggle: false, sprint: false, walk: false, up: false, down: false, modeToggle: false, menu: false, device: 'keys',
   attack: false, attackPressed: false, whirl: false, guard: false, guardPressed: false, bind: false, bindPressed: false, spawn: false };
 const turnTo = (a, b, max) => { let d = (b - a) % (2 * Math.PI); if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI; return Math.abs(d) <= max ? b : a + Math.sign(d) * max; };
@@ -893,7 +894,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (!T.swing() && !T.seatNear(body.p)) swingSaid = false; else if (on && !paddles && !hold0() && !swingSaid && !sayUntil) { swingSaid = true; say(`a swing · ${actKey('board')} sits you on it`, 4); }
     // a door, a chair, a bed before them: said once for each
     if (on && !T.held() && !T.resting() && !sayUntil && !board0() && now > homeT) { homeT = now + 250; const y = eye.yaw + Math.PI, D = T.doorNear(body.p, y), r = !D && T.home.restNear(body.p, y), k = D ? 'door' + D.open : r ? r.how : ''; if (k && !homeSaid.has(k)) { homeSaid.add(k); reachSaid = T.reach(body.p)?.id ?? reachSaid; say(`${actKey('board')} ${D ? (D.open ? 'shuts the door' : 'opens the door') : r.how === 'lie' ? 'lies down on it' : 'sits down on it'}`, 4); } }
-    const hold = T.held(); if (hold && !on) T.letGo(); if (on && !hold && !kt && !T.swing() && !T.seatNear(body.p) && !board0() && !nearShip(K.world.ships, body.p)) { const t = T.reach(body.p); if (t && t.id !== reachSaid && !sayUntil && t.t > 2) { reachSaid = t.id; say(`${t.name} · ${actKey('board')} takes hold of it`, 4); } }
+    const hold = T.held(); if (hold && !on) T.letGo(); if (on && !hold && !kt && !T.swing() && !T.seatNear(body.p) && !board0() && !nearShip(K.world.ships, body.p)) { const t = T.reach(body.p); if (t && t.id !== reachSaid && !sayUntil && t.t > 2) { reachSaid = t.id; say(`${t.name} · ${actKey('board')} ${T.gliderNear(body.p) ? 'takes it on your shoulders, to fly' : 'takes hold of it'}`, 4); } }
     const sl = paddles && T.sailing(), how = sl && (sl.wind < 0.8 ? 'calm' : sl.off > 150 ? 'ahead' : 'drives'); if (sl && how !== sailSaid && !sayUntil) { if (how !== 'drives') say(how === 'calm' ? 'no wind to speak of · ahead paddles' : 'straight into the wind no sail drives · steer to one side of it', 5); sailSaid = how; } const board = board0(); if (board && !paddles && board.thing !== afloatSaid && !sayUntil) { afloatSaid = board.thing; say(`it carries you · ${actKey('board')} takes the ${T.hasSail() ? 'helm' : 'paddle'}`, 6); } else if (!board) afloatSaid = null;
     if ((T.list.length || K.world.living?.list.length) && !thingsT) thingsT = now + (T.list.length > 12 ? 20000 : 6000);
     if (thingsT && now > thingsT) { if (!K.world.living?.list.length && T.mark() && T.mark() === keptAs) thingsT = 0; else keepThings(); }
@@ -1150,6 +1151,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const s = nearShip(K.world.ships, K.body.p), T = K.world.things;
     if (!s && T?.afloat()) { paddles = T.paddle(!T.paddling(), K.eye.yaw + Math.PI); sailSaid = null; say(paddles && T.sailing() ? `you take the helm, and the sail is set for you · ${touch ? 'the stick' : `${actKey('left')} and ${actKey('right')}`} steers · ${touch ? 'back' : actKey('back')} lets the sail go · ${actKey('board')} again leaves it` : paddles ? `you take the paddle · ${touch ? 'the stick drives it' : `${actKey('forward')} drives it, ${actKey('left')} and ${actKey('right')} turn it`} · ${actKey('board')} again puts it down` : 'you put the paddle down', 5); return; }
     if (!s && T?.ballooning()) { paddles = T.paddle(!T.paddling(), K.eye.yaw + Math.PI); say(paddles ? `you take the burner · ${touch ? 'the stick ahead' : actKey('forward')} burns and you rise when its air is warm enough · ${touch ? 'back' : actKey('back')} lets warm air out · the wind takes you where it goes · ${actKey('board')} again lets go` : 'you let go of the burner', 7); return; }
+    if (!s && T?.gliding()) { T.paddle(false); paddles = false; say('you let go of the glider', 3); return; }
+    if (!s && !T?.afloat() && !T?.swing() && !T?.held?.() && !T?.resting?.() && T?.takeGlider(K.body.p, K.eye.yaw + Math.PI)) { paddles = true; say(`you take the glider on your shoulders · run ahead with it, off a height or into the wind · in the air ${touch ? 'the stick' : `${actKey('left')} and ${actKey('right')}`} leans you into a turn · ${touch ? 'ahead' : actKey('forward')} is faster, ${touch ? 'back' : actKey('back')} slower, for landing · ${actKey('board')} lets go`, 9); return; }
     if (!s && T?.swing()) { paddles = T.paddle(!T.paddling(), K.eye.yaw + Math.PI); say(paddles ? SAT() : 'you leave the swing', 5); return; }
     if (!s && T?.line()) { T.letLine(); say('you let go of the line', 3); return; }
     if (!s && T?.pulling()) { T.letLine(); say('you let go of the rope', 3); return; }
@@ -1664,7 +1667,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     }
     const sy = Math.sin(eye.yaw), cy = Math.cos(eye.yaw);
     const along = (p) => { const c = Math.cos(p); return [-sy * c, Math.sin(p), -cy * c]; };
-    const zoomNow = K.aboard ? Math.max(st.zoom, SHIP_KIND[K.aboard.kind].view) : st.zoom;          // aboard, the eye stands back enough for the ship
+    const zoomNow = K.aboard ? Math.max(st.zoom, SHIP_KIND[K.aboard.kind].view) : K.world.things?.gliding() ? Math.max(st.zoom, GLIDE_VIEW) : st.zoom;          // aboard, the eye stands back enough for the ship; under a glider, for its wing
     let d = zoomNow + ((stand ? stand.d + (stand.near.d - stand.d) * K.near : zoomNow) - zoomNow) * u;
     // running along a wall on the eye's right, the eye stands off the body's other shoulder (the wall would bring it in close)
     const onWall = body.wallrun, flip = onWall && onWall.n[0] * cy - onWall.n[1] * sy < 0 ? -1 : 1;

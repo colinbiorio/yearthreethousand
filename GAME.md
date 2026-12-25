@@ -463,6 +463,19 @@ the ball it is drawn as.
 
 `bag-art.js` draws it: cloth in gores, seen into from below, lit by its flame. `T.how` says "aloft", and its AI is told so.
 
+### A glider (27 December 2026)
+
+A wing (`things/wing.js`; "canvas box x y z span .02 depth wing" in a design, its nose toward z less than 0) with a light frame, and a person under it.
+
+- **What holds it up** is the air it meets: lift grows with the square of the speed and with the angle it is tipped at, up to about 17 degrees, where it
+  begins to stall. What it costs is less for a long narrow wing. The one the tests fly trims at 10 m/s and goes some 8 m forward for each metre down.
+- **The person** takes it up with the board key, weighs on it as they do on a swing, and holds it off the ground with their legs. They run at 7 m/s, which
+  is not enough to fly on flat ground in still air: it wants a slope, a height or a wind. In the air left and right lean it into a turn, ahead pulls in
+  (faster), back pushes out (slower). Near the ground their legs take over and stop it.
+- **Wind goes up a slope** it meets, and down behind it, less the higher over the ground, so a glider kept before a hill in the wind climbs. No thermals yet.
+- **Simpler than life**: it is turned toward the angle and the lean its rider asks for, as fast as the air it meets allows, rather than by where their
+  weight hangs; the swoops a glider makes when it is left alone are eased out for them (`even`); left on the ground it is pegged where it lies, along the slope, till somebody takes hold of it; the eye stands 9 m back while they fly; its legs forgive a hard landing. No air, no flight.
+
 ### Machines that do a job (25 December 2026)
 
 (Since 27 December: `silled` in `physics.js` ties what stands loose of a machine that hauls on cords, a winch's posts, to its frame along the ground, and gives
