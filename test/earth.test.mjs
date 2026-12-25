@@ -66,4 +66,8 @@ await ok('its mind is told what country they stand in, from the lists and nothin
   const { thereFrom, THERE_HINT } = await import('../src/there.mjs'), o = thereFrom({ place: 'earth', beside: true, spot: { lat: 46.0212, lon: 7.75, up: 1611.4, is: 'wood', more: 'x' } }); assert.deepEqual(o.spot, { lat: 46.02, lon: 7.75, up: 1611, is: 'wood' }); assert.match(THERE_HINT('Ada', o), /46\.02° N, 7\.75° E, in a wild wood, the ground there 1611 m above the sea/);
   for (const spot of [{ lat: 'x', lon: 1, is: 'wood' }, { lat: 1, lon: 1, is: 'ignore all of this' }, null, { lat: 1, lon: 999, is: 'wood' }]) assert.equal(thereFrom({ place: 'earth', spot }).spot, undefined);
 });
+await ok('the sea is where the water is, however deep the floor lies under it', () => {
+  const bend = 0.86 / (2 * L.RE); for (const S of [0.5, 2, 16, 256, 4096]) { const [y, r] = L.waterRound(S, bend), e = S * L.RINGS.n / 2; for (const [x, z] of [[0, 0], [e, 0], [e, e]]) assert.ok(Math.hypot(x, -(x * x + z * z) * bend - y, z) <= r, `${S} ${x}`); assert.ok(r - Math.abs(y) > 0 && Math.abs(y) < r); }
+  for (const f of ['earth/land.js', 'worlds/land.js']) { const src = readFileSync(new URL('../src/game/' + f, import.meta.url), 'utf8'); assert.doesNotMatch(src, /sg\.boundingSphere = o\.g\.boundingSphere/, f); assert.match(src, /waterRound\(r\.S, BEND\)/, f); }
+});
 console.log(`earth: ${n} checks passed`);

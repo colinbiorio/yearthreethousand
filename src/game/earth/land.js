@@ -6,13 +6,14 @@ import * as THREE from 'three';
 import { DROPS, createDrops } from '../rings.js';
 import { ISLAND_LIGHTS } from '../island/island.js';
 import { loadArrays, MEAN } from '../island/terrain.js';
-import { RE, RINGS, countryAt, forestAt, warmth } from './lay.mjs';
+import { RE, RINGS, countryAt, forestAt, warmth, waterRound } from './lay.mjs';
 import { createTrees } from './trees.js';
 import { CLOUDS, cloudUniforms, createVeil, hazed, tintClouds } from '../weather-art.js';
 import { under } from '../weather.js';
 import { SEA } from '../sea/glsl.js';
 import { when } from '../solar/clock.js';
 import { everOver } from './aurora.mjs';
+import { within } from './patience.mjs';
 
 export const FAR_EARTH = 260000, RIM = new THREE.Color(0.075, 0.038, 0.016);          // (RIM: past the edge of an eclipse's shadow it is day still: a sunset all the way round)
 const BEND = (1 / (2 * RE)) * 0.86;                    // the Earth's curve, less what the air bends the light round it
@@ -20,7 +21,7 @@ const TILE = 240;                                      // m: every surface's sid
 const PICTURE = '../space/maps/earth.jpg', pictures = new Map();
 /** the picture of the Earth round a place, as numbers (lay.mjs tintAt) */
 export async function tintFor(lat, lon, url = PICTURE, half = 3.4) {
-  let p = pictures.get(url); if (!p) pictures.set(url, p = new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { pictures.delete(url); no(new Error('the picture of the world did not arrive')); }; i.src = new URL(url, import.meta.url).href; }));
+  let p = pictures.get(url); if (!p) { pictures.set(url, p = within(new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { pictures.delete(url); no(new Error('the picture of the world did not arrive')); }; i.src = new URL(url, import.meta.url).href; }), 25000, 'the picture of the world')); p.catch(() => pictures.delete(url)); }
   const img = await p, per = img.naturalWidth / 360, wide = Math.min(180, half / Math.max(0.03, Math.cos(lat * Math.PI / 180))), x0 = Math.floor((lon + 180 - wide) * per), w = Math.min(img.naturalWidth, Math.ceil(wide * 2 * per) + 2), y0 = Math.max(0, Math.floor((90 - lat - half) * per)), h = Math.min(img.naturalHeight - y0, Math.ceil(half * 2 * per) + 2);
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
   for (const o of [0, img.naturalWidth, -img.naturalWidth]) g.drawImage(img, -x0 + o, -y0);
@@ -159,7 +160,7 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
     if (r.pos) {
       const P = new THREE.BufferAttribute(r.pos, 3); o.g.dispose(); o.sg.dispose(); o.g.setAttribute('position', P); o.sg.setAttribute('position', P);
       o.g.setAttribute('normal', new THREE.BufferAttribute(r.nor, 4, true)); o.g.setAttribute('aCover', new THREE.BufferAttribute(r.cover, 4, true)); o.g.setAttribute('aHue', new THREE.BufferAttribute(r.hue, 4, true));
-      o.x = r.ci * r.S; o.z = r.cj * r.S; o.own.uMid.value.set(mod(o.x), mod(o.z)); o.own.uShift.value.set(o.x - mod(o.x), 0, o.z - mod(o.z)); const R = r.S * RINGS.n * 0.75; o.g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, (r.lo + r.hi) / 2 - R * R * BEND / 2, 0), R + (r.hi - r.lo) / 2 + R * R * BEND); o.sg.boundingSphere = o.g.boundingSphere;
+      o.x = r.ci * r.S; o.z = r.cj * r.S; o.own.uMid.value.set(mod(o.x), mod(o.z)); o.own.uShift.value.set(o.x - mod(o.x), 0, o.z - mod(o.z)); const R = r.S * RINGS.n * 0.75; o.g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, (r.lo + r.hi) / 2 - R * R * BEND / 2, 0), R + (r.hi - r.lo) / 2 + R * R * BEND); const [wy, wr] = waterRound(r.S, BEND); o.sg.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, wy, 0), wr);
       o.land.position.set(o.x, 0, o.z); o.sea.position.set(o.x, 0, o.z); o.on = true; o.hi = r.hi;
     }
     o.g.setIndex(new THREE.BufferAttribute(r.land, 1)); o.sg.setIndex(new THREE.BufferAttribute(r.sea, 1)); o.land.visible = o.on && r.land.length > 0; o.sea.visible = o.on && r.sea.length > 0;
