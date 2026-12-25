@@ -38,7 +38,7 @@ import { bodies, createFigure } from './figure-soon.js';
 export { ready } from './figure-soon.js';      // (gate.js asks, before it opens this)
 import { createBody, advance, shown, shift, setMode, wish, WATER, SPRINT } from './body.js';
 import { ready } from './ready.js';
-import { climbBy, settleAt, settleTime, takesOver, thumbs, CLIMBS } from './thumbs.mjs';
+import { climbBy, handOf, settleAt, settleTime, takesOver, thumbs, CLIMBS } from './thumbs.mjs';
 import { createInput, wireInput, loadBindings, keyLabel, padLabel, DOES, ABOARD } from './input.js';
 import { rebase } from './rings.js';
 import { LIGHTS } from './lights.js';
@@ -270,11 +270,12 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     thumbing();
   }
   // ---- UNDER THE THUMB (thumbs.mjs): the buttons on the glass say what they do where the body is now; asked every frame, touched when it changes
-  let thumbed = '', climbing = 0, settling = null;
+  let thumbed = '', climbing = 0, settling = null, does = '', doesT = 0;
   const overLand = (p) => !!K.world.ground && K.world.ground.height(p[0], p[2]) > 0.5;
   function thumbing() {
     if (!touch || !root || !K) return; const S = K.space, near = !S && !K.aboard && K.body.grounded !== false ? nearShip(K.world.ships, K.body.p) : null;
-    const T = thumbs({ inSpace: !!S, space: S?.deed, still: !!S?.still, aboard: !!K.aboard, climbing: climbing > 0, settling: !!settling, ...(K.aboard && !S ? { high: K.aboard.p[1] - floorAt(K.aboard.p[0], K.aboard.p[2]) - SHIP_KIND[K.aboard.kind].hover, under: sunk() ? 'the sea floor' : overLand(K.aboard.p) ? 'the ground' : K.place === 'island' ? 'the island' : 'the water' } : {}), light: !!K.aboard?.light, sky: K.place !== 'town', near: near?.kind, ours: S || K.aboard || K.place === 'city' || K.place === 'road' ? '' : K.world.ships[0]?.kind, flying: K.body.flying, ...(S || K.aboard ? {} : { under: K.body.under, swims: K.body.swim && K.world.ground?.deep }) });
+    if (S || K.aboard || K.body.light) does = ''; else { const now = performance.now(); if (now > doesT) { doesT = now + 200; does = handOf(K.world.things, K.body.p, K.eye.yaw + Math.PI); } }          // (looked for five times a second)
+    const T = thumbs({ hand: does, inSpace: !!S, space: S?.deed, still: !!S?.still, aboard: !!K.aboard, climbing: climbing > 0, settling: !!settling, ...(K.aboard && !S ? { high: K.aboard.p[1] - floorAt(K.aboard.p[0], K.aboard.p[2]) - SHIP_KIND[K.aboard.kind].hover, under: sunk() ? 'the sea floor' : overLand(K.aboard.p) ? 'the ground' : K.place === 'island' ? 'the island' : 'the water' } : {}), light: !!K.aboard?.light, sky: K.place !== 'town', near: near?.kind, ours: S || K.aboard || K.place === 'city' || K.place === 'road' ? '' : K.world.ships[0]?.kind, flying: K.body.flying, ...(S || K.aboard ? {} : { under: K.body.under, swims: K.body.swim && K.world.ground?.deep }) });
     const key = `${T.up}|${T.down}|${T.dash}|${T.off?.text}|${T.deed?.id}|${T.deed?.text}`; if (key === thumbed) return; thumbed = key;
     const set = (id, text, label) => { const el = $(id); if (!el) return; el.hidden = !text; if (!text) { if (label) input.hold(label, false); return; } if (el.textContent !== text) { el.textContent = text; el.setAttribute('aria-label', text[0].toUpperCase() + text.slice(1)); } };
     set('#game-t-jump', T.up, 'jump'); set('#game-t-sink', T.down, 'down'); set('#game-t-dash', T.dash ? 'dash' : '', 'dash'); set('#game-t-deed', T.deed?.text || ''); set('#game-off', T.off?.text || ''); $('#game-off').dataset.deed = T.off?.id || '';
@@ -294,7 +295,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   function deed(id) {
     if (!K || menu.isOpen() || chooser.isOpen()) return;
     if (id === 'climb') { climbing = K.aboard ? 1e-3 : 0; if (climbing) say('up through the air · the stick takes it back', 4); } else if (id === 'level') { climbing = 0; settling = null; if (K.aboard) { setThrottle(K.aboard, 0); K.aboard.v = [0, 0, 0]; } } else if (id === 'settle') settle(); else if (id === 'call') { const s = K.world.ships[0]; if (s) putShip(s.kind); } else if (id === 'board' || id === 'off') boardOrLeave(); else K.space?.act(id);
-    thumbing();
+    doesT = 0; thumbing();
   }
   function modeTo(mode, tell = true) {
     st.mode = setMode(K.body, mode); save(); showMode(); menu?.render();
@@ -360,32 +361,43 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   function unpourBar() { clearInterval(lookT); lookT = 0; for (const { h } of barPoured.values()) { try { h.destroy(); } catch { /* gone */ } } barPoured.clear(); blank.clear(); }
   // THE BAR IS NEVER BLANK. A glyph's pour is the liquid's business (the drawing stands in while its bake lands), but one
   // whose pour cannot be seen (the liquid's canvas lost, as a starved machine loses it: seen once, the whole page's metal
-  // gone and the bar with it) would be an empty seat in the only bar there is. So the glyphs are looked at: all of them
-  // 2, 4 and 6 s after the bar is poured, then one a second; one that shows nothing twice running wears its own drawing
-  // (`bare`, styles.css) until its pour is seen again. Looked at through a 12 px copy: the liquid's own canvas is not read.
+  // gone and the bar with it) would be an empty seat in the only bar there is. So the glyphs are looked after: once a second
+  // each pour is asked whether it stands (mercury-buttons.js shows(): that neither canvas is lost), which costs nothing; and
+  // 4 s after the bar is poured, and while any of them seems blank, their pixels are truly looked at. One that shows nothing
+  // twice running wears its own drawing (`bare`, styles.css) until its pour is seen again.
+  // (LOOKING AT PIXELS STOPS THE PAGE until the card has drawn all it was given: 40 to 140 ms, and it was done every second
+  // for as long as the world was open. Measured 27 December 2026. So it is rare now, and one look for the whole bar.)
   let lookT = 0, lookN = 0, lookC = null;
   const blank = new Map();              // button id -> how many looks running it showed nothing
-  function lookAt(b) {
-    const g = b.querySelector('.game-barg'); if (!g || !g.offsetWidth) return;
-    if (!g.classList.contains('mercury')) { b.classList.remove('bare'); blank.delete(b.id); return; }   // not poured: its drawing already stands
-    let seen = false;
+  const LOOK_PX = 12;
+  // which of these glyphs show anything, by their pixels: all of them in one small copy, read once
+  function lookedAt(gs) {
+    const out = new Set(); if (!gs.length) return out;
     try {
-      const c = g.querySelector('canvas.mercury-blob');
-      if (c && c.width) {
-        lookC ||= Object.assign(document.createElement('canvas'), { width: 12, height: 12 }).getContext('2d', { willReadFrequently: true });
-        lookC.clearRect(0, 0, 12, 12); lookC.drawImage(c, 0, 0, 12, 12);
-        const d = lookC.getImageData(0, 0, 12, 12).data; let k = 0;
-        for (let i = 3; i < d.length; i += 4) if (d[i] > 20) k++;
-        seen = k >= 3;
-      }
-    } catch { seen = true; }            // it cannot be looked at here: the pour is left as it is
-    const n = seen ? 0 : (blank.get(b.id) || 0) + 1;
-    blank.set(b.id, n); b.classList.toggle('bare', n >= 2);
+      const w = LOOK_PX * gs.length; if (!lookC || lookC.canvas.width < w) lookC = Object.assign(document.createElement('canvas'), { width: w, height: LOOK_PX }).getContext('2d');
+      lookC.clearRect(0, 0, lookC.canvas.width, LOOK_PX);
+      gs.forEach((g, i) => { const c = g.querySelector('canvas.mercury-blob'); if (c && c.width) lookC.drawImage(c, i * LOOK_PX, 0, LOOK_PX, LOOK_PX); });
+      const d = lookC.getImageData(0, 0, w, LOOK_PX).data, n = new Array(gs.length).fill(0);
+      for (let i = 3; i < d.length; i += 4) if (d[i] > 20) n[Math.floor((((i - 3) / 4) % w) / LOOK_PX)] += 1;
+      gs.forEach((g, i) => { if (n[i] >= 3) out.add(g); });
+    } catch { gs.forEach((g) => out.add(g)); }            // it cannot be looked at here: the pour is left as it is
+    return out;
   }
   function lookBar() {
-    const bs = root ? [...root.querySelectorAll('.game-barb')] : []; if (!bs.length) return;
-    lookN += 1;
-    if (lookN <= 6) { if (lookN % 2 === 0) bs.forEach(lookAt); } else lookAt(bs[lookN % bs.length]);
+    const bs = root ? [...root.querySelectorAll('.game-barb')] : []; if (!bs.length || document.hidden) return;
+    lookN += 1; const poured = [];
+    for (const b of bs) {
+      const g = b.querySelector('.game-barg'); if (!g || !g.offsetWidth) continue;
+      if (!g.classList.contains('mercury')) { b.classList.remove('bare'); blank.delete(b.id); continue; }   // not poured: its drawing already stands
+      poured.push([b, g]);
+    }
+    const look = lookN === 4 || (poured.some(([b]) => blank.get(b.id)) && (lookN < 12 || lookN % 5 === 0)), seen = look ? lookedAt(poured.map(([, g]) => g)) : null;
+    for (const [b, g] of poured) {
+      const h = barPoured.get(b.id)?.h, stands = h?.shows ? h.shows() : true;
+      if (!look && stands && blank.get(b.id)) continue;                     // it seemed blank: only its pixels say it is there again
+      const n = stands && (!seen || seen.has(g)) ? 0 : (blank.get(b.id) || 0) + 1;
+      blank.set(b.id, n); b.classList.toggle('bare', n >= 2);
+    }
   }
   // THE WORD, under the glyph it names: one tip for the bar, standing outside it (a glass inside the bar's glass could only
   // blur the bar, not the picture). The mouse's hover and the keyboard's focus show it; held by a finger it shows and the
@@ -456,7 +468,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     home.remove(K.figure.group); K.figure.dispose();
     K.figure = made; K.worn = worn(st, sealed); K.size = null; standT = 0;
     home.add(made.group); made.setEnv(LIGHTS[K.void.light].env);
-    shown(K.body, pos); made.update(K.body, 0, pos); still = 0;
+    shown(K.body, pos); made.update(K.body, 0, pos); still = 0; unmade = true;
     return true;
   }
   // the body sheet's choice: a kind, and how it looks (a null look: as that kind was last made to look)
@@ -466,15 +478,38 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (worn(st, airless()) === K.worn) return;
     if (dress()) save(); else { st.kind = was.kind; st.looks[k] = was.look; }
   }
-  // the same canvas, of plainer stuff: the watch asked for it (fine.js). The void and the body are made again;
-  // one that cannot be made leaves what was.
-  function plain() {
+  // GOT READY (ready.js). A place's programs are made beside the page, a little at a time, while the place they are in goes on
+  // (`gotReady`); what is only known once it has them in it (the body, in that place's own light) is made with the last picture
+  // left standing and the page awake (`unmade`, `warm`). All of it in the first frame held the page for one to seven seconds.
+  let unmade = false, warming = null;
+  const lampsHere = () => [K.hearth, ...(K.lamps || [])];
+  function warm() {
+    const mine = warming = {}, V = K.void;
+    const slow = K.drawn ? 0 : setTimeout(() => { if (warming === mine && root) say('the world is coming…', 60); }, 350);          // (nothing stands there yet)
+    ready(K.renderer, V.scene, K.camera, { into: V.mirror ? [V.mirror] : [], most: 5000, alive: () => warming === mine && !!root && K.void === V })
+      .finally(() => { clearTimeout(slow); if (warming !== mine) return; if (!K.drawn && slow) say('', 0); K.drawn = true; warming = null; still = 0; if (K && rest(K.fine) === 'ratio') size(); });
+  }
+  /** → whether they are still where they were, so that it may be stood in */
+  async function gotReady(made, [x, y, z]) {
+    const from = K.void, cam = K.camera.clone(); cam.position.set(x, y + 1.7, z); cam.updateMatrixWorld();
+    try { made.update(K.clock, cam); } catch (e) { console.warn('[void] not got ready beside', e); return !!root; }          // (its things take its light and shadows as it is first drawn: so before their programs are made)
+    await ready(K.renderer, made.scene, cam, { lights: lampsHere(), into: made.mirror ? [made.mirror] : [], alive: () => !!root && K.void === from });
+    return !!root && K.void === from;
+  }
+  // the same canvas, of plainer stuff: the watch asked for it (fine.js). The void and the body are made again, beside what is
+  // there; one that cannot be made leaves what was.
+  let plainer = false;
+  async function plain() {
+    if (plainer) return; plainer = true; try { await plainNow(); } finally { plainer = false; }
+  }
+  async function plainNow() {
     if (K.space || placing) return;               // SPACE: it is the place under it that would be made plainer
     if (K.place === 'road') { if (K.lite) return; K.later = !!K.void.busy?.(); if (K.later) return; K.lite = true; K.place = ''; placeTo('road', false); return; }          // ROAD: taken up again where she is
     if (K.place === 'city') { if (K.lite) return; K.later = !!K.void.busy?.(); if (K.later) return; K.at.city = { p: [...K.body.p], yaw: K.body.yaw }; K.lite = true; K.place = ''; placeTo('city', false); return; }          // CITY: it is made again, plainer, where they stand; not while one of its gods is answering them
     if (K.void.city) { K.later = !!K.void.busy?.(); if (K.later) return; }          // TYRE: not while one of its gods is answering them
     let v = null, made = null;
     try { v = K.place === 'island' ? createIsland({ renderer: K.renderer, lite: true, light: st.light, ground: K.island.ground, shape: SHAPE, sky: SKY }) : K.place === 'earth' ? K.earth.again({ renderer: K.renderer, lite: true, light: st.light }) : createVoid({ renderer: K.renderer, lite: true, light: st.light }); made = createFigure({ kind: st.kind, look: st.looks[st.kind], lite: true }); } catch (e) { console.error('[void] the plain picture could not be made', e); v?.dispose(); return; }
+    { const was = K.void, body = K.figure, on = await gotReady(v, K.body.p); if (!on || placing || K.void !== was || K.figure !== body || K.space) { v.dispose(); made.dispose(); K.later = true; return; } }          // (they have gone on, or are someone else: asked again)
     K.figure.dispose(); K.fight.dispose(); K.void.dispose();
     for (const art of K.arts.values()) art.dispose();
     K.arts.clear(); dropGround(true);
@@ -482,7 +517,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     K.shipArts.clear();
     hands?.move(v.scene);          // (what somebody is building stays in their hands: it is the same place, drawn plainer)
     v.scene.add(made.group, K.hearth); made.setEnv(LIGHTS[v.light].env);
-    K.void = v; K.figure = made; K.lite = true; K.worn = worn(st); K.size = null; standT = 0;
+    K.void = v; K.figure = made; K.lite = true; K.worn = worn(st); K.size = null; standT = 0; unmade = true;
     K.fight = createFightArt(v.scene, { lite: true }); K.fight.setDrop((x, z, a) => K.void.drop(x, z, a));
     shown(K.body, pos); made.update(K.body, 0, pos);
     size();
@@ -685,6 +720,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       if (city && K.space) endSpace();          // CITY
       if (E?.ground.town) { E = await (await import('./earth/cities.js')).settled(E, { renderer: K.renderer, lite: K.lite, page: cityPage() }); if (!root) { E.land.dispose(); return; } }          // TYRE: a city stands in this country
       const made = city ? city.stage : E ? E.land : name === 'island' ? createIsland({ renderer: K.renderer, lite: K.lite, light: st.light, ground: K.island.ground, shape: SHAPE, sky: SKY }) : createVoid({ renderer: K.renderer, lite: K.lite, light: st.light });
+      if (!city && !K.space && !at?.kind && !at?.ready && !await gotReady(made, E ? [E.x, E.ground.floor(E.x, E.z), E.z] : name === 'island' ? [SHAPE.arrive.x, K.island.ground.floor(SHAPE.arrive.x, SHAPE.arrive.z), SHAPE.arrive.z] : [0, 0, 0])) { made.dispose(); return; }
       torn = true; if (K.aboard) { leave(K.aboard, K.body); K.aboard = null; }
       K.at[K.place] = { p: [...K.body.p], yaw: K.body.yaw };
       K.void.scene.remove(K.figure.group, K.hearth, ...(K.lamps || []));
@@ -711,7 +747,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       K.eye.yaw = K.body.yaw + Math.PI; K.eye.has = false;
       K.camera.far = FAR[name]; K.camera.updateProjectionMatrix();
       K.figure.setEnv(LIGHTS[st.light].env); root.dataset.place = name;
-      torn = false; st.place = name; save(); size(); still = 0;
+      torn = false; st.place = name; save(); size(); still = 0; unmade = true;
       if (E && at.kind) {                     // aboard: over it, coming down
         const sh = at.ship || placeShip(K.body, floorAt, at.kind), f = [Math.sin(at.yaw), Math.cos(at.yaw)], up = at.high ?? ENTER; K.world.ships = [sh]; if (shipReady) K.shipArts.set(sh, shipReady.art); sh.p = [E.x, floorAt(E.x, E.z) + up, E.z]; if (at.y !== undefined) sh.p[1] = at.y; if (at.dive && K.world.ground.deep) { sh.sub = true; sh.p[1] = Math.max(-at.dive, K.world.ground.height(E.x, E.z) + SHIP_KIND[at.kind].keel + 2); }
         sh.yaw = at.yaw; sh.thr = clamp(at.thr || 0, 0, 9); if (!at.ship) { sh.v = sh.sub || at.cave ? [0, 0, 0] : [f[0] * 60, -20, f[1] * 60]; sh.gear = 0; } sh.light = null; K.aboard = sh; board(sh, K.body); K.eye.yaw = at.yaw + Math.PI; if (at.pitch !== undefined) K.eye.pitch = at.pitch;
@@ -847,11 +883,11 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     { const C = K.combat, To = C.torch; if (To.from && (To.mode === 'flame' || To.mode === 'jet')) for (let d = 0.4; d < (To.reach || 0) + 0.6; d += 0.5) T.physics.heat([To.from[0] + To.dir[0] * d, To.from[1] + To.dir[1] * d, To.from[2] + To.dir[2] * d], 0.55, 90); for (const F of C.fires) if (F.p || F.at) T.physics.heat(F.p || F.at, F.r || 0.9, 70); }
     // the hands: what is in reach may be taken hold of
     const kt = T.line(); if (kt && !on) T.letLine(); if (kt && on && kt.t > 9 && kt.id !== kiteSaid && !sayUntil && T.how(kt) !== 'flying') { kiteSaid = kt.id; say('the wind is not enough to lift it · run with it, or ask for some wind', 5); }
-    if (!T.swing() && !T.seatNear(body.p)) swingSaid = false; else if (on && !paddles && !hold0() && !swingSaid && !sayUntil) { swingSaid = true; say(`a swing · ${touch ? 'board, under ships,' : actKey('board')} sits you on it`, 4); }
+    if (!T.swing() && !T.seatNear(body.p)) swingSaid = false; else if (on && !paddles && !hold0() && !swingSaid && !sayUntil) { swingSaid = true; say(`a swing · ${actKey('board')} sits you on it`, 4); }
     // a door, a chair, a bed before them: said once for each
-    if (on && !T.held() && !T.resting() && !sayUntil && !board0() && now > homeT) { homeT = now + 250; const y = eye.yaw + Math.PI, D = T.doorNear(body.p, y), r = !D && T.home.restNear(body.p, y), k = D ? 'door' + D.open : r ? r.how : ''; if (k && !homeSaid.has(k)) { homeSaid.add(k); reachSaid = T.reach(body.p)?.id ?? reachSaid; say(`${touch ? 'board, under ships,' : actKey('board')} ${D ? (D.open ? 'shuts the door' : 'opens the door') : r.how === 'lie' ? 'lies down on it' : 'sits down on it'}`, 4); } }
-    const hold = T.held(); if (hold && !on) T.letGo(); if (on && !hold && !kt && !T.swing() && !T.seatNear(body.p) && !board0() && !nearShip(K.world.ships, body.p)) { const t = T.reach(body.p); if (t && t.id !== reachSaid && !sayUntil && t.t > 2) { reachSaid = t.id; say(`${t.name} · ${touch ? 'board, under ships, takes hold of it' : `${actKey('board')} takes hold of it`}`, 4); } }
-    const sl = paddles && T.sailing(), how = sl && (sl.wind < 0.8 ? 'calm' : sl.off > 150 ? 'ahead' : 'drives'); if (sl && how !== sailSaid && !sayUntil) { if (how !== 'drives') say(how === 'calm' ? 'no wind to speak of · ahead paddles' : 'straight into the wind no sail drives · steer to one side of it', 5); sailSaid = how; } const board = board0(); if (board && !paddles && board.thing !== afloatSaid && !sayUntil) { afloatSaid = board.thing; say(`it carries you · ${touch ? 'board, under ships,' : actKey('board')} takes the ${T.hasSail() ? 'helm' : 'paddle'}`, 6); } else if (!board) afloatSaid = null;
+    if (on && !T.held() && !T.resting() && !sayUntil && !board0() && now > homeT) { homeT = now + 250; const y = eye.yaw + Math.PI, D = T.doorNear(body.p, y), r = !D && T.home.restNear(body.p, y), k = D ? 'door' + D.open : r ? r.how : ''; if (k && !homeSaid.has(k)) { homeSaid.add(k); reachSaid = T.reach(body.p)?.id ?? reachSaid; say(`${actKey('board')} ${D ? (D.open ? 'shuts the door' : 'opens the door') : r.how === 'lie' ? 'lies down on it' : 'sits down on it'}`, 4); } }
+    const hold = T.held(); if (hold && !on) T.letGo(); if (on && !hold && !kt && !T.swing() && !T.seatNear(body.p) && !board0() && !nearShip(K.world.ships, body.p)) { const t = T.reach(body.p); if (t && t.id !== reachSaid && !sayUntil && t.t > 2) { reachSaid = t.id; say(`${t.name} · ${actKey('board')} takes hold of it`, 4); } }
+    const sl = paddles && T.sailing(), how = sl && (sl.wind < 0.8 ? 'calm' : sl.off > 150 ? 'ahead' : 'drives'); if (sl && how !== sailSaid && !sayUntil) { if (how !== 'drives') say(how === 'calm' ? 'no wind to speak of · ahead paddles' : 'straight into the wind no sail drives · steer to one side of it', 5); sailSaid = how; } const board = board0(); if (board && !paddles && board.thing !== afloatSaid && !sayUntil) { afloatSaid = board.thing; say(`it carries you · ${actKey('board')} takes the ${T.hasSail() ? 'helm' : 'paddle'}`, 6); } else if (!board) afloatSaid = null;
     if ((T.list.length || K.world.living?.list.length) && !thingsT) thingsT = now + (T.list.length > 12 ? 20000 : 6000);
     if (thingsT && now > thingsT) { if (!K.world.living?.list.length && T.mark() && T.mark() === keptAs) thingsT = 0; else keepThings(); }
   }
@@ -1050,7 +1086,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     st.weapon = K.combat.weapon; save(); labelWeapon();
     say(weaponWords(st.weapon), 6);
   }
-  const actKey = (id) => (touch ? { attack: (WORDS[K?.combat?.weapon] || WORDS.ring)[0], whirl: (WORDS[K?.combat?.weapon] || WORDS.ring)[2], guard: 'guard', bind: 'bind', spawn: 'bots', board: 'ships', weapon: 'weapons' }[id] : input.device === 'pad' ? padLabel(input.bindings.pad[id]) : keyLabel(input.bindings.keys[id][0] || input.bindings.keys[id][1])) || id;
+  const actKey = (id) => (touch ? { attack: (WORDS[K?.combat?.weapon] || WORDS.ring)[0], whirl: (WORDS[K?.combat?.weapon] || WORDS.ring)[2], guard: 'guard', bind: 'bind', spawn: 'bots', board: 'the wide button', weapon: 'weapons' }[id] : input.device === 'pad' ? padLabel(input.bindings.pad[id]) : keyLabel(input.bindings.keys[id][0] || input.bindings.keys[id][1])) || id;
 
   // ---- the ships (stage 4). The bar's ships list: the five (those not made yet greyed); near one, a line to board it;
   // aboard, one to step off; with one put, one to send it away. One ship is put at a time, in front of the body.
@@ -1450,7 +1486,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (!w || !h) return;
     K.rs = ratios(window.devicePixelRatio || 1, w, h, hand);
     const dpr = K.rs[Math.min(K.fine.level, K.rs.length - 1)];
-    K.renderer.setPixelRatio(dpr); K.renderer.setSize(w, h, false);
+    const cv = K.renderer.domElement;          // (a canvas given its size again, the same one, is emptied: the picture that stands there while a place is got ready would go)
+    if (K.renderer.getPixelRatio() !== dpr || cv.width !== Math.floor(w * dpr) || cv.height !== Math.floor(h * dpr)) { K.renderer.setPixelRatio(dpr); K.renderer.setSize(w, h, false); }
     K.camera.aspect = w / h; K.camera.updateProjectionMatrix();
     K.void.resize(w, h, dpr);
     still = 0;                       // a canvas that changed size is blank until it is drawn again
@@ -1472,7 +1509,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     // how fine it is drawn (fine.js). The watch is told how long the frames are; what it changes, it changes
     // before this frame is drawn
     if (!since) { if (rest(K.fine) === 'ratio') size(); }
-    else if (!paused && K.rs) { const did = watch(K.fine, since, K.rs); if (did === 'ratio') size(); else if (did === 'plain' && !K.lite) plain(); if (K.later && !K.lite) plain(); }          // CITY: later, once nobody is being answered
+    else if (!paused && !warming && K.rs) { const did = watch(K.fine, since, K.rs); if (did === 'ratio') size(); else if (did === 'plain' && !K.lite) plain(); if (K.later && !K.lite) plain(); }          // CITY: later, once nobody is being answered
     if (K.figure.soon && !K.space && bodies() && !dress()) K.figure.soon = false;       // the body is here (figure-soon.js): it takes the place of the light that stood for it
     if (K.worn !== worn(st, airless())) dress();
     const { body, eye, camera, figure } = K, V = K.void;
@@ -1701,6 +1738,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     V.update(K.clock, camera, shades);
     { const l = (K.skyWatch ||= createSkyWatch()).step(skyAt(), performance.now() > sayUntil && !menu.isOpen()); if (l) say(l, 9); }          // SKY: what is happening overhead
     K.sky?.light(V.scene, V.air ? V.air.state.night : LIGHTS[V.light].stars);          // SHOW
+    if (unmade) { unmade = false; warm(); }          // (after the place's own update: it has just lit what has come into it)
+    if (warming) return;                              // the picture that is there stays, and the page goes on
     V.renderMirror(camera);
     if (K.place === 'earth' && inSeat() && K.shipArts.get(K.aboard)) seated(V, camera, K.shipArts.get(K.aboard).group); else if (!V.held) K.renderer.render(V.scene, camera);          // CITY: the picture stays as it was until the city's programs are made
 
@@ -1932,7 +1971,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     root.dataset.place = K.place;
     if (st.place !== K.place) placeTo(st.place, false).then(inAgain); else inAgain();           // the island, where the person was last
     focusCanvas();
-    last = 0; standing = '';
+    last = 0; standing = ''; unmade = true;
     raf = requestAnimationFrame(frame);
   }
 
@@ -1941,7 +1980,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
 
   function close() {
     if (!root) return;
-    sound.stop();
+    sound.stop(); warming = null;
     endSpace(true);                    // SPACE
     cancelAnimationFrame(raf); raf = 0;
     ro?.disconnect(); ro = null;
