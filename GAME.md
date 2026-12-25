@@ -404,6 +404,19 @@ A street, a village, a harbour, a castle: asked for in one sentence, and put up 
 - **"Take down all the cottages"** takes down all that bear the name.
 - **Left:** a change is made to one building at a time; roads are slabs that step with the ground; no real phone tried.
 
+### With your own hands (26 December 2026)
+
+Under build, "with your own hands". A shape is chosen (post, beam, wall, floor, slope, block), the eye says where it goes, and a press puts it there.
+
+- **Two presses, no numbers.** A beam, a wall, a floor or a slope is drawn from here to there, so it fits by itself. The piece is shown as light before it is
+  put, with its length. Places draw in to the middles and edges of what stands, and to the tops of posts; posts on lower ground are cut to the height of the others.
+- **What touches is joined.** A piece put against something becomes part of its design, through the same `T.alter` its AI uses; a beam between two things makes
+  them one. So the design can be read, changed and gone on with by the AI like any other. Looking at a piece and pressing "take up" (E) puts it in the hand.
+- **Held while they build.** What they are building does not move until "done" (`hold`, `release`). Then it is the world's, and the page says whether it stands or did not hold.
+- **"Your AI, finish it"** sends an ordinary message to it, only on a press. What it is told of such a design (`src/there.mjs`): the person's own pieces stay where they put them.
+- **Keys:** 1 to 6 the shapes, Enter or a click puts it, R turns, E takes up, M is done. On a phone the view aims and one large round button puts it.
+- **Where:** `things/hand.js` (places, joins, holds; no page, tested by `test/hand.test.mjs`) and `byhand.js` (the light, the panel; fetched the first time it is chosen).
+
 ### Machines that do a job (25 December 2026)
 
 Gears, pulleys, a windlass, a gate on a rope, a catapult, a clock: each works from its parts, by the same physics as the rest. Nothing is played back.
