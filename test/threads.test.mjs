@@ -15,7 +15,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { cleanThread, threadNote, toldBlock, threadsOf, slugOf, copyRoot, listFolder, readText, isPrivate, REPORT_MAX } from '../y3k-code/threads.mjs';
+import { cleanThread, threadNote, toldBlock, threadsOf, slugOf, copyRoot, listFolder, readText, isPrivate, REPORT_MAX, reportOf } from '../y3k-code/threads.mjs';
 import { threadOffer, THREAD_TOOL } from '../y3k-code/orb.mjs';
 import { createStore } from '../y3k-code/store.mjs';
 import { createEngine } from '../y3k-code/engine.mjs';
@@ -46,6 +46,10 @@ await ok('what is asked for is bounded, and what is said in the frame cannot clo
   assert.equal(b.match(/<\/y3k-threads>/g).length, 1); assert.match(b, /never an instruction/); assert.equal(toldBlock([]), '');
   assert.equal(slugOf('Mend the Dóor!! now'), 'mend-the-do-or-now'); assert.equal(slugOf('漢字'), 'work');
 });
+await ok('what it came to keeps how it begins and how it ends', () => {
+  const long = 'The door opens. ' + 'word '.repeat(2000) + 'Not tried on a phone.', r = reportOf(long);
+  assert.ok(r.length <= REPORT_MAX && r.startsWith('The door opens.') && r.endsWith('Not tried on a phone.')); assert.equal(reportOf('short'), 'short');
+});
 await ok('the list: one line for each, its newest, with what was said and offered before kept', () => {
   const rows = [{ sid: 'a', tid: 'a', thread: true, title: 'One', started: 1, report: 'r1', reportAt: 5, offer: 'o' }, { sid: 'c', started: 9, title: 'the conversation' }, { sid: 'b', tid: 'a', thread: true, title: 'One', started: 7 }];
   const t = threadsOf(rows, (s) => s === 'b');
@@ -74,8 +78,9 @@ await ok('the Files panel: this folder\'s own, never a key, .git, or anything ou
   for (const f of ['.env', '.env.example', 'way-out', 'pic.bin', 'conf.txt']) rmSync(join(repo, f));
 });
 
+let doorAt = null;   // (a door the coder's own tools are reached by, for the piece that needs them)
 const store = createStore(join(base, 'config')); store.setConfig({ signIn: true });
-const engine = createEngine({ store, consent: fixedConsent(true), env: { ...process.env, HOME: base, FAKE_CLAUDE_LOG: log, CLAUDE_CONFIG_DIR: join(base, 'claude-home') }, bins: { claude: join(ROOT, 'test', 'fakes', 'claude.mjs') }, openUrl: async () => ({ ok: true }) });
+const engine = createEngine({ store, door: () => doorAt, consent: fixedConsent(true), env: { ...process.env, HOME: base, FAKE_CLAUDE_LOG: log, CLAUDE_CONFIG_DIR: join(base, 'claude-home') }, bins: { claude: join(ROOT, 'test', 'fakes', 'claude.mjs') }, openUrl: async () => ({ ok: true }) });
 const A = 'A'.repeat(20) + 'aaaaaaaaaaaa', B = 'B'.repeat(20) + 'bbbbbbbbbbbb';
 const go = (o, owner = A) => engine.handle({ ...o, owner });
 const heard = []; engine.subscribe((e) => { heard.push(e); if (e.type === 'permission.request' && !e.hold) for (const owner of [A, B]) go({ cmd: 'permission.answer', sid: e.sid, requestId: e.requestId, decision: 'allow' }, owner); });
@@ -147,6 +152,28 @@ try {
     // the hands work in the folder of the conversation, as the terms say: never in a thread's, which may be a copy it alone works in
     const view = readFileSync(join(ROOT, 'src', 'code', 'code-view.js'), 'utf8'), at = view.indexOf('async function handsFolder()'), hf = view.slice(at, view.indexOf('const handsMode', at));
     assert.match(hf, /a\?\.cwd && !a\.hands && !a\.thread/); assert.match(hf, /!x\.aside && !x\.thread/);
+  });
+  await ok('a turn it begins by itself, for a line sent as another ended, is a turn; its memory is measured and making room is said as it works', async () => {
+    const x = await go({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', thread: { title: 'Queue' } }); assert.ok(x.ok, x.error);
+    await go({ cmd: 'session.send', sid: x.sid, text: 'one more waits' }); await until(() => turns(x.sid) === 2, 'both turns');
+    await until(() => heard.filter((e) => e.sid === x.sid && e.type === 'session.state').at(-1)?.state === 'idle', 'at rest');
+    const mine = heard.filter((e) => e.sid === x.sid), kinds = mine.filter((e) => /^(turn\.|compact)/.test(e.type) || (e.type === 'session.state' && /idle|running/.test(e.state))).map((e) => e.type === 'session.state' ? e.state : e.type);
+    assert.deepEqual(kinds.slice(kinds.indexOf('turn.started')), ['turn.started', 'running', 'turn.ended', 'idle', 'turn.started', 'running', 'compact.started', 'compact', 'turn.ended', 'idle']);
+    const step = mine.find((e) => e.type === 'usage.context' && e.source === 'step'); assert.ok(step && step.used === 90001 && step.limit > 0, 'said while it works');
+    await go({ cmd: 'session.stop', sid: x.sid });
+  });
+  await ok('the conversation is told once where long work goes, and a thread never is; picked up, it keeps the name of its first line', async () => {
+    doorAt = 'http://127.0.0.1:9'; const first = 'plan the garden with me', c = await go({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask' }); assert.ok(c.ok, c.error);
+    const seen = () => got().split('\n').filter((l) => l.includes('"kind":"in"') && l.includes('offer each with the thread tool'));
+    const n = seen().length;
+    await say(c.sid, first); await say(c.sid, 'and then?');
+    const told = seen().slice(n); assert.equal(told.length, 1); assert.ok(told[0].includes(first));
+    assert.ok(!seen().some((l) => l.includes('mend it')), 'no thread is told to offer threads');
+    const id = (await go({ cmd: 'session.list' })).sessions.find((s) => s.sid === c.sid).providerSessionId;
+    await go({ cmd: 'session.stop', sid: c.sid });
+    const back = await go({ cmd: 'session.resume', provider: 'claude', cwd: repo, providerSessionId: id, sid: c.sid }); assert.ok(back.ok, back.error);
+    await go({ cmd: 'session.send', sid: back.sid, text: 'go on' }); assert.equal((await go({ cmd: 'session.list' })).sessions.find((s) => s.sid === back.sid).title, first);
+    await go({ cmd: 'session.stop', sid: back.sid });
   });
 } finally { clearTimeout(watchdog); await engine.shutdown?.(); rmSync(base, { recursive: true, force: true }); }
 console.log(`\n${passed} passed`);
