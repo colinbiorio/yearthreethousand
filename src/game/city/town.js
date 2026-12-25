@@ -3,6 +3,7 @@
 // round this temple then, its lanes are under the village of today, and what is here is after the houses dug up elsewhere in
 // Egypt (rooms round a yard, two floors or three, a flat roof that is lived on, clay stores for grain). No page, no three:
 // the suite walks it, world.js stands it in a body's way, around.js draws it.
+import { HAMLETS, hamletAt, hamletEdge } from './land.js';
 import { RIVER, TOWN, SOUTH, LAKE, KHONSU, GIRDLE, SETI, RAMESSES, bend, stand } from './plan.js';
 
 const rnd = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
@@ -37,6 +38,17 @@ export const lots = (() => {
 })();
 // the temple's storehouses: long rooms side by side, each under a barrel of brick. { a0, a1, c0, c1: one row; n rooms along `by` }
 export const stores = [{ a0: -20, a1: 58, c0: -128, c1: -92, n: 13, by: 'a' }, { a0: 82, a1: 178, c0: -132, c1: -96, n: 16, by: 'a' }, { a0: 196, a1: 268, c0: 184, c1: 214, n: 12, by: 'a' }, { a0: 196, a1: 268, c0: 222, c1: 256, n: 12, by: 'a' }];
+/** The houses of the villages (land.js HAMLETS), as `lots`, and each one's own `y` and village `v`: low, of brown brick, a lane or two between them, open ground at the mound's edge. */
+export const farms = HAMLETS.flatMap(([a, c, R, y], v) => {
+  const r = rnd(311 + v * 97), list = [], q = R * 0.8; cut(-q, q, -q, q, r, list);
+  return list.flatMap(([x0, x1, z0, z1], i) => {
+    const in2 = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].every(([x, z]) => Math.hypot(x, z) < hamletEdge(v, Math.atan2(z, x)) - 5), yard = r() < 0.24, up = r() < 0.2, k = 0.86 + r() * 0.24, g = r(), high = r(), door = 'wens'[Math.floor(r() * 4)]; if (!in2 || r() > 0.86) return [];
+    return [{ a0: a + x0 + 0.4, a1: a + x1 - 0.4, c0: c + z0 + 0.4, c1: c + z1 - 0.4, y, v, tall: yard ? 1.8 + high * 0.5 : (up ? 6 : 3.2) + high * 0.6, kind: yard ? 'yard' : 'house', floors: up ? 2 : 1, tone: [0.44 * k, (0.315 + 0.02 * g) * k, (0.2 + 0.025 * g) * k], door, near: false, k: i }];
+  });
+});
+/** where each village has its fire in the evening: [a, y, c] */
+export const hearthsOut = HAMLETS.map(([a, c, , y], v) => { const w = 2.6 + v * 0.9, d = hamletEdge(v, w) - 3; return [a + Math.cos(w) * d, y, c + Math.sin(w) * d]; });
+stand(farms.map((h) => ({ x0: h.a0, x1: h.a1, z0: h.c0, z1: h.c1, y0: h.y - 0.1, y1: h.y + h.tall, k: 'house' })));
 stand(lots.map((h) => ({ x0: h.a0, x1: h.a1, z0: h.c0, z1: h.c1, y0: 0, y1: h.tall, k: 'house' })));
 stand(stores.map((s) => ({ x0: s.a0, x1: s.a1, z0: s.c0, z1: s.c1, y0: 0, y1: 4.6, k: 'store' })));
 
@@ -48,6 +60,8 @@ const built = (a, c, m) => lots.some((h) => a > h.a0 - m && a < h.a1 + m && c > 
 const holy = (a, c) => (a > SETI.a0 - 5 && a < SETI.a1 + 5 && c > SETI.c0 - 5 && c < SETI.c1 + 5) || (a > RAMESSES.a0 - 5 && a < RAMESSES.a1 + 5 && c > RAMESSES.c0 - 5 && c < RAMESSES.c1 + 5) || (a > -16 && a < GIRDLE.a1 + 6 && Math.abs(c) < 62) || (a > KHONSU.a0 - 5 && a < KHONSU.a1 + 5 && c > KHONSU.c0 - 5 && c < KHONSU.c1 + 40) || (a > LAKE.a0 - 5 && a < LAKE.a1 + 5 && c > LAKE.c0 - 5 && c < LAKE.c1 + 5) || SOUTH.some((g) => Math.abs(a - g.a) < g.wide / 2 + 4 && Math.abs(c - g.c) < g.thick / 2 + 5) || (Math.abs(a - 102) < 9 && c > 50);
 const wall = (a, c) => (Math.abs(a - T.a0 + 3.5) < 8 || Math.abs(a - T.a1 - 3.5) < 8) && c > T.c0 - 12 && c < T.c1 + 12 || (Math.abs(c - T.c0 + 3.5) < 8 || Math.abs(c - T.c1 - 3.5) < 8) && a > T.a0 - 12 && a < T.a1 + 12;
 const free = (a, c, m = 1.2) => !built(a, c, m) && !holy(a, c) && !wall(a, c) && !(Math.abs(c) < 15 && a < 0);
+// `n` trees round the edge of each village, where there is no house
+const edged = (seed, n, from) => { const r = rnd(seed); return HAMLETS.flatMap(([a, c], v) => Array.from({ length: n }, (_, i) => { const way = from + ((i + r() * 0.7) / n) * 2 * Math.PI, d = hamletEdge(v, way) - 0.8 - r() * 2.4; return { a: a + Math.cos(way) * d, c: c + Math.sin(way) * d, k: 0.7 + r() * 0.5, yaw: r() * 6.28, lod: 1, up: true }; })); };
 export const palms = (() => {
   const r = rnd(23), list = [], one = (a, c, far) => { if (far) a += bend(c); if (far || free(a, c)) list.push({ a, c, k: 0.72 + r() * 0.55, yaw: r() * 6.28, lod: far ? 2 : a < -20 && Math.abs(c) < 130 ? 0 : 1 }); };
   for (const s of [-1, 1]) { for (let a = -118; a < -82; a += 7.1) for (const c of [22, 36, 49.5]) one(a + r() * 1.2, s * (c + r() * 1.2)); for (let c = 20; c < 320; c += 7 + r() * 9) one(RIVER.shore + 3 + r() * 3, s * c); for (let i = 0; i < 13; i++) one(-60 + r() * 40 - (s > 0 ? 52 : 0), s * (48 + r() * 70)); }
@@ -57,11 +71,11 @@ export const palms = (() => {
   // groves along the dikes, over the river and past the town
   for (let g = 0; g < 26; g++) { const west = g % 2 === 0, a = west ? -690 - r() ** 1.5 * 1500 : T.a1 + 170 + r() * 900, c = (r() - 0.5) * 2600, w = 0.35 + r() * 0.5, n = 5 + Math.floor(r() * 12); for (let i = 0; i < n; i++) { const t = (i - n / 2) * (7 + r() * 5); one(a + t * w + r() * 6, c + t * (1 - w) + r() * 6, true); } }
   for (let i = 0; i < 46; i++) one(-60 + r() * 420, (r() > 0.5 ? 1 : -1) * (520 + r() * 700), true);
-  return list;
+  return [...list.filter((p) => p.lod < 2 || hamletAt(p.a, p.c, 14) < 0), ...edged(41, 9, 0)];
 })();
 export const figs = (() => {
   const r = rnd(77), list = [], one = (a, c, far) => { if (far) a += bend(c); if (far || free(a, c, 2.6)) list.push({ a, c, k: 0.75 + r() * 0.6, yaw: r() * 6.28, lod: far ? 2 : 1 }); };
   for (let i = 0; i < 34; i++) one(LAKE.a0 - 24 + r() * 160, r() > 0.5 ? LAKE.c1 + 8 + r() * 16 : LAKE.c0 - 7 - r() * 12); for (let i = 0; i < 44; i++) one(T.a0 + 14 + r() * (T.a1 - T.a0 - 28), T.c0 + 12 + r() * (T.c1 - T.c0 - 24)); for (const s of [-1, 1]) { for (let i = 0; i < 6; i++) one(-104 + r() * 40, s * (70 + r() * 60)); for (let a = -117; a < -82; a += 11.3) for (const c of [28.5, 43, 56]) one(a + r() * 2, s * (c + r() * 2)); }
   for (const h of lots) if (h.kind === 'yard' && h.k % 3 === 1 && Math.min(h.a1 - h.a0, h.c1 - h.c0) > 7.5) list.push({ a: (h.a0 + h.a1) / 2, c: (h.c0 + h.c1) / 2, k: 0.6 + r() * 0.3, yaw: r() * 6.28, lod: 1 });
-  for (let i = 0; i < 90; i++) one(i % 2 ? -680 - r() ** 1.4 * 1700 : T.a1 + 150 + r() * 1100, (r() - 0.5) * 2800, true); return list;
+  for (let i = 0; i < 90; i++) one(i % 2 ? -680 - r() ** 1.4 * 1700 : T.a1 + 150 + r() * 1100, (r() - 0.5) * 2800, true); return [...list.filter((p) => p.lod < 2 || hamletAt(p.a, p.c, 14) < 0), ...edged(43, 3, 0.4)];
 })();

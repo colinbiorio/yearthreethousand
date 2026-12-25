@@ -447,7 +447,26 @@ In the same place, "change" (7) turns the row of shapes into a row of things to 
 - **Where:** `things/change.js` (no page; `test/change.test.mjs`), the panel in `byhand.js`, the words in `src/build.mjs`.
 - **Not there:** something fallen over cannot be moved whole, only taken up piece by piece; what turns cannot be stretched; undo is forgotten when the page closes.
 
+### What rises by warm air (27 December 2026)
+
+A bag (`things/hot-air.js`; "canvas ball x y z r bag" in a design) is a ball of cloth, open below. It weighs its cloth, by the square metre, and not
+the ball it is drawn as.
+
+- **Its air** is warmed by what burns under its mouth and cools through its skin, four times a second. Warm air is thinner, and the lift is the weight
+  of the air the bag no longer holds. It goes with the wind, a little faster higher up. No air, no lift.
+- **A paper lantern** (radius 1 or less, "lit") carries its own wick for six minutes, climbs at about 2 m/s, then cools and sinks. Its frame and wick
+  weigh nothing here, since a piece can be drawn no thinner than two centimetres and would be too heavy.
+- **A balloon** has its burner (3 MW, as real ones have) without its being drawn. The board key takes it in the basket: ahead burns, back opens the top.
+  A bag of radius 7 lifts some 380 kg at 80 degrees over the air about it.
+- **Simpler than life**: on the ground and too cool to lift, a balloon stands staked and a lantern is held, for the wind would tip them before they could go; and it is turned
+  upright as it flies, where a real one hangs so by its weight. The air is no thinner higher up.
+
+`bag-art.js` draws it: cloth in gores, seen into from below, lit by its flame. `T.how` says "aloft", and its AI is told so.
+
 ### Machines that do a job (25 December 2026)
+
+(Since 27 December: `silled` in `physics.js` ties what stands loose of a machine that hauls on cords, a winch's posts, to its frame along the ground, and gives
+the frame feet toward what it lifts.)
 
 Gears, pulleys, a windlass, a gate on a rope, a catapult, a clock: each works from its parts, by the same physics as the rest. Nothing is played back.
 

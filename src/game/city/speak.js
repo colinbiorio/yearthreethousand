@@ -9,6 +9,8 @@
 import { canLive, keyFields, noBrain, reloaded, whyLine } from '../../brain.js';
 import { GOD_IDS, GOD_SAY_MAX, NOTES_MAX, PAST_MAX, godName } from '../../gods.mjs';
 import { when, yearWords } from '../solar/clock.js';
+import { timeOfYear } from './door.js';
+import { hamletAt } from './land.js';
 import { HALL, LAKE, PYLON, RIVER, toWorld } from './plan.js';
 import { LETTERS, TOWN, homeOfGod, writes } from '../../word-between.mjs';
 import { createPost, handing } from './post.mjs';
@@ -58,13 +60,13 @@ const DID = {
 };
 const HE = new Set(['geru', 'seshem']), MANY = new Set(['remet', 'argaman', 'sefer', 'libittu', 'zhong', 'ji']), IT = new Set(['umamu', 'mu', 'shu']), many = (id) => MANY.has(id), they = (id) => (many(id) ? 'they' : IT.has(id) ? 'it' : HE.has(id) ? 'he' : 'she'), them = (id) => (many(id) ? 'them' : IT.has(id) ? 'it' : HE.has(id) ? 'him' : 'her'), own = (id) => (many(id) ? 'their' : IT.has(id) ? 'its' : HE.has(id) ? 'his' : 'her');
 // the flood, told to Karnak's gods while the fields are under water (year.mjs)
-const riverSeen = () => (RIVER.over ? ['river over'] : []);
+const riverSeen = () => [...(timeOfYear() === 'today' ? [] : [`time ${timeOfYear()}`]), ...(RIVER.over ? ['river over'] : [])];          // (land-year.mjs, gods.mjs SEEN)
 const LIGHT = { dawn: 'at dawn, with the sun coming up', pale: 'early in the afternoon', dusk: 'just after sunset', night: 'at night, under the stars' };
 
 /** Where somebody stands, in the words the gods know (gods.mjs PLACE_IDS). */
 export function placeOf(a, y, c) {
   if (y > 16) return 'air'; if (a > HALL.a0 && a < HALL.a1 + 1 && Math.abs(c) < HALL.c + 1) return 'hall'; if (a >= PYLON.a0 && a <= PYLON.a1 && Math.abs(c) < 5) return 'gate';
-  if (a < -640) return 'west'; if (a > LAKE.a0 - 8 && a < LAKE.a1 + 8 && c > LAKE.c0 - 8 && c < LAKE.c1 + 8) return 'lake'; if (a < -186) return 'river'; if (a < -158) return 'landing'; if (a < 0 && Math.abs(c) < 16 && a <= -40) return 'way'; if (a < 0 && a > -40 && Math.abs(c) < 40) return 'court'; return 'beyond';
+  if (hamletAt(a, c, 6) >= 0) return 'village'; if (a < -640) return 'west'; if (a > LAKE.a0 - 8 && a < LAKE.a1 + 8 && c > LAKE.c0 - 8 && c < LAKE.c1 + 8) return 'lake'; if (a < -186) return 'river'; if (a < -158) return 'landing'; if (a < 0 && Math.abs(c) < 16 && a <= -40) return 'way'; if (a < 0 && a > -40 && Math.abs(c) < 40) return 'court'; return 'beyond';
 }
 
 const blank = () => ({ visits: 0, last: 0, notes: [], past: [] });
