@@ -15,13 +15,14 @@ import { MOON_MAPS } from '../solar/moon.js';
 import { when } from '../solar/clock.js';
 import { createSol, toAxes } from './sol.mjs';
 import { groundWay } from './way.mjs';
-import { sunOver, moonIn, shadeOf, showersAt, wayOver, SHOWERS, WANDERERS, HOUR } from './events.mjs';
+import { sunOver, moonIn, shadeOf, showersAt, sunAt, wayOver, SHOWERS, WANDERERS, HOUR } from './events.mjs';
 
 const D = Math.PI / 180, TAU = 2 * Math.PI, DEEP = 'gl_Position.z = gl_Position.w * 0.99999;', END = '#include <tonemapping_fragment>\n#include <colorspace_fragment>';
 /** how much of the day's light is left to an eye that gets used to the dark, with a share of the Sun hidden */
 export const lightLeft = (hid) => Math.max(0.03, Math.pow(Math.max(0, 1 - hid), 0.6));
 /** the instant a chosen light shows: now where it is that hour there, else the coming evening's */
 export function hourOf(light, lat, lon, ms) {
+  if (light === 'dawn') return sunAt(-3, lat, lon, ms, (a, b) => a < b && a > -7 && a < 2);
   const want = light === 'night' ? -13 : -3, alt = (x) => sky(lat, lon, x, T0, { ids: ['sun'], refraction: false }).sun.alt, a0 = alt(ms); if (light === 'night' ? a0 < -11 : a0 < 2 && a0 > -7) return ms;
   let a = a0, low = 90, at = ms; for (let x = ms + HOUR / 6; x < ms + 24.2 * HOUR; x += HOUR / 6) { const b = alt(x); if (a > want && b <= want) return x; if (b < low) { low = b; at = x; } a = b; } return at;          // (no such dark there now: the darkest of the day)
 }
@@ -90,13 +91,13 @@ export function createHeavens({ scene, lat, lon, light = 'pale', toned = true, a
 
   // ---- what stands where, twice a second
   const sys = createSol(), S = {}, H = new Array(9), IDS = ['sun', ...WANDERERS], told = { ready: true, hid: 0, left: 1, full: 0, moon: null, phase: 0, dark: 0, stars: 0, at: 0, showers: [] }; let lookT = -1e9, hourFor = '', hour = 0, hourAt = 0;
-  const xyz = (b) => [b.east, b.up, -b.north];
+  const xyz = (b) => [b.east, b.up, -b.north], low = () => name === 'dusk' || name === 'dawn';
   function look(now, thin) {
     if (abroad) { const a = abroad(); points.visible = a.amt > 0.01; SU.uAmt.value = told.stars = a.amt; SU.uTurn.value.set(...a.turn); a.list.forEach(([w, m], i) => { pos.set(w, 3 * (N + i)); mag[N + i] = m; }); pg.attributes.position.needsUpdate = pg.attributes.aMag.needsUpdate = true; return; }
     const ms = when(), [la, lo] = place, e = sunOver(la, lo, ms), day = name !== 'night'; told.hid = day && !within && e.alt > -0.5 ? e.hid : 0; told.left = lightLeft(told.hid);
     const key = `${name},${Math.round(la)},${Math.round(lo)}`; if (key !== hourFor || Math.abs(ms - hourAt) > 60000) { hourFor = key; hourAt = ms; hour = told.hid ? ms : name === 'pale' ? ms : hourOf(name, la, lo, ms); } const at = told.hid || hour - ms < 60000 ? ms : hour; told.at = at;
-    const over = Math.max(0, 1 - thin), full = told.full = Math.max(0, (told.hid - 0.985) / 0.015), amt = name === 'night' ? 1 : name === 'dusk' ? 0.5 : 0; told.stars = Math.max(amt, full * 0.6, 0.8 * over); told.showers = []; if (within) told.stars *= api.share;
-    points.visible = told.stars > 0.01; SU.uAmt.value = told.stars; SU.uLeast.value = name === 'night' || over > 0.6 ? 6.6 : name === 'dusk' ? 1.5 + 5 * over : full ? 1.6 : 6.6 * over; moon.visible = false; told.moon = null;
+    const over = Math.max(0, 1 - thin), full = told.full = Math.max(0, (told.hid - 0.985) / 0.015), amt = name === 'night' ? 1 : low() ? 0.5 : 0; told.stars = Math.max(amt, full * 0.6, 0.8 * over); told.showers = []; if (within) told.stars *= api.share;
+    points.visible = told.stars > 0.01; SU.uAmt.value = told.stars; SU.uLeast.value = name === 'night' || over > 0.6 ? 6.6 : low() ? 1.5 + 5 * over : full ? 1.6 : 6.6 * over; moon.visible = false; told.moon = null;
     if (points.visible) {
       horizonMatrix(la, lo, at, H); SU.uTurn.value.set(H[0], H[1], H[2], H[6], H[7], H[8], -H[3], -H[4], -H[5]); sky(la, lo, at, S, { ids: IDS }); const M = S.moon, mv = xyz(M), R = M.diameter / 2 * D, wide = R * WIDE, show = amt > 0 && M.up > -0.01 && M.elongation > 4;
       WANDERERS.slice(1).forEach((id, k) => { let d = xyz(S[id]); if (show) { const c = d[0] * mv[0] + d[1] * mv[1] + d[2] * mv[2], sep = Math.acos(Math.min(1, c)); if (sep > R && sep < 0.06) { const to = sep + (wide - R) * (1 - sep / 0.06), t = d.map((x, i) => x - mv[i] * c), l = Math.hypot(...t); d = mv.map((x, i) => x * Math.cos(to) + t[i] / l * Math.sin(to)); } } pos.set(d, 3 * (N + k)); mag[N + k] = Number.isFinite(S[id].magnitude) ? S[id].magnitude : 40; });
@@ -105,7 +106,7 @@ export function createHeavens({ scene, lat, lon, light = 'pale', toned = true, a
         face(); moon.visible = true; moon.position.set(...mv); moon.scale.setScalar(Math.tan(wide)); MU.uAt.value.set(...mv); const sv = xyz(S.sun), to = sv.map((x, i) => x * S.sun.distance - mv[i] * M.distance), l = Math.hypot(...to); MU.uTo.value.set(...to.map((x) => x / l));
         for (const id of ['earth', 'moon']) { const b = sys.by[id]; toAxes(position(id, at), b.at); b.then = at; } const T = sys.turn(sys.by.moon), G = groundWay(sys.turn(sys.by.earth), la, lo), c = [G.east, G.up, G.north.map((x) => -x)], m = []; for (let r = 0; r < 3; r += 1) for (let k = 0; k < 3; k += 1) m.push(T[3 * r] * c[k][0] + T[3 * r + 1] * c[k][1] + T[3 * r + 2] * c[k][2]); MU.uTurn.value.set(...m);
         const I = moonIn(at); if (I.pale > 0) { const g = shadowOff(at, la, lo, mv); MU.uShade.value.set(g[0] / I.r, g[1] / I.r, g[2] / I.r, I.umbra / I.r); } else MU.uShade.value.w = 0;
-        told.dark = Math.min(1, I.dark); told.moon = mv; told.phase = M.phase; MU.uAmt.value = (name === 'dusk' ? 0.55 : 1) * (within ? (1 - shadeOf(at).face) * (1 + 1.3 * told.dark) : 1);          // (its red is a dim thing, and here it hangs among fires)
+        told.dark = Math.min(1, I.dark); told.moon = mv; told.phase = M.phase; MU.uAmt.value = (low() ? 0.55 : 1) * (within ? (1 - shadeOf(at).face) * (1 + 1.3 * told.dark) : 1);          // (its red is a dim thing, and here it hangs among fires)
       }
       if (name === 'night') { told.showers = showersAt(ms).map((s) => ({ ...s, way: wayOver(H, SHOWERS[s.id].ra, SHOWERS[s.id].dec) })); }
     }

@@ -57,7 +57,7 @@ const DID = {
   seshem: { ...Object.fromEntries(Object.entries(TO).map(([k, v]) => [`lead ${k}`, `he will take you ${v}`])), come: 'he comes to you', sit: 'he sits down by you', lie: 'he lies down', play: 'he wants to play', sing: 'he lifts his head and howls', go: 'he goes off' },
 };
 const HE = new Set(['geru', 'seshem']), MANY = new Set(['remet', 'argaman', 'sefer', 'libittu', 'zhong', 'ji']), IT = new Set(['umamu', 'mu', 'shu']), many = (id) => MANY.has(id), they = (id) => (many(id) ? 'they' : IT.has(id) ? 'it' : HE.has(id) ? 'he' : 'she'), them = (id) => (many(id) ? 'them' : IT.has(id) ? 'it' : HE.has(id) ? 'him' : 'her'), own = (id) => (many(id) ? 'their' : IT.has(id) ? 'its' : HE.has(id) ? 'his' : 'her');
-const LIGHT = { pale: 'early in the afternoon', dusk: 'just after sunset', night: 'at night, under the stars' };
+const LIGHT = { dawn: 'at dawn, with the sun coming up', pale: 'early in the afternoon', dusk: 'just after sunset', night: 'at night, under the stars' };
 
 /** Where somebody stands, in the words the gods know (gods.mjs PLACE_IDS). */
 export function placeOf(a, y, c) {

@@ -31,6 +31,7 @@ import { CLOUDS, cloudUniforms, createVeil, hazed, tintClouds } from '../weather
 import { under } from '../weather.js';
 
 export const ISLAND_LIGHTS = {
+  dawn: { sun: [0.87, 0.14, 0.47], sunCol: [1.0, 0.70, 0.48], sunAmt: 2.0, zenith: [0.15, 0.25, 0.49], horizon: [0.95, 0.70, 0.60], sky: [0.50, 0.52, 0.66], ground: [0.22, 0.20, 0.20], hemi: 0.78, env: 0.6, stars: 0.1, fog: 6.4e-5 },
   pale: { sun: [0.55, 0.62, -0.56], sunCol: [1.0, 0.95, 0.86], sunAmt: 2.4, zenith: [0.16, 0.38, 0.74], horizon: [0.68, 0.80, 0.92], sky: [0.58, 0.70, 0.92], ground: [0.32, 0.30, 0.25], hemi: 0.9, env: 0.9, stars: 0, fog: 3.6e-5 },
   dusk: { sun: [-0.86, 0.12, 0.49], sunCol: [1.0, 0.6, 0.34], sunAmt: 1.9, zenith: [0.17, 0.2, 0.4], horizon: [0.96, 0.62, 0.45], sky: [0.55, 0.45, 0.55], ground: [0.25, 0.2, 0.18], hemi: 0.6, env: 0.6, stars: 0.15, fog: 4.4e-5 },
   night: { sun: [0.3, 0.7, 0.65], sunCol: [0.55, 0.64, 0.9], sunAmt: 0.42, zenith: [0.008, 0.012, 0.03], horizon: [0.035, 0.05, 0.09], sky: [0.06, 0.08, 0.14], ground: [0.02, 0.02, 0.03], hemi: 0.5, env: 0.25, stars: 1, fog: 5e-5 },
