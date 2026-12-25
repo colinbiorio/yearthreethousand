@@ -686,8 +686,19 @@ time over the edge.
   what Claude Code may do unasked in the folder, and its hooks, from Claude Code's own answer. It
   only ever takes away (`allow`, `additionalDirectories`); `deny`, `ask` and hooks are shown, and
   the person's settings for every folder are counted, never said.
+- More than one folder (`session.folders`, 0.3.82): one the person trusted is opened to one
+  conversation from the Files panel, through Claude Code's own flags for that session, so nothing is
+  written in any folder. It reads there freely and changes files by the conversation's mode, as in
+  its own. The coder is told once, with the next line; the row in the index keeps them for when it is
+  picked up again. Changes shows each folder by itself.
 - A permission card's offers are one button each, and each gives itself alone (`pick`, 0.3.80).
   Before that, any of them gave them all: with an older engine the page shows one button that says so.
+- What a yes gives (0.3.81): a button says what it gives, for how long and where (`suggestionLabel`),
+  and an adapter gives no more than the card offered, whatever scope the page sends. A folder
+  remembers only the mode the person chose with the switch or began with, never one a card gave
+  "for this conversation"; the Allowed panel shows it and sets it back to asking, for every coder since 0.3.83. A thread begins no
+  more freely than the conversation it came from, and its card says how freely. A key does not
+  answer a card in its first half second (`justCome`).
 - Rules that keep it smooth: nothing blurs what is behind it, what moves moves by
   transform alone, the solids are drawn on one shared clock and rest when unseen,
   and less motion stills all of it: `motion.js askedStill`, `:root[data-still]`,

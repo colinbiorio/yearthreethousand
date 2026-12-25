@@ -144,6 +144,7 @@ await ok('nothing of it at the front door; less motion stills it; the conversati
   assert.doesNotMatch(read('index.html') + read('src/main.js'), /desk\.css|code\/(deck|panels|finder|solids|orrery)\.js/);
   assert.match(view, /new URL\('\.\/desk\.css', import\.meta\.url\)/);
   assert.match(css, /:root\[data-still="yes"\] :is\(\.dk-panel/); assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(css, /^\.dk-col > \* \{ pointer-events: auto; \}$/m, 'a panel takes a press in a narrow window too, where the page has no kode-desk');
   assert.doesNotMatch(css, /backdrop-filter: blur/, 'no live blur under a panel that moves');
   assert.match(view, /!x\.closing && !x\.hands && !x\.thread\); if \(l\.length\) S\.active/);
   assert.match(view, /!x\.live && !x\.aside && !x\.hands && !x\.thread/);

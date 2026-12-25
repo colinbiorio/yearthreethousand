@@ -472,9 +472,21 @@ A wing (`things/wing.js`; "canvas box x y z span .02 depth wing" in a design, it
 - **The person** takes it up with the board key, weighs on it as they do on a swing, and holds it off the ground with their legs. They run at 7 m/s, which
   is not enough to fly on flat ground in still air: it wants a slope, a height or a wind. In the air left and right lean it into a turn, ahead pulls in
   (faster), back pushes out (slower). Near the ground their legs take over and stop it.
-- **Wind goes up a slope** it meets, and down behind it, less the higher over the ground, so a glider kept before a hill in the wind climbs. No thermals yet.
+- **Wind goes up a slope** it meets, and down behind it, less the higher over the ground, so a glider kept before a hill in the wind climbs. Behind a hill the wind
+  breaks away from the ground (it follows it down no steeper than one in five) and is weaker there, down to 0.4 of itself (`shelter`).
 - **Simpler than life**: it is turned toward the angle and the lean its rider asks for, as fast as the air it meets allows, rather than by where their
   weight hangs; the swoops a glider makes when it is left alone are eased out for them (`even`); left on the ground it is pegged where it lies, along the slope, till somebody takes hold of it; the eye stands 9 m back while they fly; its legs forgive a hard landing. No air, no flight.
+
+### Tern Brow, and air that rises (27 December 2026)
+
+A place to fly from and a reason to (`island/brow.js`, pure). The hill, 115 m high and 617 m from the beach where one arrives, is the island's own; that its brow is clear of palms, and its name, are ours.
+
+- **The brow** is a long patch of grass (`cleared`; `life.js` keeps the palms out of it, `terrain.js` paints it by the same rule) that falls toward the beach. A strip of
+  cloth on a pole shows the wind. Run straight off it, and pointed a little into the wind, one glides home, with no other help.
+- **Rising air** (`rising`) stands over the open flats on the way: 3.4 m/s at its heart, 75 m to its edge, up to 330 m, sinking a little all round. It is there by day, less at dusk and
+  under cloud, and not at night, in rain or in a hard wind (`warmth`). It lifts gliders and balloons (`P.lift` in `physics.js`). Twenty-eight terns turn in it with their wings held out, which is how it is seen.
+- **Its AI** is told what the place is for, and to make the glider up there: so wide a wing does not go between palm trunks. The island's map shows it.
+- **Simpler than life**: one such place, and it does not drift with the wind; while its rider runs, the wing is kept level with a slope that falls away to one side.
 
 ### Machines that do a job (25 December 2026)
 
