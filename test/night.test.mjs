@@ -181,6 +181,66 @@ ok('the stars above the horizon, and how many the eye can see', () => {
   }
 });
 
+ok('between two summings of the stars the night\'s light holds: asked for without them again and again, standing or climbing, it stays what summing them there gives', () => {
+  const made = (km) => { const n = N.createNight({ lat: LAT, lon: LON, stars: STARS }); n.at(DEC15, km); return n; };
+  const copy = (s) => ({ level: s.level.slice(), mean: s.mean.slice(), starsLevel: s.starsLevel.slice(), starsMean: s.starsMean.slice() });
+  // STANDING: the same instant and height two hundred times without the stars, and nothing has moved by a bit. (Until 31
+  // December 2026 each such update took the stars' mean back out of the state, where it is already divided by what the
+  // air lets through, and divided it again: twice as bright in the blue every time, 1 / 0.51.)
+  const night = made(0.002), shore = copy(night.state);
+  for (let i = 0; i < 200; i += 1) night.at(DEC15, 0.002, null, false);
+  assert.deepEqual(copy(night.state), shore, 'standing');
+  for (let c = 0; c < 3; c += 1) assert.ok(shore.starsMean[c] > 0 && shore.starsLevel[c] > 0, 'and the stars are in it');
+  // CLIMBING AND COMING DOWN: five times from the shore to 600 m and back, an update at every twentieth of the height as
+  // daylight.js asks for them, never with the stars
+  const top = copy(made(0.6).state), step = (km) => 0.05 * Math.max(km, 0.05); let asked = 0, high = null;
+  for (let trip = 0; trip < 5; trip += 1) {
+    for (let km = 0.002; km < 0.6; km += step(km)) { night.at(DEC15, km, null, false); asked += 1; }
+    night.at(DEC15, 0.6, null, false); high = copy(night.state);
+    for (let km = 0.6; km > 0.002; km -= step(km)) { night.at(DEC15, km, null, false); asked += 1; }
+    night.at(DEC15, 0.002, null, false);
+    // back where the stars were summed it is that summing's own light again, to the last bit
+    assert.deepEqual(copy(night.state), shore, 'on the shore again after climb ' + (trip + 1));
+  }
+  assert.ok(asked > 600, 'updates without the stars: ' + asked);
+  // 600 m up, against summing the stars again there. Their share is carried as it was summed: the mean is their light
+  // ABOVE the air (what comes through it, over what the air lets through on the whole), which a climb changes only by
+  // which stars the air favours, under a hundredth here; their light on level ground is the shore's, and the 600 m of
+  // air left below take a twentieth of it. They are a tenth of the night's light at most, so the whole is within a
+  // fifth of a hundredth in the mean and a hundredth on the ground; and the rest of it, which is worked out anew at every
+  // update, is the same to the last digits.
+  assert.deepEqual([high.starsMean, high.starsLevel], [shore.starsMean, shore.starsLevel], 'the stars\' share is the one that was summed');
+  let mean = 0, low = [Infinity, 0], level = 0;
+  for (let c = 0; c < 3; c += 1) {
+    near(high.mean[c] - high.starsMean[c], top.mean[c] - top.starsMean[c], 1e-12 * top.mean[c], 'the glow\'s own mean');
+    within(high.starsMean[c] / top.starsMean[c], 0.99, 1.01, 'the stars\' mean above the air, carried 600 m up');
+    within(top.starsMean[c] / top.mean[c], 0.03, 0.13, 'their share of the mean'); near(high.mean[c], top.mean[c], 2e-3 * top.mean[c], 'the mean');
+    within(1 - high.starsLevel[c] / top.starsLevel[c], 0.03, 0.07, 'the stars\' light on level ground, the air between left in');
+    within(top.starsLevel[c] / top.level[c], 0.03, 0.13, 'their share of the light on level ground');
+    near(high.level[c] - high.starsLevel[c], top.level[c] - top.starsLevel[c], 1e-3 * top.level[c], 'the glow\'s own light on level ground');
+    near(high.level[c], top.level[c], 0.01 * top.level[c], 'the night\'s light on level ground');
+    mean = Math.max(mean, Math.abs(high.starsMean[c] / top.starsMean[c] - 1)); level = Math.max(level, Math.abs(high.level[c] / top.level[c] - 1));
+    low = [Math.min(low[0], 1 - high.starsLevel[c] / top.starsLevel[c]), Math.max(low[1], 1 - high.starsLevel[c] / top.starsLevel[c])];
+  }
+  // AS THE GAME ASKS (daylight.js: every frame, the glow every five seconds and at every twentieth of the height, the stars
+  // once a minute). Standing a minute on the shore, and a ship climbing to 600 m in twenty seconds: the night's light and
+  // the whole sky's on level ground stay within a hundredth of a sky made new at that instant and height. (At 125 m of
+  // this climb the night's light had read 25, 190 and 59,000 lux, red, green and blue, where it is a thousandth of one;
+  // and after the minute on the shore 0.032 lux of blue for 0.0007.)
+  const fresh = (ms, metres) => createDaylight({ lat: LAT, lon: LON, stars: STARS }).at(ms, metres);
+  const off = (L, F) => { let w = 0; for (let c = 0; c < 3; c += 1) w = Math.max(w, Math.abs(L.night.level[c] / F.night.level[c] - 1), Math.abs(L.night.mean[c] / F.night.mean[c] - 1), Math.abs(L.fill[c] / F.fill[c] - 1)); return w; };
+  const D = createDaylight({ lat: LAT, lon: LON, stars: STARS }); let L = D.at(DEC15, 2), still = 0, climb = 0;
+  for (let f = 1; f <= 550; f += 1) { L = D.at(DEC15 + f * 100, 2); if (f % 50 === 49) still = Math.max(still, off(L, fresh(DEC15 + f * 100, 2))); }
+  assert.ok(still < 1e-3, 'standing, the stars turn a quarter of a degree in the minute: ' + still);
+  const C = createDaylight({ lat: LAT, lon: LON, stars: STARS }); C.at(DEC15, 2);
+  for (let f = 1, said = 0; said < 4; f += 1) {
+    const ms = DEC15 + f * 1000 / 60, metres = Math.min(600, 2 + 30 * f / 60); L = C.at(ms, metres);
+    if (metres >= [50, 125, 300, 600][said]) { said += 1; climb = Math.max(climb, off(L, fresh(ms, metres))); }
+  }
+  assert.ok(climb < 0.01, 'climbing: ' + climb);
+  measured.push(`between two summings of the stars (daylight.js sums them once a minute), carried from the shore to 600 m on 15 December: their mean above the air is within ${(mean * 100).toFixed(1)}% of summing them again there, their light on level ground ${(low[0] * 100).toFixed(1)} to ${(low[1] * 100).toFixed(1)}% under it, the night's light on level ground within ${(level * 100).toFixed(1)}%`);
+});
+
 // ------------------------------------------------------------------------------------------------- the eye
 ok('the eye\'s threshold for a point: Schaefer\'s fit to Blackwell\'s measurements', () => {
   near(N.limitingMagnitude(10 ** ((27.78 - 22) / 2.5) * N.S10), 6.6, 0.05, 'a sky of 22 mag/arcsec2');

@@ -763,6 +763,7 @@ little faint, the plane a little bright: the map draws a star as its flux to the
 - 15 July 2026, 22:12 (UTC+10:30): the zenith 5.83e-4 cd/m2 (661 S10, 20.73 V mag/arcsec2): the Milky Way 459 S10 (5-degree cells), the zodiacal light 140, the airglow 139 (83% of each through the air), scattered 47; on level ground 0.00106 lux, 5% of it from the catalogue's stars
 - 15 December: 4,758 of the catalogue's stars above the horizon; under the zenith's sky the eye's limit is V 6.52, and about 3,276 stand over it
 - 15 July: 4,555 of the catalogue's stars above the horizon; under the zenith's sky the eye's limit is V 5.93, and about 1,650 stand over it
+- Between two summings of the stars (daylight.js sums them once a minute), carried from the shore to 600 m on 15 December: their mean above the air is within 0.8% of summing them again there, their light on level ground 4.3 to 5.2% under it, the night's light on level ground within 0.5%
 - The faintest point seen (Schaefer): V 6.60 under a sky of 22 mag/arcsec2, 3.56 at the end of civil twilight (0.42 cd/m2), -0.44 at sunset (158 cd/m2)
 - Stars coming out on the evening of 15 April 2026 (UTC+10:30), each with the Sun's height when it does: Sirius (V -1.46) 0.4°, Canopus (V -0.72) -0.1°, Rigel (V 0.12) -2.1°, Procyon (V 0.38) -2.1°, Betelgeuse (V 0.5) -2.8°, Alpha Centauri (V -0.01) -2.8°, Achernar (V 0.46) -3.2°, Hadar (V 0.61) -3.5°
 - The Purkinje shift (Jensen et al.): rod vision under 0.01 cd/m2, cone vision over 3.98; a white under rods goes to x, y = 0.29, 0.28 (their paintings' mean), its luminance kept (k = 0.389, Y over V for sunlight)
@@ -813,6 +814,12 @@ little faint, the plane a little bright: the map draws a star as its flux to the
 - **The air's scattering of the night's glow** takes that glow as uniform over the sky (Leinert's own approximation
   for the airglow), at its mean with each direction weighted by how much of its light gets down to the low air, for
   an eye on the beach; in front of the land it is the horizon's, by how much of the way's light the air takes.
+- **The stars' light on the land and in the air** is summed once a minute, every star of the catalogue through the
+  air; between two summings it is carried as it was summed, while the rest of the night's light is worked out anew
+  every few seconds and as the eye climbs. So for up to a minute after a climb the stars' light on level ground is
+  the lower air's (a twentieth too little 600 m up, a quarter to a third 50 km up, of a share that is a tenth of the
+  night's light at most), and their mean above the air, which the air scatters, is within a hundredth of summing
+  them again 600 m up and within a tenth 50 km up.
 - **The eye's threshold** is the average observer's who knows where to look (Blackwell's 50% detection), for any
   colour of star; the screen's threshold for a point is chosen; no averted vision, no loss of acuity at night (the
   rods' blur, Jensen's edge-keeping blur) and no star spikes.

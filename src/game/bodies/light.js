@@ -69,7 +69,10 @@ void main() {
   #ifdef FADE
   a *= smoothstep(0.0, 0.3, vUv.y) * (1.0 - smoothstep(0.55, 1.0, vUv.y));
   #endif
-  gl_FragColor = vec4(mix(c, rim, max(0.6 * line, 0.5 * band)), clamp(a, 0.0, 1.0));
+  // (at its very edge the rainbow takes more of a colour than a deep rim has: 0.11 of a red of 0.089, in a band 0.2 m high
+  // each 1.1 m up. Nought, not less: the step below raises it to a power, and a power of less than nought is no number,
+  // which the game's picture keeps: frame.js. It was 26 pixels at the two edges of the one who stands beside a newcomer)
+  gl_FragColor = vec4(max(mix(c, rim, max(0.6 * line, 0.5 * band)), 0.0), clamp(a, 0.0, 1.0));
   #include <colorspace_fragment>
 }`;
 const lumen = (inner, rim, { base = 0.3, power = 2.2, prism = 0.1, lines = 0, hem = 4.2, fade = false, robe = false } = {}) => new THREE.ShaderMaterial({

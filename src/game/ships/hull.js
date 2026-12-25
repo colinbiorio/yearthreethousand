@@ -108,9 +108,10 @@ const PLUME_VERT = `
 const PLUME = `
   varying float vA; varying float vF; uniform float uTime; uniform float uOn; uniform vec3 uDrive;
   void main() {
-    float beat = 0.72 + 0.28 * cos(vA * 34.0) * (1.0 - vA), waver = 0.92 + 0.08 * sin(uTime * 31.0 + vA * 9.0);
-    float a = pow(vF, 2.2) * pow(1.0 - vA, 1.7) * beat * waver * uOn;
-    gl_FragColor = vec4(mix(uDrive, vec3(1.0), 0.75 * pow(1.0 - vA, 5.0) * vF) * a * 0.95, 1.0);
+    float full = max(vF, 0.0), left = max(1.0 - vA, 0.0);          // (at its edge both are carried past nought, and a power of that is no number: frame.js WHOLE)
+    float beat = 0.72 + 0.28 * cos(vA * 34.0) * left, waver = 0.92 + 0.08 * sin(uTime * 31.0 + vA * 9.0);
+    float a = pow(full, 2.2) * pow(left, 1.7) * beat * waver * uOn;
+    gl_FragColor = vec4(mix(uDrive, vec3(1.0), 0.75 * pow(left, 5.0) * full) * a * 0.95, 1.0);
     #include <colorspace_fragment>
   }`;
 

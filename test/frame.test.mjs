@@ -7,14 +7,15 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 registerHooks({ resolve: (id, ctx, next) => (id === 'three' ? { url: new URL('../src/vendor/three@0.160.0/build/three.module.min.js', import.meta.url).href, shortCircuit: true } : next(id, ctx)) });
 const THREE = await import('three');
-const { TIERS, ORDER, CURVES, DEFAULT, SAMPLES, SMOOTH, smoothFor, PROOF, proofOf, toLinear, toScreen, shoulder, LIGHT, lastOf, liteOf, modeOf, handheld, curveOf, canvasFor, running, createFrame } = await import('../src/game/frame.js');
+const { TIERS, ORDER, CURVES, DEFAULT, SAMPLES, SMOOTH, smoothFor, PROOF, proofOf, toLinear, toScreen, shoulder, LIGHT, HELD, lostIn, lastOf, liteOf, modeOf, handheld, curveOf, canvasFor, running, createFrame } = await import('../src/game/frame.js');
 
 let passed = 0; const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' + name); };
 const near = (a, b, e, why = '') => assert.ok(Math.abs(a - b) <= e, `${why} ${a} is not within ${e} of ${b}`);
 const names = (l) => l.map((p) => p.name).join();
 // a renderer that draws nothing: it writes down where each drawing went, and with what; what was asked of the card itself (gl);
 // and it can be a poorer card (card.halves: half floats cannot be drawn into; card.proof: what the canvas gives back for the
-// known colour), at birth or after its canvas was lost (heard: what the canvas was asked to tell)
+// known colour), at birth or after its canvas was lost (heard: what the canvas was asked to tell); card.back: what a read of
+// a whole target gives back
 function fake({ two = true, floats = true, halves = true, proof = null, w = 300, h = 200, ratio = 1 } = {}) {
   const props = new WeakMap(), log = [], gl = [], heard = {}, card = { halves, proof, ratio }; let cur = null, into = null;
   const R = {
@@ -30,7 +31,7 @@ function fake({ two = true, floats = true, halves = true, proof = null, w = 300,
     autoClear: false, toneMapping: -1,
     // (as three.js: a smoothed target is drawn into its smoothed buffer; a read of pixels ends with the resting target's PLAIN buffer bound)
     setRenderTarget(t) { cur = t ?? null; into = cur ? (cur.samples > 0 ? 'smoothed' : 'plain') : null; }, getRenderTarget() { return cur; },
-    readRenderTargetPixels(t, x, y, a, b, buffer) { gl.push(['read back', t]); into = cur ? 'plain' : null; if (card.broken) throw new Error('the read broke'); buffer?.fill?.(7); },
+    readRenderTargetPixels(t, x, y, a, b, buffer) { gl.push(['read back', t]); into = cur ? 'plain' : null; if (card.broken) throw new Error('the read broke'); buffer?.fill?.(7); card.back?.(buffer, a, b); },
     render(scene, camera) { const m = scene.children?.[0]?.material, u = m?.uniforms || {}; log.push({ to: cur, scene, camera, clear: R.autoClear, shader: m?.fragmentShader || '', u: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, v.value])) }); },
     setSize(nw, nh) { w = nw; h = nh; },
   };
@@ -92,6 +93,36 @@ await ok('the screen\'s encoding and its undoing are three.js\'s own, above whit
   for (const v of [0, 0.001, 0.0031308, 0.02, 0.2, 0.5, 1, 2, 5, 13, 40]) near(toLinear(toScreen(v)), v, v * 2e-4 + 1e-7, 'there and back');
   near(toScreen(1), 1, 1e-12); near(toScreen(0.214), 0.5, 2e-3); near(toLinear(2), 4.95, 0.02, 'twice white on the screen\'s scale is five times its light'); near(toLinear(3), 12.83, 0.05);
   assert.ok(LIGHT.includes('frameLight(sampler2D t, vec2 uv, bool encoded)'), 'what a pass reads the picture with');
+});
+
+await ok('a colour under nought is held at nought before three.js raises it to a power, for as long as a picture lives', async () => {
+  // three.js's own step, the last line of every material: the screen's numbers by a power, and its straight piece chosen by a
+  // sum. A colour under nought raised to a power is no number, and a sum keeps it, whatever it is weighed by
+  const text = () => THREE.ShaderChunk.colorspace_pars_fragment, step = text(), head = 'vec4 sRGBTransferOETF( in vec4 value ) {\n';
+  const own = '\treturn vec4( mix( pow( value.rgb, vec3( 0.41666 ) ) * 1.055 - vec3( 0.055 ), value.rgb * 12.92, vec3( lessThanEqual( value.rgb, vec3( 0.0031308 ) ) ) ), value.a );\n}';
+  assert.ok(step.includes(head + own), 'three.js\'s step is the one this was written for');
+  const mix = (a, b, t) => a * (1 - t) + b * t, three = (v) => mix(Math.pow(v, 0.41666) * 1.055 - 0.055, v * 12.92, v <= 0.0031308 ? 1 : 0), held = (v) => three(v < 0 ? 0 : v);
+  for (const v of [-0.0213, -1e-6, -3]) { assert.ok(Number.isNaN(three(v)), `${v}: no number`); assert.equal(held(v), 0, `${v}: nought, which is what a canvas of whole bytes made of it`); }
+  for (const v of [0, 1e-5, 0.0031308, 0.0887, 0.5, 1, 7.5]) { assert.equal(held(v), three(v), 'and nothing else is changed'); near(three(v), toScreen(v), 1e-4 * (1 + v)); }
+  assert.ok(Number.isNaN(held(NaN)), 'what is no number already is left so: it is counted, and read round, not hidden');
+  // held: three's text with one line more, before the power. Each of the three by itself, and by asking, not by taking the
+  // greater of it and nought: what a card makes of the greater of no number and nought is its own affair
+  const line = '\tvalue.rgb = vec3( value.r < 0.0 ? 0.0 : value.r, value.g < 0.0 ? 0.0 : value.g, value.b < 0.0 ? 0.0 : value.b );\n';
+  assert.equal(HELD, step.replace(head + own, head + line + own)); assert.equal(HELD.length, step.length + line.length); assert.ok(HELD.indexOf(line) > 0 && HELD.indexOf(line) < HELD.indexOf('pow(')); assert.ok(!line.includes('max('));
+  // it is three's text while a picture lives, for whatever is compiled then, and three's own is back when the last is put away
+  const A = createFrame(fake().R, { mode: 'full' }); assert.equal(text(), HELD);
+  const B = createFrame(fake().R, { mode: 'full' }); A.dispose(); assert.equal(text(), HELD, 'another picture lives');
+  A.dispose(); assert.equal(text(), HELD, 'put away twice, counted once'); B.dispose(); assert.equal(text(), step); B.dispose(); assert.equal(text(), step);
+  const C = createFrame(fake().R, { mode: 'full' }); assert.equal(text(), HELD); C.dispose(); assert.equal(text(), step);
+  // where there is no picture of half floats nothing is changed: a lighter page, the frame switched off, a machine that is given none
+  for (const mode of ['lite', 'off']) { const L = createFrame(fake().R, { mode }); assert.equal(text(), step, mode); L.dispose(); assert.equal(text(), step, mode); }
+  assert.equal(createFrame(fake({ halves: false }).R, { mode: 'full' }), null); assert.equal(text(), step);
+  // another three.js, whose step is written another way: its text is left alone, and the console is told
+  const other = step.replace('sRGBTransferOETF( in vec4 value )', 'sRGBTransferOETF( vec4 value )'), said = [], warn = console.warn; assert.notEqual(other, step);
+  THREE.ShaderChunk.colorspace_pars_fragment = other; console.warn = (...a) => said.push(a.join(' '));
+  try { const M = await import('../src/game/frame.js?another-three'); assert.equal(M.HELD, other); const F = M.createFrame(fake().R, { mode: 'full' }); assert.ok(F.target); assert.equal(text(), other); F.dispose(); assert.equal(text(), other); }
+  finally { console.warn = warn; THREE.ShaderChunk.colorspace_pars_fragment = step; }
+  assert.equal(said.length, 1); assert.ok(said[0].startsWith('[frame] three.js\'s colour step is not the one this was written for'));
 });
 
 await ok('the last step is told the curve, and under its knee it does no sum at all', () => {
@@ -339,5 +370,71 @@ await ok('a card that is lost and comes back: the picture is made and proved aga
     heard.webglcontextrestored(); assert.equal(F.target, low, 'it does not climb back by itself'); assert.equal(said.length, 1);
     F.dispose(); assert.equal(heard.webglcontextrestored, undefined, 'put away: the canvas is no longer listened to');
   } finally { console.warn = warn; }
+});
+
+// A PIXEL THAT IS NO NUMBER (30 December 2026; frame.js WHOLE): every ship's flame had a dotted black line round it
+await ok('a pixel that is no number is told by its bits and counted, each once, with where the first of them stand', () => {
+  // every half float there is, one by one: what its bits are taken for is what the number is
+  let none = 0, past = 0;
+  for (let b = 0; b < 65536; b++) {
+    const v = THREE.DataUtils.fromHalfFloat(b), r = lostIn(Uint16Array.of(0x3c00, b, 0, 0x3c00), 1, 1);
+    assert.deepEqual([r.none, r.past], [Number.isNaN(v) ? 1 : 0, Math.abs(v) === Infinity ? 1 : 0], 'the half float ' + b.toString(16)); none += r.none; past += r.past;
+  }
+  assert.deepEqual([none, past], [2046, 2]); assert.equal(THREE.DataUtils.toHalfFloat(NaN), 0x7e00, 'what a failed sum is written down as is one of them');
+  // a picture of six by four as it is read back: four half floats to a pixel, the bottom row first
+  const w = 6, h = 4, ones = () => new Uint16Array(w * h * 4).fill(0x3c00), put = (bits, x, y, k, b) => { bits[((h - 1 - y) * w + x) * 4 + k] = b; };          // (x from the left, y from the top)
+  assert.deepEqual(lostIn(ones(), w, h), { none: 0, past: 0, of: 24, at: [] }, 'a picture of ones');
+  const edge = ones(); [0x7bff, 0xfbff, 0x8000, 0x0001].forEach((b, k) => put(edge, 2, 1, k, b));
+  assert.deepEqual(lostIn(edge, w, h), { none: 0, past: 0, of: 24, at: [] }, 'the most a half float can say, above and below, minus nought and the least there is: all numbers');
+  const some = ones();
+  put(some, 1, 3, 0, 0x7e00); put(some, 4, 2, 2, 0xfe00); put(some, 5, 0, 3, 0x7c01);          // no number: as a failed sum leaves it, with its sign set, and in the alpha alone
+  put(some, 0, 1, 1, 0x7c00); put(some, 2, 0, 0, 0xfc00);                                          // past the most, above and below
+  put(some, 3, 3, 0, 0x7c00); put(some, 3, 3, 1, 0x7fff); put(some, 3, 3, 2, 0x7e00);          // both in one pixel: it is no number, once
+  assert.deepEqual(lostIn(some, w, h), { none: 4, past: 2, of: 24, at: [[1, 3], [3, 3], [4, 2], [0, 1], [2, 0], [5, 0]] }, 'from the left and from the top, in the order they are read');
+  // more of them than are listed: all are counted, the first two dozen are placed (or as many as are asked for)
+  const all = new Uint16Array(40 * 30 * 4).fill(0x7e00), r = lostIn(all, 40, 30);
+  assert.deepEqual([r.none, r.past, r.of, r.at.length], [1200, 0, 1200, 24]); assert.deepEqual([r.at[0], r.at[23]], [[0, 29], [23, 29]]);
+  assert.equal(lostIn(all, 40, 30, 5).at.length, 5); assert.deepEqual([lostIn(all, 40, 30, 0).none, lostIn(all, 40, 30, 0).at.length], [1200, 0]);
+  all.fill(0xfc00); assert.deepEqual([lostIn(all, 40, 30).none, lostIn(all, 40, 30).past], [0, 1200]);
+});
+
+await ok('whoever reads the picture reads round such a pixel: a pass, the last step, and the probes\' own count of them', () => {
+  // told by its bits: a card may be told that there are no such numbers, and then a question put to the number finds none
+  assert.ok(LIGHT.includes('bool frameLost(vec4 p) { return any(greaterThan(floatBitsToUint(p) & 0x7fffffffu, uvec4(0x7f800000u))); }')); assert.ok(!/isnan|isinf/.test(LIGHT));
+  // a number goes through as it is, by the one read there was before; a pixel that is none is given the mean of the numbers
+  // among the nine round it; and nothing comes out greater than a half float can say
+  const whole = LIGHT.slice(LIGHT.indexOf('vec4 frameWhole(sampler2D t, vec2 uv) {'), LIGHT.indexOf('vec3 frameToLinear('));
+  assert.ok(whole.startsWith('vec4 frameWhole(sampler2D t, vec2 uv) {\n  vec4 p = texture2D(t, uv); if (!frameLost(p)) return clamp(p, -65504.0, 65504.0);'));
+  assert.ok(whole.includes('p = texelFetch(t, at, 0); if (!frameLost(p)) return clamp(p, -65504.0, 65504.0);'), 'the pixel by itself, where only its blend with a neighbour was lost');
+  assert.ok(whole.includes('for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { p = texelFetch(t, clamp(at + ivec2(x, y), ivec2(0), most), 0); if (!frameLost(p)) { sum += clamp(p, -65504.0, 65504.0); n += 1.0; } }'));
+  assert.ok(whole.includes('return n > 0.0 ? sum / n : vec4(0.0, 0.0, 0.0, 1.0);'), 'nine of them together: black, and solid');
+  assert.equal(THREE.DataUtils.fromHalfFloat(0x7bff), 65504, 'the most a half float can say');
+  // a pass reads the picture with frameLight, which reads through it
+  assert.ok(LIGHT.includes('vec3 frameLight(sampler2D t, vec2 uv, bool encoded) { vec3 c = max(frameWhole(t, uv).rgb, 0.0); return encoded ? frameToLinear(c) : c; }'));
+  assert.ok(LIGHT.indexOf('bool frameLost(') < LIGHT.indexOf('vec4 frameWhole(') && LIGHT.indexOf('vec4 frameWhole(') < LIGHT.indexOf('vec3 frameLight('), 'each written before it is used');
+  // the last step's own shader, as the renderer is handed it
+  const { R, log, gl, card, heard, into } = fake(), F = createFrame(R, { mode: 'full' }), pic = F.target;
+  R.render(world, cam); F.present(); const last = log.at(-1).shader; assert.equal(log.at(-1).to, null);
+  assert.ok(last.includes('vec4 p = frameWhole(tPicture, vUv); vec3 e = p.rgb;')); assert.ok(!/texture2D\(\s*tPicture/.test(last), 'the picture is read no other way in it');
+  assert.ok(last.indexOf('vec4 frameWhole(') > 0 && last.indexOf('vec4 frameWhole(') < last.indexOf('void main()')); assert.equal(last.split('bool frameLost(').length, 2, 'written once');
+  // the count: the whole picture read back as its own half floats, and the renderer left drawing into the smoothed picture
+  card.back = (bits, w, h) => { bits.fill(0x3c00); bits[(2 * w + 5) * 4 + 1] = 0x7e00; bits[((h - 1) * w + w - 1) * 4] = 0x7c00; }; gl.length = 0;
+  assert.deepEqual(F.lost(), { none: 1, past: 1, of: 60000, at: [[5, 197], [299, 0]] });
+  assert.deepEqual(gl, [['read back', pic]], 'one read, of the picture'); assert.equal(into(), 'smoothed'); assert.equal(R.getRenderTarget(), null);
+  card.back = null; assert.deepEqual(F.lost(), { none: 0, past: 0, of: 60000, at: [] });
+  // where there is no picture of half floats there is nothing to count, and nothing is read: a card come back poorer, a frame
+  // put away, a lighter page, the frame switched off
+  const warn = console.warn; console.warn = () => {};
+  try { card.proof = [64, 128, 255]; heard.webglcontextrestored(); } finally { console.warn = warn; }
+  assert.equal(F.read().half, false); gl.length = 0; assert.equal(F.lost(), null); assert.equal(gl.length, 0);
+  F.dispose(); assert.equal(F.lost(), null);
+  for (const mode of ['lite', 'off']) { const L = createFrame(fake().R, { mode }); assert.equal(L.lost(), null, mode); L.dispose(); }
+  // the probes ask the game for the count (view.js); and what was found making such pixels is mended where it is made: a ship's
+  // flame raised to a power two numbers that run from one to nought, and are carried a little under nought at its edge
+  const view = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8'), hull = readFileSync(new URL('../src/game/ships/hull.js', import.meta.url), 'utf8');
+  assert.ok(view.includes("globalThis.Y3K.game.frame = (o) => (o === 'lost' ? K?.frame.lost?.() : o ? K?.frame.set(o) : K?.frame.read()) || null;"));
+  const plume = hull.slice(hull.indexOf('const PLUME = `'), hull.indexOf("// WHAT EVERY SHIP'S DRAWING BEGINS WITH")); assert.ok(plume.length > 200 && plume.length < 1200);
+  assert.ok(plume.includes('float full = max(vF, 0.0), left = max(1.0 - vA, 0.0);'), 'both are held at nought');
+  assert.deepEqual([...plume.matchAll(/pow\(([^,]+),/g)].map((m) => m[1]), ['full', 'left', 'left'], 'and only what is held is raised to a power');
 });
 console.log(`${passed} checks passed.`);
