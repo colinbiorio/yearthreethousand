@@ -87,6 +87,7 @@ export const COMMANDS = {
   'workspace.pick': {},
   'workspace.browse': { path: S(4096, false) },
   'workspace.open': { path: S(4096) },
+  'workspace.make': { parent: S(4096, false), name: S(80) },   // (0.3.79: a new folder, made and trusted on one yes)
   'workspace.recent': {},
   'workspace.forget': { path: S(4096) },
   'workspace.files': { cwd: S(4096), q: S(200, false) },
@@ -138,6 +139,8 @@ export const COMMANDS = {
   'session.setModel': { sid: S(64), model: S(120) },
   'session.kit': { sid: S(64) },   // (0.3.77: its skills, plugins and output styles)
   'session.style': { sid: S(64), style: S(60) },
+  'session.allowed': { sid: S(64) },   // (0.3.80: what it may do unasked in this folder, and its hooks)
+  'session.takeBack': { sid: S(64), rule: S(24) },   // (its id, as session.allowed gave it)
   'session.setEffort': { sid: S(64), effort: S(20) },
   // rapid and ultracode (0.3.25): each the person's own switch
   'session.setFast': { sid: S(64), on: B(true) },
@@ -157,7 +160,7 @@ export const COMMANDS = {
   'session.toolOutput': { sid: S(64), callId: S(200) },
   // the terminal's own line (0.3.10): a shell command in a trusted folder, its output back to the page
   'shell.run': { cwd: S(4096), command: S(4000) },
-  'permission.answer': { sid: S(64), requestId: S(200), decision: S(10), scope: S(10, false), message: S(4000, false) },
+  'permission.answer': { sid: S(64), requestId: S(200), decision: S(10), scope: S(10, false), message: S(4000, false), pick: N() },   // (pick, 0.3.80: which of the card's offers was pressed, by its place)
   'question.answer': { sid: S(64), requestId: S(200), answers: O(true) },
   'mcp.list': {},
   'mcp.add': { name: S(64), transport: S(10), command: S(1000, false), args: A(), env: O(), url: S(2000, false), headers: O() },

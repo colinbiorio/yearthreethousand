@@ -1865,9 +1865,9 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const card = await until(() => cards.find((c) => c.sid === r.sid), 'the card');
     assert.ok(card.suggestions.length >= 2);
     assert.ok(card.suggestions.every((x) => x.scope === 'session' && x.rule.destination === 'session'), JSON.stringify(card.suggestions));
-    assert.equal((await engine.handle({ cmd: 'permission.answer', sid: r.sid, requestId: card.requestId, decision: 'allow', scope: 'always', owner: OWNER })).ok, true);
+    assert.equal((await engine.handle({ cmd: 'permission.answer', sid: r.sid, requestId: card.requestId, decision: 'allow', scope: 'always', pick: card.suggestions.length - 1, owner: OWNER })).ok, true);
     const answer = await until(() => logged().find((x) => x.kind === 'permission-answer' && x.pid === sp.pid), 'the answer Claude Code got');
-    assert.ok(answer.answer.updatedPermissions.length >= 2);
+    assert.equal(answer.answer.updatedPermissions.length, 1, 'the one that was pressed, and no other (0.3.80)');
     assert.ok(answer.answer.updatedPermissions.every((x) => x.destination === 'session'), JSON.stringify(answer.answer.updatedPermissions));
     assert.equal((await until(() => resolved.find((x) => x.sid === r.sid), 'resolved')).scope, 'session');
     await engine.handle({ cmd: 'session.stop', sid: r.sid, owner: OWNER });
@@ -2205,7 +2205,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
   });
 
   await ok('the engine is 0.3.77 (the hands\' part came with 0.3.27, their sandbox with 0.3.31, the folder\'s own setup left out with 0.3.32, and they woke with 0.3.33; keep going\'s step-down came with 0.3.34, their push with 0.3.35, komputer waits for the person with 0.3.36, and the waker\'s step with 0.3.37; komputer\'s stop takes its question back with 0.3.38; macOS may be asking, and a stop ends typing at a piece\'s edge, with 0.3.39; komputer\'s bar over the screen holds while a step is under way with 0.3.40; a stop on the computer ends the run it stopped with 0.3.41; the person\'s stop of every coding session holds with 0.3.42; komputer\'s window says macOS may be asking with 0.3.43), and its package says so', () => {
-    assert.equal(VERSION, '0.3.78');   // (the checklist's tool, 23 Dec 2026)
+    assert.equal(VERSION, '0.3.80');   // (the checklist's tool, 23 Dec 2026)
     assert.equal(JSON.parse(readFileSync(join(ROOT, 'y3k-code', 'package.json'), 'utf8')).version, VERSION);
   });
 } finally {

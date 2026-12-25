@@ -6,6 +6,7 @@
 // came. It goes with an ask and nowhere else, it leaves with the account (../../brain.js), and one press forgets it.
 //
 // With nothing connected to think on, no words are put in her mouth: what is said then is about her, never by her.
+import { createGreeter } from '../../greeter.mjs';
 import { canLive, keyFields, noBrain, reloaded, whyLine } from '../../brain.js';
 import { GOD_IDS, GOD_SAY_MAX, NOTES_MAX, PAST_MAX, godCalled, godName } from '../../gods.mjs';
 import { when, yearWords } from '../solar/clock.js';
@@ -102,7 +103,7 @@ export function lookPast({ at, d, side = 0.3, to, wide = 0.3, yaw, own = 0.34, u
 export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch = false, focus = () => {}, free = () => {}, storage = null, light = () => 'pale', sky = () => [], beside = () => false, afoot = () => true, eye = () => null, still = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches, ask = null, came = () => [], now = () => Date.now(), doc = globalThis.document, city = null, post = createPost(storage) } = {}) {
   // `city`: another city's gods, who are spoken of, seen and placed in its own way (../tyre/talk.js talkOf); without it, Karnak's
   const about = city?.about || ABOUT, didOf = city?.did || DID, world = city?.toWorld || toWorld, part = city?.placeOf || placeOf;
-  let kept = readKept(read()), busy = null, up = null, upTill = 0, near = null, nearT = 0, clock = 0, quiet = 0, done = {}, foughtAt = -99, handsAt = -99, fought = 0, told = {}, gone = false, nearSaid = '', shownNear = {}, shelf = null, shelfTold = false, left = null, leaving = null, sat = 0, late = null, guided = false, lost = 0; const marks = createMarks(storage), known = new Set();
+  let kept = readKept(read()), busy = null, up = null, upTill = 0, near = null, nearT = 0, clock = 0, quiet = 0, done = {}, foughtAt = -99, handsAt = -99, fought = 0, told = {}, gone = false, nearSaid = '', shownNear = {}, shelf = null, shelfTold = false, left = null, leaving = null, sat = 0, late = null, guided = false, lost = 0; const greeter = createGreeter({ name: godName, far: (id) => { const o = where(id)?.p, p = gods.who.p; return o ? Math.hypot(o[0] - p.x, o[2] - p.z) : 99; } }), marks = createMarks(storage), known = new Set();
   function read() { try { return storage?.getItem(KEY); } catch { return null; } } const keep = () => { try { storage?.setItem(KEY, JSON.stringify(kept)); } catch { /* private window: she forgets with the page */ } };
   const style = doc.createElement('style'); style.textContent = CSS; doc.head.appendChild(style);
   const el = doc.createElement('div'); el.className = 'city-talk'; el.innerHTML = `<p class="city-mine" hidden></p><p class="city-said" role="status" hidden></p><button type="button" class="city-near" hidden></button>
@@ -191,13 +192,13 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
       clock += dt; if (late && clock >= 8) { events = [...events, late]; late = null; } shelf?.step(dt); left?.step(dt);
       // nobody who has just come knows that there is somebody who shows the way
       if (clock > 18 && !guided && shelf && can && !busy && !up && !isOpen() && gods.lead) { guided = true; const id = LEADERS[shelf.home], l = Object.values(LEAD_PLACES[shelf.home]); if (!TOLD.has(shelf.home)) { TOLD.add(shelf.home); say(`${godName(id)} can take you to ${l[0].name}, ${l[1].name}, or ${l.length - 2} places more · choose one on the map`, 8); } }
-      if (shelf?.mesh && !shelfTold && !busy && !isOpen() && Math.hypot(shelf.at[0] - gods.who.p.x, shelf.at[2] - gods.who.p.z) < 4) { shelfTold = true; say('what you have brought to the gods here lies on this bench', 5); } for (const e of events) { if (e.place) guided = true;
+      if (shelf?.mesh && !shelfTold && !busy && !isOpen() && Math.hypot(shelf.at[0] - gods.who.p.x, shelf.at[2] - gods.who.p.z) < 4) { shelfTold = true; say('what you have brought to the gods here lies on this bench', 5); } for (const e of events) { greeter.heard(e, clock); if (e.place) guided = true;
         if (e.type === 'struck') { (done[e.id] ||= {})[e.kind] = (done[e.id][e.kind] || 0) + 1; foughtAt = clock; note(e.id, 'struck'); fought = (fought && fought.id === e.id) ? { id: e.id, n: fought.n + 1 } : { id: e.id, n: 1 }; if (isOpen()) shut(); }
         if (e.type === 'line' && !e.place && clock < 8 && e.of !== 'waits' && e.of !== 'up') { late = e; continue; } // where they are is being said (view.js): that first
         if (e.type === 'line' && about[e.id]?.[e.of] && !busy && clock - (told[e.id + e.of + (e.place || '')] ?? -99) > 25) { told[e.id + e.of + (e.place || '')] = clock; const w = about[e.id][e.of]; say(typeof w === 'function' ? w(e) : w, e.secs || 4); }
         else if (e.type === 'line' && !about[e.id]?.[e.of] && LED[e.of] && e.place && !busy) say(LED[e.of](e, LEAD_PLACES[homeOfGod(e.id)][e.place] || { name: 'the river', to: 'down to the river first' }), 5);
       }
-      turning(dt); if (up && clock > upTill) { saidEl.hidden = true; up = null; } const w = gods.who, was = near; near = can ? gods.near() : null; if (near) lost = 0; else if (can && was && (lost += dt) < 2.5) near = was; /* one who walks beside somebody is not gone and back at every other step */ if (near?.id !== was?.id) nearT = 0; nearT += dt;
+      turning(dt); if (up && clock > upTill) { saidEl.hidden = true; up = null; } const w = gods.who, was = near; near = can ? greeter.first(gods.near(), clock, isOpen() ? to : busy || up) : null; if (near) lost = 0; else if (can && was && (lost += dt) < 2.5) near = was; /* one who walks beside somebody is not gone and back at every other step */ if (near?.id !== was?.id) nearT = 0; nearT += dt;
       if (isOpen() && (!can || (near?.id !== to && nearT > 2.5) || w.speed > 6)) shut();
       // who could be spoken to: said for a while when she comes near, and kept there for a thumb, which has no key
       const show = near && !isOpen() && !busy && !up && w.speed < 7 && clock - foughtAt > 4 && nearT > 0.6 && (nearT < 9 || (touch && near.id !== 'ashat')) && (near.id !== 'ashat' || !shownNear.ashat || nearT < 9 && clock - shownNear.ashat < 9);

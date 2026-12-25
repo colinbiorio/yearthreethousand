@@ -28,7 +28,7 @@ import { wireRoomChoice, ultraTitle, ultraNote } from './room-choice.js';
 import { wireInert } from './inert-hidden.js';
 import { detectPlatform } from './code/platform.js';
 import { createSpeedReadout } from './speed.js';
-import { createVersionWatch, newVersionNote, kodeWas } from './ship.js';
+import { createVersionWatch, newVersionNote, kodeWas, forgetKode, WAS_MS } from './ship.js';
 import { createDoor } from './door.js';
 import { createSocial } from './social.js';
 import { createBack } from './back.js';
@@ -90,6 +90,7 @@ import { createReach } from './reach.js';
 import { createChips } from './chips.js';
 import { createHistory } from './history.js';
 import { takePairingFromHash, pendingPairing, hasDesktopBridge, savedPairing, openApproval } from './code/transport.js';
+setTimeout(() => forgetKode({ now: Date.now() }), WAS_MS + 1000);   // (words kept over a reload that nobody came back for)
 
 // The conversation ring's newest line, and a word with airden before yours goes
 // in (src/airden.js): it shows its sentence whole first, so your words never

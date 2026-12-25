@@ -71,6 +71,13 @@ export function noteKode(who, draft, { store = tabStore(), now = Date.now() } = 
   if (!who) return;
   try { store.setItem(KODE_WAS, JSON.stringify({ who, at: now, draft: String(draft || '').slice(0, 200_000) })); } catch { /* a private window, or no room: it opens at home */ }
 }
+// Its few minutes over, or the account signed out, the words do not stay behind in the tab (27 Dec 2026).
+export function forgetKode({ store = tabStore(), now = null } = {}) {
+  try {
+    if (now !== null) { const m = JSON.parse(store.getItem(KODE_WAS) || 'null'); if (!m || (now - m.at >= 0 && now - m.at < WAS_MS)) return; }
+    store.removeItem(KODE_WAS);
+  } catch { /* nothing is kept */ }
+}
 /** What was noted, if it is this account's and fresh; `take` puts it away. */
 export function kodeWas(who, { store = tabStore(), now = Date.now(), take = false } = {}) {
   try {
