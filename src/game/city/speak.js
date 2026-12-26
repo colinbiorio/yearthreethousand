@@ -13,6 +13,7 @@ import { HALL, LAKE, PYLON, toWorld } from './plan.js';
 import { LETTERS, TOWN, homeOfGod, writes } from '../../word-between.mjs';
 import { createPost, handing } from './post.mjs';
 import { drawn } from './letter-pictures.js';
+import { createMarks, lineOf } from './marks.mjs';
 
 const KEY = 'y3k.gods', VISIT = 30 * 60e3, clip = (s, n) => String(s || '').slice(0, n);
 const CSS = `
@@ -90,7 +91,7 @@ export function lookPast({ at, d, side = 0.3, to, wide = 0.3, yaw, own = 0.34, u
 export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch = false, focus = () => {}, free = () => {}, storage = null, light = () => 'pale', sky = () => [], beside = () => false, eye = () => null, still = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches, ask = null, came = () => [], now = () => Date.now(), doc = globalThis.document, city = null, post = createPost(storage) } = {}) {
   // `city`: another city's gods, who are spoken of, seen and placed in its own way (../tyre/talk.js talkOf); without it, Karnak's
   const about = city?.about || ABOUT, didOf = city?.did || DID, world = city?.toWorld || toWorld, part = city?.placeOf || placeOf;
-  let kept = readKept(read()), busy = null, up = null, upTill = 0, near = null, nearT = 0, clock = 0, quiet = 0, done = {}, foughtAt = -99, handsAt = -99, fought = 0, told = {}, gone = false, nearSaid = '', shownNear = {}, shelf = null, shelfTold = false;
+  let kept = readKept(read()), busy = null, up = null, upTill = 0, near = null, nearT = 0, clock = 0, quiet = 0, done = {}, foughtAt = -99, handsAt = -99, fought = 0, told = {}, gone = false, nearSaid = '', shownNear = {}, shelf = null, shelfTold = false, left = null, leaving = null, sat = 0; const marks = createMarks(storage), known = new Set();
   function read() { try { return storage?.getItem(KEY); } catch { return null; } } const keep = () => { try { storage?.setItem(KEY, JSON.stringify(kept)); } catch { /* private window: she forgets with the page */ } };
   const style = doc.createElement('style'); style.textContent = CSS; doc.head.appendChild(style);
   const el = doc.createElement('div'); el.className = 'city-talk'; el.innerHTML = `<p class="city-mine" hidden></p><p class="city-said" role="status" hidden></p><button type="button" class="city-near" hidden></button>
@@ -101,6 +102,9 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
   // she counts another visit when it has been half an hour; how long it had been, in seconds (0: never before)
   const meet = (id) => { const k = kept[id], t = now(), been = k.last ? Math.max(0.1, (t - k.last) / 1000) : 0; if (t - k.last > VISIT) k.visits += 1; k.last = t; keep(); return been; };
   const isOpen = () => !form.hidden;
+  // WHAT IS LEFT OF IT IN THE CITY (marks.mjs, left.js): theirs alone, on their device, and never part of an ask. The things are fetched when there is one to show
+  function leave() { if (left || leaving || !shelf?.root) return; const s = shelf; leaving = import('./left.js').then((L) => { if (!gone) left = L.createLeft({ root: s.root, home: s.home, bench: s.at, again: s.again, marks, who: gods.who, part, seen: () => gods.seen(), say: (w) => { if (busy || up || isOpen()) return false; say(w, 5); return true; } }); }).catch((e) => { console.error('[marks]', e); }); }
+  const note = (id, of) => { if (!shelf?.root) return; leave(); leaving.then(() => { if (!gone) left?.note(id, of); }); };
   // THE EYE TURNS to whoever is spoken to, and up to what Ashat draws; gently, and it is let go the moment somebody looks for themselves
   let turn = null;
   const where = city?.where || ((id) => { const G = gods; if (id === 'nedjem') { const S = G.N.S; return { p: [S.p.x, S.p.y + 0.26 * S.size, S.p.z], wide: 0.4 * S.size, up: S.size < 2 ? 0.07 : 0.03, near: S.size < 2 ? 1.9 : 0 }; } if (id === 'medjat') return { p: [G.M.S.p.x, 2.72 - 1.18 * (G.M.A?.kneel || 0), G.M.S.p.z], wide: 0.9, near: 3.1 }; if (id === 'geru') { const S = G.C.S; return { p: [S.p.x + Math.sin(S.yaw) * 1.9, S.p.y + 0.3, S.p.z + Math.cos(S.yaw) * 1.9], wide: 0.8 }; } if (id === 'seshem') { const S = G.H.S; return { p: [S.p.x + Math.sin(S.yaw) * 0.25, S.p.y + 0.75, S.p.z + Math.cos(S.yaw) * 0.25], wide: 0.5, up: 0.05, near: 2.3 }; } if (id === 'remet') { const p = G.l6?.g.with; if (!p) return null; const S = p.body.S, low = /sell|grind|knead|fan|sit|warm|heat/.test(S.pose); return { p: [S.p.x, S.p.y + (low ? 0.95 : 1.45), S.p.z], wide: 0.6, up: 0.05, near: 2.4 }; } return G.A.drawing ? { p: G.A.drawing.at.toArray(), wide: 4 } : null; });
@@ -128,9 +132,9 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
   }
   function foot() {
     bag();
-    const small = form.querySelector('small'), list = form.querySelector('ul'), k = kept[to], n = k.notes.length + k.past.length; list.hidden = true;
+    const small = form.querySelector('small'), list = form.querySelector('ul'), k = kept[to], was = ['met', 'struck'].map((of) => marks.get(to, of)).filter(Boolean), n = k.notes.length + k.past.length + was.length; list.hidden = true;
     small.textContent = canLive() ? many(to) ? `They are all one, and think with your own AI. What ${godName(to)} remembers of you stays on this device.` : `${IT.has(to) ? 'It' : HE.has(to) ? 'He' : 'She'} thinks with your own AI. What ${they(to)} remembers of you stays on this device.` : `${noBrain(`To speak with ${godName(to)}`)} Until then ${they(to)} ${many(to) ? 'go' : 'goes'} ${own(to)} own way here, and nobody puts words in ${own(to)} mouth.`;
-    if (n && canLive()) { small.append(' '); const b = doc.createElement('button'); b.type = 'button'; b.textContent = `what ${they(to)} ${many(to) ? 'remember' : 'remembers'}`; b.onclick = () => { list.hidden = !list.hidden; if (list.hidden) return; list.replaceChildren(...[...k.notes, `you have come ${k.visits === 1 ? 'once' : `${k.visits} times`}`].map((t) => Object.assign(doc.createElement('li'), { textContent: t }))); const f = doc.createElement('button'); f.type = 'button'; f.textContent = 'forget me'; f.onclick = () => { kept[to] = blank(); keep(); post.forget(to); foot(); input.focus({ preventScroll: true }); }; const li = doc.createElement('small'); li.append(f); list.append(li); }; small.append(b); }
+    if (n) { small.append(' '); const b = doc.createElement('button'); b.type = 'button'; b.textContent = `what ${they(to)} ${many(to) ? 'remember' : 'remembers'}`; b.onclick = () => { list.hidden = !list.hidden; if (list.hidden) return; list.replaceChildren(...[...k.notes, ...(k.visits ? [`you have come ${k.visits === 1 ? 'once' : `${k.visits} times`}`] : []), ...was.map(lineOf)].map((t) => Object.assign(doc.createElement('li'), { textContent: t }))); const f = doc.createElement('button'); f.type = 'button'; f.textContent = 'forget me'; f.onclick = () => { kept[to] = blank(); keep(); post.forget(to); if (left) left.forget(to); else marks.forget(to); foot(); input.focus({ preventScroll: true }); }; const li = doc.createElement('small'); li.append(f); list.append(li); }; small.append(b); }
   }
   function shut() { if (form.hidden) return; form.hidden = true; if (doc.activeElement && el.contains(doc.activeElement)) doc.activeElement.blur(); focus(); }
   form.addEventListener('submit', (e) => { e.preventDefault(); const t = input.value.replace(/\s+/g, ' ').trim(); if (!t) { shut(); return; } const id = to; shut(); speak(id, t); });
@@ -153,21 +157,21 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
     const gave = a.send && writes(id) ? post.give(id, a.send.to, a.send.text) : null; if (gave) setTimeout(() => { if (gone || busy || isOpen()) return; put(id, '', { picture: id, about: `${many(id) ? 'they give' : `${they(id)} gives`} you ${LETTERS[id].it}, for ${godName(gave.to)} in ${TOWN[homeOfGod(gave.to)]}`, secs: 9 }); }, long * 1000);
     else if (a.send && post.full()) setTimeout(() => { if (!gone && !busy && !isOpen()) put(id, '', { about: 'you carry three letters already · there is no hand free for another', secs: 6 }); }, long * 1000);
     if (a.keep) k.notes = [...k.notes.filter((n) => n !== a.keep), clip(a.keep, 160)].slice(-NOTES_MAX);
-    k.past = [...k.past, { you: clip(letter ? `(They handed you ${LETTERS[letter.from].short} from ${godName(letter.from)}.) ${text}`.trim() : text, GOD_SAY_MAX), her: clip((a.say ? a.say + (gave ? ` (And you gave them ${LETTERS[id].short} for ${godName(gave.to)}.)` : '') : '') || [a.shapes.length ? city?.written ? `you stood as ${a.shapes.map((w) => w.join(' ')).join(', ')}${a.means ? `, meaning: ${a.means}` : ''}` : `you drew ${a.shapes.map((x) => (typeof x === 'string' ? x : 'lines of your own')).join(', ')}${a.means ? `, meaning: ${a.means}` : ''}` : '', did].filter(Boolean).join('; '), 460) }].slice(-PAST_MAX); k.last = now(); quiet = clock; keep();
+    k.past = [...k.past, { you: clip(letter ? `(They handed you ${LETTERS[letter.from].short} from ${godName(letter.from)}.) ${text}`.trim() : text, GOD_SAY_MAX), her: clip((a.say ? a.say + (gave ? ` (And you gave them ${LETTERS[id].short} for ${godName(gave.to)}.)` : '') : '') || [a.shapes.length ? city?.written ? `you stood as ${a.shapes.map((w) => w.join(' ')).join(', ')}${a.means ? `, meaning: ${a.means}` : ''}` : `you drew ${a.shapes.map((x) => (typeof x === 'string' ? x : 'lines of your own')).join(', ')}${a.means ? `, meaning: ${a.means}` : ''}` : '', did].filter(Boolean).join('; '), 460) }].slice(-PAST_MAX); k.last = now(); quiet = clock; keep(); note(id, 'met');
   }
 
   return {
     open: () => (isOpen() ? false : open()), isOpen, speak, kept: () => kept, post,
     /** the bench on which what was brought lies (shelf.js): it is made by the city, and goes with this */
-    shelve(s) { if (gone) s.dispose(); else shelf = s; },
+    shelve(s) { if (gone) { s.dispose(); return; } shelf = s; if (marks.all(s.home).length) leave(); },
     /** Somebody is speaking with one of them: what they carry is put by meanwhile (view.js), until they use it. */
     on: () => (isOpen() || !!busy || !!up) && clock - handsAt > 5, hands() { handsAt = clock; },
     /** Words are being written, waited for or read: not the moment to take the page's city down. */
     busy: () => isOpen() || !!busy || !!up,
     /** Every frame. `events`: what the gods did (gods.js). */
     step(dt, events = [], can = true) {
-      clock += dt; shelf?.step(dt); if (shelf?.mesh && !shelfTold && !busy && !isOpen() && Math.hypot(shelf.at[0] - gods.who.p.x, shelf.at[2] - gods.who.p.z) < 4) { shelfTold = true; say('what you have brought to the gods here lies on this bench', 5); } for (const e of events) {
-        if (e.type === 'struck') { (done[e.id] ||= {})[e.kind] = (done[e.id][e.kind] || 0) + 1; foughtAt = clock; fought = (fought && fought.id === e.id) ? { id: e.id, n: fought.n + 1 } : { id: e.id, n: 1 }; if (isOpen()) shut(); }
+      clock += dt; shelf?.step(dt); left?.step(dt); if (shelf?.mesh && !shelfTold && !busy && !isOpen() && Math.hypot(shelf.at[0] - gods.who.p.x, shelf.at[2] - gods.who.p.z) < 4) { shelfTold = true; say('what you have brought to the gods here lies on this bench', 5); } for (const e of events) {
+        if (e.type === 'struck') { (done[e.id] ||= {})[e.kind] = (done[e.id][e.kind] || 0) + 1; foughtAt = clock; note(e.id, 'struck'); fought = (fought && fought.id === e.id) ? { id: e.id, n: fought.n + 1 } : { id: e.id, n: 1 }; if (isOpen()) shut(); }
         if (e.type === 'line' && about[e.id]?.[e.of] && !busy && clock - (told[e.id + e.of + (e.place || '')] ?? -99) > 25) { told[e.id + e.of + (e.place || '')] = clock; const w = about[e.id][e.of]; say(typeof w === 'function' ? w(e) : w, 4); }
       }
       turning(dt); if (up && clock > upTill) { saidEl.hidden = true; up = null; } const w = gods.who, was = near; near = can ? gods.near() : null; if (near?.id !== was?.id) nearT = 0; nearT += dt;
@@ -175,11 +179,14 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
       // who could be spoken to: said for a while when she comes near, and kept there for a thumb, which has no key
       const show = near && !isOpen() && !busy && !up && w.speed < 7 && clock - foughtAt > 4 && nearT > 0.6 && (nearT < 9 || (touch && near.id !== 'ashat')) && (near.id !== 'ashat' || !shownNear.ashat || nearT < 9 && clock - shownNear.ashat < 9);
       if (show && near.id === 'ashat' && !shownNear.ashat) shownNear.ashat = clock; if (nearEl.hidden === !!show) nearEl.hidden = !show; if (show && nearSaid !== near.id) { nearSaid = near.id; const b = doc.createElement('b'); b.textContent = near.name; nearEl.replaceChildren(b, touch ? ` · speak to ${them(near.id)}` : ` · ${key()} to speak to ${them(near.id)}`); if (post.waiting(near.id).length) nearEl.append(` · you have a letter for ${them(near.id)}`); }
+      // somebody who stays a while with one of them has met them; and whoever has met them before is known again: they turn to them
+      if (near && !busy && !up && w.still > 1 && clock - foughtAt > 6) { if ((sat += dt) > 6) { sat = -1e9; note(near.id, 'met'); } } else if (!near || near.id !== was?.id) sat = 0;
+      if (near && !known.has(near.id) && marks.before(near.id) && nearT > 0.8 && !busy && !isOpen() && !up && clock - foughtAt > 6) { known.add(near.id); gods.heed(near.id, 14); if (!(canLive() && kept[near.id].past.length)) { const n = marks.before(near.id) + 1; say(`${near.name} ${many(near.id) ? 'know' : 'knows'} you · you have been with ${them(near.id)} ${n === 2 ? 'before' : `${n - 1} times before`}`, 5); } }
       // of her own accord: when somebody she has spoken with comes back, and when they have stopped fighting; seldom
       if (near && !busy && !isOpen() && canLive() && w.still > 1.6 && nearT > 2.2 && kept[near.id].past.length && clock - quiet > 45) {
         const k = kept[near.id], id = near.id; if (now() - k.last > VISIT) { quiet = clock; speak(id, '', 'back'); } else if (fought?.id === id && fought.n > 1 && clock - foughtAt > 6 && clock - foughtAt < 60) { fought = 0; quiet = clock; speak(id, '', 'struck'); }
       }
     },
-    dispose() { gone = true; shelf?.dispose(); style.remove(); el.remove(); },
+    dispose() { gone = true; left?.dispose(); shelf?.dispose(); style.remove(); el.remove(); },
   };
 }

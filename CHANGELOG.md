@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **A fourth ancient city: Zhouyuan, 974 BC** (`src/game/zhou/`, `ZHOU.md` there; `test/zhou.test.mjs`). The walled city of the Zhou under Mount Qi in China, on the
+- **2026-12-26** (latest) — **The cities remember you** (`src/game/city/marks.mjs`, `left.js`, `prints.js`; CITY.md "What is left of you there"; `test/marks.test.mjs`). In the four
+  ancient cities, what somebody did was forgotten when they left. Now each god leaves one small thing where they met, and another where a blow was struck, found on coming back: a loaf
+  put by, a stroke on a potsherd for every visit, a brick with their footprint in it, a cup gone green. A god they have been with before turns to them. All of it is kept on that person's own
+  device, seen by nobody else, not part of what a god's mind is told, and taken away by "forget me" or with the account. The things are fetched when there is one to show.
+- **2026-12-26** — **A fourth ancient city: Zhouyuan, 974 BC** (`src/game/zhou/`, `ZHOU.md` there; `test/zhou.test.mjs`). The walled city of the Zhou under Mount Qi in China, on the
   game's own Earth where it stood, its walls as long as they were measured, with 1,200 thatched houses, halls round their courts and a foundry. Four gods: Zhong, three great bells who
   answer in notes that are rung; Mu, the face on every bronze; Shu, a field of millet that draws by lying down and standing up, to be seen from the top of the wall; and Ji, who does the
   work and is only footprints. No road went from there to the other three cities, so its gods and theirs have never heard of one another: only a visitor can tell them (`heardOf`).
