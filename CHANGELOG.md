@@ -9,6 +9,15 @@ top, and move "(latest)" to it.*
   ancient cities, what somebody did was forgotten when they left. Now each god leaves one small thing where they met, and another where a blow was struck, found on coming back: a loaf
   put by, a stroke on a potsherd for every visit, a brick with their footprint in it, a cup gone green. A god they have been with before turns to them. All of it is kept on that person's own
   device, seen by nobody else, not part of what a god's mind is told, and taken away by "forget me" or with the account. The things are fetched when there is one to show.
+- **2026-12-25** — **A slow phone is noticed at once, and is given fewer lights** (`src/gfx.js`, `src/body.js` `lights`, `src/holo-stage.js` `few`; `test/gfx.test.mjs`). With no graphics chip at all, a
+  performance ran at five to nine frames a second, and the page took half a minute to go down to Smooth. Slower than five a second it never did, because a window held too few frames to be judged. Now ten frames a
+  second or fewer is a crawl: one window of it goes straight to Smooth, and the next to an even thirty and fewer pixels. The last two steps of Smooth also draw fewer of the body's lights, six in ten and then about one in
+  three, each larger, and nothing is worked out for the rest, in its own body, in what it performs and in whoever dances beside it. They are a random share, so no shape loses a part, and a light that marks a memory always
+  stays. Drawn in software, a frame of a performance took about 80 ms with everything and about 25 with half the pixels and a quarter to a half of the lights. Nothing changes on a machine that keeps up. No real phone yet.
+- **2026-12-25** — **Machines that do a job** (`src/build.mjs`, `src/game/things/gear.js`, `rope.js`; GAME.md "Machines that do a job").
+  Ask your AI for a clock, a crane, a mill, a well or a catapult and it works from its own parts: gears with teeth, cords over pulleys, a windlass
+  with a catch, a pin to pull, a gate that opens by a rope. A clock keeps time by its pendulum and is set to the hour as it goes up. Not tried on a real phone.
+- **2026-12-26** — **The first card no longer counts the cities** (`src/main.js`). There are four now, and there may be more: the map says which.
 - **2026-12-26** — **A fourth ancient city: Zhouyuan, 974 BC** (`src/game/zhou/`, `ZHOU.md` there; `test/zhou.test.mjs`). The walled city of the Zhou under Mount Qi in China, on the
   game's own Earth where it stood, its walls as long as they were measured, with 1,200 thatched houses, halls round their courts and a foundry. Four gods: Zhong, three great bells who
   answer in notes that are rung; Mu, the face on every bronze; Shu, a field of millet that draws by lying down and standing up, to be seen from the top of the wall; and Ji, who does the
