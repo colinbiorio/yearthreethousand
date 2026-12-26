@@ -680,8 +680,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       K.figure.setEnv(LIGHTS[st.light].env); root.dataset.place = name;
       st.place = name; save(); size(); still = 0;
       if (E && at.kind) {                     // aboard: over it, coming down
-        const sh = at.ship || placeShip(K.body, floorAt, at.kind), f = [Math.sin(at.yaw), Math.cos(at.yaw)], up = at.high ?? ENTER; K.world.ships = [sh]; if (shipReady) K.shipArts.set(sh, shipReady.art); sh.p = [E.x, floorAt(E.x, E.z) + up, E.z]; if (at.y !== undefined) sh.p[1] = at.y;
-        sh.yaw = at.yaw; sh.thr = clamp(at.thr || 0, 0, 9); if (!at.ship) { sh.v = [f[0] * 60, -20, f[1] * 60]; sh.gear = 0; } sh.light = null; K.aboard = sh; board(sh, K.body); K.eye.yaw = at.yaw + Math.PI; if (at.pitch !== undefined) K.eye.pitch = at.pitch;
+        const sh = at.ship || placeShip(K.body, floorAt, at.kind), f = [Math.sin(at.yaw), Math.cos(at.yaw)], up = at.high ?? ENTER; K.world.ships = [sh]; if (shipReady) K.shipArts.set(sh, shipReady.art); sh.p = [E.x, floorAt(E.x, E.z) + up, E.z]; if (at.y !== undefined) sh.p[1] = at.y; if (at.dive && K.world.ground.deep) { sh.sub = true; sh.p[1] = Math.max(-at.dive, K.world.ground.height(E.x, E.z) + SHIP_KIND[at.kind].keel + 2); }
+        sh.yaw = at.yaw; sh.thr = clamp(at.thr || 0, 0, 9); if (!at.ship) { sh.v = sh.sub ? [0, 0, 0] : [f[0] * 60, -20, f[1] * 60]; sh.gear = 0; } sh.light = null; K.aboard = sh; board(sh, K.body); K.eye.yaw = at.yaw + Math.PI; if (at.pitch !== undefined) K.eye.pitch = at.pitch;
       }
       if (name === 'road') say(tell ? city.stage.city.line : '', tell ? 6 : 0);          // ROAD
       else if (city) cityIn(city.at, at, tell);          // CITY
@@ -874,7 +874,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (!heart || !st.beside || K.aboard || K.body.light || pose > 0.05) { K.beside = null; K.besideArt?.update(null); return; }
     const nook = K.world.things?.nook(K.body.p), B0 = K.beside; if (B0?.p) { const at = B0.at(); if (nook && (at === 'beside' || at === 'look')) { B0.go('stand', null, [nook[0], nook[2]]); K.nook = true; } else if (!nook && K.nook) { K.nook = false; if (at === 'stand') B0.go('beside'); } if (at !== 'stand' && at !== 'beside') K.nook = false; }          // in a house it has a place of its own, and goes to it
     const h = heart(), B = (K.beside ||= createBeside()), who = K.place === 'town' ? K.town?.folk.here.find((a) => a.p && a.speaks > 0.5) : null;
-    B.step(dt, K.body, { floor: K.world.ground ? K.world.city ? K.world.ground.floor : (x, z) => (K.nook && nook && Math.hypot(x - nook[0], z - nook[2]) < 2.5 ? nook[1] : K.body.under ? K.world.ground.height(x, z) : Math.max(0, K.world.ground.floor(x, z))) : undefined, speaking: h.speaking || h.mood === 'listening',
+    B.step(dt, K.body, { floor: K.world.ground ? K.world.city ? K.world.ground.floor : (x, z) => (K.nook && nook && Math.hypot(x - nook[0], z - nook[2]) < 2.5 ? nook[1] : K.body?.under ? K.world.ground.height(x, z) : Math.max(0, K.world.ground.floor(x, z))) : undefined, speaking: h.speaking || h.mood === 'listening',
       fight: K.combat.bots.some((b) => b.mode === 'fight'), other: who ? [who.p[0], who.p[2]] : null, sheet: K.place === 'town' && K.town?.at ? [K.town.at.x, K.town.at.z] : null, side: K.camera.aspect < 0.9 ? 1.05 : undefined, from: comingAt(K.combat, K.body, K.eye.yaw + Math.PI) });
     if (!K.besideArt) K.besideArt = createBesideArt(V.scene, { lite: K.lite || touch });
     K.besideArt.update(B, K.gladT > 0 ? { ...h, mood: 'excited' } : h, dt, LIGHTS[V.light].env, !(LIGHTS[V.light].stars > 0));
@@ -1316,7 +1316,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const own = ownAt(h.lat, h.lon, h.body); if (own) { if (own === 'island') return backDown(h); await placeTo(own, true, h); if (h.led && K?.place === own) ledTo(h.led); return; }          // CITY: aboard still
     // (the frame it comes to is its anchor's: over a few tens of km north is north enough)
     const s = h.led && SHOWS[h.led.id];          // (taken there by their AI: it comes out where the place is seen, facing it)
-    await placeTo('earth', true, { lat: h.lat, lon: h.lon, body: h.body, yaw: s ? -s.to * Math.PI / 180 - Math.PI : h.yaw + Math.PI, pitch: s ? s.pitch : clamp(h.pitch, -0.6, -0.12), kind: h.kind, thr: Math.min(5, h.thr || 0), ...(s ? { high: s.high } : {}) });
+    await placeTo('earth', true, { lat: h.lat, lon: h.lon, body: h.body, yaw: s ? -s.to * Math.PI / 180 - Math.PI : h.yaw + Math.PI, pitch: s ? s.pitch : clamp(h.pitch, -0.6, -0.12), kind: h.kind, thr: Math.min(5, h.thr || 0), ...(s ? { high: s.high, dive: s.dive } : {}) });
+    if (s?.night && K?.place === 'earth' && st.light !== 'night') lightTo('night');
     if (s && root && K?.place === 'earth' && !K.space) ledTo(h.led);
   }
   // ---- TAKEN SOMEWHERE by their AI (../show.mjs; the way there: space/space.js lead). K.led: where to, or where one is; what it

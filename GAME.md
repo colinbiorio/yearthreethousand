@@ -2699,6 +2699,23 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
 - **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
 
+### Under the sea, and the northern lights (26 December 2026, `src/game/sea/`, `src/game/earth/aurora.mjs`, `aurora.js`)
+
+The sea of the wild Earth has an inside. On foot, sink (C) goes under and jump comes up; between, a body goes where the eye looks. A ship sinks onto open
+water and keeps going, no faster than its third notch. Survival too: nobody runs out of breath. Only the Earth's own sea: not the lagoon's, nor a made world's.
+
+- **The floor** is the survey's. Its finer squares (depth 10 and on) mostly know the land alone, so where they say nought the floor is read from depth 9
+  (`ground.js` SEAZ), and coasts whose water had been written down as a metre of land are water again. The knolls of a reef are ours, smaller than the survey sees.
+- **What grows** (`bed.mjs`) goes by warmth, light and slope: coral in warm clear water down to where the light ends, giant kelp off the cold coasts that have it,
+  other weed and sea grass. A piece is worked out from its place, so it is the same for everyone. The warmth is a rule by latitude with the great cold currents, not a survey.
+- **Who passes** goes by depth: reef fish, sardines, tuna, turtles, dolphins, whales above; lanternfish, comb jellies, sperm whales, then anglerfish and rattails below.
+- **The light** loses red first and is gone by a thousand metres; then there is only a lamp that goes with the eye, and what is alive and shines.
+- **The hot springs**: seven real fields where they really are, among them the East Pacific Rise with its red worms and the white towers of the Lost City. How each chimney stands is ours.
+- **The northern lights** are hung in their true place, a hundred kilometres up, in a ring round the magnetic pole of 974 BC. That pole is only roughly known: `POLE` is a choice within what
+  the models say, and it is said so. How strong they are goes by the hour and is made up, the same for everyone. They sway and stream and never flicker.
+
+Everything here is fetched when it is wanted: the sea when somebody is over it, the lights on a dark night in a country that can see them. Test: `test/undersea.test.mjs`.
+
 ### The sound of the universe (25 December 2026, `src/game/ear.mjs`, `src/game/heard.js`)
 
 - **`ear.mjs` is the numbers**: how much of a sound an air carries, from its weight and how fast sound goes in it (`siteOf` now says `sound`, m/s, and
