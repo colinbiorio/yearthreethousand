@@ -28,6 +28,7 @@ ok('what is on the device is not trusted, and a private window is no error', () 
 });
 ok('nothing of it is part of an ask, and it leaves with the account', () => {
   const s = read('src/game/city/speak.js'), body = s.slice(s.indexOf('const body = {'), s.indexOf('let r = null')); assert.ok(body.length > 200 && !/marks|left\b|leaving/.test(body)); assert.doesNotMatch(read('server.mjs') + read('src/gods.mjs'), /gods\.marks|marks\.mjs/);
+  assert.match(read('src/game/view.js'), /afoot: \(\) => K\.body\.grounded && !K\.body\.flying && !K\.body\.swim/, 'nothing is left in the air or in the water');
   assert.ok(read('src/brain.js').includes(`'${MARKS_KEY}'`)); assert.doesNotMatch(read('src/game/city/left.js') + read('src/game/city/marks.mjs'), /fetch\(|beacon/i); assert.match(s, /import\('\.\/left\.js'\)/, 'the things are fetched only when there is one');
 });
 console.log(`marks: ${n} checks passed`);

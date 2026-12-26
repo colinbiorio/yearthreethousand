@@ -88,7 +88,7 @@ export function lookPast({ at, d, side = 0.3, to, wide = 0.3, yaw, own = 0.34, u
   return { yaw: best.yaw, pitch, far };
 }
 
-export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch = false, focus = () => {}, free = () => {}, storage = null, light = () => 'pale', sky = () => [], beside = () => false, eye = () => null, still = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches, ask = null, came = () => [], now = () => Date.now(), doc = globalThis.document, city = null, post = createPost(storage) } = {}) {
+export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch = false, focus = () => {}, free = () => {}, storage = null, light = () => 'pale', sky = () => [], beside = () => false, afoot = () => true, eye = () => null, still = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches, ask = null, came = () => [], now = () => Date.now(), doc = globalThis.document, city = null, post = createPost(storage) } = {}) {
   // `city`: another city's gods, who are spoken of, seen and placed in its own way (../tyre/talk.js talkOf); without it, Karnak's
   const about = city?.about || ABOUT, didOf = city?.did || DID, world = city?.toWorld || toWorld, part = city?.placeOf || placeOf;
   let kept = readKept(read()), busy = null, up = null, upTill = 0, near = null, nearT = 0, clock = 0, quiet = 0, done = {}, foughtAt = -99, handsAt = -99, fought = 0, told = {}, gone = false, nearSaid = '', shownNear = {}, shelf = null, shelfTold = false, left = null, leaving = null, sat = 0; const marks = createMarks(storage), known = new Set();
@@ -103,7 +103,7 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
   const meet = (id) => { const k = kept[id], t = now(), been = k.last ? Math.max(0.1, (t - k.last) / 1000) : 0; if (t - k.last > VISIT) k.visits += 1; k.last = t; keep(); return been; };
   const isOpen = () => !form.hidden;
   // WHAT IS LEFT OF IT IN THE CITY (marks.mjs, left.js): theirs alone, on their device, and never part of an ask. The things are fetched when there is one to show
-  function leave() { if (left || leaving || !shelf?.root) return; const s = shelf; leaving = import('./left.js').then((L) => { if (!gone) left = L.createLeft({ root: s.root, home: s.home, bench: s.at, again: s.again, marks, who: gods.who, part, seen: () => gods.seen(), say: (w) => { if (busy || up || isOpen()) return false; say(w, 5); return true; } }); }).catch((e) => { console.error('[marks]', e); }); }
+  function leave() { if (left || leaving || !shelf?.root) return; const s = shelf; leaving = import('./left.js').then((L) => { if (!gone) left = L.createLeft({ root: s.root, home: s.home, bench: s.at, again: s.again, marks, who: gods.who, part, afoot, seen: () => gods.seen(), say: (w) => { if (busy || up || isOpen()) return false; say(w, 5); return true; } }); }).catch((e) => { console.error('[marks]', e); }); }
   const note = (id, of) => { if (!shelf?.root) return; leave(); leaving.then(() => { if (!gone) left?.note(id, of); }); };
   // THE EYE TURNS to whoever is spoken to, and up to what Ashat draws; gently, and it is let go the moment somebody looks for themselves
   let turn = null;

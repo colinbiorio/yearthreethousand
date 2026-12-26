@@ -48,10 +48,10 @@ const drop = (o, mat) => o.traverse((x) => { x.geometry?.dispose(); if (x.materi
 const WET = /river|lake|sea|pool|moat|canal|euphrates|over|above|^air$|^north$|^south$|^ferry$/;
 
 /** `bench`: [x, y, z, yaw], where letters lie: what cannot lie where it happened is put down beside it. `part(x, y, z)`: the city's name for a place. */
-export function createLeft({ root, home, bench, marks, who, part, seen = () => [], again = () => {}, say = () => {} }) {
+export function createLeft({ root, home, bench, marks, who, part, afoot = () => true, seen = () => [], again = () => {}, say = () => {} }) {
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true }), up = new Map(), wait = [], told = new Set(); let t = 0;
   const key = (m) => `${m.id} ${m.of}`, down = (k) => { const e = up.get(k); if (!e) return; root.remove(e.o); drop(e.o, mat); up.delete(k); };
-  const dry = () => who.still > 0.5 && !WET.test(part(who.p.x, who.p.y, who.p.z)) && !seen().some((w) => /^(deck|sailing|back|bricks over|in millet)$/.test(w)) && marks.free(home, who.p.x, who.p.z);
+  const dry = () => who.still > 0.5 && afoot() && !WET.test(part(who.p.x, who.p.y, who.p.z)) && !seen().some((w) => /^(deck|sailing|back|bricks over|in millet)$/.test(w)) && marks.free(home, who.p.x, who.p.z);
   const beside = () => { for (let i = 0; i < 16; i++) { const a = (i % 2 ? -1 : 1) * (2 + Math.floor(i / 4) * 1.6), b = i & 2 ? 1.7 : 0, s = Math.sin(bench[3]), c = Math.cos(bench[3]), x = bench[0] + a * c + b * s, z = bench[2] - a * s + b * c; if (marks.free(home, x, z)) return [x, bench[1], z, bench[3]]; } return [...bench]; };
   function draw(m) {
     const k = key(m), had = up.get(k); if (had?.n === m.n) return; down(k); const kind = kindOf(m), o = make(kind, m.n, mat), low = o.position.y;
