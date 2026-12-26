@@ -154,10 +154,11 @@ await ok('~do name~ is done on the word, in any chunking, and never said', () =>
   const line = 'Wait. ~do gasp~ You did what?';
   for (const chunks of [[line], [...line], [line.slice(0, 9), line.slice(9)]]) {
     const s = beatSplitter(); let text = ''; const beats = [];
-    for (const c of chunks) { const r = s.push(c); text += r.text; beats.push(...r.beats); } const r = s.end(); text += r.text; beats.push(...r.beats);
-    assert.equal(text, 'Wait. You did what?'); assert.deepEqual(beats, [{ beat: 'do', n: 'gasp' }]);
+    const take = (r) => { beats.push(...r.beats.map((b) => ({ ...b, at: text.length + b.at }))); text += r.text; };   // (at: where in its own piece)
+    for (const c of chunks) take(s.push(c)); take(s.end());
+    assert.equal(text, 'Wait. You did what?'); assert.deepEqual(beats, [{ beat: 'do', n: 'gasp', at: 6 }]);
   }
-  assert.deepEqual(FIRST_MOVE_NAMES, Object.keys(readMoves(FIRST_MOVES, colorOf))); assert.equal(scrubTags('Oh. ~sigh~ Yes.'), 'Oh. Yes.'); assert.deepEqual(beatSplitter().push('~heartbeat~').beats, [{ beat: 'do', n: 'heartbeat' }]);
+  assert.deepEqual(FIRST_MOVE_NAMES, Object.keys(readMoves(FIRST_MOVES, colorOf))); assert.equal(scrubTags('Oh. ~sigh~ Yes.'), 'Oh. Yes.'); assert.deepEqual(beatSplitter().push('~heartbeat~').beats, [{ beat: 'do', n: 'heartbeat', at: 0 }]);
   assert.equal(scrubTags('a ~do nosuchthing~ b'), 'a b'); assert.equal(stripBeats('we ~do~ it'), 'we ~do~ it'); assert.equal(scrubTags('takes ~5 to do ~10'), 'takes ~5 to do ~10');
 });
 await ok('the blocks are read, silent, and no colour of theirs reaches the body', () => {
