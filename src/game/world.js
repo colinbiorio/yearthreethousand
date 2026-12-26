@@ -148,7 +148,7 @@ export function createWorld() {
         // the island's ground: held off what is too steep to walk up (only where the feet are on it), stood on, or swum over
         const G = w.ground, at = s.p[1] < G.height(s.p[0], s.p[2]) + 0.6 ? G.step(s.was || s.p, s.p) : s.p;
         s.p[0] = at[0]; s.p[2] = at[2];
-        floor = G.floor(s.p[0], s.p[2]); s.depth = G.depth(s.p[0], s.p[2]); s.swim = floor > G.height(s.p[0], s.p[2]) + 0.01;
+        floor = s.under ? G.height(s.p[0], s.p[2]) : G.floor(s.p[0], s.p[2]); s.depth = G.depth(s.p[0], s.p[2]); s.swim = !s.under && floor > G.height(s.p[0], s.p[2]) + 0.01;
         // the palms' trunks round it (life.js): out of them the short way
         if (w.trunks) for (const t of w.trunks(s.p[0], s.p[2])) {
           if (w.built(t.x, t.z)) continue;                                                    // no palm grows where a building stands
