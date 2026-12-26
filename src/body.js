@@ -1157,7 +1157,7 @@ uniform float uHueBase,uHueRange,uHueFlow,uHueSweep,uSat,uVal,uCFreq,uSpeckle;
 // it has drawn itself, and where in the room it is standing.
 uniform float uCondense;   // 0 a whole sphere · 1 every surviving node at one point
 uniform highp sampler2D uHoldP;         // held up (held-up.js): the picture there is, and under it the one there was
-uniform float uHold, uHoldGo, uHoldTurn, uHoldStill; uniform vec4 uHoldAt;      // how much of it is there; how far one has become the other; where, seen from the eye, and its size
+uniform float uHold, uHoldGo, uHoldTurn, uHoldStill, uHoldIn; uniform vec4 uHoldAt;      // how much of it is there; how far one has become the other; where, seen from the eye, and its size
 uniform float uKeep;       // fraction of the field alive, by rank. 0 = exactly one.
 uniform vec3  uOffset;     // where the body is, in world units. (0,0,0) is home.
 attribute float aRand;
@@ -1403,6 +1403,9 @@ void main(){
       mv.xyz += go * hk + vec3(-go.y, go.x, 0.0) * (0.55 * hk * (1.0 - hk));
       gl_PointSize = mix(gl_PointSize, 1.9 * (uPointK / -mv.z) * (0.85 + aRand * 0.3), hk);
       vGuide = mix(vGuide, vec4(hc, 1.0), hk); vGuideE = mix(vGuideE, vec2(1.1, 1.0), hk); vGuideE.y *= seen;
+    } else if (uHoldIn > 0.0) {      // the rest of it opens round what is shown inside it
+      vec2 out2 = mv.xy - uHoldAt.xy; float l = length(out2), room = 0.6 * uHoldAt.w, edge = 1.7 * room;
+      if (l < edge) { if (uHoldStill > 0.5) vGuideE.y *= 1.0 - 0.94 * uHoldIn * (1.0 - smoothstep(0.8 * room, edge, l)); else mv.xy += out2 / max(l, 1e-3) * (mix(room, edge, l / edge) - l) * uHoldIn; }
     }
   }
 #endif
@@ -2899,7 +2902,7 @@ export function createBody(container) {
     // THE FIELD ITSELF. Defaults are the body exactly as it has always been:
     // no collapse, every node alive, standing at the centre of its own room.
 
-    uHoldP: { value: null }, uHold: { value: 0 }, uHoldGo: { value: 1 }, uHoldTurn: { value: 0 }, uHoldStill: { value: 0 }, uHoldAt: { value: new THREE.Vector4(0, 0, -5, 1) },
+    uHoldP: { value: null }, uHold: { value: 0 }, uHoldGo: { value: 1 }, uHoldTurn: { value: 0 }, uHoldStill: { value: 0 }, uHoldIn: { value: 0 }, uHoldAt: { value: new THREE.Vector4(0, 0, -5, 1) },
     uCondense: { value: 0 }, uKeep: { value: 1 }, uFlashPeriod: { value: 0 }, uGrain: { value: 1 }, uMesh: { value: 0 }, uCount: { value: COUNT },
     // Two pinches, one per hand. w is the reach; 0 means nobody is holding it.
     uPinchA: { value: new THREE.Vector4(0, 0, 1, 0) }, uPinchAV: { value: new THREE.Vector3() },
@@ -4240,7 +4243,7 @@ export function createBody(container) {
     if (core.visible) {
       const a = uniforms.uAudio.value;
       core.scale.setScalar((0.5 + a * 0.7) * (0.95 + 0.05 * Math.sin(uniforms.uTime.value * 1.6)) * (0.55 + 0.45 * coreNow) * (1 - 0.6 * uniforms.uShapeSoft.value));   // a form is seen by its motes: the core steps back inside one
-      coreMat.opacity = (0.7 + a * 0.3) * coreNow * (1 - 0.45 * uniforms.uShapeSoft.value);
+      coreMat.opacity = (0.7 + a * 0.3) * coreNow * (1 - 0.45 * uniforms.uShapeSoft.value) * (1 - (uniforms.uHold.value ? uniforms.uHoldIn.value : 0));
     }
 
     // THE HANDS TURN IT. Applied before updateTrackball so the velocity a

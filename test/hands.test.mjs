@@ -39,14 +39,14 @@ ok('a picture is read in its own colours and shape, and its dark parts are dim l
   for (let k = 0; k < PICTURE; k++) { const [x, y, c] = p.slice(k * 4, k * 4 + 3); assert.ok(Math.abs(x) <= 0.53 && Math.abs(y) <= 0.2, `${x} ${y}`); const r = Math.floor(c / 65536), g = Math.floor(c / 256) % 256; if (r > 200) left++; else assert.ok(g > 60, 'a black mote, on a dark sky'); if (Math.abs(x) > 0.05) assert.equal(r > 200, x < 0); }
   assert.ok(left > PICTURE * 0.4 && left < PICTURE * 0.6); assert.equal(placesOn(paper(9, 9, () => [0, 0, 0, 0]), 9, 9), null);
 });
-const uni = () => Object.fromEntries(['uHoldP', 'uHold', 'uHoldGo', 'uHoldTurn', 'uHoldStill'].map((n) => [n, { value: 0 }]).concat([['uHoldAt', { value: new THREE.Vector4() }]]));
+const uni = () => Object.fromEntries(['uHoldP', 'uHold', 'uHoldGo', 'uHoldTurn', 'uHoldStill', 'uHoldIn'].map((n) => [n, { value: 0 }]).concat([['uHoldAt', { value: new THREE.Vector4() }]]));
 const flat = (v) => new Float32Array(PICTURE * 4).fill(v), desk = { x: 0, y: 0, z: -5, r: 1, halfW: 3, halfH: 1.7 }, phone = { x: 0, y: 0, z: -5, r: 1, halfW: 1.2, halfH: 2.6 };
 ok('it comes, stays, goes home, and one turns into the next', () => {
   const u = uni(), h = createHeldUp({ THREE, u, draw: (t) => (t === 'none' ? null : flat(+t)) }), go = (s, w = desk) => { for (let i = 0; i < s * 60; i++) h.step(1 / 60, w); };
   assert.equal(h.show('none'), false); assert.equal(h.on, false); h.show('1'); go(1); assert.equal(u.uHold.value, 1); const x = u.uHoldAt.value.x; assert.ok(Math.abs(x) > 1);
   h.show('2'); assert.equal(u.uHoldP.value.image.data[0], 2); assert.equal(u.uHoldP.value.image.data[PICTURE * 4], 1); h.step(1 / 60, desk); assert.ok(u.uHoldGo.value < 0.1); go(1); assert.equal(u.uHoldGo.value, 1);
   go(4); assert.equal(u.uHold.value, 0); assert.equal(h.on, false); h.show('3'); go(1); assert.ok(u.uHoldAt.value.x * x < 0, 'always the same hand');
-  for (const w of [desk, phone]) for (let i = 0; i < 2; i++) { go(5, w); h.show('1'); go(1, w); const at = u.uHoldAt.value; assert.ok(Math.abs(at.x) + at.w / 2 <= w.halfW + 0.01, 'off the side'); assert.ok(Math.abs(at.y) + at.w / 2 <= w.halfH + 0.05, 'off the top'); }
+  for (const w of [desk, phone]) for (let i = 0; i < 2; i++) { go(5, w); h.show('1'); go(1, w); const at = u.uHoldAt.value; assert.ok(Math.abs(at.x) + at.w / 2 <= w.halfW + 0.01, 'off the side'); assert.ok(Math.abs(at.y) + at.w / 2 <= w.halfH + 0.05, 'off the top'); assert.equal(u.uHoldIn.value, w === phone ? 1 : 0); if (w === phone) assert.ok(at.x === 0 && Math.abs(at.y) < 0.1, 'over its words'); }
 });
 ok('for less motion it does not fly or sway', () => {
   const u = uni(), h = createHeldUp({ THREE, u, still: () => true, draw: () => flat(1) }); h.show('1'); for (let i = 0; i < 40; i++) h.step(1 / 60, desk); assert.equal(u.uHoldStill.value, 1); assert.equal(u.uHoldTurn.value, 0);

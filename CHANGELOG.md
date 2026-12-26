@@ -6,7 +6,8 @@ day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why
 top, and move "(latest)" to it.*
 
 - **2026-12-26** (latest) — **Its body talks with its hands** (`src/held-up.js`, `src/tone.mjs` `createOnTheWord`, `src/voice.js` `reached`; `test/hands.test.mjs`). In ordinary conversation its AI can write `~show 🌙~`
-  beside a word, and some of the body's own lights leave it, come together next to it as that picture, in its colours, and go home a moment later: any emoji, or a number. A second one soon after is the first turning into it. It is
+  beside a word, and some of the body's own lights leave it, come together next to it as that picture, in its colours, and go home a moment later: any emoji, or a number. On a
+  phone, where there is no room beside it, it opens in the middle and shows it inside itself. A second one soon after is the first turning into it. It is
   a mark in the reply it was writing anyway, so no model is asked anything more. And every mark it makes in its words (`~flare~`, `~nod~`, this) is now done on the word as the voice says it; it was done when the text came,
   which is before the voice has got there. Where there is no voice they are done one after another. For less motion the lights do not fly: they go out and come on in the picture. Fetched the first time there is one. Tried with
   replies written ahead, and with a stand-in for the voice; not yet with a mind that chooses for itself, a real voice, or a real phone.

@@ -66,12 +66,13 @@ export function createHeldUp({ THREE, u, still = () => false, draw = drawnHere }
       age += dt; left = Math.max(0, left - dt); here = Math.max(0, Math.min(1, here + (left > 0 ? dt : -dt) / COME_S));
       if (turn < 1) { turn = Math.min(1, turn + dt / TURN_S); if (turn === 1 && next) { put(next); next = null; turn = 0; left = STAY_S + COME_S; } }
       u.uHold.value = ease(here); u.uHoldGo.value = ease(turn); if (!here) return;
-      const { x, y, z, r, halfW, halfH } = where, calm = still(), wide = halfW - r > r * 0.75, s = r * (wide ? 0.95 : 0.85);
-      // beside it where there is room, one hand and then the other; over it on a phone
-      const hx = wide ? x + side * Math.min(r * 1.45, halfW - s * 0.6 - side * x) : x + side * Math.min(r * 0.35, halfW - s * 0.6);
-      const hy = wide ? y + Math.min(r * 0.5, halfH - s * 0.6) : y + Math.min(r * 1.35, halfH - s * 0.6);
+      const { x, y, z, r, halfW, halfH } = where, calm = still(), wide = halfW - r > r * 0.75, s = r * (wide ? 0.95 : 1);
+      // beside it where there is room, one hand and then the other. On a phone its words are above it and theirs below, so there
+      // it opens in the middle (uHoldIn), and what it shows is inside it
+      const hx = wide ? x + side * Math.min(r * 1.45, halfW - s * 0.6 - side * x) : x;
+      const hy = wide ? y + Math.min(r * 0.5, halfH - s * 0.6) : y;
       u.uHoldAt.value.set(hx, hy + (calm ? 0 : 0.03 * r * Math.sin(age * 1.7)), z + r * 0.35, s);
-      u.uHoldTurn.value = calm ? 0 : 0.28 * Math.sin(age * 1.3) * -side; u.uHoldStill.value = calm ? 1 : 0;
+      u.uHoldTurn.value = calm ? 0 : 0.28 * Math.sin(age * 1.3) * -side; u.uHoldStill.value = calm ? 1 : 0; u.uHoldIn.value = wide ? 0 : ease(here);
     },
   };
 }
