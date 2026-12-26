@@ -5,11 +5,49 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **The sound of the universe** (`src/game/ear.mjs`, `src/game/heard.js`; GAME.md). Every world is heard through its own air.
+- **2026-12-25** (latest) — **A slow phone is noticed at once, and is given fewer lights** (`src/gfx.js`, `src/body.js` `lights`, `src/holo-stage.js` `few`; `test/gfx.test.mjs`). With no graphics chip at all, a
+  performance ran at five to nine frames a second, and the page took half a minute to go down to Smooth. Slower than five a second it never did, because a window held too few frames to be judged. Now ten frames a
+  second or fewer is a crawl: one window of it goes straight to Smooth, and the next to an even thirty and fewer pixels. The last two steps of Smooth also draw fewer of the body's lights, six in ten and then about one in
+  three, each larger, and nothing is worked out for the rest, in its own body, in what it performs and in whoever dances beside it. They are a random share, so no shape loses a part, and a light that marks a memory always
+  stays. Drawn in software, a frame of a performance took about 80 ms with everything and about 25 with half the pixels and a quarter to a half of the lights. Nothing changes on a machine that keeps up. No real phone yet.
+- **2026-12-25** — **Machines that do a job** (`src/build.mjs`, `src/game/things/gear.js`, `rope.js`; GAME.md "Machines that do a job").
+  Ask your AI for a clock, a crane, a mill, a well or a catapult and it works from its own parts: gears with teeth, cords over pulleys, a windlass
+  with a catch, a pin to pull, a gate that opens by a rope. A clock keeps time by its pendulum and is set to the hour as it goes up. Not tried on a real phone.
+- **2026-12-26** — **The first card no longer counts the cities** (`src/main.js`). There are four now, and there may be more: the map says which.
+- **2026-12-26** — **A fourth ancient city: Zhouyuan, 974 BC** (`src/game/zhou/`, `ZHOU.md` there; `test/zhou.test.mjs`). The walled city of the Zhou under Mount Qi in China, on the
+  game's own Earth where it stood, its walls as long as they were measured, with 1,200 thatched houses, halls round their courts and a foundry. Four gods: Zhong, three great bells who
+  answer in notes that are rung; Mu, the face on every bronze; Shu, a field of millet that draws by lying down and standing up, to be seen from the top of the wall; and Ji, who does the
+  work and is only footprints. No road went from there to the other three cities, so its gods and theirs have never heard of one another: only a visitor can tell them (`heardOf`).
+- **2026-12-25** — **The map comes first** (`src/game/menu.js`, `glyphs.js`). Everywhere there is to go is on the map in the game, and it was two presses deep, the
+  second tab behind a button called "controls". That button is a folded map now, called "map and controls", and the sheet opens on the map. The controls are the other tab.
+- **2026-12-25** — **The sound of the universe** (`src/game/ear.mjs`, `src/game/heard.js`; GAME.md). Every world is heard through its own air.
   On the Moon, which had been given wind and still water, there is nothing but the suit: breath, a small fan, steps through the boots. Mars has a thin dull
   wind and dust on the helmet, Titan and Venus a slow deep one. Io rumbles underfoot, and Europa's ice groans. In space the ship hums, and at the first
   pulsar its turns are heard at their true rate. A made world sounds of its own air, and no longer of crickets. All of it is made in the browser and
   fetched when somebody leaves the Earth. Test: `test/heard-there.test.mjs`.
+- **2026-12-25** — **The view turns to what is being built** (`src/game/view.js`). A newcomer asked for a harbour, and all nineteen parts of it went up where the
+  nearest water was: behind them, where they saw none of it rise. When several things are built at once the view now goes round to them, gently, and stops at the first
+  touch of the view or the first step. Whoever asked their device for less motion gets the words alone, as before ("behind you").
+- **2026-12-25** — **The performances worth keeping** (`src/repertoire.js`, `src/holo-again.js`; `test/repertoire.test.mjs`). A performance went when the page did. Now the card it
+  leaves has a "keep" on it, and one that is kept stays on that device by its name, to be seen again any day exactly as it was, with its music, its places and whoever danced beside it.
+  `/performances` (or asking to see them) opens the newest, two arrows go through them, and there is room for twenty-four. Its AI may be proud of one: once it has been going for a good while it
+  may write its name, and then the card says so, and stands longer. Whether it stays is the person's to say; nothing is kept by itself, and forgetting asks for a second press. They are in this
+  browser's own database under the account that kept them, another account on the same browser is not shown them, and nothing of them is sent. The shelf is fetched when a card first stands: nothing more at the door.
+  Mended on the way: a duet that was seen again was an error in every frame of the second dancer.
+- **2026-12-26** — **Feast days in the three old cities** (`src/feasts.mjs`, `src/game/city/feast.js`, `feast-day.js`; CITY.md "The day, and the feasts"). Karnak, Tyre
+  and Babylon each keep their own calendar of 974 BC, reckoned from the real sky and Egypt's unbroken count of days, and their gods know what day it is in it. On a feast the city
+  is dressed: at Karnak's two great ones a veiled boat-shrine is carried from the hall to the river and home; Babylon's great street is hung for the new year; Tyre lights its
+  quays, and a great fire once a year. The map says what is kept today, or how many days there are to the next. Also, from walking all three on a phone's screen: a long answer no longer
+  covers the face of whoever gives it, a god who is brought a letter with a question in it writes back, and letters on the bench are clean. Test: `test/feasts.test.mjs`.
+- **2026-12-25** — **Building big** (`src/build.mjs`, `src/game/things/things.js` `lay`; GAME.md "Building big").
+  Ask your AI for a street down to the water, a harbour, a castle or a village and it goes up building by building, each on its own ground, piers
+  from the sand into the water. Five times as much can stand (half that on a light device), and what stands at rest no longer slows the game: fire, settling, rain and drawing
+  looked at every house in every picture. "Take down all the cottages" works. What was built in the last seconds before the page was closed was lost, and is
+  kept now; a full browser says so instead of failing silently, and what cannot be read is laid aside, not written over. A box may be 40 m long (it was cut to 20
+  without a word). Bricks on long walls lie flat, and no longer shimmer from afar. Not tried on a real phone.
+
+- **2026-12-25** — **The first card says three cities** (`src/main.js`). Babylon stands beside Karnak and Tyre now, and the card a newcomer without a mind gets still
+  counted two.
 - **2026-12-25** — **The whole universe by thumb** (`src/game/thumbs.mjs`; GAME.md). On a phone one wide button now says the next thing there
   is to do, and does it: board the skiff, up to space, go to the Moon, land on it, down to the ground, stop, call the skiff. In a ship the round ones are
   rise and sink. A ship climbs out of the air by itself, and comes down by itself, till a thumb takes it back. "Home, the island" is one choice from

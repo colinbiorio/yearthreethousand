@@ -10,33 +10,36 @@ import { light, poured, tinder } from './fire.js';
 import { footed } from './physics.js';
 import { createField, dig } from './field.js';
 import { createStreams, holderOf, source } from './stream.js';
-import { lies, madeFast, PAY, REEL } from './rope.js';
+import { lie, lies, madeFast, PAY, REEL, runs } from './rope.js';
+import { aheads, linksOf } from './gear.js';
 import { afloatAt, hullOf, off, rigged, RUDDER } from './sail.js';
 import { voiceOf } from './voice.js';
 import { add, cross, dot, len, mul, mv, nearest, placed, qaxis, quatM as quatRow, ray, sub, tmv, touch } from './hull.js';
 
-export const PERSON = 75, SHOVE = 320, PADDLE = 260, PUMP = 70, CRANK = 90, HAND = 1.5;            // kg; N, with the whole body; N, with a paddle, hard
-export const MOST = 40, GROW = 0.9, REACH = 60;                 // things in a place; s it takes to be put together; m it looks for water
+export const PERSON = 75, SHOVE = 320, PADDLE = 260, PUMP = 70, CRANK = 90, WIND = 240, TURNS = 2.2, HAND = 1.5;            // kg; N, with the whole body; N, with a paddle, hard
+export const MOST = 120, GROW = 0.9, REACH = 60;                 // things in a place; s it takes to be put together; m it looks for water
 export const SEAT = 0.6;                                         // how much of its stuff's rub a person sliding on it feels
 export const LIFT = 32, HAULS = 420, ARM = 1.05;                // kg a person carries before them; N they pull with; m they reach
 const RAD = 0.3, TALL = 1.7, STEP_UP = 0.35, HAUL = 0.8;
 const DOWN = [0, -1, 0], r3 = (v) => Math.round(v * 1e3) / 1e3, r5 = (v) => Math.round(v * 1e5) / 1e5;
 
 /** `floor(x, z)`, `sea`: as physics.js; `here`: the place's pull, air and water; `kept`: what keep() gave */
-export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', floor = () => 0, sea = null, here, kept = null } = {}) {
-  const P = createPhysics({ floor, sea, here }), T = { site, list: [], physics: P, events: P.events }; P.wind = [...wind]; const S = createStreams(P); T.water = S; P.fresh = (b) => (T.at(b.thing)?.t ?? 9) < GROW + 2.5; let next = 1, stood = null, shoved = null, paddle = null, held = null, dropV = 0, sprung = 0, slip = [0, 0];
+export function createThings({ most = 2400, trunks = null, wind = [0, 0, 0], site = 'void', floor = () => 0, sea = null, here, kept = null } = {}) {
+  const P = createPhysics({ floor, sea, here, most }), T = { site, list: [], physics: P, events: P.events }; P.wind = [...wind]; const S = createStreams(P); T.water = S; P.fresh = (b) => (T.at(b.thing)?.t ?? 9) < GROW + 2.5; let next = 1, stood = null, shoved = null, paddle = null, held = null, dropV = 0, sprung = 0, slip = [0, 0];
   // a piece that snapped is two from now on, in the design as well, so that it is kept so
   P.onsnap = (id, i, two) => { const t = T.at(id); if (!t || t.design.pieces.length >= MAX_PIECES) return -1; t.snaps = (t.snaps || 0) + 1; t.design = { ...t.design, pieces: [...t.design.pieces.map((p, k) => (k === i ? two[0] : p)), two[1]] }; return t.design.pieces.length - 1; };
-  const bodies = (t) => P.bodies.filter((b) => b.thing === t.id);
-  T.bodies = bodies; T.at = (id) => T.list.find((t) => t.id === id);
-  function stand(t, parts) { for (const b of parts) { b.thing = t.id; b.asleep = t.t < GROW; P.bodies.push(b); } P.lap(parts); T.list.push(t); return t; }
+  // which bodies are whose, and which thing has which number: looked up, since a village asks it hundreds of times a frame
+  let ours = new Map(), seenAs = '', ids = new Map(), idsOf = null, idsN = -1;
+  const bodies = (t) => { const k = P.stamp + ':' + P.bodies.length; if (k !== seenAs) { seenAs = k; ours = new Map(); for (const b of P.bodies) { const l = ours.get(b.thing); if (l) l.push(b); else ours.set(b.thing, [b]); } } return ours.get(t.id) || []; };
+  T.bodies = bodies; T.at = (id) => { if (idsOf !== T.list || idsN !== T.list.length) { idsOf = T.list; idsN = T.list.length; ids = new Map(T.list.map((t) => [t.id, t])); } return ids.get(id); };
+  function stand(t, parts) { for (const b of parts) { b.thing = t.id; b.asleep = t.t < GROW || !!b.rests; P.bodies.push(b); } P.stamp += 1; P.lap(parts); T.list.push(t); return t; }
   const size = (list) => { const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (const x of list) for (let k = 0; k < 3; k++) { const e = x.hull.ball ? x.hull.r : 0; for (const v of x.hull.verts) { const y = x.p[k] + mv(quatRow(x.q), v)[k]; lo[k] = Math.min(lo[k], y - e); hi[k] = Math.max(hi[k], y + e); } } return { lo, hi }; };
 
   /** set a design down for a body at `p` looking `yaw`: { did: 'up', t } , or 'full', 'heavy' */
-  T.build = (raw, { p, yaw, round = null }) => {
+  T.build = (raw, { p, yaw, round = null, spot = null, lot = null }) => {
     const d = cleanBuild(raw); if (!d) return { did: 'nothing' };
     if (T.list.length >= MOST) return { did: 'full' }; if (!P.room(d.pieces.length)) return { did: 'heavy' };
-    d.pieces = straighten(d.pieces, d.turns, d.cords); rig(d); const kite = silk(d); if (d.on !== 'water' && !kite) d.pieces = footed(d.pieces, d.turns); let { list, joints, hinges } = assemble(d.pieces, d.turns); const { lo, hi } = size(list), mid = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2], hw = (hi[0] - lo[0]) / 2, hd = (hi[2] - lo[2]) / 2;
+    d.pieces = strays(hung(straighten(d.pieces, d.turns, d.cords), d), d.turns); rig(d); const kite = silk(d); const drawn = d.pieces; if (d.on !== 'water' && !kite) d.pieces = footed(d.pieces, d.turns); let { list, joints, hinges } = assemble(d.pieces, d.turns); const { lo, hi } = size(list), mid = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2], hw = (hi[0] - lo[0]) / 2, hd = (hi[2] - lo[2]) / 2;
     const f = [Math.sin(yaw), Math.cos(yaw)], away = 1.6 + hd;
     // the ground under all of it, seen from where it would stand
     const under = (x, z, turn) => { const c = Math.cos(turn), s = Math.sin(turn); let top = -Infinity; low = Infinity; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const a = i / 2 * hw, b = j / 2 * hd; const y = floor(x + c * a + s * b, z - s * a + c * b); top = Math.max(top, y); low = Math.min(low, y); } return top; }; let low = 0;
@@ -49,23 +52,34 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
     const sail = d.turns?.findIndex((q, i) => list.some((x, k) => d.pieces[k].turn === i + 1 && broadOf(x))), way = sail >= 0 && wayOf(d.turns[sail]), blows = Math.hypot(wind[0], wind[2]) > 0.5 && way && Math.hypot(way[0], way[2]) > 0.7 ? Math.atan2(-wind[0], -wind[2]) - Math.atan2(way[0], way[2]) : null;
     let of = groups(list, joints); const t = { id: next++, name: d.name, design: d, t: 0, bodies: of.length, kg: Math.round(list.reduce((n, b) => n + b.m, 0)), broke: 0, q0: null, dry: false };
     const at = (x, y, z, turn) => { const q = qaxis([0, 1, 0], turn), o = sub([x, y, z], turned(q, mid)); t.q0 = q; return of.map((g) => bodyOf(g.map((i) => ({ ...list[i], i })), inside(joints, g), o, q)); };
-    const clear = (bs) => !bs.some((b) => P.bodies.some((c) => len(sub(b.p, c.p)) < b.r + c.r && b.at.some((o) => c.at.some((k) => o.lo < k.hi && k.lo < o.hi && touch(o, k, 0)))));
+    const clear = (bs) => !bs.some((b) => P.bodies.some((c) => !(lot && T.at(c.thing)?.lot === lot) && len(sub(b.p, c.p)) < b.r + c.r && b.at.some((o) => c.at.some((k) => o.lo < k.hi && k.lo < o.hi && touch(o, k, 0)))));
+    // a boat lies a good step off a pier and off other boats, or it rubs against them
+    const berth = (bs) => !bs.some((b) => P.bodies.some((c) => Math.hypot(b.p[0] - c.p[0], b.p[2] - c.p[2]) < b.r + c.r + 1.2 && b.at.some((o) => c.at.some((k) => Math.hypot(o.p[0] - k.p[0], o.p[2] - k.p[2]) < o.r + k.r + 1.2 && touch(o, k, 1.2)))));
     // not round a tree that stands there
     const inWood = (x, z, turn) => { if (!trunks) return false; const c = Math.cos(turn), s = Math.sin(turn); for (let i = -hw; i <= hw + 1.9; i += 2) for (let j = -hd; j <= hd + 1.9; j += 2) { const a = Math.min(i, hw), b = Math.min(j, hd); for (const t of trunks(x + c * a + s * b, z - s * a + c * b)) { const u = t.x - x, w = t.z - z; if (Math.abs(c * u - s * w) < hw + (t.r || 0.4) + 0.1 && Math.abs(s * u + c * w) < hd + (t.r || 0.4) + 0.1) return true; } } return false; };
-    const toss = kite ? 1.2 : 0; let up = null; const near = (r, k, n) => { const a = yaw + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * 2 * Math.PI / n; return [p[0] + Math.sin(a) * r, p[2] + Math.cos(a) * r, blows ?? a + Math.PI]; };
+    const toss = kite ? 1.2 : 0; let up = null, found = null; const near = (r, k, n) => { const a = yaw + Math.ceil(k / 2) * (k % 2 ? 1 : -1) * 2 * Math.PI / n; return [p[0] + Math.sin(a) * r, p[2] + Math.cos(a) * r, blows ?? a + Math.PI]; };
     if (d.on === 'water' && sea !== null) {
       // the nearest water, ahead first, deep enough for it to swim in
       let y = sea - Math.min(0.12, (hi[1] - lo[1]) / 3); const sinks = afloatAt(at(0, y, 0, 0), sea); if (sinks !== null) y += sinks; const want = Math.min(-Math.min(1.2, 0.22 + (hi[1] - lo[1]) * 0.35), y - sea - 0.15);
-      for (let r = away; r < REACH && !up; r += 2) for (let k = 0; k < 16 && !up; k++) { const [x, z, turn] = near(r, k, 16); if (under(x, z, turn) < sea + want) { const bs = at(x, y, z, turn); if (clear(bs)) up = bs; } }
+      // (one that is to lie at a named place takes water it only just swims in, before it is taken far off)
+      const just = Math.min(-0.25, y - sea - 0.15);
+      for (const [deep, reach] of spot ? [[want, 20], [just, 45]] : [[want, REACH]]) for (let r = spot ? 0 : away; r < reach && !up; r += 2) for (let k = 0; k < 16 && !up; k++) { const [x, z, turn] = near(r, k, 16); if (under(x, z, turn) < sea + deep) { const bs = at(x, y, z, turn); if (spot ? berth(bs) : clear(bs)) up = bs; } }
     }
+    // where its maker said it stands, or as near to that as it can
+    // where the water is too shallow for it, as in a lagoon, it lies aground in the deepest there is close by, not on the sand
+    if (d.on === 'water' && sea !== null && spot && !up) { let best = null, m = sea - 0.3; for (let r = 0; r < 34; r += 2) for (let k = 0; k < 16; k++) { const [x, z, turn] = near(r, k, 16), g = under(x, z, turn); if (g + r * 0.01 >= m) continue; const bs = at(x, g + 0.004, z, turn); if (spot ? berth(bs) : clear(bs)) { m = g + r * 0.01; best = bs; } } up = best; }
+    // a pier stands in the water: its posts are written down below 0, and 0 is the water. They are cut to the bed they find
+    const pier = spot && sea !== null && lo[1] < -0.6 && d.on !== 'water' && under(spot[0], spot[1], spot[2]) < sea + hi[1] - 0.15 && low < sea - 0.3;
+    if (pier) { const [x, z, turn] = spot, q = qaxis([0, 1, 0], turn), y = sea + lo[1], ground = (p) => { const w = add([x, y, z], turned(q, sub(p, mid))); return floor(w[0], w[2]) - w[1]; }; d.pieces = drawn.map((p, i) => piled(p, list[i], ground)); ({ list, joints, hinges } = assemble(d.pieces, d.turns)); of = groups(list, joints); t.kg = Math.round(list.reduce((n, b) => n + b.m, 0)); t.pier = true; const bs = at(x, y, z, turn); if (clear(bs)) up = bs; else return { did: 'full' }; }
+    if (!up && spot && d.on !== 'water') { let best = null; for (let r = 0; r <= 7.5 && !best; r += 1.5) for (let k = 0; k < (r ? 8 : 1); k++) { const x = spot[0] + Math.sin(k * Math.PI / 4) * r, z = spot[1] + Math.cos(k * Math.PI / 4) * r, turn = spot[2], g = under(x, z, turn), steep = g - low, over = onto(x, z, turn), y = Math.max(g, over, sea ?? -Infinity) + 0.004; if ((best && steep >= best.steep) || inWood(x, z, turn)) continue; const bs = at(x, y, z, turn); if (clear(bs)) best = { bs, steep: over > g ? 0 : steep, x, y, z, turn, g }; } if (!best) return { did: 'full' }; found = best; }
     if (!up) {
       t.dry = d.on === 'water';
       // the nearest place that is free, ahead first
       // (and as level as there is near: a builder looks for a flat place before cutting one)
-      const flat = Math.max(0.2, Math.hypot(hw, hd) * 0.08); let best = null;
+      const flat = Math.max(0.2, Math.hypot(hw, hd) * 0.08); let best = found;
       // round what it was made to go round: its middle over the middle of that, or as near as it will stand
       if (round) for (let r = 0; r < 2.5 && !best; r += 0.6) for (let k = 0; k < (r ? 8 : 1) && !best; k++) { const x = round[0] + Math.sin(k * Math.PI / 4) * r, z = round[1] + Math.cos(k * Math.PI / 4) * r, turn = yaw + Math.PI, g = under(x, z, turn), steep = g - low, y = Math.max(g, sea ?? -Infinity) + 0.004 + toss, bs = at(x, y, z, turn), trees = trunks ? trunks(x, z).filter((t) => bs.some((b) => b.at.some((o) => nearest(o, [t.x, Math.max(o.lo, Math.min(o.hi, floor(t.x, t.z) + 0.5)), t.z]).d < (t.r || 0.3) + 0.05))) : []; if (!trees.length && clear(bs)) { best = { bs, steep, x, y, z, turn, g }; t.round = true; } }
-      for (let r = away; r < away + 24 && !t.round && !(best && (best.steep <= flat || r > away + 9)); r += 1.5) for (let k = 0; k < (r === away ? 1 : 12) && !(best?.steep <= flat); k++) {
+      if (!found) for (let r = away; r < away + 24 && !t.round && !(best && (best.steep <= flat || r > away + 9)); r += 1.5) for (let k = 0; k < (r === away ? 1 : 12) && !(best?.steep <= flat); k++) {
         const [x, z, turn] = near(r, k, 12), g = under(x, z, turn), steep = g - low; if (best && steep >= best.steep) continue;
         const top = onto(x, z, turn), y = Math.max(g, top, sea ?? -Infinity) + 0.004 + toss, bs = at(x, y, z, turn); if (!(top > g) && inWood(x, z, turn)) continue; if (clear(bs)) best = { bs, steep: top > g ? 0 : steep, x, y, z, turn, g };
       }
@@ -79,7 +93,7 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
     }
     // a stream is led to it only where there is higher ground for it to come from
     if (d.streams) { const o = originOf(up[0]), at = list.map((x) => placed(x.hull, x.p, x.q)), n = d.streams.length; d.streams = here?.burns === false ? [] : d.streams.filter((s) => { const w = add(o, mv(up[0].R, s.a)); return s.pump || source(floor, w[0], w[2], w[1]); }).map((s) => ({ ...s, on: holderOf(s, d.pieces, at) })); if (d.streams.length < n) t.noWater = true; if (!d.streams.length) delete d.streams; }
-    P.dig(up); stand(t, up); P.hinges.push(...hinges); string(t, list); if (kite) { line = t.id; for (const b of up) b.v = [0, 3, 0]; }
+    if (lot) t.lot = lot; P.dig(up); stand(t, up); if (lot) { const by = P.bodies.filter((b) => b.thing !== t.id && T.at(b.thing)?.lot === lot && up.some((u) => len(sub(u.p, b.p)) < u.r + b.r)); if (by.length) P.lap([...up, ...by]); } P.hinges.push(...hinges); string(t, list); setHands(t); if (kite) { line = t.id; for (const b of up) b.v = [0, 3, 0]; }
     return { did: 'up', t };
   };
   /** What stands there, made otherwise where it is (../../build.mjs changed): it keeps its place and its heading, a boat its way
@@ -100,18 +114,36 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
     for (const b of made) { b.v = afloat ? [main.v[0], 0, main.v[2]] : [0, 0, 0]; b.thing = t.id; b.set = 0.5; for (const x of b.parts) { const k = before.get(c.from[x.i]); if (c.from[x.i] >= 0) { x.lit = !!k?.lit; x.heat = k?.heat || 0; x.soaked = k?.soaked || 0; x.tame = k?.tame; } } }
     if (d.streams) { const at = list.map((x) => placed(x.hull, x.p, x.q)), left = here?.burns === false ? [] : d.streams.filter((s) => { const w = add(o, turned(q, s.a)); return s.pump || source(floor, w[0], w[2], w[1]); }).map((s) => ({ ...s, on: holderOf(s, d.pieces, at) })); if (left.length) d.streams = left; else delete d.streams; }
     const helm = paddle?.thing === t.id; P.remove(old); if (stood?.b.thing === t.id) stood = null; if (held?.b.thing === t.id) held = null;
-    Object.assign(t, { design: d, bodies: made.length, kg: Math.round(list.reduce((n, x) => n + x.m, 0)), broke: 0, snaps: 0, off: [], q0: q, t: Math.max(t.t, GROW), last: next++ }); if (change.ditches) { t.dug = []; t.aims = null; t.old = false; } P.dig(made); P.bodies.push(...made); P.lap(made); P.hinges.push(...hinges); string(t, list, strung); if (helm) paddle = made.reduce((a, b) => (b.m > a.m ? b : a)); return { did: 'up', t };
+    Object.assign(t, { design: d, bodies: made.length, kg: Math.round(list.reduce((n, x) => n + x.m, 0)), broke: 0, snaps: 0, off: [], q0: q, t: Math.max(t.t, GROW), last: next++ }); if (change.ditches) { t.dug = []; t.aims = null; t.old = false; } P.dig(made); P.bodies.push(...made); P.stamp += 1; P.lap(made); P.hinges.push(...hinges); string(t, list, strung); if (helm) paddle = made.reduce((a, b) => (b.m > a.m ? b : a)); return { did: 'up', t };
   };
   // its cords, made fast to what they reach; `was`: how they were (kept), or those it had before it was changed
   function string(t, list, was = null) {
-    const c = t.design.cords; P.cords = P.cords.filter((k) => k.thing !== t.id); if (!c) return; const at = list.map(lies), bs = bodies(t), of = (i) => bs.findIndex((b) => b.parts.some((x) => x.uid === list[i].uid));
+    const c = t.design.cords; P.cords = P.cords.filter((k) => k.thing !== t.id); const L = linksOf(t.design, list), ours = L.key, drums = [], kite = kiteOf(t.design), put = (b) => P.hinges.find((h) => b.parts.some((x) => x.uid === h.b)); if (!c) { gear(t, L, drums); return; } const at = list.map(lies), bs = bodies(t), of = (i) => bs.findIndex((b) => b.parts.some((x) => x.uid === list[i].uid));
     c.forEach((c, n) => { const [i, j] = madeFast(c, at, of), b = i >= 0 && bs[of(i)]; if (!b) return; const old = was?.find((k) => k.no === n && k.to === (c.to || '')), k = { thing: t.id, no: n, to: c.to || '', a: [...c.a], b: c.b ? [...c.b] : null, ua: list[i].uid, ub: j >= 0 ? list[j].uid : 0, l: c.l, most: 0, long: c.l };
+      if (c.via || c.winds) {
+        const pole = (x) => { let m = -1, e = Infinity; list.forEach((y, q) => { if (y.form !== 'pole') return; const w = mv(quatRow(y.q), [0, 1, 0]), o = sub(x, y.p), l = Math.abs(dot(o, w)), r = len(sub(o, mul(w, dot(o, w)))), n = y.d.n, long = Math.hypot(n[3] - n[0], n[4] - n[1], n[5] - n[2]) / 2; const s = r + Math.max(0, l - long) * 3 - (y.d.wheel || y.d.turn ? 0.05 : 0); if (l < long + 0.12 && r < Math.max(n[6] * 1.25, n[6] + 0.1) && s < e) { e = s; m = q; } }); return m; };
+        k.runs = true; k.via = (c.via || []).map((x) => { let q = pole(x), r = 0; if (q >= 0) r = Math.max(list[q].d.n[6], list[q].d.n[7]); else q = madeFast({ a: x }, at, of)[0]; if (r) { const w = mv(quatRow(list[q].q), [0, 1, 0]); x = add(list[q].p, w, dot(sub(x, list[q].p), w)); } const b = bs[of(q)], h = r && put(b); return { u: list[q].uid, x: [...x], r, axle: h && list[q].d.form === 'pole' && Math.abs(dot(mv(quatRow(list[q].q), [0, 1, 0]), h.way)) > 0.98 && len(cross(sub(x, h.at), h.way)) < 0.06 ? h.way : null }; });
+        if (c.winds) { let q = -1, r = 0; list.forEach((y, m) => { if (y.form !== 'pole' || y.d.cog || !ours.get(y.uid)) return; const w = mv(quatRow(y.q), [0, 1, 0]), o = sub(c.b, y.p), l = Math.abs(dot(o, w)), n = y.d.n; if (l < Math.hypot(n[3] - n[0], n[4] - n[1], n[5] - n[2]) / 2 + 0.05 && len(sub(o, mul(w, dot(o, w)))) < n[6] + 0.05 && n[6] > r) { r = n[6]; q = m; } }); const h = q >= 0 && put(bs[of(q)]); if (h) { k.ub = list[q].uid; k.drum = { r, way: h.way, s: 1, key: ours.get(list[q].uid) }; drums.push(k); } }
+        if (old) k.l = old.l;
+      }
       if (k.to === 'ground') {
         const x = add(originOf(b), mv(b.R, k.a)), g = floor(x[0], x[2]), up = x[1] - g, o = [x[0] - b.p[0], x[2] - b.p[2]], d = Math.hypot(...o); k.g = old?.g ? [...old.g] : [x[0], g, x[2]];
         // on land it is a guy: its stake stands out from the thing, as far as so long a cord reaches; in the water it lies slack under
         if (!old && t.design.on !== 'water' && d > 0.15 && c.l > up) { const r = Math.sqrt(c.l * c.l - up * up) * 0.98; k.g = [x[0] + o[0] / d * r, 0, x[2] + o[1] / d * r]; k.g[1] = floor(k.g[0], k.g[2]); }
         if (!old) k.l = t.design.on !== 'water' ? Math.max(0.3, Math.hypot(x[0] - k.g[0], x[1] - k.g[1], x[2] - k.g[2]) * 1.002) : Math.max(c.l, up * 1.05);
-      } if (k.to === 'hand') { k.l = old ? old.l : Math.min(2.5, c.l); for (const q of b.parts) q.string = true; b.cloth = true; } P.cords.push(k); });
+      } if (k.to === 'hand' && !kite) { const h = put(b); if (h) h.roped = true; } else if (k.to === 'hand') { k.kite = true; k.l = old ? old.l : Math.min(2.5, c.l); for (const q of b.parts) q.string = true; b.cloth = true; } P.cords.push(k); }); gear(t, L, drums);
+  }
+  // whoever sets a clock up sets it to the hour (`T.clock`: hours since midnight where it stands, by the sun; view.js)
+  function setHands(t) {
+    const now = T.clock?.(); if (!Number.isFinite(now)) return; for (const l of P.links) { if (l.thing !== t.id || l.do !== 'hand') continue; const b = bodies(t).find((q) => q.parts.some((x) => x.uid === l.a)), h = P.hinges.find((q) => b?.parts.some((x) => x.uid === q.b)); if (!h) continue; const n = t.design.turns[b.parts[0].d.turn - 1]?.name || '', turns = /hour/.test(n) ? now / 12 : /min/.test(n) ? now : now * 60, w = mv(b.R, h.way);
+      P.turned(b, add(originOf(b), mv(b.R, h.at)), w, -(turns % 1) * 2 * Math.PI); }
+  }
+  // what drives what in it (gear.js), and which of its parts a person can turn
+  function gear(t, L, drums) {
+    for (const b of bodies(t)) for (const x of b.parts) if (L.cogs.has(x.uid)) x.cog = L.cogs.get(x.uid);          // (how its teeth are drawn)
+    P.links = P.links.filter((l) => l.thing !== t.id); if (!L.length && !drums.length) return; const go = aheads(t.design, L, drums.map((k) => k.drum.key)), key = L.key; for (const k of drums) k.drum.s = go.get(k.drum.key) || 1;
+    for (const l of L) { l.thing = t.id; if (l.do === 'ratchet') l.way = go.get(key.get(l.a)) || 1; if (l.do === 'pin' && t.out?.includes(l.no)) l.out = true; } P.links.push(...L);
+    for (const h of P.hinges) { const w = key.get(h.b); if (w && (go.has(w) || L.some((l) => (l.do === 'mesh' || l.do === 'ratchet') && (key.get(l.a) === w || key.get(l.b) === w)))) h.work = { ahead: go.get(w) || 1, drum: drums.some((k) => k.drum.key === w) }; }
   }
   /** the middle of what stands here by that name (a fence goes round it, a ditch leads to it), or null; `not`: this one is not meant */
   T.middle = (name, not = null) => { const w = String(name || '').toLowerCase().replace(/^(the|a|an|my|our|your)\s+/, '').trim(), t = w && [...T.list].reverse().find((t) => t !== not && (t.name.toLowerCase().includes(w) || w.split(' ').some((x) => x.length > 3 && t.name.toLowerCase().includes(x)))), b = t && firm(t); return b ? [b.p[0], b.p[2]] : null; };
@@ -130,7 +162,7 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
   T.waters = (x, z) => T.field?.at(x, z) || 0;
   /** will water come here: by the end of a stream or a pump, or by a ditch */
   T.willWater = (x, z, r = 2.5) => wets && T.list.some((t) => { if (t.dug?.some((c) => c?.pts.some((p) => Math.hypot(p[0] - x, p[2] - z) < r))) return true; const s = t.design.streams, b = s && firm(t); if (!b) return false; const o = originOf(b); return s.some((s) => { const m = add(o, mv(b.R, s.b)); return Math.hypot(m[0] - x, m[2] - z) < r + 1; }); });
-  let line = null, rider = null, seat = null, flung = null, crank = null;
+  let cranked = null, line = null, rider = null, seat = null, flung = null, crank = null;
   // ---- a house, used (home.js): its doors, and what one sits or lies on
   const home = createHome(P, { floor, named: (b) => (T.at(b.thing)?.name || '').toLowerCase() }); T.home = home;
   /** the door they look toward, opened away from them or shut: 'open', 'shut', or null when there is none within reach */
@@ -141,16 +173,50 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
   /** how they rest: { how, face (rad), at } , or null */
   T.resting = () => { if (!seat?.rest) return null; const w = mv(seat.b.R, seat.turn); return { how: seat.rest, face: Math.atan2(w[0], w[2]), at: add(seat.b.p, mv(seat.b.R, seat.local)) }; };
   /** the place its maker's own body has in the house somebody at p is in: [x, y, z], or null */
-  T.nook = (p) => { for (const t of T.list) { const n = t.design.nook, b = n && firm(t); if (!b) continue; const at = add(originOf(b), mv(b.R, n)), in0 = T.bodies(t).some((q) => q.at.some((o) => o.hi > p[1] + 1.2 && Math.hypot(o.p[0] - p[0], o.p[2] - p[2]) < o.r)); if (in0 && Math.hypot(at[0] - p[0], at[2] - p[2]) < 12 && Math.abs(at[1] - p[1]) < 5) return at; } return null; };
+  T.nook = (p) => { for (const t of T.list) { const n = t.design.nook; if (!n) continue; const b = firm(t); if (!b || Math.hypot(b.p[0] - p[0], b.p[2] - p[2]) > b.r + 12) continue; const at = add(originOf(b), mv(b.R, n)), in0 = T.bodies(t).some((q) => q.at.some((o) => o.hi > p[1] + 1.2 && Math.hypot(o.p[0] - p[0], o.p[2] - p[2]) < o.r)); if (in0 && Math.hypot(at[0] - p[0], at[2] - p[2]) < 12 && Math.abs(at[1] - p[1]) < 5) return at; } return null; };
   /** and get up again, to where they came from */
   T.rise = (person) => { if (!seat?.rest) return false; const [x, , z] = seat.from, far = Math.hypot(x - person.p[0], z - person.p[2]); if (far < 3) { person.p[0] = x; person.p[2] = z; person.p[1] = Math.max(seat.from[1], floor(x, z)) + 0.02; } person.was = [...person.p]; person.v = [0, 0, 0]; seat = null; stood = null; return true; };
   /** the line of a kite, in the hand: the thing it flies, or null. `T.letLine()` lets go of it; `T.takeLine(t)` takes it up */
-  T.cranking = () => !!crank; T.line = () => T.at(line) || null; T.letLine = () => { line = null; }; T.takeLine = (t) => { const k = t && P.cords.find((c) => c.thing === t.id && c.to === 'hand'); if (!k) return false; line = t.id; k.l = Math.min(3, k.long); for (const b of bodies(t)) { wake(b); b.v = [b.v[0], 7, b.v[2]]; } return true; };
+  T.cranking = () => !!crank; T.winding = () => !!crank?.h.work; const kited = (id) => P.cords.some((k) => k.thing === id && k.kite); T.line = () => (kited(line) && T.at(line)) || null;
+  /** a rope that hangs for a hand to pull: whose it is, while they have hold of it */
+  T.pulling = () => (line !== null && !kited(line) && T.at(line)) || null;
+  const hangs = (k) => { const b = P.bodies.find((q) => q.parts.some((x) => x.uid === k.ua)); if (!b) return null; const at = (b, x) => add(b.p, mv(b.R, sub(x, b.came))), a = at(b, k.a), v = k.via?.at(-1), c = v && P.bodies.find((q) => q.parts.some((x) => x.uid === v.u)), x = c ? at(c, v.x) : a, n = c ? [x[0] - a[0], 0, x[2] - a[2]] : [0, 0, 0], l = Math.hypot(...n), out = c ? (l > 0.05 ? mul(n, (v.r + 0.02) / l) : [v.r + 0.02, 0, 0]) : [0, 0, 0], top = add(x, out), g = floor(top[0], top[2]); return { a, top, end: c ? [top[0], Math.min(top[1] - 0.2, g + 0.95), top[2]] : [a[0], g + 0.02, a[2]] }; };
+  T.ropeNear = (p) => { let best = null, d = 1.7; for (const k of P.cords) if (k.to === 'hand' && !k.kite && (T.at(k.thing)?.t ?? 9) >= GROW) { const h = hangs(k), r = h && Math.hypot(h.end[0] - p[0], h.end[2] - p[2]); if (h && r < d && Math.abs(h.end[1] - p[1]) < 2.5) { d = r; best = T.at(k.thing); } } return best; };
+  T.takeRope = (p) => { const t = T.ropeNear(p); if (!t) return false; line = t.id; for (const k of P.cords) if (k.thing === t.id && k.to === 'hand') k.fresh = true; return true; };
+  /** a pin within reach, that holds something: pulled, it lets go. The thing it was in, or null */
+  T.pinNear = (p) => { for (const l of P.links) if (l.do === 'pin' && !l.out && l.a?.at && (T.at(l.thing)?.t ?? 0) >= GROW && P.bodies.includes(l.a) && [0.3, 0.9, 1.4].some((y) => [l.a, l.fa].some((b) => b?.at.some((o) => nearest(o, [p[0], p[1] + y, p[2]]).d < ARM + 0.3)))) return l; return null; };
+  T.pullPin = (p) => { const l = T.pinNear(p); if (!l) return null; l.out = true; l.far = false; const t = T.at(l.thing); (t.out ||= []).push(l.no); for (const b of P.bodies) if (b.thing === t.id || Math.hypot(b.p[0] - l.a.p[0], b.p[2] - l.a.p[2]) < b.r + l.a.r) wake(b); T.events.push({ type: 'pin', at: [...l.a.p] }); return t; }; T.letLine = () => { line = null; }; T.takeLine = (t) => { const k = t && P.cords.find((c) => c.thing === t.id && c.kite); if (!k) return false; line = t.id; k.l = Math.min(3, k.long); for (const b of bodies(t)) { wake(b); b.v = [b.v[0], 7, b.v[2]]; } return true; };
   const handOf = (person) => [person.p[0] + Math.sin(person.yaw || 0) * 0.35, person.p[1] + 1.25, person.p[2] + Math.cos(person.yaw || 0) * 0.35];
   /** every cord as it hangs now, for the eye: { a, b, l, kind } */
-  T.cords = () => P.cords.flatMap((k) => { const bs = P.bodies.find((b) => b.parts.some((x) => x.uid === k.ua)); if (!bs || (T.at(k.thing)?.t ?? 9) < GROW * 0.8) return []; const a = add(bs.p, mv(bs.R, sub(k.a, bs.came))), B = k.ub && P.bodies.find((b) => b.parts.some((x) => x.uid === k.ub)), b = k.to === 'hand' ? (k.thing === line && P.hand) || [a[0], floor(a[0], a[2]) + 0.02, a[2]] : k.to === 'ground' ? k.g : B && add(B.p, mv(B.R, sub(k.b, B.came))); return b ? [{ id: k.thing + ':' + k.no, a, b, l: k.to === 'hand' && k.thing !== line ? 0 : k.l, kind: k.to || 'cord', up: mv(bs.R, [0, 1, 0]), body: bs }] : []; });
-  T.remove = (t) => { if (line === t.id) line = null; P.cords = P.cords.filter((k) => k.thing !== t.id); P.remove(bodies(t)); T.list = T.list.filter((x) => x !== t); if (stood?.b.thing === t.id) stood = null; if (paddle?.thing === t.id) paddle = null; if (held?.b.thing === t.id) held = null; };
+  T.cords = () => P.cords.flatMap((k) => { const bs = P.bodies.find((b) => b.parts.some((x) => x.uid === k.ua)); if (!bs || (T.at(k.thing)?.t ?? 9) < GROW * 0.8) return []; if (k.runs || (k.to === 'hand' && !k.kite)) { if (k.to === 'hand' && !(k.thing === line && P.hand && k.pts || k.thing === line && P.hand && !k.runs)) { const h = hangs(k); if (!h) return []; if (!k.via) return [{ id: k.thing + ':' + k.no, a: h.a, b: add(h.a, [0, Math.max(-0.6, h.end[1] - h.a[1]), 0]), l: 0.6, kind: 'cord', body: bs }]; const e = runs({ ...k, to: 'ground', g: h.end }, (u) => { const b = P.bodies.find((q) => q.parts.some((x) => x.uid === u)); return b && { b, i: 0 }; }); return e ? [{ id: k.thing + ':' + k.no, pts: lie(e), slack: 0, kind: 'cord', body: bs }] : []; } if (k.runs) { if (!runs(k, (u) => { const b = P.bodies.find((q) => q.parts.some((x) => x.uid === u)); return b && { b, i: b.parts.findIndex((x) => x.uid === u) }; }, P.hand)) return []; return [{ id: k.thing + ':' + k.no, pts: lie(k), slack: Math.max(0, k.l - k.d), kind: 'cord', body: bs }]; } return [{ id: k.thing + ':' + k.no, a: add(bs.p, mv(bs.R, sub(k.a, bs.came))), b: P.hand, l: k.l, kind: 'cord', body: bs }]; }
+    const a = add(bs.p, mv(bs.R, sub(k.a, bs.came))), B = k.ub && P.bodies.find((b) => b.parts.some((x) => x.uid === k.ub)), b = k.to === 'hand' ? (k.thing === line && P.hand) || [a[0], floor(a[0], a[2]) + 0.02, a[2]] : k.to === 'ground' ? k.g : B && add(B.p, mv(B.R, sub(k.b, B.came))); return b ? [{ id: k.thing + ':' + k.no, a, b, l: k.to === 'hand' && k.thing !== line ? 0 : k.l, kind: k.to || 'cord', up: mv(bs.R, [0, 1, 0]), body: bs }] : []; });
+  T.remove = (t) => { P.links = P.links.filter((l) => l.thing !== t.id); if (line === t.id) line = null; P.cords = P.cords.filter((k) => k.thing !== t.id); P.remove(bodies(t)); T.list = T.list.filter((x) => x !== t); if (stood?.b.thing === t.id) stood = null; if (paddle?.thing === t.id) paddle = null; if (held?.b.thing === t.id) held = null; };
   /** by the name it was given, or the nearest of that kind of name, or (no name) the last one built */
+  /** MORE THAN ONE BUILDING: several designs, each with the places its copies stand. Looks over the land for where all of it goes best, near where its maker
+   *  said, and answers what is to be put up, one after the other: [{ design, at: { p, yaw, spot, lot } }] */
+  T.lay = (raws, { p, yaw }) => {
+    const ds = raws.map(cleanBuild).filter(Boolean), lot = next++, all = []; if (!ds.length) return all;
+    let to = yaw, sure = false; if (ds.some((d) => d.toward === 'water') && sea !== null) { const w = shoreFrom(p); if (w) { to = w.yaw; sure = true; } }
+    for (const d of ds) { const { list } = assemble(d.pieces, d.turns), { lo, hi } = size(list), names = d.stands || [[0, 0, 0]]; names.forEach(([x, z, deg], n) => { const { stands, toward, ...one } = d; all.push({ x, z, a: deg * Math.PI / 180, r: Math.min(8, Math.max(hi[0] - lo[0], hi[2] - lo[2]) / 2), wet: d.on === 'water', pier: d.on !== 'water' && lo[1] < -0.6 ? (Math.abs(Math.cos(deg * Math.PI / 180)) * (hi[2] - lo[2]) + Math.abs(Math.sin(deg * Math.PI / 180)) * (hi[0] - lo[0])) / 2 : 0, tall: hi[1] - lo[1], design: names.length > 1 ? { ...one, name: `${d.name.slice(0, 44)} ${n + 1}` } : one }); }); }
+    // nobody is built upon: all of it is moved on until its nearest wall is clear of them
+    const near = Math.max(0, ...all.map((s) => (Math.abs(s.x) < s.r + 1 ? s.z + s.r + 1.5 : -Infinity))), put = (s, q, on, turn) => { const c = Math.cos(turn + Math.PI), k = Math.sin(turn + Math.PI), z = s.z - near - on; return [q[0] + c * s.x + k * z, q[2] - k * s.x + c * z]; };
+    // each pier by itself is moved along the way it points until its near end is at the edge of the water
+    const slide = (s, x, z, turn) => { const f = [Math.sin(turn), Math.cos(turn)], at = (k) => floor(x + f[0] * k, z + f[1] * k); let best = null, off = 0.8; for (let k = 0; k <= 70; k++) for (const m of k ? [k, -k] : [0]) { const h = at(m - s.pier), d = Math.abs(h - sea - 0.45) + k * 0.004; if (d < off && at(m + s.pier * 0.4) < sea - 0.1 && at(m + s.pier) < sea - 0.4) { off = d; best = m; } } return best; };      // (its near end where one can step up on it from the dry sand)
+    const cost = (on, turn) => { let n = 0; for (const s of all) { const [x, z] = put(s, p, on, turn), hs = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].map(([i, j]) => floor(x + i * s.r * 0.8, z + j * s.r * 0.8)), lo = Math.min(...hs), hi = Math.max(...hs); if (s.wet) { if (sea !== null && lo > sea - 0.5) n += 1; continue; } if (s.pier && sea !== null) { const m = slide(s, x, z, turn); n += m === null ? 3 : Math.abs(m) * 0.08; continue; } n += Math.max(0, (hi - lo) / (s.r * 1.6) - 0.08) * 6; if (sea !== null && lo < sea + 0.1) n += lo < sea - s.tall * 0.7 ? 5 : 1.6; if (trunks) for (const t of trunks(x, z)) if (Math.hypot(t.x - x, t.z - z) < s.r * 0.9) { n += 0.6; break; } if (P.bodies.some((b) => Math.hypot(b.p[0] - x, b.p[2] - z) < b.r * 0.8 + s.r * 0.8)) n += 1.5; } return n; };
+    // a harbour is built at the edge of the water, however far off that is
+    const edge = sure && all.some((s) => s.pier) ? shoreFrom(p).m : 0, piers = all.filter((s) => s.pier); let quay = edge ? Math.min(90, Math.max(0, Math.round(edge - Math.min(...piers.map((s) => near - s.z - s.pier))))) : 0;
+    if (quay) { const by = piers.map((s) => slide(s, ...put(s, p, quay, to), to)).filter((m) => m !== null); if (by.length) quay = Math.max(0, quay + Math.min(0, ...by)); }
+    let best = [0, to], least = cost(0, to); if (all.length > 1 || least > 0.5) for (const on of [0, 5, 10, 16, ...(quay ? [quay, quay + 4, quay + 8, Math.max(0, quay - 4), Math.max(0, quay - 8)] : [])]) for (const off of sure ? [0, 0.15, -0.15, 0.3, -0.3, 0.6, -0.6, 1, -1] : [0, 0.3, -0.3, 0.7, -0.7, 1.2, -1.2]) { const c = cost(on, to + off) + ((quay ? Math.abs(on - quay) : on) / 16 + Math.abs(off)) * 0.12 * all.length; if (c < least - 1e-6) { least = c; best = [on, to + off]; } }
+    return all.map((s) => { let [x, z] = put(s, p, best[0], best[1]); if (s.pier && sea !== null) { let m = slide(s, x, z, best[1]) || 0; const f = [Math.sin(best[1]), Math.cos(best[1])], hits = (k) => all.some((o) => { if (o === s || o.pier || o.wet) return false; const q = put(o, p, best[0], best[1]), a = q[0] - x - f[0] * k, b = q[1] - z - f[1] * k, along = Math.max(-s.pier, Math.min(s.pier, a * f[0] + b * f[1])); return Math.hypot(a - f[0] * along, b - f[1] * along) < o.r + 0.5; }); while (m < 0 && hits(m)) m += 1;      // (never into what stands behind it)
+      x += Math.sin(best[1]) * m; z += Math.cos(best[1]) * m; } return { design: s.design, at: { p: [x, floor(x, z), z], yaw: best[1], spot: [x, z, best[1] + Math.PI + s.a], lot } }; });
+  };
+  /** the way to the nearest water a boat could lie in, and how far its edge is: { yaw, m } or null */
+  const shoreFrom = (p) => { if (sea === null) return null; for (let r = 2; r < 160; r += r < 40 ? 2 : 5) for (let k = 0; k < 32; k++) { const a = k * Math.PI / 16; if (floor(p[0] + Math.sin(a) * r, p[2] + Math.cos(a) * r) < sea - 0.25 && floor(p[0] + Math.sin(a) * (r + 6), p[2] + Math.cos(a) * (r + 6)) < sea - 0.5) { let deep = 0; for (let k = 4; k <= 24; k += 4) deep = Math.max(deep, sea - floor(p[0] + Math.sin(a) * (r + k), p[2] + Math.cos(a) * (r + k))); return { yaw: a, m: r, deep: Math.round(deep * 10) / 10 }; } } return null; };
+  T.shore = shoreFrom;
+  /** a word for how all of it stands: the same word while nothing has changed; '' while something moves, burns or runs */
+  T.mark = () => (P.fire.lit || S.list.length || P.bodies.some((b) => !b.asleep) ? '' : `${P.stamp}:${T.list.length}:${P.bodies.length}`);
+  /** all that bear a name: "all cottages", "every tower" */
+  T.allNamed = (name) => { const w = /^(?:all|every|each)(?: of)?(?: (?:the|my|our|your|those|these))?\s+(.+)$/.exec(String(name || '').toLowerCase().trim()); if (!w) return null; if (/^(it|things?|of it|everything)$/.test(w[1])) return []; const s = w[1].replace(/ies$/, 'y').replace(/(?<=[^s])s$/, ''); return T.list.filter((t) => t.name.toLowerCase().includes(s)); };
   T.named = (name) => { const w = String(name || '').toLowerCase().replace(/^(the|a|an|my|our|your)\s+/, '').trim(); if (!w || /^(it|that|this|last)$/.test(w)) return T.list.at(-1) || null; return [...T.list].reverse().find((t) => t.name.toLowerCase().includes(w) || w.split(' ').some((x) => x.length > 3 && t.name.toLowerCase().includes(x))) || null; };
 
   // ---- a body, against all of it (world.js solve asks this of every step it takes)
@@ -192,7 +258,12 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
   let lost = 0;
   T.paddling = () => !!paddle || !!crank;
   /** a wheel or a turnstile that works a pump, within reach of a person standing at p: its bearing, or null */
-  T.wheelNear = (p) => { for (const t of T.list) if (t.t >= GROW && t.design.streams?.some((s) => s.pump)) for (const h of P.hinges) if (h.B?.thing === t.id && P.bodies.includes(h.B) && [0.3, 0.9, 1.3].some((y) => h.B.at.some((o) => nearest(o, [p[0], p[1] + y, p[2]]).d < ARM + 0.25))) return h; return null; };
+  // (of a machine's parts, the one with bars to take hold of, then the nearest)
+  const barred = (h) => h.work.bars ??= h.B.parts.some((x) => !x.d.cog && (x.hull.verts || []).some((v) => { const o = sub(add(add(x.p, mv(quatRow(x.q), v)), h.B.came), h.at); return len(sub(o, mul(h.way, dot(o, h.way)))) > 0.3; }));
+  T.wheelNear = (p) => {
+    let best = null, least = Infinity; for (const h of P.hinges) if (h.work && h.A && h.B && P.bodies.includes(h.B) && (T.at(h.B.thing)?.t ?? 0) >= GROW) { let d = Infinity; for (const y of [0.3, 0.9, 1.3]) for (const o of h.B.at) d = Math.min(d, nearest(o, [p[0], p[1] + y, p[2]]).d); if (d > ARM + 0.25) continue; d -= (barred(h) ? 0.8 : 0) + (h.work.drum ? 0.1 : 0); if (d < least - 1e-9 || (h.B === best?.B && h.A.m > best.A.m)) { least = Math.min(least, d); best = h; } }
+    if (best) return best;
+    for (const t of T.list) if (t.t >= GROW && t.design.streams?.some((s) => s.pump)) for (const h of P.hinges) if (h.B?.thing === t.id && P.bodies.includes(h.B) && [0.3, 0.9, 1.3].some((y) => h.B.at.some((o) => nearest(o, [p[0], p[1] + y, p[2]]).d < ARM + 0.25))) return h; return null; };
   /** take hold of it, to turn it with their own arms: ahead one way, back the other */
   T.takeWheel = (p) => { const h = T.wheelNear(p); if (!h) return false; crank = { h, B: h.B }; return true; };
   /** the nearest seat of a swing a person standing at p could sit down on, or null: something light hung by two cords or more, that one could sit on */
@@ -255,15 +326,24 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
     if (held && (!person || on?.b === held.b)) held = null;
     if (held && !P.bodies.includes(held.b)) { const n = P.bodies.find((b) => b.parts.some((x) => x.uid === held.uid)), i = n?.parts.findIndex((x) => x.uid === held.uid); held = n ? { ...held, b: n, i, x: [...n.parts[i].p] } : null; }
     const sat = on ? T.swing() : null; if (rider !== sat) { if (rider && P.bodies.includes(rider)) load(rider, -PERSON); if (sat) load(sat, PERSON); rider = sat; }
-    P.hand = person && line !== null && T.line() ? handOf(person) : null; P.held = line;
-    if (P.hand) for (const k of P.cords) if (k.to === 'hand') { if (k.thing !== line) continue; const up = k.xa ? k.xa[1] - P.hand[1] : 0; if (k.J > 0 && up > k.l * 0.3) k.l = Math.min(k.long, k.l + PAY * dt); else if (!(k.J > 0) && k.d < k.l - 0.2) k.l = Math.max(2.5, k.l - REEL * dt); }
+    P.hand = person && line !== null && T.at(line) ? handOf(person) : null;
+    if (P.hand && !kited(line)) for (const b of bodies(T.at(line))) wake(b);
+    if (P.hand && !kited(line)) for (const k of P.cords) if (k.thing === line && k.to === 'hand') { const d = k.pts || k.d ? k.d : 0; if (k.fresh && d) { k.fresh = false; k.l = d + 0.05; } else if (!k.fresh && d > k.l + 0.5) k.l = Math.min(k.long, d - 0.5); if (!k.fresh && d > k.long + 1.5) line = null; }
+    // a pin that was pulled goes home again when what it held is brought back to it
+    for (const l of P.links) if (l.do === 'pin' && l.out && l.at !== undefined && l.ta !== undefined) { const off = Math.abs(l.ta - l.at); if (off > 0.3) l.far = true; else if (l.far && off < 0.05) { l.out = false; l.far = false; const t = T.at(l.thing); if (t?.out) t.out = t.out.filter((n) => n !== l.no); T.events.push({ type: 'pin', home: true, at: [...l.a.p] }); } }
+    if (cranked && cranked !== crank?.h) { cranked.go = cranked.grip = 0; for (const l of P.links) if (l.do === 'ratchet') l.free = false; cranked = null; } P.held = line;
+    if (P.hand) for (const k of P.cords) if (k.kite) { if (k.thing !== line) continue; const up = k.xa ? k.xa[1] - P.hand[1] : 0; if (k.J > 0 && up > k.l * 0.3) k.l = Math.min(k.long, k.l + PAY * dt); else if (!(k.J > 0) && k.d < k.l - 0.2) k.l = Math.max(2.5, k.l - REEL * dt); }
     const seen = P.events.length;
     const wet = T.list.filter((t) => t.design.streams && t.t >= GROW).map((t) => [t, bodies(t)]); if (!wet.length) S.list = [];
     P.step(dt, (h) => {
       home.drive(h, wake);
       S.byHand = !!crank; if (wet.length) S.step(h, wet);
       if (on && on.b !== rider && P.bodies.includes(on.b)) { const x = P.helm?.b === on.b ? leans(on.b, before.local) : add(on.b.p, mv(on.b.R, before.local)); push(on.b, on.i, x, [0, -PERSON * g * h, 0]); }
-      if (crank && hands.paddle?.[1]) {
+      if (crank?.h.work) {
+        // a windlass, a cog wheel: turned with both arms and their weight, held while they have hold of it. Ahead winds it; back lets it down, the catch lifted
+        const { h: k, B } = crank, x = mv(k.A.R, k.way), c = add(B.p, mv(B.R, k.lb || [0, 0, 0])), to = Math.sign(hands.paddle?.[1] || 0); let r = crank.r; if (!r) { r = 0.15; for (const o of B.at) for (const v of o.v || []) { const e = sub(v, c); r = Math.max(r, len(sub(e, mul(x, dot(e, x))))); } r = crank.r = Math.min(1, r); }
+        cranked = k; wake(B); wake(k.A); k.grip = WIND * r; k.go = to * k.work.ahead * TURNS / r; for (const l of P.links) if (l.do === 'ratchet' && l.thing === B.thing) l.free = to < 0;
+      } else if (crank && hands.paddle?.[1]) {
         // a wheel turned by hand: as hard as a person pushes, and no faster than a hand goes round with it
         const { h: k, B } = crank, x = mv(k.A.R, k.way), at = add(B.p, mv(B.R, k.lb || [0, 0, 0])), to = Math.sign(hands.paddle[1]); wake(B); wake(k.A);
         let c = null, i = 0; B.at.forEach((o, n) => { const q = nearest(o, [person.p[0], person.p[1] + 1.1, person.p[2]]), arm = sub(q.p, at), r = len(sub(arm, mul(x, dot(arm, x)))); if (r > 0.12 && (!c || q.d - r * 0.3 < c.s)) { c = { p: q.p, r, arm, s: q.d - r * 0.3 }; i = n; } });
@@ -333,25 +413,27 @@ export function createThings({ trunks = null, wind = [0, 0, 0], site = 'void', f
   // ---- kept: plain data, one entry a thing, each with the place it belongs to
   // (what waters the land is kept with the hour, so that it has gone on while nobody looked)
   const ran = (t) => Math.round(Math.max(0, ...[...S.pumps].filter(([id]) => id.startsWith(t.id + ':')).map(([, w]) => w.mean || 0)) * 100) / 100;
-  T.keep = () => { const first = T.list.find((t) => t.design.streams || t.design.ditches); return T.list.map((t) => ({ v: 1, site, ...(t.design.streams || t.design.ditches ? { when: Date.now(), ran: ran(t), ...(t.aims?.some(Boolean) ? { aims: Array.from(t.aims, (a) => a ? a.map(r3) : null) } : {}), ...(t === first && T.field?.cells.size ? { wet: T.field.keep() } : {}) } : {}), ...(t.holds?.length || t.water?.length ? { water: t.holds || t.water } : {}), ...(t.off?.length ? { off: t.off } : {}), ...(P.cords.some((k) => k.thing === t.id) ? { cords: P.cords.filter((k) => k.thing === t.id).map((k) => ({ no: k.no, to: k.to, l: r3(k.l), ...(k.g ? { g: k.g.map(r3) } : {}) })) } : {}), name: t.name, design: t.design, q0: t.q0.map(r5), broke: t.broke, n: t.bodies, bodies: bodies(t).map((b) => ({ of: b.parts.map((x) => x.i), joints: b.joints.map((j) => [b.parts[j.a].i, b.parts[j.b].i]), at: originOf(b).map(r3), q: b.q.map(r5), ...(b.parts.some((x) => x.burnt || x.lit) ? { fire: b.parts.map((x) => [r3(x.eaten || x.burnt), x.lit ? 1 : 0]) } : {}) })), ...(t.snaps ? { snaps: t.snaps } : {}) })); };
-  for (const k of Array.isArray(kept) ? kept.slice(0, MOST) : []) try {
-    const d = k?.site === site && cleanBuild(k.design); if (!d || !P.room(d.pieces.length)) continue;
+  T.keep = () => { const first = T.list.find((t) => t.design.streams || t.design.ditches); return T.list.map((t) => ({ v: 1, site, ...(t.design.streams || t.design.ditches ? { when: Date.now(), ran: ran(t), ...(t.aims?.some(Boolean) ? { aims: Array.from(t.aims, (a) => a ? a.map(r3) : null) } : {}), ...(t === first && T.field?.cells.size ? { wet: T.field.keep() } : {}) } : {}), ...(t.holds?.length || t.water?.length ? { water: t.holds || t.water } : {}), ...(t.off?.length ? { off: t.off } : {}), ...(t.out?.length ? { out: t.out } : {}), ...(P.cords.some((k) => k.thing === t.id) ? { cords: P.cords.filter((k) => k.thing === t.id).map((k) => ({ no: k.no, to: k.to, l: r3(k.l), ...(k.g ? { g: k.g.map(r3) } : {}) })) } : {}), name: t.name, design: t.design, q0: t.q0.map(r5), broke: t.broke, n: t.bodies, bodies: bodies(t).map((b) => ({ of: b.parts.map((x) => x.i), joints: b.joints.map((j) => [b.parts[j.a].i, b.parts[j.b].i]), at: originOf(b).map(r3), q: b.q.map(r5), ...(b.asleep && !P.hinges.some((h) => (h.A === b || h.B === b) && h.want === undefined) ? { z: 1 } : {}), ...(b.parts.some((x) => x.burnt || x.lit) ? { fire: b.parts.map((x) => [r3(x.eaten || x.burnt), x.lit ? 1 : 0]) } : {}) })), ...(t.snaps ? { snaps: t.snaps } : {}) })).concat(unread); };
+  // (all that was kept comes back, however much it is; what this page cannot read is handed on as it was, not lost)
+  const unread = []; for (const k of Array.isArray(kept) ? kept : []) try {
+    const d = k?.site === site && cleanBuild(k.design); if (!d) { if (k && typeof k === 'object' && unread.length < 60) unread.push(k); continue; }
     silk(d); const { list, joints, hinges } = assemble(d.pieces, d.turns), all = list.map((x, i) => ({ ...x, i })), num = (a, n) => Array.isArray(a) && a.length === n && a.every(Number.isFinite), used = new Set(), made = [];
     for (const b of k.bodies.slice(0, d.pieces.length)) {
       if (!num(b.at, 3) || !num(b.q, 4) || Math.abs(Math.hypot(...b.q) - 1) > 0.01) continue; const g = b.of.filter((i) => Number.isInteger(i) && all[i] && !used.has(i)); if (!g.length) continue; for (const i of g) used.add(i);
       const holds = new Set(b.joints.map(([x, y]) => x + ',' + y)), own = joints.filter((j) => g.includes(j.a) && g.includes(j.b) && holds.has(j.a + ',' + j.b));
       if (Array.isArray(b.fire)) g.forEach((i) => { const [e, l] = b.fire[b.of.indexOf(i)] || [], x = all[i]; if (e > 0 && e < 1) { wane(x, Math.min(e, 0.85)); x.eaten = x.burnt; } x.lit = l === 1 && !!MATTER[x.of].burn; x.heat = x.lit ? 1 : 0; }); else for (const i of g) { all[i].lit = false; all[i].heat = 0; }
-      made.push(bodyOf(g.map((i) => all[i]), own.map((j) => ({ ...j, a: g.indexOf(j.a), b: g.indexOf(j.b) })), b.at, b.q));
+      made.push(bodyOf(g.map((i) => all[i]), own.map((j) => ({ ...j, a: g.indexOf(j.a), b: g.indexOf(j.b) })), b.at, b.q)); if (b.z === 1) made.at(-1).rests = true;          // (it was at rest, and need not settle again: a village would, all at once)
     }
     if (made.length) { const t = { id: next++, name: d.name, design: d, t: GROW * 2, bodies: k.n || made.length, kg: Math.round(all.reduce((n, x) => n + x.m, 0)), broke: k.broke | 0, q0: num(k.q0, 4) ? k.q0 : [0, 0, 0, 1], dry: false, snaps: k.snaps | 0, water: Array.isArray(k.water) ? k.water.slice(0, 12).map((v) => Math.max(0, Math.min(9e5, +v || 0))) : null }; if (Number.isFinite(k.when)) { const gone = Math.max(0, Math.min(3 * 86400, (Date.now() - k.when) / 1000)), L = Math.max(0, Math.min(60, +k.ran || 0)); if (Array.isArray(k.aims)) t.aims = k.aims.slice(0, 4).map((a) => (num(a, 2) || num(a, 3) ? a : null)); if (L > 0.02 && gone > 60) { t.water = t.water?.length ? t.water : [0];  const n = t.water.indexOf(Math.max(...t.water)); t.water[n] = Math.min(9e5, t.water[n] + L * gone); } T.field?.restore(k.wet, L > 0.02 || d.streams?.some((s) => !s.pump) ? 0 : gone); }
-      t.old = true; P.dig(made); stand(t, made); P.hinges.push(...hinges.filter((h) => !k.off?.includes(h.n.join()))); string(t, all, (Array.isArray(k.cords) ? k.cords : []).filter((c) => c && Number.isInteger(c.no) && c.l > 0 && c.l < 100 && (!c.g || num(c.g, 3)))); }
+      t.old = true; P.dig(made); stand(t, made); if (Array.isArray(k.out)) t.out = k.out.filter(Number.isInteger).slice(0, 12); P.hinges.push(...hinges.filter((h) => !k.off?.includes(h.n.join()))); string(t, all, (Array.isArray(k.cords) ? k.cords : []).filter((c) => c && Number.isInteger(c.no) && c.l > 0 && c.l < 100 && (!c.g || num(c.g, 3)))); }
   } catch { /* what cannot be read is not there */ }
   return T;
 }
 // whoever sails a boat throws their weight to the side that lifts, as far out as it is wide
 function leans(b, at) { const H = hullOf(b), n = mv(b.R, H.beam), roll = n[1], rate = cross(b.w, n)[1], out = Math.max(-1, Math.min(1, roll * 7 + rate * 2)) * H.W * 0.5, l = [...at]; l[2 - H.k] = H.cuts[0].c + out; l[H.k] = at[H.k]; return add(b.p, mv(b.R, l)); }
 // what flies on a line is made as light as such a thing is: its cloth is a kite's
-function silk(d) { const kite = !!d.cords?.some((c) => c.to === 'hand'); if (kite) d.pieces = d.pieces.map((p) => ({ ...p, silk: true })); return kite; }
+export const kiteOf = (d) => !!d.cords?.some((c) => c.to === 'hand' && !c.via) && !d.turns && !d.works && !d.pieces.some((p) => p.wheel);
+function silk(d) { const kite = kiteOf(d); if (kite) d.pieces = d.pieces.map((p) => ({ ...p, silk: true })); return kite; }
 // whoever sits on a swing is part of what swings: they weigh on it, and are as slow to move
 function load(b, kg) { const k = (b.m + kg) / b.m; b.m *= k; b.im /= k; b.I = b.I.map((v) => v * k); b.iI = b.iI.map((v) => v / k); b.W = b.W.map((v) => v / k); }
 const flat = (v) => { const l = Math.hypot(v[0], v[2]) || 1; return [v[0] / l, 0, v[2] / l]; };
@@ -363,12 +445,31 @@ function carried(pieces, from) {
   for (let go = true; go;) { go = false; pieces.forEach((_, i) => { if (!mine[i] || out[i].turn) return; const by = near[i].filter((k) => !mine[k] || out[k].turn), t = by.length && out[by[0]].turn; if (t && by.every((k) => out[k].turn === t)) { out[i] = { ...out[i], turn: t }; go = true; } }); }
   return out;
 }
+// what a cord winds up is let hang, though it was drawn a finger from the frame, where two pieces are taken to be joined (a clock's weight in its case)
+function hung(pieces, d) {
+  const cs = (d.cords || []).filter((c) => c.winds || c.via); if (!cs.length) return pieces; const { list } = assemble(pieces, d.turns), at = list.map((x) => placed(x.hull, x.p, x.q)), by = list.map(lies), out = [...pieces];
+  for (const c of cs) { const [i] = madeFast({ a: c.a }, by, (k) => k); if (i < 0 || pieces[i].turn || pieces[i].wheel || pieces[i].loose) continue; if (!at.some((o, k) => k !== i && touch(at[i], o, 0.001))) out[i] = { ...pieces[i], loose: true }; }
+  return out;
+}
+// in a machine: a bar drawn before its part was begun, that touches nothing else and hangs in the air, is a piece of that part
+function strays(pieces, turns) {
+  if (!turns?.some((t) => t.name) && !pieces.some((p) => p.cog)) return pieces; const { list, joints, hinges } = assemble(pieces, turns), sets = groups(list, joints), at = list.map((x) => placed(x.hull, x.p, x.q)), low = Math.min(...at.map((o) => o.lo)), m = (l) => l.reduce((n, i) => n + list[i].m, 0), most = Math.max(...sets.map(m)), out = [...pieces];
+  for (const l of sets) { if (l.some((i) => pieces[i].turn || pieces[i].wheel || pieces[i].loose || at[i].lo < low + 0.05) || m(l) === most) continue; const by = new Set(hinges.filter((h) => l.includes(h.n[0])).map((h) => pieces[h.n[1]].turn || 0)); if (by.size === 1 && !by.has(0)) for (const i of l) out[i] = { ...pieces[i], turn: [...by][0] }; }
+  return out;
+}
 const turned = (q, v) => mv(quatRow(q), v);
 const headOf = (q) => { const f = turned(q, [0, 0, 1]); return Math.atan2(f[0], f[2]); };
 const inside = (joints, g) => joints.filter((j) => g.includes(j.a)).map((j) => ({ ...j, a: g.indexOf(j.a), b: g.indexOf(j.b) }));
 function groups(list, joints) { const of = list.map((_, i) => i), root = (i) => { while (of[i] !== i) i = of[i]; return i; }; for (const j of joints) of[root(j.a)] = root(j.b); const m = new Map(); list.forEach((_, i) => { const r = root(i); m.has(r) ? m.get(r).push(i) : m.set(r, [i]); }); return [...m.values()]; }
 // a piece that stands on the ground, made as much longer as the ground is lower there: `ground` says how far above its place in the design it lies
 const LEG = 4, SET = 0.06;
+// a pier's post, from where it is held down to the bed of the sea, and a hand into it
+function piled(p, x, ground) {
+  if (p.loose || p.turn || x.hull.ball || p.form === 'wedge') return p; const at = x.hull.verts.map((v) => add(x.p, mv(quatRow(x.q), v))), low = Math.min(...at.map((v) => v[1])), top = Math.max(...at.map((v) => v[1])); if (low > -0.6) return p;
+  const end = r3(Math.max(low - 9, Math.min(top - 0.25, low + Math.min(...at.filter((v) => v[1] < low + 0.01).map(ground)) - 0.2))), n = [...p.n];
+  if (p.form === 'box') { if (n[6] || n[7] || n[8]) return p; n[4] = r3(top - end); n[1] = r3((top + end) / 2); return { ...p, n }; }
+  const u = sub(n.slice(3, 6), n.slice(0, 3)); if (Math.abs(u[1]) < 0.95 * len(u)) return p; n[u[1] > 0 ? 1 : 4] = end; return { ...p, n };
+}
 function legged(p, x, bottom, ground) {
   if (p.loose || p.turn || x.hull.ball || p.form === 'wedge') return p; const at = x.hull.verts.map((v) => add(x.p, mv(quatRow(x.q), v))), low = Math.min(...at.map((v) => v[1])); if (low > bottom + 0.03) return p;
   const down = Math.min(LEG, -Math.min(...at.filter((v) => v[1] < low + 0.01).map(ground)) + SET); if (down < SET + 0.02) return p; const n = [...p.n];
