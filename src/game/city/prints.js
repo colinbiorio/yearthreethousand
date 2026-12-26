@@ -31,4 +31,4 @@ function lie(draw, w, d, y, size = W) {
 /** → a mesh that lies on the ground at 0, its top to the north (-z) */
 export const print = (kind, n) => { const w = PRINTS[kind][0](n); return lie(PRINTS[kind][1], w, w, 0.025); };
 /** the shade under something that stands there, `w` by `d` */
-export const shade = (w, d, x, z) => { const o = lie((c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(28,18,10,0.6)'); g.addColorStop(0.62, 'rgba(28,18,10,0.42)'); g.addColorStop(1, 'rgba(28,18,10,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }, w, d, 0.006, 64); o.position.x = x; o.position.z = z; return o; };
+export const shade = (w, d, x, z) => { const o = lie((c) => { const g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(28,18,10,0.5)'); g.addColorStop(0.62, 'rgba(28,18,10,0.32)'); g.addColorStop(1, 'rgba(28,18,10,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); }, w, d, 0.006, 64); o.position.x = x; o.position.z = z; return o; };
