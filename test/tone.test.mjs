@@ -11,7 +11,7 @@ await ok('they come out in their place, however the words arrive, and are never 
   for (const t of [scrubTags(s), stripBeats(s)]) assert.ok(!/softly|pause|plainly|~/.test(t), t); assert.equal(stripBeats('it went ~badly~ and ~slow~'), 'it went ~badly~ and ~slow~');
 });
 await ok('the body still gets its own marks, and only those; too many of the voice\'s fall silent', () => {
-  assert.deepEqual(beatSplitter().push('a ~hush~ b ~softly~ c ').beats, [{ beat: 'hush', n: 5 }]); assert.equal(tell(['~pause~ a '.repeat(60)]).filter((p) => p.gap).length, MAX_TONES);
+  assert.deepEqual(beatSplitter().push('a ~hush~ b ~softly~ c ').beats, [{ beat: 'hush', n: 5, at: 2 }]); assert.equal(tell(['~pause~ a '.repeat(60)]).filter((p) => p.gap).length, MAX_TONES);
 });
 await ok('a silence is short: 0.15 to 1.5 seconds', () => { near(gapOf(), 0.9); near(gapOf('0'), 0.15); near(gapOf('9'), 1.5); near(gapOf(99), 1.5); });
 await ok('its mind is told only with a line that was said aloud, and every word it is taught is one', () => {
