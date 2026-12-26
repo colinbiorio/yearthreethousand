@@ -42,7 +42,7 @@ const FRAG = `
     float a = uAlpha * shimmer * (0.1 + 0.42 * rim + 0.62 * g + 0.22 * band);
     gl_FragColor = vec4(col, clamp(a, 0.0, 1.0));
   }`;
-function holoMaterial(cell, alpha, flat = 0) {
+export function holoMaterial(cell, alpha, flat = 0) {
   return new THREE.ShaderMaterial({
     uniforms: { uCentre: { value: new THREE.Vector2() }, uYaw: { value: 0 }, uBase: { value: 0 }, uCol: { value: new THREE.Color(...TINTS.up) },
       uTime: { value: 0 }, uAlpha: { value: alpha }, uCell: { value: cell }, uFlat: { value: flat } },

@@ -157,7 +157,8 @@ function put(b) {
   b.W = mm(mm(b.R, b.iI), tr(b.R));
 }
 export const speedAt = (b, x) => add(b.v, cross(b.w, sub(x, b.p)));
-export const wake = (b) => { b.asleep = false; b.still = 0; };
+// (what someone is building is held still by them until it is done: hand.js)
+export const wake = (b) => { if (b.held) return; b.asleep = false; b.still = 0; };
 /** a push (N·s) at a place in the world, on one of its pieces */
 export function push(b, i, x, J) { wake(b); b.v = add(b.v, J, b.im); b.w = add(b.w, mv(b.W, cross(sub(x, b.p), J))); feel(b, i, x, mul(J, 1 / STEP)); }
 // what each piece is asked to bear, kept for the strain: a force at a place
