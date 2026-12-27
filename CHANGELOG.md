@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **Nobody is left waiting for a ground that never comes** (`src/game/earth/patience.mjs`, `door.js`, `view.js` `placeTo`, `space/space.js`; `test/patience.test.mjs`).
+- **2026-12-26** (latest) — **The open ocean is an ocean** (`src/game/earth/lay.mjs` `waterRound`, `earth/land.js`, `worlds/land.js`; `test/earth.test.mjs`). Somebody who chose a random place on the
+  Earth stood in a white nothing. The water there was never drawn: each ring of it was given the sea floor's bounds, and over deep sea the floor is kilometres down, so the page took the
+  water for out of sight. The sea has its own bounds now, at its own level, on the Earth and on the other worlds that have one.
+- **2026-12-26** — **Nobody is left waiting for a ground that never comes** (`src/game/earth/patience.mjs`, `door.js`, `view.js` `placeTo`, `space/space.js`; `test/patience.test.mjs`).
   Coming down somewhere on the Earth waited on two things on the side, the note that somebody had come and the picture of the Earth, and if either went unanswered they stood in the void
   for good with the ground ready. The note is now waited for a moment only, everything else has its time, and a ground that does not come puts the ship back up over it. While it is being lit
   they can turn back (S, or the wide button on a phone) or choose another place on the map, which did nothing until then. A page older than the site is told to open again.
