@@ -192,6 +192,10 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 
 /* a line found from an earlier day (code-view.js openPast): lit a moment, where it was said */
 .cv-found { animation: cv-found 2.5s ease-out; } @keyframes cv-found { 0%, 45% { filter: brightness(1.45); outline: 1.5px solid rgba(172, 198, 250, 0.75); outline-offset: 5px; border-radius: 16px; } 100% { filter: none; outline: 1.5px solid transparent; outline-offset: 5px; } }
+/* what is running, to look at (panels.js createPreview) */
+.pv-one { padding: 10px 0 12px; } .pv-one + .pv-one { border-top: 1px solid rgba(255, 255, 255, 0.07); } .pv-top { display: flex; align-items: center; gap: 12px; } .pv-what { min-width: 0; }
+.pv-title { display: block; font-weight: 560; font-size: 0.9rem; color: #f2f4f8; overflow-wrap: anywhere; } .pv-at { margin-top: 2px; font-size: 0.765rem; color: #939cab; overflow-wrap: anywhere; }
+.pv-acts { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; } .pv-acts .th-act { width: auto; height: auto; min-height: 28px; padding: 6px 12px; font-size: 0.8rem; color: #e6eaf2; background: rgba(255, 255, 255, 0.075); border-radius: 999px; } .pv-acts .th-act:hover { background: rgba(255, 255, 255, 0.13); } .pv-rest { margin-top: 12px; }
 /* asked beside it (panels.js createSide, 27 Dec 2026) */
 .p-side .dk-body { gap: 0; padding-bottom: 0; } .sd-list { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 16px; padding-bottom: 10px; } .sd-list:not(.none) .sd-first { display: none; } .sd-first { line-height: 1.5; margin: auto 0; }
 .sd-one { animation: sd-in 0.32s cubic-bezier(0.2, 0.8, 0.3, 1) both; } @keyframes sd-in { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }

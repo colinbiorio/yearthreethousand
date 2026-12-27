@@ -40,7 +40,7 @@ import { createDeck, DECK_KEY } from './deck.js';
 import { createSolids } from './solids.js';
 import { settle } from './settle.js';
 import { openFinder } from './finder.js';
-import { createThreads, createJobs, createFiles, createTerm, createPr, createMemory, createSide, titleOf } from './panels.js';
+import { createThreads, createJobs, createFiles, createTerm, createPr, createMemory, createSide, createPreview, titleOf } from './panels.js';
 const LIST_SAID = { add: 'Added', edit: 'Changed', move: 'Moved', done: 'Done', remove: 'Let go of', undo: 'Put back' };
 import { hasFiles, dropTarget, dropState, fitsAsIs, KODE_B64_MAX, INLINE_IMAGES, INLINE_MAX, MANY_ENGINE, KODE_SIDE, splitPictures } from '../kode-drop.js';
 import { shrinkPicture, pictureSize } from '../picture.js';
@@ -1133,6 +1133,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     ['files', 'Files', 'files', 'left', false, 'the folder, and its files to read'],
     ['memory', 'Memory', 'memory', 'left', false, 'the memory files the folder keeps, and which are loaded'],   // (panels.js createMemory)
     ['side', 'Beside it', 'side', 'right', false, 'a question asked while it works, without stopping it'],   // (panels.js createSide; /btw)
+    ['preview', 'Preview', 'preview', 'right', false, 'what is running from the folder, in a window of its own'],   // (panels.js createPreview)
     ['term', 'Terminal', 'term', 'right', false, 'a line for the folder\'s shell'],
     ['changes', 'Changes', 'diff', 'right', false, 'what is not committed yet'],
     ['pr', 'Pull request', 'merge', 'right', false, 'the branch\'s pull request, and its checks as they run'],
@@ -1158,7 +1159,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       // (27 Dec 2026: what a panel keeps on this device, where one was in a folder and the terminal's lines)
       kept: (k) => pref(`${k}:${getAccount()?.id || ''}`), keep: (k, v) => { pref(`${k}:${getAccount()?.id || ''}`, v); },   // (each account its own: a shared computer's next person does not read them)
     };
-    panels = { threads: createThreads(d), jobs: createJobs(d), files: createFiles(d), term: createTerm(d), pr: createPr(d), memory: createMemory(d), side: createSide(d) };
+    panels = { threads: createThreads(d), jobs: createJobs(d), files: createFiles(d), term: createTerm(d), pr: createPr(d), memory: createMemory(d), side: createSide(d), preview: createPreview(d) };
     const shows = { checklist: renderChecklist, changes: () => renderChanges(), connectors: renderConnectors, agents: renderAgents, activity: renderActivity, providers: renderProviders };
     const kinds = {};
     PANELS.forEach(([id, title, , side, first], at) => {
@@ -1166,7 +1167,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     });
     kinds.context.show = () => { if (!deck.desk) return; if (panel.open && !panel.docked) closePanel(); panel.docked = true; panel.el = null; panel.key = null; openPanel(); };
     kinds.context.hide = () => { if (panel.docked) { closePanel(); panel.docked = false; } };
-    Object.assign(kinds.term, { w: 520, h: 340 }); Object.assign(kinds.files, { w: 460, h: 520 }); Object.assign(kinds.changes, { w: 560, h: 520 }); Object.assign(kinds.memory, { w: 460, h: 520 }); Object.assign(kinds.pr, { w: 420, h: 480 }); Object.assign(kinds.side, { w: 420, h: 460, grow: 2.4 });
+    Object.assign(kinds.term, { w: 520, h: 340 }); Object.assign(kinds.files, { w: 460, h: 520 }); Object.assign(kinds.changes, { w: 560, h: 520 }); Object.assign(kinds.memory, { w: 460, h: 520 }); Object.assign(kinds.pr, { w: 420, h: 480 }); Object.assign(kinds.preview, { w: 380, h: 340 }); Object.assign(kinds.side, { w: 420, h: 460, grow: 2.4 });
     deck = createDeck({ root, main: ui.desk, kinds, wide: wideEnough, less: isLess, onWell: seatOrb, onChange: () => paintShelf(),
       store: { get: () => pref(DECK_KEY), set: (v) => pref(DECK_KEY, v) } });
     // the shelf: a glyph for each panel, lit while it is open
@@ -1226,7 +1227,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function deskHears(e) {
     if (/^(session\.(started|ended|title|state)|turn\.ended|permission\.|question\.|plan\.)/.test(e.type)) { deskDirty = true; frame(); }
     if (S.sessions.get(e.sid)?.thread && /^(session\.(started|ended|title)|turn\.ended)$/.test(e.type)) panels.threads.soon();
-    if (e.type === 'turn.ended' && e.sid === currentSession()?.sid) { panels.files.changed(); panels.pr.changed(); panels.memory.changed(); }
+    if (e.type === 'turn.ended' && e.sid === currentSession()?.sid) { panels.files.changed(); panels.pr.changed(); panels.memory.changed(); panels.preview.changed(); }
     if (e.type === 'usage.context' && e.memory && e.sid === currentSession()?.sid) { deskDirty = true; frame(); }   // (Claude Code has said which memory files it loaded)
     if (e.type === 'git.status' && e.sid === currentSession()?.sid && isUp('changes') && !deck.body('changes').querySelector?.('.cv-diffs')) renderChanges();
   }
@@ -1235,7 +1236,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     deskDirty = false;
     if (!deck) return;
     const sid = currentSession()?.sid || null, moved = sid !== deskFor; deskFor = sid;
-    panels.threads.draw(); panels.jobs.draw(); panels.files.draw(); panels.term.draw(); panels.pr.draw(); panels.memory.draw(); panels.side.draw();
+    panels.threads.draw(); panels.jobs.draw(); panels.files.draw(); panels.term.draw(); panels.pr.draw(); panels.memory.draw(); panels.side.draw(); panels.preview.draw();
     if (moved) { if (isUp('changes')) renderChanges(); if (panel.docked) renderPanel(); }
     paintShelf();
   }
@@ -3760,7 +3761,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function noteBackCard(s) {
     const nb = s.noteBack;
     const comp = companion();
-    if (!nb || !comp || told.has(s.sid)) return null;
+    if (!nb || !comp || told.has(s.sid) || viewingSid) return null;   // (one opened to be read is not offered: its day is past)
     const ta = h('textarea.cv-noteta', { rows: 2, maxlength: 400, 'aria-label': `A line for ${comp.name}` });
     ta.value = nb.text;
     ta.addEventListener('input', () => { nb.text = ta.value; });

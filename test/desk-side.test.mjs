@@ -92,7 +92,7 @@ try {
   await until((e) => e.type === 'permission.request');   // (mid-turn: it waits on its card)
   await ok('Claude Code is asked mid-turn, with what came before, and nothing of it is an event', async () => {
     const was = seen.length, r = await side('the shape', { history: [{ question: 'q', response: 'a' }, { question: 7 }, 'x'] });
-    assert.ok(r.ok); assert.match(r.text, /^About \*\*the shape/); assert.deepEqual(logged().filter((l) => l.kind === 'side').map((l) => [l.question, l.history]), [[ 'the shape\n\n[From the room, not the person: you are in the middle of a turn, and this is asked beside it. What you were last asked, and are working on: "hello"]', [{ question: 'q', response: 'a' }]]]);
+    assert.ok(r.ok); assert.match(r.text, /^About \*\*the shape/); assert.deepEqual(logged().filter((l) => l.kind === 'side').map((l) => [l.question, l.history]), [[ 'the shape\n\n[From the room, not the person: you are in the middle of a turn, and this is asked beside it. What you were last asked, and are working on or about to begin: "hello"]', [{ question: 'q', response: 'a' }]]]);
     assert.ok(!JSON.stringify(seen.slice(was)).includes('the shape'));
     assert.ok(!seen.some((e) => e.type === 'turn.ended'), 'the turn is where it was');
   });

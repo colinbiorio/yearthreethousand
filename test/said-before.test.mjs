@@ -19,7 +19,7 @@ installDom();
 globalThis.window ||= { innerWidth: 1200, innerHeight: 800, addEventListener() {}, removeEventListener() {}, matchMedia: () => ({ matches: false }) };
 const { h } = await import('../src/code/dom.js');
 const { searchPast, PAST_EACH } = await import('../y3k-code/earlier.mjs');
-const { openFinder, pastRows } = await import('../src/code/finder.js');
+const { openFinder, few, FEW } = await import('../src/code/finder.js');
 
 console.log('what was said before:');
 const dir = mkdtempSync(join(tmpdir(), 'y3k-past-')), fileOf = (sid) => join(dir, sid + '.jsonl');
@@ -49,6 +49,10 @@ await ok('the finder asks on by itself, and a row goes to where it was said', as
   const input = root.querySelector('.fd-in'); input.value = 'lantern'; input.dispatch('input', {}); await new Promise((r) => setTimeout(r, 260));
   assert.deepEqual(asked, [null, 8, 7]); const rows = root.querySelectorAll('.fd-row'); assert.equal(rows.length, 3); assert.match(root.textContent, /Said before/); assert.match(root.textContent, /a <b>lantern<\/b>/); assert.match(root.textContent, /You, long ago/);
   rows[1].dispatch('click', {}); assert.deepEqual(went, ['s2']);
+});
+
+await ok('where both have some, the files give way to what was said', () => {
+  const r = few(Array.from({ length: 20 }, (_, i) => ({ i }))); assert.equal(r.length, FEW); assert.match(r.at(-1).last, /15 more/); assert.equal(few([1, 2, 3]).length, 3);
 });
 
 console.log('\nthe engine:');

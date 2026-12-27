@@ -39,6 +39,10 @@ export function pastRows(hits, run, ago = () => '') {
   return hits.slice(0, PAST_SHOWN).map((x) => ({ group: 'Said before', label: [x.mine ? 'You' : 'The coder', ago(x.t || x.started)].filter(Boolean).join(', '), note: String(x.text || '').trim(), icon: 'history', deep: true, run: () => run(x) }));
 }
 
+// (a common word is in many files, and what was said stood far below them: where both have some, the files give way)
+export const FEW = 5;
+export const few = (rows) => (rows.length <= FEW + 1 ? rows : [...rows.slice(0, FEW - 1), { ...rows[FEW - 1], last: `and ${rows.length - FEW} more in files: type more of it.` }]);
+
 // `items`: [{ label, note, group, icon, words, run }]; `files(q)`: a promise of more of the same; `inside(q)`: as above.
 export function openFinder({ root, items, files = null, inside = null, open: openAt = () => {}, past = null, reopen = () => {}, ago = () => '', onClose = () => {} }) {
   const from = document.activeElement;
@@ -50,7 +54,7 @@ export function openFinder({ root, items, files = null, inside = null, open: ope
   function light(i) { rows[at]?.el.classList.remove('on'); rows[at]?.el.setAttribute('aria-selected', 'false'); at = rows.length ? (i + rows.length) % rows.length : 0; const r = rows[at]; if (r) { r.el.classList.add('on'); r.el.setAttribute('aria-selected', 'true'); input.setAttribute('aria-activedescendant', r.el.id); r.el.scrollIntoView?.({ block: 'nearest' }); } }
   function draw() {
     const q = input.value;
-    const got = [...found(items, q, q ? 24 : 60), ...(q ? more : []), ...(q ? deep : []), ...(q ? said : [])];
+    const got = [...found(items, q, q ? 24 : 60), ...(q ? more : []), ...(q ? (said.length ? few(deep) : deep) : []), ...(q ? said : [])];
     let group = null; const out = [];
     rows = got.map((it, i) => {
       if (it.group !== group && (!q || it.group === 'Files' || it.group === 'In files' || it.group === 'Said before')) { group = it.group; out.push(h('div.fd-group', { role: 'presentation' }, group)); }

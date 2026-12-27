@@ -490,6 +490,64 @@ export function createSide(d) {
   return { show() { if (list) list.dataset.for = ''; draw(); }, hide() {}, draw, ask, focus() { input?.focus?.(); } };
 }
 
+// ---- PREVIEW: what is running from the folder, opened in a window of its own (27 Dec 2026) --------------------------------
+// The site's own rule says what may stand inside its page, and a program on someone's computer is not on it; so nothing is
+// framed here. The engine lists what listens (y3k-code/serving.mjs), and a press opens a window at a phone's size or a
+// desk's. The window is let go of the room before it goes there (its opener is taken away), so what it shows can do
+// nothing to this page. Looked at again while the panel is open, and at the end of a turn.
+export const SERVING_ENGINE = '0.3.76', VIEWS = { phone: { w: 390, h: 844, said: 'Phone' }, desk: { w: 1280, h: 800, said: 'Desktop' } };
+const SERVING_MS = 9000;
+export function openApart(url, view, { win = globalThis, was = null } = {}) {
+  const v = VIEWS[view] || VIEWS.desk;
+  let w = null; try { if (was && !was.closed) w = was; } catch { /* another's by now */ }
+  if (!w) {
+    try { w = win.open('about:blank', '_blank', `popup,width=${v.w},height=${v.h}`); } catch { return null; }
+    if (!w) return null;
+    try { w.opener = null; } catch { try { w.close(); } catch { /* gone */ } return null; }
+  }
+  try { w.location.replace(url); w.focus?.(); } catch { return null; }
+  return w;
+}
+export function createPreview(d, { win = globalThis } = {}) {
+  let cwd = null, got = null, said = '', timer = 0, asked = 0, was = '';
+  const open = new Map();   // port:view → its window
+  const seen = () => globalThis.document?.visibilityState !== 'hidden';
+  function later() { clearTimeout(timer); timer = d.up('preview') && cwd ? setTimeout(() => (seen() ? look() : later()), SERVING_MS) : 0; timer?.unref?.(); }
+  async function look() {
+    const c = cwd, n = ++asked;
+    if (!c || !d.up('preview')) return;
+    if (!d.least(d.version(), SERVING_ENGINE)) { said = d.version() === '0' ? 'Looking…' : 'This comes with a newer y3kode: press “update y3kode”.'; paint(); later(); return; }
+    const r = await Promise.resolve(d.cmd({ cmd: 'workspace.serving', cwd: c })).catch(() => null);
+    if (n !== asked || c !== cwd) return;
+    said = r?.ok ? (r.able ? '' : 'What is running cannot be listed on this computer: it needs a program called lsof.') : r?.error || 'No answer came.';
+    got = r?.ok && r.able ? r.list : null; paint(); later();
+  }
+  function go(x, view) {
+    const k = `${x.port}:${view}`, w = openApart(`http://localhost:${x.port}/`, view, { win, was: open.get(k) });
+    if (w) open.set(k, w); else { open.delete(k); d.toast('The browser kept the window shut. Allow pop-ups for this site, and press again.'); }
+  }
+  function paint() {
+    if (!d.up('preview')) return;
+    const sig = JSON.stringify([cwd, got, said]); if (sig === was) return; was = sig;
+    const body = d.body('preview'), pages = (got || []).filter((x) => x.web), rest = (got || []).filter((x) => !x.web);
+    d.say('preview', 'Preview', pages.length ? `${pages.length} running` : '');
+    if (!cwd) { swap(body, h('div.muted.cv-small', 'Open a conversation, and what is running from its folder is shown here.')); return; }
+    if (said || !got) { swap(body, h('div.muted.cv-small', said || 'Looking…')); return; }
+    swap(body,
+      pages.map((x) => h('div.pv-one', h('div.pv-top', d.solids.solid('pv' + x.port, 'run', 30), h('div.pv-what', h('b.pv-title', x.title || x.name || 'A page'), h('div.pv-at', `localhost:${x.port}`, x.dir ? ` · ${x.dir}` : ''))),
+        h('div.pv-acts', Object.entries(VIEWS).map(([id, v]) => btn('th-act', `Open it in a window of its own, ${v.w} by ${v.h}. Press again to load it afresh.`, v.said, () => go(x, id)))))),
+      pages.length ? null : h('div.muted.cv-small', 'Nothing with a page is running from this folder. When something is, it is listed here, and opens in a window of its own.'),
+      pages.length ? null : h('div.pv-acts', btn('th-act', 'Puts the words in the box for you to send', 'Ask the coder to start it', () => d.ask('Start this project so I can look at it in the browser, leave it running in the background, and tell me when it is up.'))),
+      rest.length ? h('div.muted.cv-small.pv-rest', `Also listening, with no page: ${rest.map((x) => `${x.name || 'a program'} at ${x.port}`).join(', ')}`) : null);
+  }
+  function draw() {
+    if (!d.up('preview')) return;
+    const c = d.session()?.cwd || null;
+    if (c !== cwd) { cwd = c; got = null; said = ''; asked++; was = ''; paint(); if (c) look(); } else paint();
+  }
+  return { show() { const c = cwd; was = ''; draw(); if (c && c === cwd) look(); }, hide() { clearTimeout(timer); timer = 0; asked++; }, draw, changed() { if (d.up('preview') && cwd) look(); } };
+}
+
 // ---- PULL REQUEST: the one of the branch in hand, and its checks (27 Dec 2026) --------------------------------------------
 // Each check is a bead on a ring that turns while any of them runs, and comes to rest when all have answered. Read by the
 // person's own `gh` on their computer (y3k-code/github.mjs): while the panel is open and the page is looked at, every
