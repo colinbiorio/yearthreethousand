@@ -36,6 +36,8 @@ const DRAW = {
   threads: { d: 'M5 3v18M5 8c0 5 6 2.5 6 7.5V21M5 5.5c0 6.5 13 3 13 10.5V21M11 21h.02M18 21h.02' },
   jobs: { d: 'M12 3.4a8.6 8.6 0 1 0 8.6 8.6M12 7.8a4.2 4.2 0 1 0 4.2 4.2M12 12l7.4-7.4M15.6 4.4h4v4' },
   files: { d: 'M4 19V6.4A1.9 1.9 0 0 1 5.9 4.5h3.7l2.1 2.4h6.4A1.9 1.9 0 0 1 20 8.8V11M4 19l3-8h15l-3 8z' },
+  // (a side question, 27 Dec 2026: a word said beside another)
+  side: { d: 'M4 5h11v8H9.4L6.4 15.8V13H4zM18 9.4h2.4v7.4H18v2.6l-2.8-2.6h-4' },
   term: { d: 'M4.4 6.4 10 12l-5.6 5.6M12.6 18.4h7.2' },
   // (the Memory panel, 27 Dec 2026: a book lying open)
   memory: { d: 'M12 6.8C10 5.2 7.2 4.8 4 5.2v13.2c3.2-.4 6 0 8 1.6 2-1.6 4.8-2 8-1.6V5.2c-3.2-.4-6 0-8 1.6zM12 6.8V20' },
@@ -90,6 +92,7 @@ export const POUR = {
   jobs: { size: 24, trans: 0.6, seed: 102.7 },
   files: { size: 24, trans: 0.6, seed: 104.1 },
   memory: { size: 24, trans: 0.6, seed: 117.9 },
+  side: { size: 24, trans: 0.6, seed: 41.3 },
   term: { size: 24, trans: 0.6, seed: 105.5 },
   diff: { size: 24, trans: 0.6, seed: 106.9 },
   merge: { size: 24, trans: 0.6, seed: 61.7 },

@@ -187,6 +187,7 @@ let model = args.includes('--model') ? args[args.indexOf('--model') + 1] : null;
 let turns = 0;
 let waiting = null; // { id, resolve }
 let interrupted = false;
+const sideWaits = new Set();   // side questions waiting to be called off
 
 async function turn(text) {
   const mine = ++turns;
@@ -499,6 +500,8 @@ function heardLine(line) {
     turn(text);
   } else if (m.type === 'control_response') {
     if (waiting && m.response?.request_id === waiting.id) { const w = waiting; waiting = null; w.resolve(m.response.response); }
+  } else if (m.type === 'control_cancel_request') {
+    if (sideWaits.delete(m.request_id)) out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: 'Side question cancelled' } });
   } else if (m.type === 'control_request') {
     const r = m.request || {};
     switch (r.subtype) {
@@ -538,6 +541,13 @@ function heardLine(line) {
         mode = r.mode;
         ok(m.request_id, { mode });
         return out({ type: 'system', subtype: 'status', status: null, permissionMode: mode, session_id: sessionId });
+      // (a side question, as 2.1.332 answers it: at once, mid-turn; "wait" waits to be called off, "limit" is its own words)
+      case 'side_question': {
+        log({ kind: 'side', question: r.question, history: r.history || null });
+        out({ type: 'system', subtype: 'control_request_progress', request_id: m.request_id, status: 'started', session_id: sessionId });
+        if (/^wait/.test(r.question)) { sideWaits.add(m.request_id); return undefined; }
+        return ok(m.request_id, /^limit/.test(r.question) ? { response: 'You have reached your limit.', synthetic: true } : /^nothing/.test(r.question) ? { response: null } : { response: `About **${r.question}**`, synthetic: false });
+      }
       // (stop_task, as 2.1.332 answers it: yes, then the task's own notification says it was stopped; FAKE_CLAUDE_NO_STOP
       // refuses, as it does for a task it no longer has)
       case 'stop_task':

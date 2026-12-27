@@ -113,6 +113,9 @@ export const COMMANDS = {
   'session.send': { sid: S(64), text: S(200000), attachments: A(), handoff: O(), self: O(), from: S(20, false) },
   'session.interrupt': { sid: S(64) },
   'session.stopTask': { sid: S(64), taskId: S(200) },   // (0.3.73: one job of a conversation, stopped from its row in the Jobs panel; the turn goes on)
+  // a side question (0.3.74): asked of the conversation while it works, answered beside it
+  'session.side': { sid: S(64), askId: S(40), text: S(20000), history: A() },
+  'session.sideStop': { sid: S(64), askId: S(40) },
   'session.stop': { sid: S(64) },
   'session.setMode': { sid: S(64), mode: S(20) },
   // keep going (0.3.11): the switch; on keeps the conversation on the screen
