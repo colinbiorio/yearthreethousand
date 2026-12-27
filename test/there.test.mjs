@@ -51,7 +51,7 @@ ok('alone, it is told so and offered no body to move', () => {
 });
 ok('its answer moves its body by one block, never spoken; anything else is nothing', () => {
   for (const w of WALKS.filter((x) => x !== 'look')) assert.deepEqual(parseWalk(`Yes. <<walk: ${w}>>`), { to: w });
-  assert.deepEqual(parseWalk('<<walk: look Mount Lidgbird>>'), { to: 'look', at: 1 }); assert.deepEqual(parseWalk('<<walk:look at malabar>>'), { to: 'look', at: 2 });
+  assert.deepEqual(parseWalk('<<walk: look Mount Lidgbird>>'), { to: 'look', at: 1 }); assert.deepEqual(parseWalk('<<walk:look at malabar>>'), { to: 'look', at: 2 }); assert.equal(parseWalk('<<walk: look at the western pattern>>')?.at, undefined);
   assert.deepEqual(parseWalk('<<WALK = Ahead, to see>>'), { to: 'ahead' });
   for (const s of ['', null, 'walk ahead', '<<walk: look the moon>>', '<<walk: look mount>>', '<<walk: fly away>>', '<<walk:>>', '<<walk: ahead']) assert.equal(parseWalk(s), null, String(s));
   assert.deepEqual(readsIn('Come. <<walk: ahead>>').walk, { to: 'ahead' });
@@ -90,7 +90,7 @@ ok('in a fight it is told what its body does there, and only there', () => {
 ok('its own eyes: only when asked what it sees, only beside them, never in the town', () => {
   for (const t of ['what do you see?', 'look at that', 'what is this place', 'isn’t it beautiful', 'What’s over there?', 'describe the view']) assert.ok(asksToSee(t), t);
   for (const t of ['', null, 'go on ahead', 'how was your day', 'tell me a joke', 'I am tired']) assert.ok(!asksToSee(t), String(t));
-  for (const [t, to] of [['look at Mount Gower', 0], ['is that lidgbird?', 1], ['can you see me?', 'them'], ['how do I look', 'them'], ['what do you see', null], ['', null]]) assert.equal(looksTo(t), to, t);
+  for (const [t, to] of [['look at Mount Gower', 0], ['is that lidgbird?', 1], ['up to tern brow', 4], ['walk to the western shore', null], ['the pattern in the sand', null], ['can you see me?', 'them'], ['how do I look', 'them'], ['what do you see', null], ['', null]]) assert.equal(looksTo(t), to, t);
   assert.equal(thereFrom({ ...thereOf(G()), eyes: true }).eyes, true); assert.equal(thereOf(G()).eyes, undefined);
   for (const o of [{ place: 'town' }, { beside: false }]) assert.equal(thereFrom({ ...thereOf(G(o)), eyes: true })?.eyes, undefined, JSON.stringify(o));
   assert.match(THERE_HINT('Ann', { ...thereOf(G()), eyes: true }), /your own eyes see/); assert.ok(!THERE_HINT('Ann', thereOf(G())).includes('your own eyes'));

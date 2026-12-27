@@ -47,7 +47,7 @@ export function createNight({ scene, renderer, air, light, say = () => {}, clear
   function look(dt, camera) {
     clock += dt; if (clock - upAt > 4) { upAt = clock; up = overhead(when()); }
     camera.getWorldDirection(way); const o = way.y > 0.16 ? lookedAt(up, way.toArray()) : null; if (o?.id !== eyed) { eyed = o?.id || null; eyedFor = 0; return; } if (!o) return;
-    const was = eyedFor; eyedFor += dt; if (was > LONG || eyedFor <= LONG || !clear(o.way)) return; last = o.id; lastAt = clock; const line = OVERHEAD[o.id].line; if (line && !told.has(o.id)) { told.add(o.id); say(line, 6); }
+    const was = eyedFor; eyedFor += dt; if (was > LONG || eyedFor <= LONG || !clear(o.way)) return; last = o.id; lastAt = clock; const line = OVERHEAD[o.id].line; if (line && H.roads?.id !== o.id && !told.has(o.id)) { told.add(o.id); say(line, 6); }
   }
   return {
     /** For whoever of them is asked (speak.js): what is over the city, and what was just looked at. */

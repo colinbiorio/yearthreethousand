@@ -183,7 +183,7 @@ export function thereFrom(t) {
 // THE SKY OVER THEM (game/space/events.mjs, watch.js): what is on or coming there, as numbers and names from these lists
 const SKY_BY = { moon: 'the Moon', earth: 'the Earth', mercury: 'Mercury', venus: 'Venus', mars: 'Mars', jupiter: 'Jupiter', saturn: 'Saturn' };
 export const SKY_SHOWERS = { lyrids: 'the Lyrids', aquariids: 'the Eta Aquariids', deltas: 'the Delta Aquariids', perseids: 'the Perseids', orionids: 'the Orionids', taurids: 'the Taurids', leonids: 'the Leonids' };
-const SKY_KINDS = ['sunhid', 'moonhid', 'meet', 'shower'], bodyName = (id) => SKY_BY[id] || OUT_THERE[id]?.[0]?.split(',')[0] || OUT_THERE[id]?.name || id;
+const SKY_KINDS = ['sunhid', 'moonhid', 'meet', 'shower', 'road'], bodyName = (id) => SKY_BY[id] || OUT_THERE[id]?.[0]?.split(',')[0] || OUT_THERE[id]?.name || id;
 function skyFrom(list) {
   const num = (x, a, b) => Number.isFinite(x) && x >= a && x <= b, out = [], known = (x) => has(SKY_BY, x) || has(OUT_THERE, x);
   for (const e of Array.isArray(list) ? list.slice(0, 6) : []) {
@@ -200,11 +200,12 @@ export function skyWords(e) {
   const on = e.from <= 0;
   if (e.k === 'sunhid') { const m = e.to - e.from, long = m < 2 ? ', over in less than a minute or two' : m < 90 ? `, over in ${m} minutes` : ''; return `${bodyName(e.by)} ${on ? 'is going over the Sun now' : `goes over the Sun ${inTime(e.from)}`}, hiding ${part(e.much)} at its deepest${on && e.at > 1 ? `, ${inTime(e.at)}` : ''}${long}`; }
   if (e.k === 'moonhid') return `the Moon ${on ? 'is in the Earth\'s shadow now' : `goes into the Earth's shadow ${inTime(e.from)}`}, ${e.much >= 1 ? 'all of it, and turns red' : `${Math.round(e.much * 100)}% of its width`}`;
+  if (e.k === 'road') { const at = e.at < 720 ? 'tonight' : inTime(e.at); return e.by === 'moon' ? `they are looking at the Moon, and it shows them where it stood on the nights before, each night's Moon lit as it was, and fainter where it will be; it is full ${at}` : `they are looking at ${bodyName(e.by)}, and its road shows among the stars, a bead for each night gone by and one more tomorrow; ${e.much ? 'it is going backward now, as one of the two worlds overtakes the other, and turns forward again' : 'it stands still and turns back'} ${at}`; }
   if (e.k === 'meet') return `${bodyName(e.ids[0])} and ${bodyName(e.ids[1])} ${on ? 'stand close together now' : 'come close together'}, ${gap(e.much)}, best seen ${e.at <= 60 ? 'now' : inTime(e.at)}`;
   return `${SKY_SHOWERS[e.id]}, a shower of meteors, ${on ? `${e.at > 1440 ? 'are beginning' : 'are falling'}` : `begin ${inTime(e.from)}`}${e.at > 1440 ? `, at their best ${inTime(e.at)}` : ''}, up to ${Math.round(e.much)} an hour then on a dark night`;
 }
 /** the page's own quiet line, only for what is on or an hour and a half off; else '' */
-export const skyLine = (e) => { if (e.from > 90 || (e.k === 'shower' && Math.abs(e.at) > 2880)) return ''; const w = skyWords(e); return `${w[0].toUpperCase()}${w.slice(1)} · look up`; };
+export const skyLine = (e) => { if (e.k === 'road' || e.from > 90 || (e.k === 'shower' && Math.abs(e.at) > 2880)) return ''; const w = skyWords(e); return `${w[0].toUpperCase()}${w.slice(1)} · look up`; };
 
 // CAVES (game/caves/hollow.mjs): ten that are real, and those of the limestone countries, which are ours
 const CAVE = { stone: 'a cave in limestone, with stone that dripped into shape over tens of thousands of years', glow: 'a limestone cave whose roof is alive with glow-worms, small blue lights', lava: 'a tube that a river of lava ran out of', pool: 'a sinkhole: a hall under the forest with still blue water in it and one shaft of daylight' };

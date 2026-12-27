@@ -228,6 +228,15 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 .fl-code { display: flex; align-items: flex-start; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; }
 .fl-code pre { margin: 0; font: inherit; } .fl-nums { flex: none; text-align: right; padding-right: 12px; color: #596172; user-select: none; -webkit-user-select: none; position: sticky; left: 0; } .fl-text { tab-size: 2; color: #dce1ea; outline: none; user-select: text; -webkit-user-select: text; }
 
+/* --- pages: what a coder made, as it will look (pages.js). The frame is laid out as wide as a desk or a phone, and scaled --- */
+.dk-panel.p-pages > .dk-body { overflow: hidden; } .pg-list, .pg-bar, .pg-views { display: flex; align-items: center; gap: 6px; } .pg-list { overflow-x: auto; scrollbar-width: none; } .pg-list:empty, .pg-bar:empty, .pg-notes:empty { display: none; } .pg-list .fl-room { flex: none; }
+.pg-at { flex: 1; min-width: 0; font-size: 0.765rem; color: #939cab; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dk-body > .pg-stage { flex: 1 1 260px; min-height: 140px; position: relative; overflow: auto; overscroll-behavior: contain; border-radius: 12px; } .pg-stage.is-page { overflow: hidden; background: #14161c; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.12), 0 14px 34px -18px rgba(0, 0, 0, 0.8); }
+.pg-frame { position: absolute; left: 0; top: 0; width: 100%; height: 100%; border: 0; background: #fff; transform-origin: 0 0; transition: opacity 0.3s ease; } .pg-frame.new { opacity: 0; }
+.pg-pic { display: block; max-width: 100%; margin: auto; border-radius: 8px; background: repeating-conic-gradient(#d9dce3 0 25%, #f1f2f5 0 50%) 0 0 / 18px 18px; } .pg-doc { padding: 4px 6px 18px; outline: none; user-select: text; -webkit-user-select: text; }
+.pg-note { display: flex; align-items: center; gap: 10px; font-size: 0.78rem; line-height: 1.4; color: #aab2bf; } .pg-note + .pg-note { margin-top: 6px; } .pg-note span { flex: 1; min-width: 0; } .pg-note .btn { flex: none; font-size: 0.77rem; padding: 5px 11px; }
+.tl-see { float: right; margin: 0 0 6px 10px; padding: 4px 12px; border: 0; border-radius: 999px; font: inherit; font-size: 0.77rem; color: #eef1f7; background: rgba(255, 255, 255, 0.1); cursor: pointer; transition: background 0.18s ease; } .tl-see:hover { background: rgba(255, 255, 255, 0.18); } :is(.tl-see, .pg-views .fl-room, .pg-list .fl-room):focus-visible { outline: 1.5px solid rgba(214, 224, 244, 0.85); outline-offset: 1px; }
+
 /* --- the terminal --- */
 /* --- a pull request: its checks as beads on a ring that turns while one runs, and rests when all have answered --- */
 .p-pr .dk-body { gap: 2px; } .pr-top { display: flex; align-items: center; gap: 14px; } .pr-ring { width: 92px; height: 92px; flex: none; overflow: visible; }

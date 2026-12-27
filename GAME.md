@@ -488,6 +488,15 @@ A place to fly from and a reason to (`island/brow.js`, pure). The hill, 115 m hi
 - **Its AI** is told what the place is for, and to make the glider up there: so wide a wing does not go between palm trunks. The island's map shows it.
 - **Simpler than life**: one such place, and it does not drift with the wind; while its rider runs, the wing is kept level with a slope that falls away to one side.
 
+### Ready to make, with no AI (27 December 2026)
+
+The build list offers four finished things to anybody (`things/ready.js`): a glider, a sky lantern, a balloon, a raft. They are designs in the lines an AI writes, go up by the
+same door (`make` in `view.js`) and hold to the same physics. It says where a thing stood up when that is out of sight, and how to begin.
+
+- **The glider** is no use on a beach: on the island it is set down on Tern Brow, and the way there is told as they walk (`wayWords`). Taken on the brow, its nose and the eye turn down the open side.
+- **The balloon's basket** is helped into with the board key (`T.basketNear`, `T.climbIn`); a jump over so small a rim was a trick. While the burner is held the glass says how warm the air is: about 40 seconds till it lifts.
+- With no AI connected the list says "connect an AI", not "ask your AI".
+
 ### Machines that do a job (25 December 2026)
 
 (Since 27 December: `silled` in `physics.js` ties what stands loose of a machine that hauls on cords, a winch's posts, to its frame along the ground, and gives
@@ -2618,6 +2627,10 @@ from the front, the three-quarter and the side.
 - Nothing points a first visitor to the body button.
 - There is nothing to do yet but move. Stage 6 gives survival its reason.
 - No full-screen button yet. The standing hint is long.
+- **With keys the same** (27 December 2026): E does what the wide button would, and the standing line says it first ("E up to space", "E land on the Moon"); high over a
+  place Q goes on up to space. Before this nothing told a person with a keyboard that the sky leads anywhere, or how to land. Who asks for the ground, by
+  E, the button or the list, is set down on it: the ship used to be left hovering, on the Moon 85 m up, and stepping off it was a fall with no way back aboard.
+  Whoever flies down by hand keeps the ship. A ship out of reach says which key brings it (Y, the skiff).
 
 ### Space (25 December 2026, `src/game/space/`)
 
@@ -2716,6 +2729,23 @@ Nothing here is a timetable: each event is found by asking the clockwork where t
 - **To look at one**: `clock.set(ms)` in the page (`src/game/solar/clock.js`), then `Y3K.game.gaze([x, y, z], fov)`.
 - Coming for the island: two thirds of the Sun on 2 April and the Moon's shadow on 16 April, 974 BC.
 - Not yet: Karnak's own sky, the skies of other stars' worlds, meteors on Mars.
+
+### The roads of the planets (27 December 2026, `src/game/space/roads.mjs`, `roads.js`)
+
+A planet stands a little further on among the stars each night, and now and then it stops, goes back, and goes on: a loop. Whoever looks up
+once sees none of it. By night, on the island, the wild Earth and in the old cities, rest your eye on a planet for a second: its road comes
+out behind it, a bead for each night, every tenth one larger, with a ring round tonight's place. It goes when you look away. Tomorrow there
+is one bead more. The Moon's is a string of small moons, each lit as it was that night, and fainter ones where it will be.
+
+- **What is real**: every place, for that ground and that hour of the stars, from the clockwork (3,000 years back, as everything in this
+  sky); the loops, and the night each planet turns, which is told; the light on each of the Moon's beads. Held against the almanacs'
+  turning days for 2024 and 2025 (`test/roads.test.mjs`).
+- **What is made up**: that one can see it at all. The thread, the beads, the rings and their colours are drawing; the Moon's beads are
+  about as wide as the painted Moon, which is twice its true width.
+- **Kept**: nothing. It is worked out from the date. Their AI is told which one they are looking at while they look, as it is told of the rest of the sky.
+- Said once in a visit by night, to whoever looks up or has stood a while: which of them is up, and which way.
+- Under heavy cloud there is no road: it is said, once for each planet, that cloud hides it, and its AI is told nothing of it. It comes when the sky clears.
+- Not yet: the skies of other worlds, dusk and dawn.
 
 ### Karnak, in Thebes, 974 BC (25 December 2026, `src/game/city/`)
 

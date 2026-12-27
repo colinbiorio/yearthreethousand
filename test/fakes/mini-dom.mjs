@@ -96,6 +96,7 @@ class Element extends Node {
   setAttribute(k, v) { this.attrs.set(k, String(v)); }
   getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
   removeAttribute(k) { this.attrs.delete(k); }
+  get attributes() { return [...this.attrs].map(([name, value]) => ({ name, value })); }
   hasAttribute(k) { return this.attrs.has(k); }
   addEventListener(t, fn) { (this.listeners[t] ||= []).push(fn); }
   removeEventListener(t, fn) { this.listeners[t] = (this.listeners[t] || []).filter((f) => f !== fn); }

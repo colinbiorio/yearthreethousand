@@ -47,6 +47,8 @@ import { settle } from './settle.js';
 import { openFinder } from './finder.js';
 import { foldersOf, createThreads, createJobs, createFiles, createTerm, createPr, createMemory, createSide, createPreview, createKit, titleOf } from './panels.js';
 import { createAllowed } from './allowed.js';
+import { createPages, kindOf, placeOf } from './pages.js';
+import { createKeptFiles, sweepKept } from './kept-files.js';
 const LIST_SAID = { add: 'Added', edit: 'Changed', move: 'Moved', done: 'Done', remove: 'Let go of', undo: 'Put back' };
 import { hasFiles, dropTarget, dropState, fitsAsIs, KODE_B64_MAX, INLINE_IMAGES, INLINE_MAX, MANY_ENGINE, KODE_SIDE, splitPictures } from '../kode-drop.js';
 import { shrinkPicture, pictureSize } from '../picture.js';
@@ -978,6 +980,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // (back from a reload: what was being written is there again. ship.js, WHERE THE PAGE WAS)
     const was = kodeWas(getAccount?.()?.id, { take: true });
     if (was?.draft && !draft) draft = was.draft;
+    if (was?.kept) backInBox(was.kept); else sweepKept();
     globalThis.addEventListener?.('pagehide', goingAway);
     root = h('div.code-root', { role: 'region', 'aria-label': 'y3kode' });
     ui = {
@@ -1068,7 +1071,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     window.Y3K?.body?.reframe?.();
   }
 
-  const goingAway = () => { if (root) noteKode(getAccount?.()?.id, draft); };
+  const goingAway = () => { if (root) noteKode(getAccount?.()?.id, draft, { kept: kept.note() }); };
   function close() {
     clearTimeout(agentsTimer); agentsTimer = 0;   // the agent panel refreshes only while open
     if (burnPoll) { clearInterval(burnPoll); burnPoll = null; }   // the burn strip polls only while the room is open
@@ -1152,6 +1155,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     ['kit', 'Skills', 'kit', 'left', false, 'its skills and plugins, and how it speaks'],   // (panels.js createKit)
     ['allowed', 'Allowed', 'shield', 'left', false, 'what it may do without asking, and what runs by itself'],   // (allowed.js)
     ['preview', 'Preview', 'preview', 'right', false, 'what is running from the folder, in a window of its own'],   // (panels.js createPreview)
+    ['pages', 'Pages', 'pages', 'right', false, 'the pages and documents made here, as they will look'],   // (pages.js)
     ['term', 'Terminal', 'term', 'right', false, 'a line for the folder\'s shell'],
     ['changes', 'Changes', 'diff', 'right', false, 'what is not committed yet'],
     ['pr', 'Pull request', 'merge', 'right', false, 'the branch\'s pull request, and its checks as they run'],
@@ -1191,11 +1195,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       // (a skill's name begins the message: what was being written follows it. A line laid ready in the terminal is run by the person.)
       begin2: (text) => { if (!dockUi?.ta) { toast('Open a conversation first.'); return; } setDraft(text + draft.replace(/^\/[\w:.-]+\s*/, '')); dockUi.ta.focus?.(); },
       line: (text) => { deck.open('term'); panels.term.put(text); },
+      page: (cwd, path) => { deck.open('pages'); panels.pages.open({ cwd, path }); }, words: (cwd, path) => { deck.open('files'); panels.files.lookIn(cwd, path); },
       ask: (text) => { if (!dockUi?.ta) { toast('Open a conversation first.'); return; } setDraft(draft.trim() ? draft.replace(/\s*$/, '\n\n') + text : text); dockUi.ta.focus?.(); },
       // (27 Dec 2026: what a panel keeps on this device, where one was in a folder and the terminal's lines)
       kept: (k) => pref(`${k}:${getAccount()?.id || ''}`), keep: (k, v) => { pref(`${k}:${getAccount()?.id || ''}`, v); },   // (each account its own: a shared computer's next person does not read them)
     };
-    panels = { threads: createThreads(d), jobs: createJobs(d), files: createFiles(d), term: createTerm(d), pr: createPr(d), memory: createMemory(d), side: createSide(d), preview: createPreview(d), kit: createKit(d), allowed: createAllowed(d) };
+    panels = { threads: createThreads(d), jobs: createJobs(d), files: createFiles(d), term: createTerm(d), pr: createPr(d), memory: createMemory(d), side: createSide(d), preview: createPreview(d), kit: createKit(d), allowed: createAllowed(d), pages: createPages(d) };
     const shows = { checklist: renderChecklist, changes: () => renderChanges(), connectors: renderConnectors, agents: renderAgents, activity: renderActivity, providers: renderProviders };
     const kinds = {};
     PANELS.forEach(([id, title, , side, first], at) => {
@@ -1203,7 +1208,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     });
     kinds.context.show = () => { if (!deck.desk) return; if (panel.open && !panel.docked) closePanel(); panel.docked = true; panel.el = null; panel.key = null; openPanel(); };
     kinds.context.hide = () => { if (panel.docked) { closePanel(); panel.docked = false; } };
-    Object.assign(kinds.term, { w: 520, h: 340 }); Object.assign(kinds.files, { w: 460, h: 520 }); Object.assign(kinds.changes, { w: 560, h: 520 }); Object.assign(kinds.memory, { w: 460, h: 520 }); Object.assign(kinds.pr, { w: 420, h: 480 }); Object.assign(kinds.kit, { w: 420, h: 560, grow: 2.4 }); Object.assign(kinds.preview, { w: 380, h: 340 }); Object.assign(kinds.side, { w: 420, h: 460, grow: 2.4 });
+    Object.assign(kinds.term, { w: 520, h: 340 }); Object.assign(kinds.files, { w: 460, h: 520 }); Object.assign(kinds.changes, { w: 560, h: 520 }); Object.assign(kinds.memory, { w: 460, h: 520 }); Object.assign(kinds.pr, { w: 420, h: 480 }); Object.assign(kinds.kit, { w: 420, h: 560, grow: 2.4 }); Object.assign(kinds.preview, { w: 380, h: 340 }); const wide = globalThis.innerWidth || 1200, room = Math.min(720, Math.max(380, Math.round(wide * 0.36)));
+    Object.assign(kinds.pages, { floats: true, w: room, h: 580, x: wide - room - 104, y: 192, grow: 3.4 });   // (to the right, off the conversation: in its middle it lay over the card that asked)
+    Object.assign(kinds.side, { w: 420, h: 460, grow: 2.4 });
     deck = createDeck({ root, main: ui.desk, kinds, wide: () => wideEnough() && deskMet(), less: isLess, onWell: seatOrb, onChange: () => paintShelf(), from: (id) => tabs.get(id)?.getBoundingClientRect?.(),
       store: { get: () => pref(DECK_KEY), set: (v) => pref(DECK_KEY, v) } });
     // the shelf: a glyph for each panel, lit while it is open
@@ -1280,7 +1287,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function deskHears(e) {
     if (/^(session\.(started|ended|title|state)|turn\.ended|permission\.|question\.|plan\.)/.test(e.type)) { deskDirty = true; frame(); }
     if (S.sessions.get(e.sid)?.thread && /^(session\.(started|ended|title)|turn\.ended)$/.test(e.type)) panels.threads.soon();
-    if (e.type === 'turn.ended' && e.sid === currentSession()?.sid) { panels.files.changed(); panels.pr.changed(); panels.memory.changed(); panels.preview.changed(); panels.kit.changed(); panels.allowed.changed(); }
+    if (e.type === 'turn.ended' && e.sid === currentSession()?.sid) { panels.files.changed(); panels.pr.changed(); panels.memory.changed(); panels.preview.changed(); panels.kit.changed(); panels.allowed.changed(); panels.pages.changed(); }
     if (e.type === 'permission.resolved' && e.sid === currentSession()?.sid) panels.allowed.changed();
     if (e.type === 'usage.context' && e.memory && e.sid === currentSession()?.sid) { deskDirty = true; frame(); }   // (Claude Code has said which memory files it loaded)
     if (e.type === 'git.status' && e.sid === currentSession()?.sid && isUp('changes') && !remarks?.writing) { if (openFile) openFile = { path: openFile.path, files: null, key: openFile.key }; renderChanges(); }   // (never under somebody writing on a line)
@@ -1291,7 +1298,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!deck) return;
     bareRoom();
     const sid = currentSession()?.sid || null, moved = sid !== deskFor; deskFor = sid;
-    panels.threads.draw(); panels.jobs.draw(); panels.files.draw(); panels.term.draw(); panels.pr.draw(); panels.memory.draw(); panels.side.draw(); panels.preview.draw(); panels.kit.draw(); panels.allowed.draw();
+    panels.threads.draw(); panels.jobs.draw(); panels.files.draw(); panels.term.draw(); panels.pr.draw(); panels.memory.draw(); panels.side.draw(); panels.preview.draw(); panels.kit.draw(); panels.allowed.draw(); panels.pages.draw();
     if (moved) { if (isUp('changes')) renderChanges(); if (panel.docked) renderPanel(); }
     paintShelf();
   }
@@ -2678,6 +2685,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // a piece of work the coder offered as a thread (y3kode 0.3.71): the thread it became, or begun by this press
     threadOf: (callId) => panels?.threads.byOffer(callId) || null,
     threadsAble: () => !!panels?.threads.able(),
+    // a page or a document it wrote, seen as it will look (pages.js)
+    pageOf: (path) => (panels && kindOf(path) ? placeOf(path, currentSession()) : null),
+    seePage: (at) => { deck.open('pages'); panels.pages.open(at); },
     startThread: (it) => startOffered(it),
     openThread: (t) => openThread(t),
     // (before 0.3.80 Claude Code was given every offer on a card whichever was pressed, and before 0.3.81 Gemini the first)
@@ -3171,6 +3181,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // words, the person sends them). The thread lives as long as the page.
   let plan = { items: [], draft: '', waiting: false, rev: 0, open: null, el: null, timer: 0 };
   let attachments = [];
+  const kept = createKeptFiles();   // (each is there again after a reload: kept-files.js)
   let attachVer = 0;            // bumped whenever attachments change
   let dockUi = null;
   // THE ROOM IN UNIMAT (render/unimat.js; Colin, 29 Nov 2026: "let's give them all a unimat upgrade"). Every host
@@ -4152,10 +4163,18 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   let picked = 0;
   function attach(a, seq) {
     const at = attachments.findIndex((b) => b.seq > seq);
-    attachments.splice(at < 0 ? attachments.length : at, 0, { ...a, seq });
+    attachments.splice(at < 0 ? attachments.length : at, 0, { ...a, seq, kept: a.kept || kept.put({ ...a, seq }) });
     attachVer++;
     renderDock();
     redrawHome();
+  }
+  // …and those of before a reload, in their order, ahead of any put in since
+  async function backInBox(note) {
+    const who = getAccount?.()?.id, back = await kept.take(note);
+    if (!back.length || getAccount?.()?.id !== who) { for (const a of back) kept.drop(a.kept); sweepKept(); return; }
+    back.sort((a, b) => a.seq - b.seq);   // (a file is read sooner than a picture picked before it, and was written sooner)
+    back.forEach((a, i) => attach({ ...a, ...(a.kind === 'image' ? { url: `data:${a.mediaType};base64,${a.data}` } : {}) }, i - back.length));   // (below any number a pick of this page takes)
+    sweepKept();
   }
   async function addImage(file, seq) {
     // (a picture dragged from a Firefox page into Chrome can come as a file of no bytes: Mozilla's bug 1812611)
@@ -4205,7 +4224,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // the pictures and files going with the next message, each removable until it is sent
   const attachChips = () => h('div.cv-attach', attachments.map((a, i) => h('span.cv-att' + (a.kind === 'file' ? '.file' : ''),
     a.kind === 'file' ? [icon('clip'), h('span.cv-attname', { title: `${a.name} · ${sizeText(a.size)}` }, a.name)] : h('img', { src: a.url, alt: '' }),
-    h('button', { type: 'button', title: 'Remove', onclick: () => { attachments.splice(i, 1); attachVer++; renderDock(); redrawHome(); } }, icon('close')))));
+    h('button', { type: 'button', title: 'Remove', onclick: () => { kept.drop(attachments[i]?.kept); attachments.splice(i, 1); attachVer++; renderDock(); redrawHome(); } }, icon('close')))));
   // A file the person attached, as words for the coder: where y3kode saved it (an engine with
   // files.put), or, on an older engine, the text itself when it is text. → { text } or { error }
   const textOf = (b64) => {
@@ -4838,6 +4857,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!r.ok) { toast(r.error || 'not sent'); return; }
     setDraft('');
     recall.i = -1;
+    for (const a of attachments) kept.drop(a.kept);
     attachments = [];
     attachVer++;
     renderDock();

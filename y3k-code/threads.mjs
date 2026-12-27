@@ -19,6 +19,7 @@ import { readdir, open as openFile, lstat, realpath } from 'node:fs/promises';
 import { join, relative, sep, basename, resolve } from 'node:path';
 import { git, listFiles, SKIP_DIRS } from './workspace.mjs';
 import { hide } from './hide.mjs';
+import { sniff, PIC_TYPES } from './show.mjs';
 
 // What a thread came to, kept short: how it begins, where the outcome is, and how it ends (0.3.73: only the end was kept,
 // and a real report began in the middle of a word).
@@ -139,6 +140,24 @@ export async function readText(root, path) {
     if (got.subarray(0, 8000).includes(0)) return { path: relative(root, full).split(sep).join('/'), size: st.size, binary: true };
     return { path: relative(root, full).split(sep).join('/'), size: st.size, text: hide(got.toString('utf8')), cut: st.size > READ_MAX };
   } catch { return { error: 'That file could not be read.' }; } finally { await fd?.close().catch(() => {}); }
+}
+
+// A PICTURE OF THE FOLDER'S (0.3.84): where it may be is readText's rule, and what it is, is told by its first bytes (show.mjs
+// sniff: png, jpeg, gif, webp). Anything else is one answer, whatever it was; no link is followed to it.
+export const PICTURE_MAX = 6 * 1024 * 1024;
+export async function readPicture(root, path) {
+  const NO = { error: 'That is not a picture in this folder.' }, full = await inFolder(root, path);
+  if (!full || full === root) return NO;
+  let fd = null;
+  try {
+    fd = await openFile(full, FS.O_RDONLY | (FS.O_NOFOLLOW || 0) | (FS.O_NONBLOCK || 0));
+    const st = await fd.stat(); if (!st.isFile()) return NO;
+    const head = Buffer.alloc(32), { bytesRead } = await fd.read(head, 0, 32, 0), kind = sniff(head.subarray(0, bytesRead));
+    if (!kind) return NO;
+    if (st.size > PICTURE_MAX) return { error: 'That picture is too large to show here.' };
+    const buf = Buffer.alloc(st.size), got = await fd.read(buf, 0, buf.length, 0);
+    return { path: relative(root, full).split(sep).join('/'), type: PIC_TYPES[kind], data: buf.subarray(0, got.bytesRead).toString('base64') };
+  } catch { return NO; } finally { await fd?.close().catch(() => {}); }
 }
 
 // ---- words inside a trusted folder's files (⌘K's "In files", 0.3.73) ---------------------------------------------------

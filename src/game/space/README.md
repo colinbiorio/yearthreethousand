@@ -22,6 +22,7 @@ light, home again; from the map too. **Not built:** any ground but the island's,
   move; where Encke's Comet is; that the ring's blocks stand still about the ship, which would have to go round with them.
 - `events.mjs` (pure): eclipses, meetings, showers for a place, and `ahead()`, what is next; `events-worker.js` runs it, `watch.js` keeps it for the
   page and its AI. `heavens.js`: the true stars, planets, Moon, meteors and eclipses, hung in the painted skies. GAME.md "What happens in the sky".
+- `roads.mjs` (pure), `roads.js`: where a planet stood on the nights before, drawn when somebody rests their eye on it. GAME.md "The roads of the planets".
 - Known: the Earth's clouds are one real day's (21 September 2026); no ship stops between two worlds.
 
 ## The design
@@ -44,3 +45,8 @@ light, home again; from the map too. **Not built:** any ground but the island's,
 - **Other stars**: there light time would be years, so the crossing lasts as long as the making. A crossing given up keeps its world as
   a spare, and spares go to the nearest unlit stars first. Real planets where they are known (the NASA Exoplanet Archive answers).
 - The ships are the thread "Upgrade the five spaceships"'s: load them through `../ships/`, so the new ones drop in.
+
+**Got ready beforehand.** All that is made once for space (`fitting` in `space.js`: the sky, the lights, what metal mirrors, the ship) is a generator, so
+`outfit` in `../view.js` can make it over several frames while the ship still climbs, with the suit, and then make their programs ready one at a time
+(`../ready.js`). `createSpace` takes it as `kit`, or makes it on the spot if there is none. Whoever stays down for half a minute lets it go. A new thing
+drawn in space belongs in `fitting`, or its program will be made in the first frame that shows it.
