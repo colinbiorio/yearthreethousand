@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **It draws better** (`server.mjs` "MAKE YOURSELF ANYTHING"). A real Claude was asked to become things the body does not know by heart, under four versions of the advice, and what it drew was looked at side by side. Told that
+- **2026-12-27** (latest) — **What rises by warm air** (`src/game/things/hot-air.js`, `bag-art.js`, `physics.js`, `things.js`, `view.js`, `src/build.mjs`; GAME.md "What rises by warm air"). Its AI can build a paper
+  lantern that is let go into the sky, and a hot air balloon a person rides over the island. Nothing is scripted: the flame warms the air in the bag, the skin loses the heat, and the bag is lifted by the weight of the
+  air it no longer holds, so it takes a while to leave the ground, goes where the wind goes, sinks as it cools, and does nothing where there is no air. The board key takes the burner: ahead burns, back lets warm air
+  out at the top. Also: a machine that hauls on cords (a drawbridge) is given a base by itself, since one a real mind drew pulled down its own gate. Not tried on a real phone. Test: `test/hot-air.test.mjs`.
+- **2026-12-27** — **It draws better** (`server.mjs` "MAKE YOURSELF ANYTHING"). A real Claude was asked to become things the body does not know by heart, under four versions of the advice, and what it drew was looked at side by side. Told that
   dark parts vanish, it all but stopped using black (51 times in twelve drawings before, once in thirty-two after). But "a person running" stood still every time, three times out of three; told that someone doing something is seen from the side with their limbs flung
   wide, it ran, both times, and a footballer kicked and a dancer leapt. And a patch is a thin ball lying on the surface: a football had bulged. One drawing of each is not a measurement; the runner is the one asked most often. No other model was tried.
 - **2026-12-27** — **Villages in the flood, and gods who know the season** (`src/game/city/land.js` HAMLETS, `town.js` farms, `around.js`, `underfoot.js`; `src/land-year.mjs`, `src/gods.mjs`; CITY.md; `test/city-flood.test.mjs`).
