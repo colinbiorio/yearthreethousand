@@ -17,5 +17,11 @@ export function pushOn(v, U, A, ratio, air, rider = true) {
 }
 /** the angle its rider asks for: `ahead` -1..1, pulled in (faster) or pushed out (slower) */
 export const asks = (ahead) => (ahead > 0 ? TRIM + (DIVE - TRIM) * ahead : TRIM + (FLARE - TRIM) * -ahead), leans = (side) => clamp(side, -1, 1) * BANK;
-/** wind that meets rising ground goes up it, less the higher over it */
-export function rises(wind, floor, x, z, high) { const d = 12, gx = (floor(x + d, z) - floor(x - d, z)) / (2 * d), gz = (floor(x, z + d) - floor(x, z - d)) / (2 * d); return clamp((wind[0] * gx + wind[2] * gz) * Math.exp(-Math.max(0, high) / 60), -6, 6); }
+/** wind that meets rising ground goes up it, less the higher over it. Behind a hill it does not follow the ground all the way down: past a fall of
+ *  about one in five it breaks away from it */
+export function rises(wind, floor, x, z, high) { const d = 12, gx = (floor(x + d, z) - floor(x - d, z)) / (2 * d), gz = (floor(x, z + d) - floor(x, z - d)) / (2 * d); return clamp(Math.max(wind[0] * gx + wind[2] * gz, -0.2 * Math.hypot(wind[0], wind[2])) * Math.exp(-Math.max(0, high) / 60), -6, 6); }
+/** what a hill upwind leaves of the wind, 1 to 0.4: under its crest, and for some way behind it, the air is still */
+export function shelter(wind, floor, x, y, z) {
+  const s = Math.hypot(wind[0], wind[2]); if (s < 0.5) return 1; let crest = -1e9; for (const r of [60, 120, 200, 300, 420]) crest = Math.max(crest, floor(x - wind[0] / s * r, z - wind[2] / s * r) - r * 0.08);
+  return 1 - 0.6 * clamp((crest - y + 15) / 40, 0, 1);
+}

@@ -12,6 +12,8 @@
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const r0 = (v) => Math.round(v);
 
+import { BROW } from './brow.js';
+
 // a polygon cut to the half of the plane where z < zMax (Sutherland and Hodgman, one edge)
 export function clipNorth(poly, zMax) {
   const out = [];
@@ -31,14 +33,14 @@ export function mapSvg(shape, { at = null, facing = 0, label = shape.name } = {}
   // a name to the right of its mark, or to its left where another mark is just east of it (Eliza beside Malabar)
   const left = (p) => shape.peaks.some((q) => q !== p && q.x > p.x && q.x - p.x < 2600 && Math.abs(q.z - p.z) < 700);
   const marks = shape.peaks.map((p) => `<g class="peak"><path d="M${p.x} ${p.z - 150}L${p.x + 130} ${p.z + 90}L${p.x - 130} ${p.z + 90}Z"/><text x="${left(p) ? p.x - 210 : p.x + 210}" y="${p.z + 80}"${left(p) ? ' text-anchor="end"' : ''}>${esc(p.name)} ${p.h} m</text></g>`).join('');
-  const a = shape.arrive;
+  const a = shape.arrive, brow = shape.name === 'Lord Howe Island' ? `<g class="peak"><path d="M${BROW.x - 120} ${BROW.z + 60}Q${BROW.x} ${BROW.z - 170} ${BROW.x + 120} ${BROW.z + 60}Z"/><text x="${BROW.x + 210}" y="${BROW.z + 60}">${BROW.name}</text></g>` : '';
   const you = at ? `<g class="you" transform="translate(${r0(at[0])} ${r0(at[1])}) rotate(${r0((-facing * 180) / Math.PI) + 180})"><circle r="150"/><path d="M0 -330L110 -120L-110 -120Z"/></g>` : '';
   const sx = x0 + 500, sz = z1 - 450;
   return `<svg class="game-map-svg" viewBox="${r0(x0)} ${r0(z0)} ${r0(x1 - x0)} ${r0(z1 - z0)}" role="img" aria-label="${esc(`A map of ${label}: ${Math.round(shape.length / 100) / 10} km from north to south${at ? ', with where you are' : ''}`)}">
   <rect class="sea" x="${r0(x0)}" y="${r0(z0)}" width="${r0(x1 - x0)}" height="${r0(z1 - z0)}"/>
   <path class="lagoon" d="${lagoon}" fill-rule="evenodd"/>
   <path class="land" d="${land}" fill-rule="evenodd"/>
-  ${marks}
+  ${marks}${brow}
   <circle class="arrive" cx="${a.x}" cy="${a.z}" r="110"/>
   ${you}
   <g class="scale"><path d="M${sx} ${sz}h2000"/><text x="${sx}" y="${sz - 120}">2 km</text></g>

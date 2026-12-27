@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **A glider** (`src/game/things/wing.js`, `physics.js`, `things.js`, `view.js`, `src/build.mjs`; GAME.md "A glider"). A person asks their AI for a glider, takes it on their shoulders with the
+- **2026-12-27** (latest) — **Tern Brow, a place to fly from, and air that rises** (`src/game/island/brow.js`; `life.js`, `terrain.js`, `creatures.js`, `map.js`, `things/physics.js`, `things/wing.js`, `view.js`, `src/there.mjs`; GAME.md "Tern Brow, and air that rises").
+  A glider had nowhere clear to run and nowhere to go. A hill over the beach where one arrives has a grassy brow now, with a strip of cloth on a pole; run off it and one glides home. On the way, by day and in fair weather, warm air goes up over
+  the flats, and terns turn in it: a glider that turns among them climbs. The first flight in the running game was pressed into the ground behind the hill, because the wind there was made to follow the slope all the way down; it breaks away
+  from a steep one now and is weaker in the hill's lee. A person's AI knows the place, and makes the glider up there and not among the palms. Not tried on a real phone. Test: `test/brow.test.mjs`.
+- **2026-12-27** — **A glider** (`src/game/things/wing.js`, `physics.js`, `things.js`, `view.js`, `src/build.mjs`; GAME.md "A glider"). A person asks their AI for a glider, takes it on their shoulders with the
   board key, runs off a height with it and flies. It is held up by the air it meets, by how fast and at what angle: a long narrow wing goes further, one flown too slowly sinks, and where wind goes up a slope it rises.
   Left and right lean into a turn, ahead is faster, back slower. Flown in the running game over the island's palms (trunks are in its way, as they are in a body's). Not tried on a real phone. Test: `test/glider.test.mjs`.
 - **2026-12-27** — **What a whole piece of work in y3kode showed** (y3kode 0.3.78; `src/code/steps.js`, `code-view.js`, `state.js`, `desk.css`, `styles.css`, `src/ship.js`, `main.js`; `y3k-code/workspace.mjs`, `engine.mjs`; `test/kode-steps.test.mjs`, `test/code-tools.test.mjs`).
