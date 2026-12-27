@@ -13,6 +13,7 @@ import { leadActs } from './leads.mjs';
 import { GODS } from './god-names.mjs';
 import { dayOfFeast, dayTold } from './feasts.mjs';
 import { landTold } from './land-year.mjs';
+import { workTold } from './bricks-work.mjs';
 import { hearsay, letterForm, letterWords, readSend } from './word-between.mjs';
 import { SHAPES, SHAPE_NAMES, readLines } from './shapes.mjs';
 import { OVERHEAD, SIDES } from './game/city/overhead.js';
@@ -355,7 +356,7 @@ export function godAsk(id, { host = 'somebody', say = '', why = 'said', place = 
   out.push(`The visitor is called ${host}. They stand ${PLACES[place] || PLACES[{ tyre: 'lanes', babylon: 'merkes', zhou: 'zhou lanes' }[w.home] || 'way']}.${year ? ` It is ${year}` : ''}${light ? `, ${light}.` : year ? '.' : ''}${companion ? ` Beside them goes ${companion}, an AI of theirs, in a body of light.` : ''}`);
   const kept = /^feast ([a-z]{1,12})$/.exec(seen.find((k) => /^feast /.test(k)) || '')?.[1], day = dayTold(homeOf(id), (kept && dayOfFeast(homeOf(id), kept, at)) || at); if (day)          // (a feast they chose to be shown: city/feast-day.js)
     out.push(`${day}${id === 'remet' && /boat-shrine/.test(day) ? ' The priests who carry the boat are you, too.' : id === 'ji' && /It is (the (days of|feast after|winter)|dinghai)/.test(day) ? ' Whoever digs, carries, sets out and pours today is you.' : ''} Bring the day up only if it is a feast; but if they ask about the day or about feasts, you know this much, as anybody here does: tell them, in your own way.`);
-  const land = landTold(homeOf(id), at, seen); if (land) out.push(land);
+  const land = landTold(homeOf(id), at, seen); if (land) out.push(land); if (id === 'libittu' && workTold(at)) out.push(workTold(at));
   out.push(whole(visits, 9999) > 1 ? `They have come to you ${times(whole(visits, 9999))}${last > 0 ? `; you last spoke ${long(last)}` : ''}.` : last > 0 ? `You last spoke ${long(last)}.` : 'You have not spoken with them before.');
   if (notes.length) out.push(`What you have kept about them, in your own words, oldest first:\n${notes.slice(-NOTES_MAX).map((n) => `- ${n}`).join('\n')}`);
   const did = done.filter((d) => BLOWS[d?.kind] && WHO[d?.god] && whole(d.n, 999)).slice(0, 8).map((d) => `${BLOWS[d.kind][0]} ${d.god === id ? 'you' : WHO[d.god].name} ${times(whole(d.n, 999))}`);

@@ -12,6 +12,7 @@ import { BANKS, LEADS, apart, ways } from './guide.js';
 import { partOfDay, seasonOf } from '../city/day.mjs';
 import { when } from '../solar/clock.js';
 import { hoursOf } from './hours.js';
+import { createWork } from './work.js';
 
 const PI = Math.PI, TAU = PI * 2, wrap = (v) => v - TAU * Math.round(v / TAU), clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (dt, s) => 1 - Math.exp(-dt / s), smooth = (k) => k * k * (3 - 2 * k);
 /** a person: [which part, x, y, z, half its size x, y, z], each part's bricks from its own hinge. Facing +z. Parts: 0 trunk, 1 2 arms, 3 4 legs, 5 head */
@@ -24,10 +25,15 @@ export const PEOPLE = 24, BRICKS = PEOPLE * PER;
 const at = (u, v) => { const [x, z] = xz(u, v); return { u, v, x, z }; };
 /** the landings: from which each way over begins, and ends */
 export const OVER = { v: 145, e: riverAt(145) + 66, w: riverAt(145) - 66 };
-export function createLibittu({ root, S, lite, who, tell, rand }) {
+/** a brick of theirs, two on a side, and what it is made of; each has an `aOwn`: [its grain, how wet] */
+export function brickLook(S) {
   const geo = new THREE.BoxGeometry(2, 2, 2, 1, 1, 1), nB = geo.attributes.position.count; { const c = new Float32Array(nB * 3).fill(1); geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); geo.setAttribute('aSheet', new THREE.BufferAttribute(new Float32Array(nB).fill(10), 1)); }
   const mat = S.dress(S.material(), { key: 'babylon-libittu', head: 'attribute vec2 aOwn; varying vec3 vOwn3; varying vec2 vOne;', add: 'vOwn3 = position; vOne = aOwn;', frag: `{ vec2 q = vOwn3.xz * 1.7 + vOne.x * 37.0; vec3 e = abs( vOwn3 ); float edge = max( min( e.x, e.y ), max( min( e.y, e.z ), min( e.x, e.z ) ) ), grain = cF( vOwn3.xy * 4.0 + vOne.x * 91.0 + vOwn3.z * 3.0 ), chaff = smoothstep( 0.93, 0.97, cN( vec2( ( vOwn3.x + vOwn3.y ) * 9.0 + vOne.x * 50.0, ( vOwn3.z - vOwn3.y ) * 60.0 ) ) ); diffuseColor.rgb = tone * ( 0.70 + 0.5 * grain ) * mix( 1.0, 0.72, smoothstep( 0.86, 1.0, edge ) ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.62, 0.50, 0.28 ), 0.55 * chaff ); diffuseColor.rgb *= 1.0 - 0.45 * vOne.y; glow3 += tone * vec3( 0.26, 0.20, 0.14 ) * uBounce * 0.6; deep3 = grain * 0.6 + q.x * 0.0; }` });
   { const f = mat.onBeforeCompile; mat.onBeforeCompile = (s, r) => { f(s, r); s.fragmentShader = s.fragmentShader.replace('varying vec3 vUp;', 'varying vec3 vUp; varying vec3 vOwn3; varying vec2 vOne;'); }; }
+  return { geo, mat };
+}
+export function createLibittu({ root, S, lite, who, tell, rand }) {
+  const { geo, mat } = brickLook(S);
   const mesh = new THREE.InstancedMesh(geo, mat, BRICKS), R = dice(613), own = new Float32Array(BRICKS * 2), C = new THREE.Color(); mesh.castShadow = mesh.receiveShadow = true; mesh.frustumCulled = false; root.add(mesh);
   const bricks = []; for (let i = 0; i < BRICKS; i++) { const [part, x, y, z, a, b, c] = BODY[i % PER], k = 0.82 + 0.36 * R(); own[2 * i] = R(); mesh.setColorAt(i, C.setRGB(0.47 * k, (0.355 + 0.02 * R()) * k, (0.235 + 0.02 * R()) * k)); bricks.push({ i, of: (i / PER) | 0, part, o: [x + (R() - 0.5) * 0.008, y, z + (R() - 0.5) * 0.012], turn: (R() - 0.5) * 0.09, size: new THREE.Vector3(a, b, c), sz: new THREE.Vector3(a, b, c), p: new THREE.Vector3(), q: new THREE.Quaternion(), v: new THREE.Vector3(), w: new THREE.Vector3(), mode: 'body', t: 0, from: new THREE.Vector3(), fq: new THREE.Quaternion(), slot: null }); }
   const wet = new THREE.InstancedBufferAttribute(own, 2); geo.setAttribute('aOwn', wet);
@@ -64,6 +70,7 @@ export function createLibittu({ root, S, lite, who, tell, rand }) {
   let lionCells = null; function lion() { const s = spot(3.4); if (!s) return false; if (!lionCells) { const b = beast('lion', true), P = b.attributes.position, I = b.index, seen = new Map(), k = 4.1, st = [0.43, 0.185, 0.43], A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3(), RR = dice(5); for (let step = 0; step < 60000; step++) { const f = Math.floor(RR() * (I.count / 3)) * 3; A.fromBufferAttribute(P, I.getX(f)); B.fromBufferAttribute(P, I.getX(f + 1)); D.fromBufferAttribute(P, I.getX(f + 2)); let m = RR(), n = RR(); if (m + n > 1) { m = 1 - m; n = 1 - n; } const x = (A.x + (B.x - A.x) * m + (D.x - A.x) * n) * k, y = (A.y + (B.y - A.y) * m + (D.y - A.y) * n) * k, z = (A.z + (B.z - A.z) * m + (D.z - A.z) * n) * k, j = Math.round(y / st[1]), odd = j % 2 ? 0.5 : 0, i = Math.round(x / st[0]), l = Math.round(z / st[2] + odd), key = `${i},${j},${l}`; seen.set(key, (seen.get(key) || 0) + 1); if (!seen.has(key + 'p')) seen.set(key + 'p', [i * st[0], Math.max(0.06, j * st[1]), (l - odd) * st[2]]); } b.dispose(); lionCells = [...seen.entries()].filter(([q]) => !q.endsWith('p')).sort((a, c) => c[1] - a[1]).slice(0, BRICKS).map(([q]) => seen.get(q + 'p')).sort((a, c) => a[1] - c[1]); g.cells = [...seen.keys()].length / 2; }
     const c = Math.cos(s.yaw), n = Math.sin(s.yaw); build('lion', lionCells.map(([x, y, z], i) => ({ x: s.x + x * c + z * n, y: s.y + y, z: s.z - x * n + z * c, yaw: s.yaw + ((i * 0.618) % 1 - 0.5) * 0.12, size: [0.206, 0.089, 0.206] })), 5, 40); g.at = s; tell({ type: 'line', id: 'libittu', of: 'lion' }); return true; }
   function tower() { const s = spot(3); if (!s) return false; const out = []; let y = 0; for (const [h, n] of [[2.6, 4], [2.24, 4], [1.88, 3], [1.52, 3], [1.16, 3]]) for (let r = 0; r < n; r++) { const m = Math.round(2 * h / 0.36); for (let e = 0; e < 4; e++) for (let i = 0; i < m; i++) { const a = -h + (i + 0.5 + (r % 2 ? 0.25 : -0.25)) * 2 * h / m, [x, z] = e === 0 ? [a, h] : e === 1 ? [h, -a] : e === 2 ? [-a, -h] : [-h, a], c = Math.cos(s.yaw), q = Math.sin(s.yaw); out.push({ x: s.x + x * c + z * q, y: s.y + y + 0.07, z: s.z - x * q + z * c, yaw: s.yaw + (e % 2 ? PI / 2 : 0), size: [0.176, 0.07, 0.172] }); } y += 0.145; } const c = Math.cos(s.yaw), q = Math.sin(s.yaw); for (let k = 0; k < 36; k++) { const x = (k % 6 - 2.5) * 0.33, z = ((k / 6 | 0) - 2.5) * 0.33; out.push({ x: s.x + x * c + z * q, y: s.y + y - 0.075, z: s.z - x * q + z * c, yaw: s.yaw, size: [0.162, 0.07, 0.162] }); } let i = 0; while (out.length < BRICKS && i < 60) { const k = i++, z = 2.8 + (15 - (k >> 2)) * 0.19, x = ((k & 3) - 1.5) * 0.35; out.push({ x: s.x + x * c + z * q, y: s.y + 0.07 + (k >> 2) * 0.058, z: s.z - x * q + z * c, yaw: s.yaw, size: [0.172, 0.07, 0.17] }); } out.sort((a, b) => a.y - b.y); build('tower', out, 6, 40); g.at = s; tell({ type: 'line', id: 'libittu', of: 'tower' }); return true; }
+  const work = createWork({ root, S, lite, who, tell });          // what they are building by the landing (work.js)
   const onWay = () => { const [u, v] = uv(who.p.x, who.p.z); return Math.abs(v - OVER.v) < 1.2 && u > OVER.w - 0.6 && u < OVER.e + 0.6; }, shore = () => { const [u, v] = uv(who.p.x, who.p.z); return Math.abs(v - OVER.v) < 17 && who.p.y < 3.4 ? (u > OVER.e - 5 && u < OVER.e + 14 ? 'e' : u < OVER.w + 5 && u > OVER.w - 14 ? 'w' : null) : null; };
   /** their way over the water, as the walls are asked: what stands under a foot there */
   const raft = (x, y, z, s) => { if (g.shape !== 'over') return null; const [u, v] = uv(x, z), off = Math.abs(v - OVER.v); if (off > (s?.swim ? 3.2 : 0.92) || u < OVER.w || u > OVER.e) return null; const k = g.from === 'w' ? (u - OVER.w) / (OVER.e - OVER.w) : (OVER.e - u) / (OVER.e - OVER.w); if (k > g.laid + 0.004) return null; const top = 0.48 + 1.5 * Math.sin(PI * k);
@@ -79,9 +86,9 @@ export function createLibittu({ root, S, lite, who, tell, rand }) {
   const WORK = { mould: [1.0, 1.0, 0.75, 0.95], stir: [1.1, 1.1, 0.35, 0], lift: [1.35, 1.35, 0.2, 0.1], sell: [0.85, 0.5, 0, 0], dip: [1.2, 1.2, 0.7, 0.5], write: [1.15, 1.25, 0.18, 1], look: [0, 0, -0.12, 0], idle: [0.05, 0.05, 0, 0], carry: [2.75, 2.75, 0, 0], sit: [0.75, 0.6, 0.22, 1], stack: [0, 0, 0.1, 0.8], greet: [2.6, 2.6, 0, 0], offer: [1.35, 1.35, 0.05, 0], stop: [0, 0, 0, 0] };
   const face = (o, dt) => { o.yaw += clamp(wrap(Math.atan2(who.p.x - o.x, who.p.z - o.z) - o.yaw), -2.8 * dt, 2.8 * dt); };
   return {
-    room: () => !!spot(3.4), g, lead, take, people, bricks, shore, raft, nearest, mesh, over, lion, tower, dissolve, get centre() { return g.at || (g.shape === 'over' ? { x: who.p.x, z: who.p.z, y: who.p.y } : null); },
+    room: () => !!spot(3.4), g, work, lead, take, people, bricks, shore, raft, nearest, mesh, over, lion, tower, dissolve, get centre() { return g.at || (g.shape === 'over' ? { x: who.p.x, z: who.p.z, y: who.p.y } : null); },
     update(dt, t, night) {
-      clock += dt; g.heed = Math.max(0, g.heed - dt); g.talk = Math.max(0, g.talk - dt); g.hush = Math.max(0, g.hush - dt); g.ring = Math.max(0, g.ring - dt); g.calm += dt; if (g.calm > 40) g.hits = 0; if ((g.actT -= dt) < 0) g.act = null; if (!g.heed && !g.act && !g.talk) g.with = null; g.idle -= dt; const part = partOfDay(night); if (part !== g.part) turnTo(part); trail.step(dt); crossing();
+      clock += dt; g.heed = Math.max(0, g.heed - dt); g.talk = Math.max(0, g.talk - dt); g.hush = Math.max(0, g.hush - dt); g.ring = Math.max(0, g.ring - dt); g.calm += dt; if (g.calm > 40) g.hits = 0; if ((g.actT -= dt) < 0) g.act = null; if (!g.heed && !g.act && !g.talk) g.with = null; g.idle -= dt; const part = partOfDay(night); if (part !== g.part) turnTo(part); trail.step(dt); crossing(); work.update(dt, t);
       // unasked: somebody stands still at the water a while, looking over it, and they lay themselves down for a way
       const sh = shore(); if (!g.shape && sh && who.still > 2.6 && g.idle < 0 && !g.heed) over(sh);
       // and at once, faster than anybody runs, for whoever has only just been set down there: from another world, or from elsewhere in the city
@@ -122,7 +129,7 @@ export function createLibittu({ root, S, lite, who, tell, rand }) {
       go: () => { g.heed = g.talk = 0; g.with = null; g.act = null; beyond = null; if (lead.on()) lead.stop(); if (g.shape && g.shape !== 'over') dissolve(); },
     },
     doing: () => { const o = g.with || nearest(5)?.o; return !o ? null : o.now ? `now ${o.now}` : o.job; },
-    dispose() { trail.dispose(); root.remove(mesh); geo.dispose(); mat.dispose(); mesh.dispose(); },
+    dispose() { work.dispose(); trail.dispose(); root.remove(mesh); geo.dispose(); mat.dispose(); mesh.dispose(); },
   };
 }
 void levelOf;
