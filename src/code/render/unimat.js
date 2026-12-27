@@ -36,8 +36,20 @@ const DRAW = {
   threads: { d: 'M5 3v18M5 8c0 5 6 2.5 6 7.5V21M5 5.5c0 6.5 13 3 13 10.5V21M11 21h.02M18 21h.02' },
   jobs: { d: 'M12 3.4a8.6 8.6 0 1 0 8.6 8.6M12 7.8a4.2 4.2 0 1 0 4.2 4.2M12 12l7.4-7.4M15.6 4.4h4v4' },
   files: { d: 'M4 19V6.4A1.9 1.9 0 0 1 5.9 4.5h3.7l2.1 2.4h6.4A1.9 1.9 0 0 1 20 8.8V11M4 19l3-8h15l-3 8z' },
+  // (the Skills panel, 27 Dec 2026: four pieces, one of them a spark)
+  kit: { d: 'M4 4.4h6.2v6.2H4zM4 13.8h6.2V20H4zM13.8 13.8H20V20h-6.2zM16.9 3.4c.5 2.6 1.3 3.4 3.9 3.9-2.6.5-3.4 1.3-3.9 3.9-.5-2.6-1.3-3.4-3.9-3.9 2.6-.5 3.4-1.3 3.9-3.9z' },
+  // (the Preview panel, 27 Dec 2026: a window, and an eye in it)
+  preview: { d: 'M3.6 5h16.8v13.6H3.6zM3.6 8.4h16.8M7 13.4c2.6-3.4 7.4-3.4 10 0-2.6 3.4-7.4 3.4-10 0zM12 13.4h.02' },
+  // (the Pages panel, 27 Dec 2026: a leaf, its corner turned, and a picture in it)
+  pages: { d: 'M5 3.6h9.4L19 8.2v12.2H5zM14 3.6v5h5M7.8 17l2.8-3.8 2 2.2 1.6-1.8 2 3.4z' },
+  // (a side question, 27 Dec 2026: a word said beside another)
+  side: { d: 'M4 5h11v8H9.4L6.4 15.8V13H4zM18 9.4h2.4v7.4H18v2.6l-2.8-2.6h-4' },
   term: { d: 'M4.4 6.4 10 12l-5.6 5.6M12.6 18.4h7.2' },
+  // (the Memory panel, 27 Dec 2026: a book lying open)
+  memory: { d: 'M12 6.8C10 5.2 7.2 4.8 4 5.2v13.2c3.2-.4 6 0 8 1.6 2-1.6 4.8-2 8-1.6V5.2c-3.2-.4-6 0-8 1.6zM12 6.8V20' },
   diff: { d: 'M12 3.6v8M8 7.6h8M8 17.8h8M4.4 3.6h.02M19.6 21h.02' },
+  merge: { d: 'M6.5 8.6v6.8M6.5 3.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2zM6.5 15.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2zM17.5 15.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2zM17.5 15.4V9.5a3.5 3.5 0 0 0-3.5-3.5h-2M14 3.6L11.6 6 14 8.4' },
+  shield: { d: 'M12 3.2c2.3 1.7 4.7 2.5 7.4 2.6 0 6.9-1.9 11.6-7.4 14.9-5.5-3.3-7.4-8-7.4-14.9 2.7-.1 5.1-.9 7.4-2.6zM8.8 11.8l2.3 2.3 4.2-4.6' },
   gauge: { d: 'M4.6 17.8a9 9 0 1 1 14.8 0M12 13.4l4-5M12 13.4h.02' },
   desk: { d: 'M3.6 5h16.8v14H3.6zM8.6 5v14M15.4 5v14M15.4 11h5' },
   find: { d: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.4 15.4 20.4 20.4' },
@@ -86,8 +98,15 @@ export const POUR = {
   threads: { size: 24, trans: 0.6, seed: 101.3 },
   jobs: { size: 24, trans: 0.6, seed: 102.7 },
   files: { size: 24, trans: 0.6, seed: 104.1 },
+  memory: { size: 24, trans: 0.6, seed: 117.9 },
+  kit: { size: 24, trans: 0.6, seed: 88.1 },
+  preview: { size: 24, trans: 0.6, seed: 73.9 },
+  pages: { size: 24, trans: 0.6, seed: 58.7 },
+  side: { size: 24, trans: 0.6, seed: 41.3 },
   term: { size: 24, trans: 0.6, seed: 105.5 },
   diff: { size: 24, trans: 0.6, seed: 106.9 },
+  merge: { size: 24, trans: 0.6, seed: 61.7 },
+  shield: { size: 24, trans: 0.6, seed: 73.9 },
   gauge: { size: 24, trans: 0.6, seed: 108.3 },
   desk: { size: 24, trans: 0.6, seed: 109.7 },
   find: { size: 24, trans: 0.6, seed: 111.1 },

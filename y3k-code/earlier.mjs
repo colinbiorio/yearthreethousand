@@ -219,6 +219,57 @@ export function createEarlier({ fileOf, meta }) {
   return { search, open };
 }
 
+// WHAT WAS SAID IN ANY OF THEM (0.3.75, 27 Dec 2026): the person's own search, from ⌘K, over every conversation of theirs
+// that is written down here: what they said and what the coder answered, never what a command gave. Newest conversation
+// first, PAST_EACH from one and PAST_MOST in all; it reads for PAST_MS and then says where it had come to (`next`), and
+// the page asks on from there, so a long history is searched whole without one long wait. A newer question from the same
+// page ends an older one. The records it reads have their passwords and keys dotted out already (hide.mjs).
+//   rows: the index's own rows, newest first, already only this account's. before: `next` of the answer before.
+export const PAST_EACH = 3, PAST_MOST = 24, PAST_MS = 2500, PAST_LINE = 220;
+const asking = new Map();
+export async function searchPast(rows, query, { fileOf, who = '', before = null, ms = PAST_MS, now = Date.now } = {}) {
+  const words = wordsOf(query), mine = {}, until = now() + ms, hits = [];
+  if (!words.length || String(query).trim().length < 3) return { hits, next: null };
+  asking.set(who, mine);
+  const need = words.length <= 3 ? words.length : Math.ceil(words.length * 0.75);
+  let next = null, read = 0;
+  try {
+    for (const r of rows) {
+      if (before != null && (r.started || 0) >= before) continue;
+      if (asking.get(who) !== mine) return { hits: [], next: null };
+      // (at least one is read whole each time, however long, so asking on always comes further)
+      if (read && (now() >= until || hits.length >= PAST_MOST)) { next = (r.started || 0) + 1; break; }
+      const file = fileOf(r.sid);
+      if (!existsSync(file)) continue;
+      read++;
+      let got = [];
+      await eachLine(file, (line) => {
+        if (asking.get(who) !== mine) return true;
+        const mineSaid = line.includes('"type":"message.user"');
+        if (!mineSaid && !(line.includes('"type":"message.block"') && line.includes('"kind":"text"'))) return false;
+        const low = line.toLowerCase(); let n = 0;
+        for (const w of words) if (low.includes(w)) n++;
+        if (n < need) return false;
+        const e = eventOf(line, mineSaid ? 'message.user' : 'message.block');
+        if (!e || typeof e.text !== 'string' || e.parentCallId || e.auto || (e.by && e.by !== 'person')) return false;
+        const all = e.text.toLowerCase(), has = words.filter((w) => all.includes(w));
+        if (has.length < need) return false;
+        // the line of it where most of them stand
+        let top = '', most = 0;
+        for (const l of e.text.split('\n')) { const x = l.toLowerCase(), k = has.filter((w) => x.includes(w)).length; if (k > most) { most = k; top = l; } }
+        const at = Math.max(0, Math.min(...has.map((w) => top.toLowerCase().indexOf(w)).filter((i) => i >= 0)) - 60);
+        const find = top.slice(at, at + PAST_LINE).trim();
+        got.push({ mine: mineSaid, find, text: (at ? '…' : '') + find + (top.length > at + PAST_LINE ? '…' : ''), t: typeof e.t === 'number' ? e.t : null, k: has.length * 10 + most, n: got.length });
+        if (got.length > 200) got = got.sort((a, b) => b.k - a.k || b.n - a.n).slice(0, PAST_EACH);
+        return false;
+      });
+      got = got.sort((a, b) => b.k - a.k || b.n - a.n).filter((g, i, l) => l.findIndex((x) => x.find === g.find) === i).slice(0, PAST_EACH);
+      for (const g of got) hits.push({ sid: r.sid, title: String(r.title || '').slice(0, 120), cwd: r.cwd || null, started: r.started || null, t: g.t, mine: g.mine, text: g.text, find: g.find });
+    }
+    return asking.get(who) === mine ? { hits, next } : { hits: [], next: null };
+  } finally { if (asking.get(who) === mine) asking.delete(who); }
+}
+
 // how the coder is told
 export function earlierText(r) {
   if (!r.ok) return r.error;

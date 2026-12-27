@@ -66,3 +66,5 @@ The three names are words of that coast's language, or its nearest kin. How they
 ## Not yet
 
 - A real phone. A pass over the letters by somebody who knows them. More of the mainland town. Winter storms on the sea wall.
+
+**Being led.** One garment of Argaman's takes people to seven places (`guide.js`; ../city/CITY.md). The short causeways that bring the harbours' arms ashore are ours: nothing is known of how they met the island.

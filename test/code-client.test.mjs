@@ -38,8 +38,13 @@ await ok('the page\'s events, commands and modes are the engine\'s, word for wor
 console.log('\nwhat the screen may do:');
 
 await ok('nothing under src/code parses a string as HTML', () => {
+  // ONE EXCEPTION, AND ONLY THIS MUCH OF IT (27 Dec 2026, pages.js: a page a coder made is shown as a page). It is read by a
+  // parser that runs and fetches nothing, and its words go to one place, a frame with no leave to do anything: never into
+  // this page. Each of the three words is there once; the rest of the rule holds in that file too (test/pages.test.mjs).
+  const PAGES = 'src/code/pages.js', once = [/new DOMParser\(\)\.parseFromString\(t, 'text\/html'\)/, /written: read\(Element, 'outerHTML'\)/, /f\.setAttribute\('sandbox', ''\);.*f\.setAttribute\('srcdoc', html\)/];
   for (const f of CODE_FILES) {
-    const src = read(f).replace(/^\s*\/\/.*$/gm, '');
+    let src = read(f).replace(/^\s*\/\/.*$/gm, '');
+    if (f === PAGES) for (const re of once) { assert.match(src, re); src = src.replace(re, ''); }
     assert.ok(!/\.(innerHTML|outerHTML)\b|insertAdjacentHTML|document\.write|createContextualFragment|DOMParser|srcdoc|\beval\(|new Function\(/.test(src), f);
   }
 });
@@ -466,6 +471,9 @@ rmSync(base, { recursive: true, force: true });
     assert.equal(nowDoing(x), 'Writing');
     feed(T, 'n1', [{ type: 'message.end', id: 'm1' }, { type: 'tool.call', callId: 'b1', name: 'Bash', kind: 'bash', input: { command: 'npm test -- --watch=false\necho done' } }]);
     assert.equal(nowDoing(x), 'Running npm test -- --watch=false', 'the command\'s first line');
+    feed(T, 'n1', [{ type: 'tool.result', callId: 'b1', status: 'ok' }, { type: 'tool.call', callId: 'b2', name: 'Bash', kind: 'bash', input: { command: 'cd /a/long/path && npm test', description: 'Run the tests' } }]);
+    assert.equal(nowDoing(x), 'Run the tests', 'its own words for a command, where it gave them');
+    feed(T, 'n1', [{ type: 'tool.result', callId: 'b2', status: 'ok' }]);
     feed(T, 'n1', [{ type: 'tool.result', callId: 'b1', status: 'ok' }, { type: 'tool.call', callId: 'e1', name: 'Edit', kind: 'edit', input: { file_path: '/w/src/hello.txt' } }]);
     assert.equal(nowDoing(x), 'Editing hello.txt');
     feed(T, 'n1', [{ type: 'permission.request', requestId: 'r1', callId: 'e1', tool: 'Edit', kind: 'edit', input: {}, preview: {} }]);
@@ -670,7 +678,7 @@ await ok('a host a command asks to reach (y3kode 0.3.31): its card says what a y
     assert.equal(text(oe, 'button.btn-allow'), 'Allow⏎');
   }
   apply(S, { type: 'permission.resolved', sid, requestId: 'o0', decision: 'allow', scope: 'session' });
-  assert.equal(text(renderItem(S.sessions.get(sid).byKey.get('p:o0'), noCtx), 'span'), 'Allowed, and remembered: use the web', 'as it read before');
+  assert.equal(text(renderItem(S.sessions.get(sid).byKey.get('p:o0'), noCtx), 'span'), 'Allowed for this conversation: use the web', 'no longer said to be remembered');
   // a host that does not read as one is not shown as one: the card as it was, and what a yes lasts said all the same
   for (const [n, host] of ['exa mple.com', 'example.com/x', '<b>', 'a‮b.com', 'é.com', '[::1]', '', 7, null, undefined, ['example.com'], 'a'.repeat(256)].entries()) {
     const o = ask('x' + n, { input: { host } });
@@ -1079,6 +1087,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
   await ok('the view: a reader scrolled up is not pulled down, and a reconnect does not redraw', () => {
     const sc = $('div.cv-scroll');
     Object.assign(sc, { scrollHeight: 5000, clientHeight: 500, scrollTop: 1000 });
+    sc.dispatch('wheel', { deltaY: -40 });   // (by their hand: a view moved by the layout alone goes back to the newest line)
     sc.dispatch('scroll');
     const list = $('div.cv-list').childNodes.slice();
     cv._feed({ sid, type: 'message.delta', id: 'mv2', block: 0, kind: 'text', text: 'more' });
@@ -1341,6 +1350,30 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
   // ONE ORION, THE PAGE (y3kode 0.3.26; Colin, 3-4 Dec 2026: "Make orion the one who codes in kode, carrying the same
   // memory tiers, journal and noticings as the orion in the room"; "no OTHER users of the site should have access to MY
   // 'orion's' specific memories")
+  await ok('the desk comes with the first word: a newcomer has the card alone, and one press lays a beginning in the box without sending it', async () => {
+    const sent = [], kept = new Map(), realStore = globalThis.localStorage, hadStore = 'localStorage' in globalThis, realMedia = globalThis.matchMedia;
+    window.y3kCode = { cmd: async (o) => { sent.push(o); return { ok: true }; }, onEvent: () => () => {}, since: async () => [] };
+    globalThis.localStorage = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+    globalThis.matchMedia = (q) => ({ matches: q === '(min-width: 901px)', addEventListener() {}, removeEventListener() {} });
+    const wide = () => document.body.classList.contains('kode-desk');
+    try {
+      const cv = await viewWith('firstlook');
+      cv.open(); await settle(20);
+      assert.equal(wide(), false, 'empty panels stand round the first card');
+      const sid = 'fl1';
+      cv._feed({ sid, type: 'session.started', provider: 'claude', cwd: '/tmp/fl', mode: 'ask' }); tick(); await settle(); tick();
+      assert.equal(wide(), false, 'and round an empty conversation');
+      const one = [...$('div.cv-starts').querySelectorAll('button')][0];
+      one.click(); assert.equal($('textarea.cv-input').value, one.textContent);
+      assert.ok(!sent.some((o) => o.cmd === 'session.send'), 'it was sent by itself');
+      cv._feed({ sid, type: 'message.user', text: 'hello' }); cv._feed({ sid, type: 'turn.started', t: 1 }); tick(); await settle(); tick();
+      assert.equal(wide(), true, 'the desk did not come'); assert.equal(kept.get('y3k-code:desk-met'), '1', 'nor is it remembered');
+      cv.close();
+      const again = await viewWith('firstlook2'); again.open(); await settle(20);
+      assert.equal(wide(), true, 'one who has met it waits for it again'); again.close();
+    } finally { globalThis.matchMedia = realMedia; if (hadStore) globalThis.localStorage = realStore; else delete globalThis.localStorage; delete window.y3kCode; }
+  });
+
   await ok('One Orion: whose page it is goes with every command to an engine that knows; once asked, the presence codes as itself; its asks are answered once; what it keeps shows with a strike', async () => {
     const sent = [];
     let claimOk = true;
@@ -1386,7 +1419,18 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       cv._feed({ sid, type: 'session.started', provider: 'claude', cwd: '/tmp/oo', mode: 'ask' });
       tick(); await settle(); tick();
       const ask = () => $('div.cv-selfask');
+      assert.ok(!ask(), 'asked before a word was said');
+      cv._feed({ sid, type: 'message.user', text: 'hello' });
+      cv._feed({ sid, type: 'turn.started', t: 1 });
+      cv._feed({ sid, type: 'message.start', id: 'a1' });
+      tick(); await settle(); tick();
+      assert.ok(!ask(), 'asked while the coder was answering');
+      cv._feed({ sid, type: 'turn.ended', status: 'success', t: 2 });
+      tick(); await settle(); tick();
       assert.ok(ask(), 'the ask is shown');
+      const askBtn = (re) => [...ask().querySelectorAll('button')].find((b) => re.test(b.textContent));
+      assert.ok(!askBtn(/^Yes/), 'a yes is offered before its words');
+      askBtn(/^What it means$/).click(); tick(); await settle(); tick();
       assert.match(ask().textContent, /Let Nova be the one who codes here\?/);
       assert.match(ask().textContent, /its three tiers, its newest journal lines and what it has noticed go with each conversation to Claude, and so to its maker/);
       assert.match(ask().textContent, /It never rewrites its tiers from here/);
@@ -1472,8 +1516,15 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       await settle();
       assert.deepEqual(answers(), []);
       press(room(), 'Enter'); await settle();
+      assert.deepEqual(answers(), [], 'nor is a key pressed as the card appears, meant for something else');
+      await new Promise((r) => setTimeout(r, 550));
+      press(room(), 'Enter'); await settle();
       assert.deepEqual(answers(), ['pr1'], 'the same Enter outside it is the yes');
       cv._feed({ sid, type: 'permission.resolved', requestId: 'pr1', decision: 'allow' });
+      // Esc shuts the panel that stands over the conversation, and stops nothing with it
+      const stops = () => sent.filter((o) => o.cmd === 'session.interrupt').length, before = stops();
+      press(room(), 'Escape'); await settle(); assert.ok($('div.cv-drawer').hidden); assert.equal(stops(), before);
+      $('button.cv-planbtn').click(); assert.ok(!$('div.cv-drawer').hidden);
       $('button.cv-planbtn').click();
       assert.ok($('div.cv-drawer').hidden, 'the glyph does not close it again');
       // what it kept shows under the composer, with a strike
@@ -1836,8 +1887,9 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     await settle();
     assert.equal(asked('permission.answer').length, 1, 'an empty Enter, the send button or Escape there allowed nothing');
     assert.equal(asked('session.interrupt').length, 1);
-    // back to the coder, an empty Enter answers the card as before
+    // back to the coder, an empty Enter answers the card as before (once it has stood there long enough to be read)
     $('button.cv-who').click();
+    await new Promise((r) => setTimeout(r, 550));
     ta.dispatch('keydown', { key: 'Enter' });
     await settle();
     assert.deepEqual(asked('permission.answer').map((o) => [o.requestId, o.decision]).at(-1), ['r2', 'allow']);
@@ -1871,11 +1923,13 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     cv._feed({ sid, type: 'permission.resolved', requestId: 'out-0123456789ab', decision: 'allow' });
     cv._feed({ sid, type: 'permission.request', requestId: 'r2', callId: null, tool: 'Bash', kind: 'bash', title: 'ls', input: { command: 'ls' }, preview: { command: 'ls' }, risk: 'run' });
     tick();
+    await new Promise((r) => setTimeout(r, 550));   // (a key does not answer a card just come)
     press(document.body, 'Enter');
     await settle();
     cv._feed({ sid, type: 'permission.resolved', requestId: 'r2', decision: 'allow' });
     cv._feed({ sid, type: 'permission.request', requestId: 'r3', callId: null, tool: 'Bash', kind: 'bash', title: 'ls', input: { command: 'ls' }, preview: { command: 'ls' }, risk: 'run' });
     tick();
+    await new Promise((r) => setTimeout(r, 550));   // (a key does not answer a card just come)
     ta.dispatch('keydown', { key: 'Enter' });
     await settle();
     assert.deepEqual(asked('permission.answer').map((o) => o.requestId), ['out-0123456789ab', 'r2', 'r3']);
@@ -1936,8 +1990,8 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     // 2026-10-30: the coder's four, and the room's own twelve beside them
     // (the two the coder has too — /context, /usage — are listed once, as its);
     // 2026-11-02: and /rename, the room's always
-    // 27 Dec 2026: and the desk's five (/threads, /thread, /files, /terminal, /jobs)
-    assert.equal(names().length, 22, 'a bare slash lists them all');
+    // 27 Dec 2026: and the desk's seven (/threads, /thread, /files, /terminal, /jobs, /btw, /permissions)
+    assert.equal(names().length, 24, 'a bare slash lists them all');
     assert.ok(names().includes('/status') && names().includes('/export') && names().includes('/rename') && !names().includes('/connectors'), 'the room\'s own, by name');
     press(ta, 'Escape');
     await settle();
@@ -2377,7 +2431,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       ta.dispatch('input');
       tick();
       assert.ok(!follow().hidden, 'no follow up beside stop with words in the box');
-      assert.match(follow().title, /goes when its turn ends, without stopping it/);
+      assert.match(follow().title, /reads this at its next step.*nothing is stopped/);
       follow().click();
       await settle(); tick();
       assert.deepEqual(asked('session.send').map((o) => o.text), ['and then add the tests']);
@@ -2387,7 +2441,20 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       tick();
       const bubble = () => [...$$('div.it.us')].find((u) => u.querySelector('div.us-text').textContent === 'and then add the tests');
       assert.ok(bubble().classList.contains('queued'));
-      assert.match(bubble().textContent, /follows up: it goes when this turn ends/);
+      assert.match(bubble().textContent, /follows up: it reads this at its next step/);
+      // (Claude Code hands it over with the next result of a tool, and the coder's next words have heard it: 27 Dec 2026)
+      cv._feed({ sid, type: 'message.delta', id: 'fa', block: 0, kind: 'text', text: 'still on the first' }); tick();
+      assert.ok(bubble().classList.contains('queued'), 'words begun before any result have not heard it');
+      cv._feed({ sid, type: 'tool.call', callId: 'fc', name: 'Bash', kind: 'bash', input: { command: 'ls' } }); cv._feed({ sid, type: 'tool.result', callId: 'fc', status: 'ok' }); tick();
+      assert.ok(bubble().classList.contains('queued'), 'handed over, and nothing said yet');
+      cv._feed({ sid, type: 'message.delta', id: 'fb', block: 0, kind: 'text', text: 'Tests, then.' }); tick();
+      assert.ok(!bubble().classList.contains('queued'), 'read: it waits no more, though the turn goes on');
+      // another coder takes it when its turn ends, and says so
+      const T = createState(), other = (e) => apply(T, { sid: 'ox', ...e });
+      other({ type: 'session.started', provider: 'codex', cwd: '/w', mode: 'ask' }); other({ type: 'turn.started' }); other({ type: 'session.state', state: 'running' }); other({ type: 'message.user', text: 'and this' });
+      other({ type: 'tool.call', callId: 'c', name: 'x', kind: 'bash', input: {} }); other({ type: 'tool.result', callId: 'c', status: 'ok' }); other({ type: 'message.delta', id: 'm', block: 0, kind: 'text', text: 'a' });
+      const line = T.sessions.get('ox').items.find((x) => x.kind === 'user');
+      assert.deepEqual([line.queued, line.soon], [true, false]);
       cv._feed({ sid, type: 'turn.ended', status: 'success' });
       tick();
       assert.ok(!bubble().classList.contains('queued'), 'still waiting after its turn came');
@@ -6522,8 +6589,8 @@ console.log('\ny3kode\'s front door:');
     assert.match(t.box.textContent, /Our best guess for this computer\. To check: Apple menu → About This Mac/);
     t = mkOb({ setup: async () => ({ ...setupAnswer, builds: builds(null) }) });
     t.draw(); await tick(); await tick();
-    const off = all(t.box, (e) => e.tagName === 'BUTTON' && /\bob-dl\b/.test(e.className || ''))[0];
-    assert.ok(off && off.disabled, 'an unpublished build is a link to nothing');
+    assert.equal(all(t.box, (e) => /\bob-(dl|build)\b/.test(e.className || '')).length, 0, 'an app nobody can have yet is offered');
+    assert.ok(t.box.textContent.indexOf('Start it from Terminal') < t.box.textContent.indexOf('desktop app isn'), 'the way that works does not come first');
     assert.match(t.box.textContent, /The desktop app isn’t published yet|The desktop app isn't published yet/);
     assert.equal(dlLink(t.box), undefined);
     t = mkOb({ setup: async () => ({ ...setupAnswer, builds: builds('https://dl.test') }), platformFn: async () => ({ os: 'ios', arch: null, sure: true }) });
@@ -6752,7 +6819,7 @@ console.log('\ny3kode\'s front door:');
     assert.match(main, /const dropHash = \(\) => \{ try \{ window\.history\.replaceState\(/);
     assert.match(main, /showLoginError\(err\);\s*window\.history\.replaceState\(null, '', location\.pathname\);/);
     assert.ok(!/(?<![\w.])history\.(replaceState|pushState|back|forward|go)\(/.test(main), 'a History call through the conversation\'s name');
-    assert.match(main, /if \(pendingPairing\(\) \|\| codeAsked\) \{ codeAsked = false; openCodeRoom\(\); return; \}/);
+    assert.match(main, /if \(pendingPairing\(\) \|\| codeAsked \|\| \(account && !viewing\(\) && kodeWas\(account\.id\)\)\) \{ codeAsked = false; openCodeRoom\(\); return; \}/);
     // y3k://code into an app window already on the room: the fragment changes, no reload
     const onHash = main.slice(main.indexOf("window.addEventListener('hashchange'"));
     assert.ok(onHash.length < main.length, 'a hashchange listener');
@@ -6842,7 +6909,7 @@ console.log('\ny3kode\'s front door:');
     // every screen without a session carries it: planning needs no engine
     assert.match(cv, /const withPlan = \(screen\) => \{ const card = planCard\(\);/, 'the card is not on the setup screens');
     assert.match(cv, /return withPlan\(ob\.firstRun\(/, 'the first-run screen has no planning card');
-    assert.match(cv, /draft\.trim\(\) \? h\('div\.cv-note'[\s\S]{0,2400}h\('div\.cv-acts', gh, browse\)\),\s*planCard\(\)\);/, 'the folders screen has no planning card under its folders, or does not say a prompt is waiting');
+    assert.match(cv, /draft\.trim\(\) \? h\('div\.cv-note'[\s\S]{0,2600}h\('div\.cv-acts', gh, fresh, browse\)\),\s*planCard\(\)\);/, 'the folders screen has no planning card under its folders, or does not say a prompt is waiting');
     // what is said goes to the presence as a private turn, through the link — never to the engine
     const send = cv.slice(cv.indexOf('function planSend()'), cv.indexOf('function planUse('));
     assert.match(send, /link\.talk\(text\);/, 'the plan does not talk to the presence');

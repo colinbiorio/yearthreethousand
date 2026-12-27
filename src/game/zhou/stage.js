@@ -36,7 +36,9 @@ export async function createStage({ scene, at, lite = false, alive = () => true 
     const whole = list.filter((s) => s.fine).sort((a, b) => a.d - b.d); whole.forEach((s, i) => { const on = s.d < SEE * 1.15 && eye.y < 220; s.fine.visible = on; s.far.visible = !on; if (i >= KEEP && s.d > SEE * 1.4) { root.remove(s.fine); geos.delete(s.fine.geometry); s.fine.geometry.dispose(); s.fine = null; s.far.visible = true; } });
   }
   return {
-    root, S, time, glow, herds, place: root.position,
+    root, S, time, glow, herds, scrub, place: root.position,
+    /** more fires, for a feast (feast.js): they light the ground as the city's own do; what comes back puts them out */
+    burn(l) { const mine = l.map((f) => ({ f, d: 0 })); order.push(...mine); return () => { for (const o of mine) order.splice(order.indexOf(o), 1); }; },
     /** `night`: 0 by day, 1 at night (dusk between) */
     update(t, camera, night) {
       time.value = t; S.U.uBounce.value = key ? Math.min(1, key.intensity / 3) : 1 - night; S.U.uEye3.value.copy(camera.position); S.U.uLamp.value = night * 0.95; S.U.uGlow.value = night; glow.value = night * 2.4; fire.visible = night > 0.01; eye.copy(camera.position).sub(root.position); if (turn++ % 9 === 0) closer(); groves(eye); herds.update(t, eye, night); scrub.update(eye);

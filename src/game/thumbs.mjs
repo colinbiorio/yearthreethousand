@@ -29,6 +29,7 @@ export function handOf(T, p, yaw) {
   if (!T) return ''; const on = T.paddling();
   if (T.afloat()) return on ? 'let go' : T.hasSail() ? 'take the helm' : 'take the paddle';
   if (T.ballooning()) return on ? 'let go of the burner' : 'take the burner';
+  if (T.basketNear(p)) return 'climb in'; if (T.gliding()) return 'let go of the glider'; if (!T.swing() && !T.held() && !T.resting() && T.gliderNear(p)) return 'take the glider';
   if (T.swing()) return on ? 'leave the swing' : 'sit on the swing';
   if (T.line()) return 'let go of the line'; if (T.pulling()) return 'let go of the rope'; if (T.cranking()) return 'let go of it'; if (T.resting()) return 'get up';
   const h = T.held(); if (h) return h.carry ? 'put it down' : 'let go';

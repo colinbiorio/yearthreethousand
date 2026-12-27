@@ -53,6 +53,8 @@ of its own, hosted by their account. The rails around the room are its places.
   `rehearsing`), and the picture is watched as it is drawn and slowed if it must be (`src/flash-watch.mjs`, `src/holo-guard.js`): anything new that draws on the stage goes through both. Less motion
   is still pictures that dissolve (`src/holo-stage.js` `pictureAt`). `src/holo-told.mjs` tells a screen reader what each scene is and writes the captions; with them, or with the sound off, the
   music is drawn in light. A hologram's `seen:` line, and the words after the colon in a flow, are what somebody who cannot see it is told.
+- **The light its lights give** (`src/afterglow.js`): on the stage, where the graphics have no bloom (Smooth and Low), every light is drawn once more into a picture 288 lines high, which fades and is
+  softened and laid over the scene. Handwriting (`src/pen.mjs`): `way pen: write "Rosa" 0 1 0 5` is the line a hand makes, and what follows it writes. `trail 3s` in a scene says how long light stays in the air behind what moves, at every quality. Less motion has the glow and no trail.
 - **A line in the air** (`src/drawn.mjs`): drawn on a flow by hand, or hummed; part of the motes fly to it (`uSwarm` in `src/holo-stage.js`), and a scene uses it as a road (`lx ly lz drawn`).
   No number of it goes into a request, and nothing hummed goes into what a performance keeps.
 - **A duet** (`src/duet.js`) — `/duet`, or `/duet nedjem`: one of the city's gods beside it on the same stage, each writing its own body

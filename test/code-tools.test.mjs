@@ -53,6 +53,27 @@ const until = (pred, ms = 8000) => new Promise((res, rej) => {
   const un = engine.subscribe((e) => { if (pred(e)) { clearTimeout(t); un(); res(e); } });
 });
 
+console.log('a new folder:');
+await ok('made only on the yes, one plain name inside the home folder, and trusted by the same yes', async () => {
+  const mk = (name, parent) => cmd({ cmd: 'workspace.make', name, ...(parent ? { parent } : {}) });
+  const n = asked.length;
+  mkdirSync(join(HOME, 'work')); mkdirSync(join(HOME, '.keys')); mkdirSync(join(HOME, 'Library'));
+  symlinkSync(base, join(HOME, 'out'));
+  for (const bad of ['../up', 'a/b', '.hidden', 'dot.', 'a\\b', 'line\nbreak', '\u202Eabc', '   ']) assert.equal((await mk(bad)).ok, false, JSON.stringify(bad));
+  for (const at of [base, join(HOME, '.keys'), join(HOME, 'Library'), join(HOME, 'out'), join(HOME, 'nowhere')]) assert.equal((await mk('idea', at)).code, 'refused', at);
+  assert.match((await mk('work')).error, /already something called work/);
+  assert.equal(asked.length, n, 'the computer was asked about something that cannot be');
+  answer = false;
+  assert.equal((await mk('idea', join(HOME, 'work'))).code, 'declined');
+  assert.ok(!existsSync(join(HOME, 'work', 'idea')), 'made on a no');
+  answer = true;
+  const r = await mk(' idea ', join(HOME, 'work'));
+  assert.deepEqual([r.ok, r.name, r.path], [true, 'idea', join(realpathSync(HOME), 'work', 'idea')]);
+  assert.equal(asked.at(-1).d.make, true);
+  assert.ok(existsSync(r.path) && store.folders()[r.path].trusted);
+  assert.match((await import('../y3k-code/consent.mjs')).describe('folder.trust', asked.at(-1).d), /^Make a new folder, .*idea, and trust it\?/);
+});
+
 console.log('git:');
 
 await cmd({ cmd: 'workspace.open', path: repo });
@@ -83,9 +104,24 @@ await ok('git runs with the repository\'s own programs switched off', async () =
   execFileSync('git', ['-C', repo, 'config', '--unset', 'core.fsmonitor']);
 });
 
+await ok('what the branch holds: its commits since main, newest first, and each one\'s own change; nothing on main itself (0.3.78)', async () => {
+  const g = (...a) => execFileSync('git', ['-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', ...a], { encoding: 'utf8' }).trim();
+  const was = g('rev-parse', '--abbrev-ref', 'HEAD'), at = g('rev-parse', 'HEAD');
+  g('stash'); g('branch', '-f', 'main', at); g('checkout', '-q', '-b', 'work');
+  assert.deepEqual((await cmd({ cmd: 'git.commits', cwd: repo })).commits, [], 'none yet');
+  g('commit', '-q', '--allow-empty', '-m', 'first'); execFileSync('sh', ['-c', `printf 'a\\nb\\n' > '${join(repo, 'new.txt')}'`]); g('add', 'new.txt'); g('commit', '-q', '-m', 'second: a file');
+  const r = await cmd({ cmd: 'git.commits', cwd: repo });
+  assert.deepEqual([r.ok, r.from, r.more, r.commits.map((c) => [c.said, c.files, c.added, c.removed])], [true, 'main', false, [['second: a file', 1, 2, 0], ['first', 0, 0, 0]]]);
+  const d = await cmd({ cmd: 'git.diff', cwd: repo, commit: r.commits[0].id });
+  assert.deepEqual([d.files.length, d.files[0].path, d.files[0].hunks[0].lines], [1, 'new.txt', ['+a', '+b']]);
+  assert.equal((await cmd({ cmd: 'git.diff', cwd: repo, commit: '--output=/tmp/x' })).ok, false, 'only a commit\'s own name');
+  g('checkout', '-q', was); g('branch', '-D', 'work'); g('stash', 'pop');
+});
+
 await ok('git needs a trusted folder', async () => {
   const r = await cmd({ cmd: 'git.status', cwd: base });
   assert.equal(r.ok, false);
+  assert.equal((await cmd({ cmd: 'git.commits', cwd: base })).ok, false);
 });
 
 console.log('\none click back in:');

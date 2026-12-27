@@ -614,8 +614,8 @@ when its element leaves the page, and every pour when the room closes.
   turning. The camera and the microphone (the chat bar's and kode's) glow in their red with its blink, because what can
   see or hear you says so unmistakably, at least as plainly as the dot did, on a phone and on the lighter path too.
 - **Follow up**: while the coder works and the box has words, a poured arrow beside stop says them without stopping it
-  (what Enter does then: the line goes to Claude Code, which takes it when its turn ends). The line is drawn waiting
-  ("follows up: it goes when this turn ends") until that turn ends.
+  (what Enter does then: the line goes to Claude Code, which gives it to the coder with the next result of a tool: `state.js readBy`; another
+  coder takes it when its turn ends). The line is drawn waiting, and says which, until then.
 - **The orb at the room's centre**: wide, the orb's frame is the window itself, moved so that its centre is the
   room's, under the toolbar's line and between the rails. It is the same size as before. Measured on 1 Dec 2026 it had
   sat at the window's centre, 44px above the middle of the room that can be seen, and a folded rail moved the room
@@ -647,9 +647,104 @@ time over the edge.
 - The Files panel only looks (`workspace.tree`, `workspace.read`), inside a
   trusted folder; what may hold a secret is named and not opened.
 - The Terminal panel runs a line exactly as `!` does, in the person's own name.
+- The Files panel keeps, for each folder, what stood open and what was being
+  read; the terminal its last sixty lines, never one that looks as if it holds a
+  password or a key. On the device, each account its own.
+- The Pull request panel (0.3.73, `github.pr`, `y3k-code/github.mjs`) shows the
+  branch's pull request and its checks, read by the person's own `gh` while the
+  panel is open. It only reads: to have a check mended, the words are put in the
+  box for the person to send.
+- ⌘K also finds words inside files (`workspace.search`, 0.3.73): plain words, only
+  in files the Files panel would show, bounded in time, never handed to a program.
+- The Memory panel (`workspace.memory`, `y3k-code/memory.mjs`, 0.3.73) shows the
+  memory files the folder keeps and which of them this conversation has loaded, by
+  Claude Code's own word where it has given it. What stands outside the folder is
+  named and never opened.
+- The Jobs panel stops one job from its row (`session.stopTask`, y3kode 0.3.73:
+  Claude Code's own `stop_task`, so the turn goes on where Esc would end it) and
+  one that is over says how long it took. The stop is shown only where it can be
+  done, and the row changes when Claude Code says the job ended, not on the press.
+- The Beside it panel and `/btw` (`session.side`, 0.3.74) ask Claude Code's own side
+  question: answered from what the conversation holds, two at once at most, while the
+  turn goes on. The conversation never sees it. Each counts toward the person's plan.
+- ⌘K finds what was said before (`session.search`, `earlier.mjs` searchPast, 0.3.75),
+  in the account's own conversations and no other's, never a command's output or the
+  presence's hands. It reads for a bounded time and is asked on from where it stopped.
+- The Preview panel (`workspace.serving`, `y3k-code/serving.mjs`, 0.3.76) lists the
+  programs listening on this computer that were started inside the trusted folder, and
+  opens one in a window of its own, its opener taken away first. Nothing is framed:
+  the site's `frame-src` stays as it is.
+- The Skills panel (`session.kit`, `session.style`, 0.3.77) shows Claude Code's skills,
+  plugins and output styles as it says them. A style is kept for the folder by Claude
+  Code's own writer (`.claude/settings.local.json`). The page never turns a plugin on or
+  off: it lays the line in the Terminal panel, and the person runs it.
+- Remarks on a change (`src/code/remarks.js`): `renderDiff` hands back its rows, and the Changes
+  panel lets a remark be written under any of them. They go to the coder as one message, on the
+  person's press, through the same `send` as any other (so a key in one is still held). A remark
+  holds its lines' words and is found again by them; it stays in the tab for the one account.
+- Pictures and files in the message box survive a reload (`kept-files.js`): one row each in this browser's database, locked;
+  the key goes into the tab's own note (`ship.js` noteKode) as the page goes, and nowhere else. Never write one unlocked.
+  A sign-out or a change of account deletes the database (`brain.js` forgetWait); a page whose account has left opens it no more.
+- The Pages panel (`pages.js`, 0.3.84) shows a page, a document, a drawing or a picture made in the conversation. A page
+  goes into a `sandbox=""` frame by `srcdoc`, never to an address, with its policy (`FIRST`) as text ahead of it, after
+  `shutIn` has taken out what acts or points outward. In `shutIn` touch the page's document only through `ownDom`: an
+  element's name can stand in for a property of a document or a form. Give the frame no leave and add no source to `LOCK` or to `frame-src`: a page
+  that needs more is served from the folder and opened by Preview. `workspace.picture` reads a picture under the Files
+  panel's rule. It is the one file here that parses HTML (`test/code-client.test.mjs` says how much of it).
+- The Allowed panel (`session.allowed`, `session.takeBack`, `y3k-code/allowed.mjs`, 0.3.80) lists
+  what Claude Code may do unasked in the folder, and its hooks, from Claude Code's own answer. It
+  only ever takes away (`allow`, `additionalDirectories`); `deny`, `ask` and hooks are shown, and
+  the person's settings for every folder are counted, never said.
+- More than one folder (`session.folders`, 0.3.82): one the person trusted is opened to one
+  conversation from the Files panel, through Claude Code's own flags for that session, so nothing is
+  written in any folder. It reads there freely and changes files by the conversation's mode, as in
+  its own. The coder is told once, with the next line; the row in the index keeps them for when it is
+  picked up again. Changes shows each folder by itself.
+- A permission card's offers are one button each, and each gives itself alone (`pick`, 0.3.80).
+  Before that, any of them gave them all: with an older engine the page shows one button that says so.
+- What a yes gives (0.3.81): a button says what it gives, for how long and where (`suggestionLabel`),
+  and an adapter gives no more than the card offered, whatever scope the page sends. A folder
+  remembers only the mode the person chose with the switch or began with, never one a card gave
+  "for this conversation"; the Allowed panel shows it and sets it back to asking, for every coder since 0.3.83. A thread begins no
+  more freely than the conversation it came from, and its card says how freely. A key does not
+  answer a card in its first half second (`justCome`).
 - Rules that keep it smooth: nothing blurs what is behind it, what moves moves by
   transform alone, the solids are drawn on one shared clock and rest when unseen,
-  and less motion stills all of it. None of it is fetched at the front door.
+  and less motion stills all of it: `motion.js askedStill`, `:root[data-still]`,
+  which is what the person asked for and not the Smooth tier. None of it is fetched
+  at the front door.
+- What it looks like: the solids are drawn filled, lit as chrome (`solids.js drawSolid`);
+  the Jobs panel's orrery (`orrery.js`) is drawn by their clock and says nothing the
+  rows under it do not; the orb's colours (`heart().tints`, asked every three seconds)
+  are `--t1` and `--t2`, and `--lx`, `--ly` are where the orb is from each panel, written
+  when the desk is laid and never during a drag. New words are wrapped in `.nw` for half
+  a second (`markdown.js lightEnd`): colour only, no letter hidden or moved. A window has
+  its edge as a border, not a mask, and small canvases stay in plain memory
+  (`willReadFrequently`): both cost frames in Firefox when a window was dragged.
+- A run of small steps that are over and went well stands behind one line (`steps.js`):
+  `rankOf` says what may be put away, `runsOf` finds the runs. The rows stay in the page,
+  not shown (`.cv-away`), so a row gone to by its number is laid out first
+  (`steps.show`). It folds only while the reader is at the newest line.
+- The Changes panel: what is not committed (`git.status`), then what the branch holds since the
+  repository's main line (`git.commits`, 0.3.78), each commit's own change read when pressed.
+- A reload in kode comes back to kode with what was being written (`ship.js`, WHERE THE
+  PAGE WAS): noted as the page goes, read by `main.js revealCode`, taken by `open()`.
+- The desk comes with the first word (`bareRoom`, `deskMet`): until something has been said to a
+  coder on this device there is the card alone, and an empty conversation with three beginnings.
+- A new folder (`workspace.make`, 0.3.79): `workspace.mjs newFolder` says where it may stand, and the
+  engine makes and trusts it on one yes at the computer. The desktop app's own picker makes one itself.
+- Measured and left as it is (27 Dec 2026: why a panel's opening loses its
+  first 100 ms and a drag runs at 45 to 50; a Firefox that draws without a graphics
+  card, a busy Mac, old and new by turns). Opening: the press and the layout take
+  6 ms; one frame of 65 to 85 ms follows the panel's appearing even with every motion
+  stilled, and through the 420 ms about half the frames are drawn. Putting the panels'
+  edge (`.dk-panel::after`, a mask) under the body spares 34 ms where a panel beside a
+  scrolling one changes size, and nothing that could be told apart in a real opening
+  (69 ms lost and 69). Drag: the desk's own script, the pointer, the widths and the
+  layout cost nothing; a window that slides runs at 60, a window that turns at 45,
+  and its blurred shadow is the dearest part (none at all: about 8 more). The shadow
+  on a sheet that turns under the window, as a square or as a picture, and on a sheet
+  that slides and does not turn: 0 to 3 more, inside the day's swing. None is in.
 
 ## threads (27 Dec 2026; 0.3.71)
 
@@ -659,7 +754,9 @@ summarized again and again; that is how the coder lost its way. A thread
 that begins fresh, one goal, a brief, a trusted folder.
 
 - Only the person starts one. The coder may offer one (the `thread` tool), and
-  the offer is a card with the whole brief on it.
+  the offer is a card with the whole brief on it. It is told to with the
+  conversation's first line and again when room is made in its memory (0.3.72):
+  a real Claude with only the tool's description took three jobs at once.
 - It may work in a copy: a git worktree in `.y3k/threads/` on a branch
   `kode/…`. Nothing here merges, pushes or deletes a branch.
 - What it came to is told to the conversation once, with the person's next line.

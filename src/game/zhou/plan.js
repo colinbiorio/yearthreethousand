@@ -79,7 +79,7 @@ export function layOver(x, z, h) {
 export const inLot = (x, z) => x * x + z * z < 1650 * 1650;
 
 // ---- who comes, and where they stand: on the way before the southern gate, and the mountain beyond it all
-export const ARRIVE = (() => { const [x, z] = xz(5, 668), [a, b] = xz(0, 0); return { x, z, y: 3.1, yaw: Math.atan2(a - x, b - z) }; })();
+export const ARRIVE = (() => { const [x, z] = xz(0, 668), [a, b] = xz(0, 0); return { x, z, y: 3.1, yaw: Math.atan2(a - x, b - z) }; })();
 export const PARTS = ['zhou way', 'zhou gate', 'zhou moat', 'zhou wall', 'zhou lanes', 'foundry', 'deep gate', 'palace city', 'zhou court', 'standing stone', 'great court', 'millet', 'zhou pool', 'zhou fields', 'zhou over'];
 /** which part of the city a place is in (../../there.mjs ZHOU_PARTS; gods.mjs has the same names) */
 export function partOf(x, y, z) {

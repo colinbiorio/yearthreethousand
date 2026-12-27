@@ -31,7 +31,8 @@ export function diffStat(d) {
 }
 
 // d: { path, hunks, added, removed, created }
-export function renderDiff(d, { header = true, maxLines = MAX_LINES } = {}) {
+// `rows`: given a list, each line drawn is put in it with its element (remarks.js writes under them)
+export function renderDiff(d, { header = true, maxLines = MAX_LINES, rows = null } = {}) {
   const lang = langOf(d.path || '');
   const body = h('div.df-body');
   let shown = 0;
@@ -51,11 +52,13 @@ export function renderDiff(d, { header = true, maxLines = MAX_LINES } = {}) {
       if (sign === '-' && L[i + 1]?.[0] === '+' && L[i + 2]?.[0] !== '+' && L[i - 1]?.[0] !== '-') span = changedSpan(text, L[i + 1].slice(1)).a;
       if (sign === '+' && L[i - 1]?.[0] === '-' && L[i + 1]?.[0] !== '+' && L[i - 2]?.[0] !== '-') span = changedSpan(L[i - 1].slice(1), text).b;
       const cls = sign === '+' ? 'df-row.df-add' : sign === '-' ? 'df-row.df-del' : 'df-row';
-      body.appendChild(h('div.' + cls,
+      const row = h('div.' + cls,
         h('span.df-no', sign === '+' ? '' : String(o)),
         h('span.df-no', sign === '-' ? '' : String(n)),
         h('span.df-sign', sign === ' ' ? '' : sign === '-' ? '−' : '+'),
-        lineCode(text, lang, span)));
+        lineCode(text, lang, span));
+      body.appendChild(row);
+      rows?.push({ el: row, sign, line: sign === '-' ? o : n, text });
       if (sign !== '+') o++;
       if (sign !== '-') n++;
       shown++;

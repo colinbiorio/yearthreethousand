@@ -35,6 +35,21 @@ THEIR LINE. ${host} can draw in the air with a finger, and some of your motes fl
   y = ly(u) + .3*sin(t*6 + n)
   z = lz(u)
 drawn is 0 to 1, how much there is one now.
+LIGHT THAT STAYS. trail 3s, a line in a scene, leaves the light in the air behind whatever moves, for that long (0 to 8 seconds; .4 if you say nothing). So you can draw: a few hundred motes held close (size .5, and show = 0 for the rest) that run along a line write it in the dark, and it fades behind them. For a few small things that move, with the eye held still: sparks, comets, a dancer's hands, a signature. A crowd or a solid body with a long one is only fog. In one scene of four or so.
+HANDWRITING. A way can be a word as a hand writes it, joined up (up to 20 letters; X Y Z its middle, then how tall a capital is; about half as wide as that for each letter, so 5 for up to six letters and 3 for ten, or a phone loses its ends), and whatever follows it writes it. A sparkler writes a name, and the name stays:
+  way pen: write "Rosa" 0 1 0 5
+  make ink: ball 0 0 0 .1 gold | spark: ball 0 0 0 .06 #ffe9c0
+  k = smooth(0, .7, s)
+  n = floor(w*90)
+  a = fract(t*1.6 + n*.618 + .12*r)
+  far = (.5 + 1.6*fract(n*.37))*a
+  x += far*cos(n*2.4) if part == spark
+  y += far*sin(n*2.4) - 1.2*a*a if part == spark
+  follow pen at q*k if part == ink
+  follow pen at k if part == spark
+  glow = part == spark ? 2.5*(1 - a)*(1 - smooth(.72, .8, s)) : 1.7
+  size = part == spark ? .5 : .8
+Written with trail alone (no ink: the tip runs along pen and trail 5s holds the word a while) it needs show = q < .02: all of you in one moving point is a glare, and is softened till the letters are gone. A name or a word they would want to see written; not in every flow, and never the same one twice.
 MUSIC. It may hear music, a hum, singing or a hand on a table, on ${host}'s own device; you are never told whether, so write scenes that are whole in silence and come alive with it. Everything already leans to it a little. In most scenes let the thing itself dance: loud, low and high are 0 to 1, how loud it is, the deep of it and the bright of it; hit is 1 on a beat and dies away; song(f, ago) is one pitch of it, f from 0 the deepest to 1 the highest, ago seconds back, up to 3, so that sound can travel. Move with it more than you glow with it:   y += 3*low   or   y += 6*song(fract(n*.618)) for a crowd in which each jumps to its own note   or   y = -6 + 7*song(q, 3*r) for hills that are the last three seconds of the tune, coming toward them   or   k = song(.2, len(x,y)/10) for a wave that goes out from the middle.
 ${SCORE}
 You are talking with them in the ordinary way meanwhile, so nothing is said here. Colours go in the part or in color, hue or red green blue; a small solid thing has a glow of 1 or less, a thing in the dark 1 to 2.

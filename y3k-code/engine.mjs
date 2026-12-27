@@ -5,16 +5,19 @@
 // Transports (http.mjs for the companion, the desktop's IPC host) do nothing but
 // authenticate, pass commands to `handle()` and stream `subscribe()`/`since()`.
 
-import { createEarlier } from './earlier.mjs';
+import { createEarlier, searchPast } from './earlier.mjs';
+import { createServing } from './serving.mjs';
+import { PORTS as OWN_PORTS } from './http.mjs';
 import { randomBytes, createHash } from 'node:crypto';
 import { appendFileSync, readFileSync, existsSync, mkdirSync, writeFileSync, realpathSync, lstatSync, openSync, fstatSync, readSync, closeSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { platform, homedir, totalmem } from 'node:os';
 import { PROTOCOL, MODES, validateCommand } from './protocol.mjs';
 import { createBus, createCoalescer, COALESCED } from './bus.mjs';
 import { createAudit } from './audit.mjs';
 import { describe, KINDS } from './consent.mjs';
-import { inspectFolder, refusalFor, browse, gitStatus, gitDiff, findFiles, projectsNote } from './workspace.mjs';
+import { takeBack } from './allowed.mjs';
+import { inspectFolder, refusalFor, browse, newFolder, gitStatus, gitDiff, gitCommits, findFiles, projectsNote } from './workspace.mjs';
 import { SITE_MODELS, SITE_EFFORT, countThought, thoughtsPerDay, onPlan, planEnv } from './think-sites.mjs';
 import { PROVIDERS, VIA_OPENCODE, isProvider, isKeyTarget, chooseAuth, checkKey, installCommand, publicCatalog, authState, keyChoice } from './providers.mjs';
 import { hideIn, hideSaid } from './hide.mjs';
@@ -23,7 +26,7 @@ import * as claude from './adapters/claude.mjs';
 import * as codex from './adapters/codex.mjs';
 import * as acp from './adapters/acp.mjs';
 import * as opencode from './adapters/opencode.mjs';
-import { listRepos, clone as ghClone } from './github.mjs';
+import { listRepos, clone as ghClone, pullRequest } from './github.mjs';
 import { checkServer, publicList } from './mcp.mjs';
 import { createOrb, ORB_SERVER } from './orb.mjs';
 import { THINKERS, thinkWithClaude } from './brain.mjs';
@@ -41,14 +44,15 @@ import { createWaker } from './wake.mjs';
 import { createAwake, sleptLine } from './awake.mjs';
 import { createBurn } from './burn.mjs';
 import { listAgents } from './agents.mjs';
-import { cleanThread, threadNote, toldBlock, threadsOf, makeCopy, dropCopy, copyRoot, listFolder, readText, REPORT_MAX } from './threads.mjs';
+import { cleanThread, threadNote, toldBlock, threadsOf, makeCopy, dropCopy, copyRoot, listFolder, readText, readPicture, searchText, reportOf } from './threads.mjs';
 import { transcriptHome } from './adapters/claude.mjs';
+import { folderMemory } from './memory.mjs';
 import { HANDS_SANDBOX_PLATFORMS } from './hands.mjs';
 import { parseUnified } from './diff.mjs';
 import { spawnChild, killTree } from './proc.mjs';
 
 const SHELL_MS = 60_000, SHELL_MAX = 64 * 1024;   // shell.run: a minute, 64KB (the terminal's own line, 0.3.10)
-export const VERSION = '0.3.71';   // 0.3.71: THREADS (threads.mjs): a piece of work in a coder's session of its own beside the conversation, with a memory that begins fresh, one goal, its own folder and, where asked, a copy of the repository of its own; begun by the person's press alone (the coder may offer one: orb.mjs THREAD_TOOL), and what it came to is told to the conversation with their next line. When as many conversations run as may, a thread at rest is let go to make room, and goes on when it is spoken to. And the Files panel's look at a trusted folder (workspace.tree, workspace.read). (0.3.70 is another piece's number.)     // 0.3.69: PICKED UP WITHOUT ITS MEMORY, AND SAID (pickUp, NO_MEMORY): when y3kode picks a conversation up by itself, asks the page for the memory it carried and nobody answers (no y3k page open), the conversation says so, once, with what brings it back; a page that answers it has none (switched off) is not said.     // 0.3.68: THE MEMORY COMES BACK TO A CONVERSATION THAT HAD LOST IT (memoryFor, carried): a conversation picked up without its memory by an engine before 0.3.67 left a row that names none, so 0.3.67 never asked for it. The ask now goes out when the conversation, or any it continues, carried the memory; the page's own switch still decides (off: it says it has none).     // 0.3.67: ITS MEMORY AFTER A RESTART (memoryFor, self.want, self.give): a conversation that carried its presence's memory and is picked up by y3kode itself (keep going, or the offer to go on after a limit) when this engine holds no memory for it, as after a restart, asks the account's own page for it first and waits a few seconds; with it the coder has its journal and its checklist again. No page, or one where it is switched off: it goes on without, as before.     // 0.3.66: LIGHTER HELPERS, BY CHOICE (helpers.set, adapters/claude.mjs HELPERS_ENV): the person may choose the model a helper runs on when its brief names none (Sonnet, Haiku, Opus, or the coder's own), for conversations started from then on; nothing is set until they choose, so Claude Code decides as before, and one set outside y3k is left alone. And a shell line waits 500 ms, not 250, for its children's last words.     // 0.3.65: THE PERSON'S OWN PICTURES, DRAWN IN THEIR OWN WORDS (show.mjs keepBytes): the first eight pictures a person puts in a message are kept as the ones the coder shows are (the same folder and bounds, the same names, and only a page of the account the conversation belongs to is given one), and the message's own event names them (pics), so the conversation draws them where they were said and still has them when it is opened again; until now they were a count. Never for a line from the room or one the switch sent, nor for the presence's hands; the audit keeps how many were kept, never which. Nothing leaves the computer.   // 0.3.64: A PICTURE, SHOWN IN THE CONVERSATION (show.mjs, orb.mjs): the coder in kode has a tool, show, that names a picture file (png, jpeg, gif or webp, told by its first bytes; 8 MB at most); the engine keeps a copy of it in its own folder, for the account the conversation belongs to, and the conversation's page asks for it (picture.get) and draws it where the tool was called; nothing leaves the computer, the coder is handed back only whether it was shown, and the presence's hands are never given it; two hundred pictures and 100 MB at most, a month each (0.3.63 is another piece's number).   // 0.3.62: WHAT ITS OWN TOOLS COULD NOT SEND WAITS FOR A WINDOW (orb.mjs): with no y3k window open, a journal line, a thing noticed and a change to the checklist are kept on this computer (store.mjs waiting.json) and go to the first page of the same account that answers, in the order asked (one open and silent counts as none); a look at the list is answered from the copy that came with its memory. 0.3.61: WHAT A BUSY COMPUTER SHOWED: a tool slow to answer is not "not installed", and is asked again before a no (found); the changed files are said when a step changed one; a long conversation opens with more of itself (rowsToShow). 0.3.59: "@" FINDS FILES IN A FOLDER OF MANY PROJECTS (workspace.mjs findFiles). 0.3.58: THE LOOK BACK IS THE EASY ONE: `earlier` is always at hand, opens a passage whole, and is named right after room is made (claude.mjs LOOK_BACK). 0.3.57: A STOP IS SAID AT ONCE, before Claude Code has finished starting too (claude.mjs STOP_SAID_MS). 0.3.56 (24 Dec 2026): WHAT AN HOUR IN KODE SHOWED: the model nobody chose is said before the first line (model.is), and the person's stop reads as a stop. 0.3.55: AIRDEN MAY THINK HERE: 4irden.com may ask for a thought on the person's own sign-in, with their yes, and for nothing else (http.mjs THINK_ORIGINS). 0.3.54 (24 Dec 2026): A WALK THROUGH WHERE THE LIFE HAS LIVED, and who stands where in it: life.walk, life.place (walk.mjs).   // 0.3.53 (24 Dec 2026): THE CODER LOOKS EARLIER: `earlier` searches its own conversation's record for the exact thing a summary lost (earlier.mjs).   // 0.3.52: IT KEEPS WORKING WHILE YOU ARE AWAY: the computer is held awake while there is work, and a sleep is said in the conversation (awake.mjs, awake.set, awake.changed); a turn the connection cut off is tried again by keep going, the person's as its own (keep.mjs NET_TEXT); every row of a conversation's file keeps the time it was said; and with nothing asked keep going takes the first thing open on the checklist. 0.3.51: A LONG CONVERSATION KEEPS ITS THREAD: a room of 250,000, and the list of skills in proportion to it. 0.3.50: THE PRESENCE REMEMBERS THE LIFE IT LIVED IN LUCID: life.remember (dream.mjs). 0.3.49: A SLEEPING LIFE DREAMS OF DAYS IT LIVED: life.dream, life.picture (dream.mjs). 0.3.48: THE CODER MAKES A BODY OF ITS OWN: the orb tool takes make: and its parts, equations among them (orb.mjs). 0.3.47: HOURS WITH THE TAB CLOSED: with the person's yes, a few moments a day of their presence's own (hours.mjs). 0.3.46: 0.3.46: A PASSWORD TYPED INTO A CONVERSATION IS NOT KEPT IN IT: what y3kode writes down of a conversation, its name and the audit hold dots where a password or a key was said (hide.mjs); the coder still reads it whole. 0.3.45: CLAUDE'S SIGN-IN IN ONE CLICK: provider.login runs `claude auth login` itself, with no terminal (it opens Claude's page in the person's browser and waits for their yes there), and an account says when its sign-in ends (endsAt), so the page offers to renew it before it does. 0.3.44: THE CHECKLIST: the coder's own tool for the list it keeps with the person (orb.mjs LIST_TOOL), and that list in its memory block. 0.3.43: KOMPUTER'S WINDOW SAYS macOS MAY BE ASKING: computer.status says asking, of the run it is asked about, while a step of that run has its empty keystroke out and unanswered past ASK_HINT_MS (the moment the y3k app's bar says it), so the room's window, which asks y3kode while a step is under way, says it too; and a step stopped while its empty keystroke had no answer (before that moment too) answers stopped with asking: true, so the window's last words say macOS's question may still be up. 0.3.42: THE PERSON'S STOP OF EVERY CODING SESSION HOLDS: the y3k app's "Stop every coding session" sends shutdown with person: true, and before it lets go the engine takes it as the person's stop of each conversation: keep going pauses ('stopped', kept on disk, so the engine after it waits until they speak) and every line waiting for a reset, armed or only offered, is called off, the disk with it (the audit says 'engine.stop' by the person); a quit, an update's restart or a crash still picks the conversation up again. 0.3.41: KOMPUTER HEARS A STOP ON THE COMPUTER: each run has a ticket (computer.status), and a stop ends every run going on, wherever it was pressed (the y3k app's Esc and menu too, which the page does not hear), so that run's next look or act answers stopped at once and is not asked again, and a yes given to a new run carries on neither it nor a step of it under way; the page asks whether its run was ended while the presence thinks. 0.3.40: KOMPUTER'S BAR HOLDS: each shown step says its end ('computer.acted') and the most it can take (holdMs), so the y3k app's window over the screen holds its bar and Esc while a step is under way (not 8 s: an empty keystroke may wait 15 s, and an Esc after the bar went would land on macOS's question as Don't Allow); an empty keystroke unanswered after 5 s says 'computer.asking' (the bar: macOS may be asking, and the answer is the person's); after an Esc stop the bar keeps Esc 3 s more, so a double press is swallowed. 0.3.39: MACOS MAY BE ASKING: until System Events has answered here, a typing or key step first sends it an empty keystroke (komputer's PROBE: the same event, nothing typed); one still waiting at ACT_MS (15 s) is said as macOS's first Automation question (no-access, need automation, asking: the run ends, and only the empty keystroke waits behind the question), and from when one goes out until one answers (a stop, a crash or one that never started is no answer) every step but an open sends one first, clicks too, another page's included; text goes TYPE_CHUNK characters at a time, so a stop ends typing at a piece's edge; a typing step's time grows with its length; proc's run takes a `signal` and says `timedOut` only when its time ended the command
+export const VERSION = '0.3.84';   // 0.3.84: A PICTURE IN A FOLDER can be looked at (workspace.picture): the page shows what a coder made.     // 0.3.83: HOW A FOLDER BEGINS is said and set back to asking whichever coder works in it (session.allowed).     // 0.3.82: MORE THAN ONE FOLDER in a conversation (session.folders).     // 0.3.81: EVERY YES GIVES WHAT IT SAYS: Gemini's offers one by one, how long each lasts, and no mode kept for the folder that the person did not choose.     // 0.3.80: WHAT HAS BEEN ALLOWED FOR GOOD is listed and taken back (session.allowed, session.takeBack).     // 0.3.79: A NEW FOLDER, made and trusted on one yes (workspace.make).     // 0.3.78: WHAT THE BRANCH HOLDS is listed for the page, commit by commit (git.commits, git.diff's `commit`; workspace.mjs).     // 0.3.77: ITS SKILLS, PLUGINS AND STYLE are shown on the page, and the style chosen there (session.kit, session.style; adapters/claude.mjs).     // 0.3.76: WHAT IS RUNNING FROM A FOLDER is listed for the page (workspace.serving, serving.mjs), which opens it in a window of its own.     // 0.3.75: WHAT WAS SAID IN ANY CONVERSATION HERE is found from the page (session.search, earlier.mjs searchPast), the account's own and no other's.     // 0.3.74: A SIDE QUESTION (session.side, adapters/claude.mjs sideAsk): the conversation is asked something while it works, by Claude Code's own side_question; the turn goes on and neither question nor answer enters it.     // 0.3.73: A JOB IS STOPPED FROM ITS ROW (session.stopTask, adapters/claude.mjs stopTask): the person may stop one helper or one command left running, from the Jobs panel, by Claude Code's own stop_task; the turn goes on, and what became of the job is Claude Code's word.     // 0.3.72: WHAT A REAL CLAUDE SHOWED HERE (27 Dec 2026): a line sent as a turn was ending began a turn nobody was told of, and the room showed a coder at rest while it worked; the conversation is told to offer long work as threads with its first line, and again when room is made; how full its memory is, is said as it works and not after; making room is said as it begins; and a conversation picked up keeps the name it had.     // 0.3.71: THREADS (threads.mjs): a piece of work in a coder's session of its own beside the conversation, with a memory that begins fresh, one goal, its own folder and, where asked, a copy of the repository of its own; begun by the person's press alone (the coder may offer one: orb.mjs THREAD_TOOL), and what it came to is told to the conversation with their next line. When as many conversations run as may, a thread at rest is let go to make room, and goes on when it is spoken to. And the Files panel's look at a trusted folder (workspace.tree, workspace.read). (0.3.70 is another piece's number.)     // 0.3.69: PICKED UP WITHOUT ITS MEMORY, AND SAID (pickUp, NO_MEMORY): when y3kode picks a conversation up by itself, asks the page for the memory it carried and nobody answers (no y3k page open), the conversation says so, once, with what brings it back; a page that answers it has none (switched off) is not said.     // 0.3.68: THE MEMORY COMES BACK TO A CONVERSATION THAT HAD LOST IT (memoryFor, carried): a conversation picked up without its memory by an engine before 0.3.67 left a row that names none, so 0.3.67 never asked for it. The ask now goes out when the conversation, or any it continues, carried the memory; the page's own switch still decides (off: it says it has none).     // 0.3.67: ITS MEMORY AFTER A RESTART (memoryFor, self.want, self.give): a conversation that carried its presence's memory and is picked up by y3kode itself (keep going, or the offer to go on after a limit) when this engine holds no memory for it, as after a restart, asks the account's own page for it first and waits a few seconds; with it the coder has its journal and its checklist again. No page, or one where it is switched off: it goes on without, as before.     // 0.3.66: LIGHTER HELPERS, BY CHOICE (helpers.set, adapters/claude.mjs HELPERS_ENV): the person may choose the model a helper runs on when its brief names none (Sonnet, Haiku, Opus, or the coder's own), for conversations started from then on; nothing is set until they choose, so Claude Code decides as before, and one set outside y3k is left alone. And a shell line waits 500 ms, not 250, for its children's last words.     // 0.3.65: THE PERSON'S OWN PICTURES, DRAWN IN THEIR OWN WORDS (show.mjs keepBytes): the first eight pictures a person puts in a message are kept as the ones the coder shows are (the same folder and bounds, the same names, and only a page of the account the conversation belongs to is given one), and the message's own event names them (pics), so the conversation draws them where they were said and still has them when it is opened again; until now they were a count. Never for a line from the room or one the switch sent, nor for the presence's hands; the audit keeps how many were kept, never which. Nothing leaves the computer.   // 0.3.64: A PICTURE, SHOWN IN THE CONVERSATION (show.mjs, orb.mjs): the coder in kode has a tool, show, that names a picture file (png, jpeg, gif or webp, told by its first bytes; 8 MB at most); the engine keeps a copy of it in its own folder, for the account the conversation belongs to, and the conversation's page asks for it (picture.get) and draws it where the tool was called; nothing leaves the computer, the coder is handed back only whether it was shown, and the presence's hands are never given it; two hundred pictures and 100 MB at most, a month each (0.3.63 is another piece's number).   // 0.3.62: WHAT ITS OWN TOOLS COULD NOT SEND WAITS FOR A WINDOW (orb.mjs): with no y3k window open, a journal line, a thing noticed and a change to the checklist are kept on this computer (store.mjs waiting.json) and go to the first page of the same account that answers, in the order asked (one open and silent counts as none); a look at the list is answered from the copy that came with its memory. 0.3.61: WHAT A BUSY COMPUTER SHOWED: a tool slow to answer is not "not installed", and is asked again before a no (found); the changed files are said when a step changed one; a long conversation opens with more of itself (rowsToShow). 0.3.59: "@" FINDS FILES IN A FOLDER OF MANY PROJECTS (workspace.mjs findFiles). 0.3.58: THE LOOK BACK IS THE EASY ONE: `earlier` is always at hand, opens a passage whole, and is named right after room is made (claude.mjs LOOK_BACK). 0.3.57: A STOP IS SAID AT ONCE, before Claude Code has finished starting too (claude.mjs STOP_SAID_MS). 0.3.56 (24 Dec 2026): WHAT AN HOUR IN KODE SHOWED: the model nobody chose is said before the first line (model.is), and the person's stop reads as a stop. 0.3.55: AIRDEN MAY THINK HERE: 4irden.com may ask for a thought on the person's own sign-in, with their yes, and for nothing else (http.mjs THINK_ORIGINS). 0.3.54 (24 Dec 2026): A WALK THROUGH WHERE THE LIFE HAS LIVED, and who stands where in it: life.walk, life.place (walk.mjs).   // 0.3.53 (24 Dec 2026): THE CODER LOOKS EARLIER: `earlier` searches its own conversation's record for the exact thing a summary lost (earlier.mjs).   // 0.3.52: IT KEEPS WORKING WHILE YOU ARE AWAY: the computer is held awake while there is work, and a sleep is said in the conversation (awake.mjs, awake.set, awake.changed); a turn the connection cut off is tried again by keep going, the person's as its own (keep.mjs NET_TEXT); every row of a conversation's file keeps the time it was said; and with nothing asked keep going takes the first thing open on the checklist. 0.3.51: A LONG CONVERSATION KEEPS ITS THREAD: a room of 250,000, and the list of skills in proportion to it. 0.3.50: THE PRESENCE REMEMBERS THE LIFE IT LIVED IN LUCID: life.remember (dream.mjs). 0.3.49: A SLEEPING LIFE DREAMS OF DAYS IT LIVED: life.dream, life.picture (dream.mjs). 0.3.48: THE CODER MAKES A BODY OF ITS OWN: the orb tool takes make: and its parts, equations among them (orb.mjs). 0.3.47: HOURS WITH THE TAB CLOSED: with the person's yes, a few moments a day of their presence's own (hours.mjs). 0.3.46: 0.3.46: A PASSWORD TYPED INTO A CONVERSATION IS NOT KEPT IN IT: what y3kode writes down of a conversation, its name and the audit hold dots where a password or a key was said (hide.mjs); the coder still reads it whole. 0.3.45: CLAUDE'S SIGN-IN IN ONE CLICK: provider.login runs `claude auth login` itself, with no terminal (it opens Claude's page in the person's browser and waits for their yes there), and an account says when its sign-in ends (endsAt), so the page offers to renew it before it does. 0.3.44: THE CHECKLIST: the coder's own tool for the list it keeps with the person (orb.mjs LIST_TOOL), and that list in its memory block. 0.3.43: KOMPUTER'S WINDOW SAYS macOS MAY BE ASKING: computer.status says asking, of the run it is asked about, while a step of that run has its empty keystroke out and unanswered past ASK_HINT_MS (the moment the y3k app's bar says it), so the room's window, which asks y3kode while a step is under way, says it too; and a step stopped while its empty keystroke had no answer (before that moment too) answers stopped with asking: true, so the window's last words say macOS's question may still be up. 0.3.42: THE PERSON'S STOP OF EVERY CODING SESSION HOLDS: the y3k app's "Stop every coding session" sends shutdown with person: true, and before it lets go the engine takes it as the person's stop of each conversation: keep going pauses ('stopped', kept on disk, so the engine after it waits until they speak) and every line waiting for a reset, armed or only offered, is called off, the disk with it (the audit says 'engine.stop' by the person); a quit, an update's restart or a crash still picks the conversation up again. 0.3.41: KOMPUTER HEARS A STOP ON THE COMPUTER: each run has a ticket (computer.status), and a stop ends every run going on, wherever it was pressed (the y3k app's Esc and menu too, which the page does not hear), so that run's next look or act answers stopped at once and is not asked again, and a yes given to a new run carries on neither it nor a step of it under way; the page asks whether its run was ended while the presence thinks. 0.3.40: KOMPUTER'S BAR HOLDS: each shown step says its end ('computer.acted') and the most it can take (holdMs), so the y3k app's window over the screen holds its bar and Esc while a step is under way (not 8 s: an empty keystroke may wait 15 s, and an Esc after the bar went would land on macOS's question as Don't Allow); an empty keystroke unanswered after 5 s says 'computer.asking' (the bar: macOS may be asking, and the answer is the person's); after an Esc stop the bar keeps Esc 3 s more, so a double press is swallowed. 0.3.39: MACOS MAY BE ASKING: until System Events has answered here, a typing or key step first sends it an empty keystroke (komputer's PROBE: the same event, nothing typed); one still waiting at ACT_MS (15 s) is said as macOS's first Automation question (no-access, need automation, asking: the run ends, and only the empty keystroke waits behind the question), and from when one goes out until one answers (a stop, a crash or one that never started is no answer) every step but an open sends one first, clicks too, another page's included; text goes TYPE_CHUNK characters at a time, so a stop ends typing at a piece's edge; a typing step's time grows with its length; proc's run takes a `signal` and says `timedOut` only when its time ended the command
                                   // 0.3: engine.update — the newest version from the site, on the person's yes (update.mjs)
                                   // 0.3.1: models.list also gives the models the client last offered (heard)
                                   // 0.3.2: brain.complete streams (tag) and brain.partial reads it: the orb speaks as it thinks; and sees (image)
@@ -57,6 +61,7 @@ export const VERSION = '0.3.71';   // 0.3.71: THREADS (threads.mjs): a piece of 
                                   // 0.3.5: subagents and background shells as Claude Code shows them: type, doing, tool uses, tokens, time; a background task's card held open until it is done (adapters/claude.mjs)
                                   // 0.3.10: shell.run — the page's `!`, a line in the trusted folder's own shell
                                   // 0.3.9: a resume of a conversation Claude Code has no transcript of is refused before anything is spawned (code 'lost'); a crash that says so marks the index row, and session.list carries `lost` (adapters/claude.mjs hasTranscript)
+const MAX_FOLDERS = 8;   // besides its own (session.folders)
 const MAX_SESSIONS = 4;
 // REMIND THE CODER ABOUT THE ORB (0.3.25; Colin, 1 Dec 2026: "i don't see it
 // touching colors, shape, size very much ... let's just remind the coder about
@@ -65,6 +70,11 @@ const MAX_SESSIONS = 4;
 // already going keeps the instructions it began with until it is compacted, so
 // this line goes with the person's message, unseen in the room, on the first
 // line and after any turn in which the orb did not move.
+// (0.3.72) WHERE A LONG PIECE OF WORK GOES. Watched with a real Claude, 27 Dec 2026: asked for three things in one line, it
+// had the thread tool and began all three here, and had lost its memory twice in the first three minutes. A tool's own
+// description is not read at that moment, so the conversation is told with the first line, and again after room is made
+// (adapters/claude.mjs LOOK_BACK). Never a thread, a second opinion or the hands.
+export const THREADS_REMINDER = '\n\n(y3k: this conversation is one memory, and long work wears it away. When they ask for several pieces of work, or one that will take many steps, offer each with the thread tool before you begin, its whole brief written out, and keep at most the smallest here. They press Start; you stay free to talk with them. A question, a small change or a single step is done here.)';
 export const ORB_REMINDER = '\n\n(y3k: the orb beside this chat is your body here, and how the person sees the work going. Move it as you work with the orb tool: a mood as you start, colour, form and size as it goes, glitch when something breaks.)';
 // 100 a message (0.3.25; it was 4): the Messages API takes 600 images in a
 // request, 100 on a model with a 200k context window, and the conversation's
@@ -395,6 +405,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
   }
   // whose each conversation is (ownerHash), from the index and every session begun since; null for one begun before
   const owners = new Map();
+  const serving = createServing({ env, not: (port) => OWN_PORTS.includes(port) });
   const earlier = createEarlier({ fileOf: (sid) => eventsFile(sid), meta: (sid) => ({ ownerH: owners.get(sid) || null, aside: !!sessions.get(sid)?.aside }) });
   // a picture the coder shows its person (0.3.64, show.mjs): a copy in this engine's own folder, which the
   // conversation's page asks for by the name the engine gave it (`picture.get`, below)
@@ -638,7 +649,11 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       }
       if (ev.type === 'session.ready' && ev.providerSessionId) s.providerSessionId = ev.providerSessionId;
       // (a hands conversation's mode is its own: the folder keeps the one the person chose for kode)
-      if (ev.type === 'mode.changed' && MODES.includes(ev.mode)) { s.mode = ev.mode; if (!s.hands) rememberMode(s.cwd, ev.mode); }
+      if (ev.type === 'mode.changed' && MODES.includes(ev.mode)) {
+        s.mode = ev.mode;
+        // (0.3.81: and the folder remembers only what the person chose with the switch, or began with. Whatever the coder came
+        // to, a card's "for this conversation" or a plan approved, was the folder's own way from then on, and nothing said so)
+      }
       out(ev);
     };
   }
@@ -650,7 +665,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     if (ev.type === 'message.block' && ev.kind === 'text' && !ev.parentCallId && String(ev.text || '').trim()) s.lastText = String(ev.text);
     if (ev.type === 'turn.started') s.lastText = '';
     if (ev.type !== 'turn.ended' || !s.lastText) return;
-    indexWrite({ sid: s.sid, report: hideSaid(s.lastText.trim()).slice(-REPORT_MAX), reportAt: now() });
+    indexWrite({ sid: s.sid, report: reportOf(hideSaid(s.lastText.trim())), reportAt: now() });
     s.lastText = '';
   }
   // ...told to the conversation with the person's next line in it, once for each account
@@ -693,6 +708,9 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     setTimeout(() => sessions.delete(s.sid), 0);
   }
 
+  // (what a conversation begun in this folder may do from its first word: said with what has been allowed there)
+  const allowedIn = (s) => (typeof s.adapter.allowed === 'function' ? s.adapter.allowed() : { ok: true, unlisted: true, rules: [], hooks: [], beyond: { rules: 0, hooks: 0 } });   // (0.3.83: another coder keeps no list, and its folder begins somehow all the same)
+  const withBegins = (s, r) => (r?.ok ? { ...r, begins: store.folders()[s.cwd]?.mode || 'ask' } : r);
   function rememberMode(real, mode) {
     if (store.folders()[real]) store.setFolder(real, { mode, lastUsed: now() });
   }
@@ -1042,6 +1060,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     // (CODE.md line 8) — takes it from the one it continues.
     const from = isSid(resumeOf) && !aside ? indexRead().find((r) => r.sid === resumeOf) : null;
     if (from?.named && from.title) { title = from.title; named = true; }
+    else if (from?.title && !title) title = from.title;   // (0.3.72: and one named by its first line keeps that; picked up, it was called by the next thing said, "go on")
     named = !!named && !!title;
     const sid = newSid();
     const s = { sid, provider, cwd: t.real, handoff: handoffBlock(handoff), title: title || null, named, started: now(), mode: chosen, sentFirst: false, resumeId: resumeId || null, fork: !!fork, auth: auth.method,
@@ -1099,7 +1118,8 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     // beside the one the person is working in) is not what they chose for the
     // folder, and leaves what it remembers alone. Nor does the presence's hands
     // (0.3.27): kode's choice for the folder stays the person's.
-    if (!aside && !s.hands && !s.thread) store.setFolder(t.real, { mode: chosen, provider, lastUsed: now() });
+    // (going back to an earlier message goes on in the mode the conversation has, which a card may have given it: not the folder's)
+    if (!aside && !s.hands && !s.thread) store.setFolder(t.real, { ...(back ? {} : { mode: chosen }), provider, lastUsed: now() });
     audit.write('session.start', { sid, provider, cwd: t.real, mode: chosen, model, effort, auth: auth.method, resumeId, fork: !!fork, ...(resumeAt ? { resumeAt } : {}), handoff: !!s.handoff, ...(aside ? { aside: true } : {}), ...(s.hands ? { hands: true } : {}) });
     try {
       const r = await s.adapter.start();
@@ -1109,6 +1129,11 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       selves.delete(sid);
       orb.close(sid);
       return { ok: false, error: String(err?.message || err) };
+    }
+    // the folders it had besides its own go on with it, those the person still trusts (0.3.82, session.folders)
+    if (resumeOf && !s.hands && !aside && typeof s.adapter.setFolders === 'function') {
+      const had = (indexRead().find((r) => r.sid === resumeOf)?.folders || []).filter((f) => trusted(f).real === f && f !== t.real).slice(0, MAX_FOLDERS);
+      if (had.length && !(await openFolders(s, had)).ok) s.emit({ type: 'notice', level: 'warn', text: `The other folders it had (${had.map((f) => f.split(sep).pop()).join(', ')}) did not open again. The Files panel opens them.` });
     }
     // (a second opinion says so in the index: "the conversation" is never one of
     // them. It never did, so the page's "never a second opinion" had nothing to read.)
@@ -1135,6 +1160,21 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     emit({ type: 'workspace.recent', folders: recent() });
     return { ok: true, sid, providerSessionId: s.providerSessionId, mode: chosen, auth: auth.method };
   }
+
+  // MORE THAN ONE FOLDER (0.3.82). Each is one the person trusted on this computer, as its own was. They are this
+  // conversation's: kept in its row for when it is picked up again, and in no file of any folder.
+  async function openFolders(s, list) {
+    const r = await s.adapter.setFolders(list).catch((err) => ({ ok: false, error: String(err?.message || err).slice(0, 200) }));
+    audit.write('session.folders', { sid: s.sid, folders: list, ok: r.ok });
+    if (!r.ok) return r;
+    s.foldersTold = JSON.stringify(s.folders || []) === JSON.stringify(list) ? s.foldersTold : false;
+    s.folders = list;
+    indexWrite({ sid: s.sid, folders: list });
+    s.emit({ type: 'session.folders', folders: list });
+    return { ok: true, folders: list };
+  }
+  // what the coder is told of them, once after each change, with the person's next ordinary line
+  const foldersNote = (s) => `[From the room, not the person: ${s.folders.length ? `besides ${s.cwd}, the person has opened these folders to you for this conversation: ${s.folders.join(', ')}. Use their full paths; each may be a repository of its own.` : `the other folders are closed to you again; you work in ${s.cwd} alone.`}]\n\n`;
 
   function live(sid) {
     const s = sessions.get(sid);
@@ -1269,8 +1309,12 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     else if (note) s.noteDue = false;
     // (0.3.71) what the threads beside it came to, with an ordinary line of the person's own
     const news = command || auto || room ? '' : tellThreads(s);
-    const full = command ? String(text).trimStart() : lead + where + news + (note ? s.handoff + text : text) + (remind ? ORB_REMINDER : '');
-    if (first && !s.title) {
+    // (0.3.82) which folders are open to it, where that has changed since it was last told
+    const rooms = !command && !room && s.folders && s.foldersTold === false ? foldersNote(s) : '';
+    if (rooms) s.foldersTold = true;
+    const full = command ? String(text).trimStart() : lead + where + rooms + news + (note ? s.handoff + text : text) + (!command && !auto && !room && s.toldThreads !== true && !s.thread && !s.hands && !s.aside && s.hasOrb ? THREADS_REMINDER : '') + (remind ? ORB_REMINDER : '');
+    if (!command && !auto && !room) s.toldThreads = true;
+    if (!s.title && !command && !auto) {   // (a slash command names nothing)
       s.title = hideSaid(text.split('\n')[0]).slice(0, 60);
       indexWrite({ sid: s.sid, title: s.title });
       s.emit({ type: 'session.title', title: s.title });
@@ -1294,6 +1338,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     s.emit({ type: 'message.user', text, images: imgs, ...(pics.length ? { pics } : {}), withNote: note, ...(auto ? { auto } : {}), ...(room ? { by: 'room' } : {}), ...(news ? { threads: news.split('\n- "').length - 1 } : {}) });
     audit.write('session.send', { sid: s.sid, chars: text.length, images: imgs, ...(pics.length ? { kept: pics.length } : {}), withNote: note, ...(lead ? { withSelf: true } : {}), ...(auto ? { auto } : {}),
       ...(room ? { from: 'room', head: hideSaid(text).slice(0, 200) } : {}) });
+    if (!auto) s.nowAsked = text;   // (what it is at, for a side question)
     return s.adapter.send({ text: full, attachments, human: !auto && !room && !s.hands });
   }
 
@@ -1403,6 +1448,22 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       emit({ type: 'workspace.recent', folders: recent() });
       return { ok: true, path: info.real, name: info.name, trusted: true, mode: null, isGit: info.isGit, findings: info.findings };
     },
+    // A NEW FOLDER (0.3.79, workspace.mjs newFolder): made only on the yes given on this computer, which is its trust as well.
+    // Looked at again after the yes: what stood there may have changed while it was being answered.
+    'workspace.make': async ({ parent, name }) => {
+      const at = newFolder(parent, name, { configDir: store.dir });
+      if (at.error) return { ok: false, error: at.error, code: 'refused' };
+      if (!(await ask('folder.trust', { path: at.path, findings: [], make: true }))) return { ok: false, error: 'Not made.', code: 'declined' };
+      const still = newFolder(parent, name, { configDir: store.dir });
+      if (still.path !== at.path) return { ok: false, error: still.error || 'That place has changed; nothing was made.', code: 'refused' };
+      try { mkdirSync(at.path); } catch (err) { return { ok: false, error: `It could not be made: ${String(err?.code || err?.message || err).slice(0, 80)}` }; }
+      const info = inspectFolder(at.path, { configDir: store.dir });
+      if (info.refused || info.real !== at.path) return { ok: false, error: info.refused || 'That place has changed; it is not trusted.', code: 'refused' };
+      audit.write('folder.make', { path: info.real });
+      store.setFolder(info.real, { trusted: true, trustedAt: now(), lastUsed: now(), name: info.name, isGit: false, findings: 0 });
+      emit({ type: 'workspace.recent', folders: recent() });
+      return { ok: true, path: info.real, name: info.name, trusted: true, mode: null, isGit: false, findings: [] };
+    },
     'workspace.forget': async ({ path }) => {
       const info = inspectFolder(path, { configDir: store.dir });
       const real = info.real || path;
@@ -1432,6 +1493,35 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       if (t.error) return { ok: false, error: t.error, code: t.code };
       const r = await readText(t.real, path);
       return r.error ? { ok: false, error: r.error } : { ok: true, ...r };
+    },
+    // (0.3.84: a picture of the folder's, for the Pages and Files panels; the reader's own rule for where, show.mjs's for what)
+    'workspace.picture': async ({ cwd, path }) => {
+      const t = trusted(cwd);
+      if (t.error) return { ok: false, error: t.error, code: t.code };
+      const r = await readPicture(t.real, path);
+      return r.error ? { ok: false, error: r.error } : { ok: true, ...r };
+    },
+    // WORDS INSIDE ITS FILES (0.3.73, ⌘K's "In files"; threads.mjs searchText): plain words, in the files the panel above
+    // would show and no other, bounded in hits, size and time; a newer question from the same page ends the older one.
+    // The audit keeps that it was asked, as of a file read, and never the words.
+    'workspace.search': async ({ cwd, q }, ctx) => {
+      const t = trusted(cwd);
+      if (t.error) return { ok: false, error: t.error, code: t.code };
+      return { ok: true, ...(await searchText(t.real, q, { who: `${ctx.via || ''}|${ctx.origin || ''}|${ctx.ownerH || ''}` })) };
+    },
+    // WHAT IS RUNNING FROM IT (0.3.76, serving.mjs): the person's own programs that listen here and stand in the folder
+    'workspace.serving': async ({ cwd }) => {
+      const t = trusted(cwd);
+      if (t.error) return { ok: false, error: t.error, code: t.code };
+      return { ok: true, ...(await serving(t.real)) };
+    },
+    // THE MEMORY PANEL (0.3.73, memory.mjs): the memory files a trusted folder keeps (CLAUDE.md and its
+    // kin), each with how it is loaded. Names, sizes and times; one is read through workspace.read, by its rules. What
+    // stands outside the folder is named and never opened.
+    'workspace.memory': async ({ cwd }) => {
+      const t = trusted(cwd);
+      if (t.error) return { ok: false, error: t.error, code: t.code };
+      return { ok: true, ...(await folderMemory(t.real)) };
     },
     // THE THREADS (0.3.71, threads.mjs): the account's own; one marked done, or not; one's copy put away
     'thread.list': async (_c, ctx) => ({ ok: true, threads: threadsOf(indexRead().filter((r) => !r.ownerH || r.ownerH === ctx.ownerH), (sid) => sessions.has(sid)) }),
@@ -1512,10 +1602,16 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
         child.on('close', (code, signal) => finish(...(exited || ended(code, signal))));
       });
     },
-    'git.diff': async ({ cwd, path, staged }) => {
+    'git.commits': async ({ cwd }) => {
       const t = trusted(cwd);
       if (t.error) return { ok: false, error: t.error };
-      const d = await gitDiff(t.real, { path, staged });
+      const d = await gitCommits(t.real);
+      return d.error ? { ok: false, error: d.error } : { ok: true, ...d };
+    },
+    'git.diff': async ({ cwd, path, staged, commit }) => {
+      const t = trusted(cwd);
+      if (t.error) return { ok: false, error: t.error };
+      const d = await gitDiff(t.real, { path, staged, commit });
       if (d.error) return { ok: false, error: d.error };
       const patch = d.patch.slice(0, 2_000_000);
       return { ok: true, files: parseUnified(patch), truncated: d.patch.length > patch.length };
@@ -1537,6 +1633,81 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     },
     // (Esc is the person's: what waited for the reset is called off too, 8 Dec 2026)
     'session.interrupt': async ({ sid }) => { const { s, error } = live(sid); if (error) return { ok: false, error }; waker.cancel(sid, 'stopped'); outward.cancel(sid); return s.adapter.interrupt(); },   // a push card still waiting is withdrawn: the stop is a no
+    // ONE JOB OF A CONVERSATION, STOPPED FROM ITS ROW (0.3.73): the person's own stop, of a helper or a command left
+    // running; the turn itself goes on (session.interrupt ends that). Whose conversation it is was checked at the door.
+    'session.stopTask': async ({ sid, taskId }) => {
+      const { s, error } = live(sid);
+      if (error) return { ok: false, error };
+      if (typeof s.adapter.stopTask !== 'function') return { ok: false, code: 'unsupported', error: 'Only Claude Code can stop one job. Esc stops the whole turn.' };
+      return s.adapter.stopTask(taskId);
+    },
+    // A SIDE QUESTION (0.3.74): the person asks the conversation something while it works. Its answer is this command's own
+    // answer: no event, so nothing of it is written in the conversation's record. A password in it is dotted out, as
+    // everywhere. The presence's hands are its own and are not asked.
+    'session.side': async ({ sid, askId, text, history }) => {
+      const { s, error } = live(sid);
+      if (error) return { ok: false, code: 'not-running', error: 'This conversation is not open just now. Send it a message, and it can be asked beside it.' };
+      if (s.hands || typeof s.adapter.sideAsk !== 'function') return { ok: false, code: 'unsupported', error: 'Only Claude Code can be asked something while it works.' };
+      if (!String(text).trim()) return { ok: false, error: 'Nothing was asked.' };
+      // (tried on a real one: until a turn's first step is done, Claude Code answers from before that turn, and one asked
+      // "what are you doing?" said nothing had been asked of it. So what it is at goes along.)
+      const at = /^(running|waiting)$/.test(s.adapter.state) && s.nowAsked ? `\n\n[From the room, not the person: you are in the middle of a turn, and this is asked beside it. What you were last asked, and are working on or about to begin: ${JSON.stringify(s.nowAsked.slice(0, 2000))}]` : '';
+      const r = await s.adapter.sideAsk(askId, String(text).trim() + at, history);
+      return r.ok ? { ok: true, text: hideSaid(r.text) } : r;
+    },
+    // ITS KIT (0.3.77): what skills and plugins it has, and the style it speaks in, which is the person's to choose
+    'session.kit': async ({ sid }) => {
+      const { s, error } = live(sid);
+      if (error) return { ok: false, code: 'not-running', error: 'This conversation is not open just now. Send it a message, and its skills are listed here.' };
+      if (s.hands || typeof s.adapter.kit !== 'function') return { ok: false, code: 'unsupported', error: 'Only Claude Code lists its skills, plugins and styles.' };
+      return s.adapter.kit();
+    },
+    'session.style': async ({ sid, style }) => {
+      const { s, error } = live(sid);
+      if (error) return { ok: false, error };
+      if (s.hands || typeof s.adapter.setStyle !== 'function') return { ok: false, code: 'unsupported', error: 'Only Claude Code has styles to choose from.' };
+      return s.adapter.setStyle(style);
+    },
+    // WHAT IT MAY DO UNASKED (0.3.80, allowed.mjs): listed, and one taken back by the person's press. It only ever takes away,
+    // so it is not asked again on the computer. What Claude Code then holds is read back from it, for it reads the file by itself.
+    'session.allowed': async ({ sid }) => {
+      const { s, error } = live(sid);
+      if (error) return { ok: false, code: 'not-running', error: 'This conversation is not open just now. Send it a message, and what it may do is listed here.' };
+      if (s.hands) return { ok: false, code: 'unsupported', error: 'Only Claude Code keeps such a list.' };
+      return withBegins(s, await allowedIn(s));
+    },
+    'session.takeBack': async ({ sid, rule: id }) => {
+      const { s, error } = live(sid);
+      if (error) return { ok: false, error };
+      if (s.hands || (id !== 'begins' && typeof s.adapter.allowed !== 'function')) return { ok: false, code: 'unsupported', error: 'Only Claude Code keeps such a list.' };
+      if (id === 'begins') {   // (0.3.81) how freely a conversation here begins: back to asking. This one goes on as it is.
+        const was = store.folders()[s.cwd]?.mode;
+        rememberMode(s.cwd, 'ask');
+        audit.write('rule.takeBack', { sid, ok: true, kind: 'begins', rule: was });
+        const now = withBegins(s, await allowedIn(s));
+        return { ok: true, held: false, now: now.ok ? now : null };
+      }
+      const r = await takeBack(s.cwd, id);
+      audit.write('rule.takeBack', { sid, ok: r.ok, kind: r.kind, from: r.from, rule: r.rule });
+      let now = withBegins(s, await s.adapter.allowed());
+      for (let i = 0; r.ok && now.ok && now.rules.some((x) => x.id === id) && i < 12; i++) { await new Promise((f) => setTimeout(f, 250)); now = withBegins(s, await s.adapter.allowed()); }
+      if (!r.ok) return { ...r, now: now.ok ? now : null };
+      return { ok: true, held: now.ok && now.rules.some((x) => x.id === id), now: now.ok ? now : null };
+    },
+    'session.folders': async ({ sid, path, open }) => {
+      const { s, error } = live(sid);
+      if (error) return { ok: false, code: 'not-running', error: 'This conversation is not open just now. Send it a message first.' };
+      if (s.hands || typeof s.adapter.setFolders !== 'function') return { ok: false, code: 'unsupported', error: 'Only Claude Code can work in more than one folder here.' };
+      const now = s.folders || [];
+      if (!open) return now.includes(path) ? openFolders(s, now.filter((f) => f !== path)) : { ok: true, folders: now };
+      const t = trusted(path);
+      if (t.error) return { ok: false, error: t.error, code: t.code || 'refused' };
+      if (now.includes(t.real)) return { ok: true, folders: now };
+      if (t.real === s.cwd || t.real.startsWith(s.cwd + sep)) return { ok: false, error: 'That is inside the folder it works in already.' };
+      if (now.length >= MAX_FOLDERS) return { ok: false, error: `${MAX_FOLDERS} folders besides its own is the most.` };
+      return openFolders(s, [...now, t.real]);
+    },
+    'session.sideStop': async ({ sid, askId }) => { const { s, error } = live(sid); return error ? { ok: false, error } : s.adapter.sideStop?.(askId) || { ok: false, code: 'gone' }; },
     'session.stop': async ({ sid }) => { const { s, error } = live(sid); if (error) return { ok: false, error }; audit.write('session.stop', { sid }); keeper.stopped(sid); waker.stopped(sid); return s.adapter.stop(); },
     // THE CONVERSATION'S NAME (0.3.13). Renaming starts nothing: the same
     // session, the same conversation, a new name — kept in the index, said to
@@ -1653,7 +1824,14 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     'burn.set': async ({ on }) => { audit.write('burn.set', { on: !!on }); return burn.set(!!on); },
     // The command gate holds a mode to MODES already; it is checked again here,
     // as startSession does, since each adapter turns it into its vendor's permissions.
-    'session.setMode': async ({ sid, mode }) => { if (!MODES.includes(mode)) return { ok: false, error: 'Unknown mode.' }; const { s, error } = live(sid); return error ? { ok: false, error } : s.adapter.setMode(mode); },
+    'session.setMode': async ({ sid, mode }) => {
+      if (!MODES.includes(mode)) return { ok: false, error: 'Unknown mode.' };
+      const { s, error } = live(sid);
+      if (error) return { ok: false, error };
+      const r = await s.adapter.setMode(mode);
+      if (r?.ok && !s.hands && !s.aside && !s.thread) rememberMode(s.cwd, mode);   // (a side conversation's or a thread's is its own)
+      return r;
+    },
     // (0.3.37) the person's choice is told to keep going and the waker as it is asked, not only at its word back, which
     // can come after a move of theirs has finished and its line has gone (a second reader, 15 Dec 2026)
     'session.setModel': async ({ sid, model }) => {
@@ -1696,6 +1874,12 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       if (cwd) { const info = inspectFolder(cwd, { configDir: store.dir }); rows = rows.filter((r) => r.cwd === info.real); }
       rows = rows.map((r) => ({ ...r, live: sessions.has(r.sid), ...(r.lost || lost.has(r.providerSessionId) ? { lost: true } : {}) })).sort((a, b) => (b.started || 0) - (a.started || 0)).slice(0, 200);
       return { ok: true, sessions: rows };
+    },
+    // WHAT WAS SAID IN ANY OF THEM (0.3.75, earlier.mjs searchPast): the account's own conversations, as session.list
+    // gives them, and never the presence's hands or a second opinion's. The audit keeps that it was asked, not the words.
+    'session.search': async ({ q, before }, ctx) => {
+      const rows = indexRead().filter((r) => (!r.ownerH || r.ownerH === ctx.ownerH) && !isHands(r) && !isAside(r)).sort((a, b) => (b.started || 0) - (a.started || 0));
+      return { ok: true, ...(await searchPast(rows, q, { fileOf: eventsFile, before: Number.isFinite(before) ? before : null, who: `${ctx.via || ''}|${ctx.origin || ''}|${ctx.ownerH || ''}` })) };
     },
     'session.load': async ({ sid }) => loadSession(sid),
     'session.resume': async ({ provider, cwd, providerSessionId, sid, fork, self, hands }, ctx) => {
@@ -1757,14 +1941,14 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       return r;
       } finally { goingBack.delete(sid); }
     },
-    'permission.answer': async ({ sid, requestId, decision, scope, message }) => {
+    'permission.answer': async ({ sid, requestId, decision, scope, message, pick }) => {
       const { s, error } = live(sid);
       if (error) return { ok: false, error };
       if (!['allow', 'deny'].includes(decision)) return { ok: false, error: 'Allow or deny.' };
       if (scope && !['once', 'session', 'always'].includes(scope)) return { ok: false, error: 'Unknown scope.' };
       // the outward door's card (0.3.35) is the engine's own, answered here: a yes is for that one push, whatever its scope
       if (outward.owns(requestId)) return outward.answer({ sid, requestId, decision });
-      return s.adapter.answerPermission({ requestId, decision, scope, message });
+      return s.adapter.answerPermission({ requestId, decision, scope, message, pick });
     },
     'question.answer': async ({ sid, requestId, answers }) => {
       const { s, error } = live(sid);
@@ -1850,6 +2034,12 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       audit.write('github.clone', { repo });
       const r = await ghClone({ env, repo });
       return r.error ? { ok: false, ...r } : { ok: true, path: r.path };
+    },
+    'github.pr': async ({ cwd }) => {
+      const t = trusted(cwd);
+      if (t.error) return { ok: false, error: t.error };
+      const r = await pullRequest(t.real, { env });
+      return r.error ? { ok: false, ...r } : { ok: true, pr: r.pr };
     },
     'mcp.toggle': async ({ sid, name, enabled }) => { const { s, error } = live(sid); return error ? { ok: false, error } : s.adapter.mcpToggle(name, enabled); },
     'mcp.reconnect': async ({ sid, name }) => { const { s, error } = live(sid); return error ? { ok: false, error } : s.adapter.mcpReconnect(name); },
@@ -1941,7 +2131,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     ctx = { ...ctx, ownerH };
     // (0.3.41: computer.status about a run is asked every second or two while komputer's presence thinks, so it keeps no
     // line; the one that starts a run, and its looks, acts and stops, keep theirs)
-    if (!/^(engine\.hello|provider\.list|workspace\.(browse|recent|files)|session\.(list|load|contextUsage|limits)|git\.|models\.|mcp\.list|audit\.tail|orb\.done|picture\.get|wake\.status)/.test(cmd) && !(cmd === 'computer.status' && args.run != null)) {
+    if (!/^(engine\.hello|provider\.list|workspace\.(browse|recent|files|serving)|session\.(list|load|contextUsage|limits)|git\.|models\.|mcp\.list|audit\.tail|orb\.done|picture\.get|wake\.status)/.test(cmd) && !(cmd === 'computer.status' && args.run != null)) {
       audit.write('cmd', { cmd, via: ctx.via || null, origin: ctx.origin || null, sid: args.sid || null });
     }
     try {

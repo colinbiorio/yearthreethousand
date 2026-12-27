@@ -59,3 +59,36 @@ export function newVersionNote(doc = document) {
   el.textContent = 'a new version is live — reloading';
   return el;
 }
+
+// WHERE THE PAGE WAS, across a reload (27 Dec 2026, found with a Claude at work in kode for a whole piece of work). Each
+// update reloads the founder's page by itself, many times on a working day, and anyone may reload theirs: it came back
+// at the home screen, out of kode, with the half-written message gone, while the coder went on working out of sight.
+// Now kode, left by the page going and not by the person, notes it was open and what stood in the composer, in this tab
+// only (sessionStorage), for the same account and a few minutes; main.js revealCode goes back in, and the words are there.
+export const KODE_WAS = 'y3k.kode.was', WAS_MS = 5 * 60_000;
+const tabStore = () => { try { return sessionStorage; } catch { return null; } };
+// …AND NOT AFTER THE ACCOUNT HAS LEFT (27 Dec 2026). A sign-out forgets these words and then loads the page again, and kode,
+// still open, noted them again as the page went. Whoever ends the account's time in this page says so first (brain.js
+// signOut and reloadPage, settings.js's account deleted): from then on this page writes none.
+let left = false;
+export const accountLeft = (yes = true) => { left = yes; };
+export const hasLeft = () => left;
+export function noteKode(who, draft, { store = tabStore(), now = Date.now(), kept = null } = {}) {   // (kept: the pictures and files beside the words, code/kept-files.js)
+  if (!who || left) return;
+  try { store.setItem(KODE_WAS, JSON.stringify({ who, at: now, draft: String(draft || '').slice(0, 200_000), ...(kept ? { kept } : {}) })); } catch { /* a private window, or no room: it opens at home */ }
+}
+// Its few minutes over, or the account signed out, the words do not stay behind in the tab (27 Dec 2026).
+export function forgetKode({ store = tabStore(), now = null } = {}) {
+  try {
+    if (now !== null) { const m = JSON.parse(store.getItem(KODE_WAS) || 'null'); if (!m || (now - m.at >= 0 && now - m.at < WAS_MS)) return; }
+    store.removeItem(KODE_WAS);
+  } catch { /* nothing is kept */ }
+}
+/** What was noted, if it is this account's and fresh; `take` puts it away. */
+export function kodeWas(who, { store = tabStore(), now = Date.now(), take = false } = {}) {
+  try {
+    const m = JSON.parse(store.getItem(KODE_WAS) || 'null');
+    if (take) store.removeItem(KODE_WAS);
+    return m && who && m.who === who && now - m.at >= 0 && now - m.at < WAS_MS ? m : null;
+  } catch { return null; }
+}

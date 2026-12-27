@@ -7,6 +7,7 @@
 // diff, the command and the folder it runs in, the URL — and the buttons after.
 
 import { h, icon, add, swap } from '../dom.js';
+import { askedStill } from '../../motion.js';
 import { markdown, mdStream, codeBlock, copyText } from './markdown.js';
 import { renderDiff, diffStat } from './diff.js';
 import { langOf, highlight } from './highlight.js';
@@ -28,6 +29,8 @@ const lines = (t) => (t ? t.split('\n').length : 0);
 // A TASK OF THE CODER'S (a subagent, or a command left running in the
 // background), named and measured the way Claude Code does under each one.
 // Its name: the subagent's type (general-purpose, Explore…), or "shell".
+// (whether new words are lit as they come: not under less motion, nor with the page out of sight)
+const lights = () => typeof document !== 'undefined' && document.visibilityState === 'visible' && !askedStill();
 export function taskName(a) {
   if (!a) return 'agent';
   if (a.kind === 'shell' || a.agentType === 'local_bash') return 'shell';
@@ -57,15 +60,22 @@ const taskTime = (ms, running) => {
 };
 // How far it has come: "4 tool uses · 14.1k tokens · 10.5s". While it runs,
 // the time counts on from when it started.
-export function taskStats(a, now = Date.now()) {
+export function taskStats(a, now = Date.now(), { time = true } = {}) {
   if (!a) return '';
   const parts = [];
   if (a.tools != null && taskName(a) !== 'shell') parts.push(`${a.tools} tool use${a.tools === 1 ? '' : 's'}`);
   if (a.tokens != null) parts.push(`${fmtTokens(a.tokens)} tokens`);
   const running = a.status === 'running';
   const ms = running ? (a.at ? now - a.at : a.ms) : (a.ms ?? (a.end && a.at ? a.end - a.at : null));
-  if (ms != null) parts.push(taskTime(ms, running));
+  if (ms != null && time) parts.push(taskTime(ms, running));
   return parts.join(' · ');
+}
+// How long one that is over took, alone ("1m 05s"); '' where nobody timed it (a conversation read back from before
+// its events carried their times). The Jobs panel says it in words (27 Dec 2026).
+export function taskTook(a) {
+  if (!a || a.status === 'running') return '';
+  const ms = a.ms ?? (a.end && a.at ? a.end - a.at : null);
+  return ms != null && ms >= 0 ? taskTime(ms, false) : '';
 }
 
 // Collapsible block: a head that toggles a body. It follows its default (which
@@ -226,7 +236,8 @@ function threadCard(it, ctx) {
   });
   const said = h('details.thr-brief', h('summary', 'What it would be told'), h('p', i.brief));
   return h('div.it.pl.thr' + (t ? '.done' : ''), h('div.thr-top', h('span.thr-mark', { 'aria-hidden': 'true' }), h('div', h('div.thr-kind', t ? (t.done ? 'a thread, done' : 'a thread, begun') : 'offered as a thread of its own'), h('b.thr-title', title))),
-    where || i.copy === true ? h('div.muted.cv-small', [where, i.copy === true ? 'in a copy of its own, on a new branch' : ''].filter(Boolean).join(' · ')) : null, said, err, h('div.cv-acts', go));
+    // (and how much it may do on its own: what Start gives)
+    ((about) => (about.length ? h('div.muted.cv-small', about.join(' · ')) : null))([where, i.copy === true ? 'in a copy of its own, on a new branch' : '', t ? '' : ctx.threadMode?.(where) || ''].filter(Boolean)), said, err, h('div.cv-acts', go));
 }
 
 // A picture the coder showed (its `show` tool, y3k-code/show.mjs, y3kode 0.3.64). The engine keeps a copy of the
@@ -320,7 +331,7 @@ function userItem(it, ctx) {
   const lost = row ? h('div.us-img.us-lost.muted', { hidden: true }) : null;
   const el = h('div.it.us' + (it.auto ? '.auto' : '') + (it.queued ? '.queued' : ''),
     it.auto ? h('div.us-note', it.auto === 'wake' ? 'went on by itself, after the limit' : 'keep going, on its own') : it.withNote ? h('div.us-note', 'with a note from ' + (ctx.companionName || 'your companion')) : null,
-    it.queued ? h('div.us-note.us-queued', 'follows up: it goes when this turn ends') : null,
+    it.queued ? h('div.us-note.us-queued', it.soon ? 'follows up: it reads this at its next step' : 'follows up: it goes when this turn ends') : null,
     h('div.us-text', it.text), row,
     !row ? (it.images ? h('div.us-img.muted', `${it.images} image${it.images === 1 ? '' : 's'}`) : null)
       : more > 0 ? h('div.us-img.muted', `and ${more} more image${more === 1 ? '' : 's'}`) : null,
@@ -349,6 +360,8 @@ function toolCard(it, ctx) {
   // built when the card first opens (see fold)
   const body = () => {
     const parts = [toolBody(it)];
+    const seen = (it.tkind === 'edit' || it.tkind === 'write') && it.status === 'ok' ? ctx?.pageOf?.(it.diff?.[0]?.path || it.input?.file_path || it.input?.path) : null;
+    if (seen) parts.unshift(h('button.tl-see', { type: 'button', title: 'Shows it in the Pages panel, as it will look', onclick: () => ctx.seePage(seen) }, 'See it'));
     if (it.tkind === 'task') {
       // A subagent's own items. ctx.renderChild hands back the element the view
       // already has for a child when it has one, so rebuilding this card's head
@@ -403,7 +416,7 @@ function permissionCard(it, ctx) {
   const verb = host ? `reach ${hostTail(host)}` : it.door === 'push' ? 'push to GitHub' : it.tkind === 'bash' ? 'run a command' : it.tkind === 'edit' ? `edit ${short(p.path || it.input?.file_path)}` : it.tkind === 'write' ? `${p.diff?.[0]?.created ? 'create' : 'write'} ${short(p.path || it.input?.file_path)}`
     : it.tkind === 'web' ? 'use the web' : it.tkind === 'mcp' ? `use ${it.tool.replace(/^mcp__/, '').replace(/__/, ' · ')}` : `use ${it.tool}`;
   if (it.resolved) {
-    const said = it.resolved === 'allow' ? (it.lasts === 'session' && it.scope === 'session' ? 'Allowed for this conversation' : it.scope && it.scope !== 'once' ? 'Allowed, and remembered' : 'Allowed') : it.resolved === 'deny' ? 'Declined' : 'No longer waiting';
+    const said = it.resolved === 'allow' ? (it.scope === 'session' ? 'Allowed for this conversation' : it.scope && it.scope !== 'once' ? 'Allowed, and remembered' : 'Allowed') : it.resolved === 'deny' ? 'Declined' : 'No longer waiting';
     return h('div.it.pm.done.pm-' + it.resolved, icon(it.resolved === 'allow' ? 'check' : 'close'), h('span', `${said}: ${verb}`));
   }
   // what would happen, first
@@ -427,9 +440,12 @@ function permissionCard(it, ctx) {
   const deny = h('button.btn.btn-deny', { type: 'button', title: 'Esc' }, 'Decline', h('kbd', 'esc'));
   deny.addEventListener('click', () => ctx.answerPermission(it, 'deny', 'once', note.value.trim()));
   note.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ctx.answerPermission(it, 'deny', 'once', note.value.trim()); } });
-  const always = (it.suggestions || []).map((sg) => {
+  // (each offer is its own button and gives that one alone. ctx.picks: what this y3kode does with several: 'each', 'all' of
+  // them whichever was pressed, or the 'first'; what stands here is what it would give)
+  const offers = it.suggestions || [], can = offers.length < 2 || !ctx.picks ? 'each' : ctx.picks(), apart = can !== 'all';
+  const always = (can === 'each' ? offers : can === 'first' ? offers.slice(0, 1) : [{ label: `All of this: ${offers.map((o) => o.label).join(' · ')}`, scope: offers.some((o) => (o.scope || 'always') === 'always') ? 'always' : 'session' }]).map((sg, i) => {
     const b = h('button.btn.btn-always', { type: 'button' }, sg.label);
-    b.addEventListener('click', () => ctx.answerPermission(it, 'allow', sg.scope || 'always'));
+    b.addEventListener('click', () => ctx.answerPermission(it, 'allow', sg.scope || 'always', undefined, apart ? i : undefined));
     return b;
   });
   return h('div.it.pm.risk-' + (it.risk || 'read'),
@@ -549,7 +565,7 @@ function patchAssistant(it, el, ctx) {
       }
     } else {
       if (!b.text) continue;
-      if (!v || v.kind !== 'text') { v?.el.remove(); const md = mdStream(); v = { kind: 'text', md, el: md.el }; }
+      if (!v || v.kind !== 'text') { v?.el.remove(); const md = mdStream({ fresh: lights }); v = { kind: 'text', md, el: md.el }; }
       // Orion's version once the translator has said it (voice.js); until then,
       // and whenever it could not, the coder's own words.
       v.md.update(b.voice || b.text, b.done || it.done);
@@ -640,7 +656,8 @@ export function updateItem(it, el, ctx) {
 
 export function renderItem(it, ctx) {
   switch (it.kind) {
-    case 'user': return userItem(it, ctx);
+    // (the room's own ask, code-view.js COMPACT_FOCUS: nobody typed it, so it is not drawn as their words)
+    case 'user': return /^\/compact Keep what matters to continuing/.test(it.text || '') ? h('div.it.sys', icon('compact'), 'Making room, and keeping what matters.') : userItem(it, ctx);
     case 'assistant': return assistant(it, ctx);
     case 'orion': return h('div.it.or.or-' + it.who,
       h('div.or-who', h('span.or-dot'), it.who === 'you' ? `you → ${it.name || ctx.companionName}` : (it.name || ctx.companionName), h('span.muted', ' · the coder does not see this')),

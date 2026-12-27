@@ -111,9 +111,10 @@ the account when they sign out, and "forget me" empties it. The site keeps none 
 
 She speaks first only to somebody she has spoken with before: when they come back, and when they have stopped fighting.
 
-**The day, and the feasts** (`../../feasts.mjs`, `feast-day.js`, `feast.js`; for all three cities). Every god is told what day it is by the count of her own
-city, whether it is a feast, and when the next will be. On a feast day the city is dressed for it, and a line on the map says so. `?feast=valley` (or `opet`, `year`,
-`ten`; `akitu`, `eshsheshu`; `waking`, `new`, `full`) in the address puts one up on any day, for pictures; the gods still go by the true day.
+**The day, and the feasts** (`../../feasts.mjs`, `feast-day.js`, `feast.js`; for all four cities, Zhouyuan's own in `../zhou/feast.js` and ZHOU.md). Every god is told what day it is by the count of her own
+city, whether it is a feast, and when the next will be. On a feast day the city is dressed for it, and a line on the map says so. Whoever does not
+want to wait chooses one in the menu, under the map (`feast-day.js` `chooseFeast`): the city is dressed for it, for them alone, until they choose today again or open the page anew, and its gods keep that day with
+them (`feast <id>` goes with the ask, and gods.mjs tells them the date it next falls on). `?feast=valley` in the address does as much.
 - *Known:* Egypt's year of 365 days, unbroken, from which the date here is reckoned (by 974 BC "harvest" had slid into the winter). Opet's days as Medinet Habu's list
   has them under Ramesses III, from day 19 of the second month of the flood to day 12 of the third. The Valley feast, from the new moon of the second month of
   harvest. A boat-shrine of Amun, with rams' heads, veiled, carried on poles by priests, resting at stations on the way. A feast every ten days, when the Amun of Luxor
@@ -252,3 +253,28 @@ city's stuffs is about 25: the painted sheets are nearly nothing, the ground and
 - `mix.mjs` adds the light up in six pieces, one a picture, and shows it when it is whole. When new light has come it is done at once.
 - `light.js` `follow` is told what moves (`stage.js` `adoptAll`, every ten pictures); its small shadow map is drawn from that list.
 - With the browser's own edge smoothing on, the graphics chip there works out what is hidden behind other things in full, in whatever order it is drawn. So a stuff's cost counts even where a wall stands before it.
+- What comes in is dressed (`sky.js` `dress`, `lightOn`) and only then made ready (`warm`): a program made without the air or the city's light is not the one a thing is drawn with, and is made again when it is first seen.
+
+## Being shown the way
+
+- `src/leads.mjs` says who leads in each city and to where, in words; the page, the map and the gods' own choices all read it. Where a place is on the ground is in `guide.js` of each city (`at`, and `see`: what they turn to when they are there).
+- `lead.js` is the going: `fetch` (to whoever asked), `lead`, `show`, `home`. `afoot.js` finds the way, a few milliseconds a picture. `trail.js` is the lights.
+- A place needs ground to stand on and a way from every other one: `test/leads.test.mjs` walks them all. What stands in water and is walked on is named in `highOf`'s `deck`.
+- A mind that says "lead" and "go" in one breath leads (`readGod`).
+- That they do this is made up, as they are. The places are the city's own, and each city's notes say what is known of them.
+
+## Somebody who has never been there
+
+- The first thing people do is walk straight on. Where a city sets them down (`ARRIVE`) that has to be dry and lead somewhere: `test/leads.test.mjs` walks it.
+- With no AI connected a god says nothing, but can be asked for what its body does: `src/god-asks.mjs`, by each god's own `does`. `can(id, act)` of a city's gods says why not, when it cannot be done just there (no open ground for a lion). Oni, asked from the quay, waits until they are aboard. `offers(id, act)` says which are worth showing as the god is now. With an AI connected those buttons are not there: one asks in words, and the god chooses.
+- For the first eight seconds the line of the city stands, and what its gods do is told after it. A little later it is said once who leads here.
+
+## What the bricks are building (`src/bricks-work.mjs`, `../babylon/work.js`; 27 December 2026)
+
+By the landing in Babylon, on the city's side, Libittu builds something of bricks, larger than a house: one from the first crescent to the
+fourteenth day of the month, one from the fifteenth to its end. Twelve days they build, from six to six by the Sun there; then it stands whole until
+the next is begun. What it is, is a riddle, and is not said here either: the two files know, and whoever would rather find out by going there
+should not open them. `workAt(ms)` is all of it, from the world's clock, so everybody sees the same and nothing is sent or kept. What stands on the ground is in
+the way of whoever walks there (`putThere` in `../babylon/town.js`). Libittu is not told the answer either, but for one sign of it, until somebody guesses
+right (`workTold`: a mind that was told it gave it away). *Made up:* all of it. To look at another day: `import('/src/game/solar/clock.js')` in the
+console, and `clock.set(Date.parse('…') - ERA)`.

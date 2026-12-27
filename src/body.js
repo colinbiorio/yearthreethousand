@@ -28,7 +28,7 @@ import { createBreath } from './breath.js';
 import { createOneEuro3 } from './euro.js';
 import { due, stats as paceStats } from './pace.js';
 import { CARRY_GLSL, carryUniforms, createCarry, paceOf } from './carry.js';
-import { STAGE, createHoloStage, guideUniforms } from './holo-stage.js';
+import { STAGE, WIDE, createHoloStage, guideUniforms } from './holo-stage.js';
 
 // A phone is not a small desktop. It renders at dpr 3, has a fraction of the
 // fill rate, and this scene is expensive in every direction at once: 24k
@@ -3327,6 +3327,15 @@ export function createBody(container) {
   // What it wrote ahead, and the movements it keeps (holo-stage.js).
   const stage = createHoloStage({ renderer, count: COUNT, uniforms, rig, seat: () => win.dist, held: askedStill, floor: () => envs.lowAt, able: () => carry.able, where: () => carry.where(), hears: () => hears(),
     letters: (t) => inkOf(t), build: (sc, target) => compileFor(sc, target, sc), senses });
+  // THE LIGHT IT GIVES while it performs, and how long that stays in the air (afterglow.js). Fetched and made ready after the page is there.
+  let after = null;
+  const readyLight = () => import('./afterglow.js').then((m) => { after = m.createAfterglow({ renderer, scene, camera, rig, geo, uniforms, wide: WIDE, build: (sc, target) => compileFor(sc, target, sc.isScene ? sc : scene) }); return after.warm(); }).catch(() => {});
+  const there = (g) => { const k = Math.max(0, Math.min(1, (g.uGuide.value - 0.5) / 0.5)); return g.uGuideMode.value === 1 ? k * k * (3 - 2 * k) : 0; };      // while they are still on their way there is none
+  function stepLight(dt) {
+    if (!after || (!stage.on && !after.on)) return;
+    const bodies = [{ guide: uniforms, much: stage.on ? there(uniforms) : 0 }]; if (pair?.stage.on) bodies.push({ guide: pair.guide, much: there(pair.guide) });
+    after.step(dt, bodies, { trail: askedStill() ? 0 : stage.trail, blooms: bloomOn, day: Math.max(stage.day, uniforms.uNoon.value) });
+  }
   // A SECOND BODY ON THE SAME STAGE, for a duet (duet.js; 25 December 2026): the same motes and the same program, with a guide
   // of its own. Made the first time there is one. It comes out of the middle of the stage, from nothing, and goes back to it.
   let pair = null;
@@ -3341,7 +3350,7 @@ export function createBody(container) {
     let a = null, b = null;
     const follows = (o, g, k) => { if (!g) return; eased(o.at, g.mid, k); o.wide += (Math.min(9, g.wide || 0) - o.wide) * k; };
     if (share < 1) it.few(chosen, drawnNow());
-    pair = { stage: it, motes, seen, step(dt) {
+    pair = { stage: it, guide, motes, seen, step(dt) {
       const slow = 1 - Math.exp(-dt / 1.5); if (stage.on && it.lens) { if ((next -= dt) <= 0) { next = 0.2; a = stage.glimpse(24); b = it.on ? it.glimpse(24) : null; } follows(seen.a, a, slow); follows(seen.b, b, slow); }
       it.step(dt); motes.visible = it.on; if (!it.on) { if (pair.was) stage.other = [0, 0, 0]; pair.was = false; return; }
       pair.was = true; it.day = stage.day;
@@ -4310,6 +4319,7 @@ export function createBody(container) {
     applyEye(dt);              // the window, before anything reads the camera
     placeEclipse();            // behind the body, from the camera the window just set
     const back = stage.on ? envs.behind() : null; uniforms.uBehindOn.value = back ? 1 : 0; stage.day = lerp(stage.day, back ? envs.day() : 0, k); if (back) uniforms.uBehind.value = back;
+    stepLight(dt);
     brandLayer.before();
     draw();
 
@@ -4604,7 +4614,8 @@ export function createBody(container) {
       .then(() => compileFor(bloomOn2, null, bloomOn2))
       .then(() => compileFor(trailScene, rt, trailScene))
       .then(() => compileFor(fadeScene, rt, fadeScene))
-      .then(() => stage.warm());          // the one program every scene is read by (holo-code.mjs)
+      .then(() => stage.warm())           // the one program every scene is read by (holo-code.mjs)
+      .then(readyLight);                  // and the light they give
   }
   // A world's programs (the env module builds one on first visit): the variant
   // in use first, the other after it. See createEnvironments' `warm`.

@@ -15,6 +15,7 @@ import { MOON_MAPS } from '../solar/moon.js';
 import { when } from '../solar/clock.js';
 import { createSol, toAxes } from './sol.mjs';
 import { groundWay } from './way.mjs';
+import { createRoads } from './roads.js';
 import { sunOver, moonIn, shadeOf, showersAt, sunAt, wayOver, SHOWERS, WANDERERS, HOUR } from './events.mjs';
 
 const D = Math.PI / 180, TAU = 2 * Math.PI, DEEP = 'gl_Position.z = gl_Position.w * 0.99999;', END = '#include <tonemapping_fragment>\n#include <colorspace_fragment>';
@@ -79,6 +80,8 @@ export function createHeavens({ scene, lat, lon, light = 'pale', toned = true, a
         vec2 as = vec2(projectionMatrix[1][1] / projectionMatrix[0][0], 1.0), d = normalize((b.xy / b.w - a.xy / a.w) * as + vec2(1e-6, 0.0)), n = vec2(-d.y, d.x) / as; gl_Position = c; gl_Position.xy += n * vP.y * c.w * 5.0 / uH; if (a.w < 0.0 || b.w < 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); ${DEEP} }`,
       fragmentShader: `varying vec2 vP; uniform float uT, uAmt, uGlow; uniform vec3 uHue; void main() { float x = vP.x, h = min(uT, 1.0), back = (h - x), run = uT < 1.0 && back > 0.0 ? exp(-back * 5.0) * smoothstep(0.0, 0.25, x) : 0.0, w = exp(-vP.y * vP.y * (6.0 + 10.0 * min(back * 3.0, 1.0)));
         float train = back > 0.0 ? uGlow * exp(-max(uT - x, 0.0) * 0.5) * smoothstep(0.15, 0.5, x) * smoothstep(1.0, 0.8, x) * exp(-vP.y * vP.y * 8.0) : 0.0; gl_FragColor = vec4((mix(uHue, vec3(1.0), run) * run * w * 2.2 + vec3(0.45, 1.0, 0.7) * train * 0.35) * uAmt, 1.0);\n${END}\n}` }), -9) }; });
+  // ---- the road each wanderer has come, when somebody rests their eye on it (roads.js)
+  const roads = abroad ? null : createRoads({ own, SU, base, DEEP, END });
   let rate = [], wait = 1; const V = new THREE.Vector3(), Wv = new THREE.Vector3();
   /** one falls now: from a shower's own place in the sky (its way and speed), or from anywhere */
   function fall(id = null, rnd = Math.random) {
@@ -90,7 +93,7 @@ export function createHeavens({ scene, lat, lon, light = 'pale', toned = true, a
   }
 
   // ---- what stands where, twice a second
-  const sys = createSol(), S = {}, H = new Array(9), IDS = ['sun', ...WANDERERS], told = { ready: true, hid: 0, left: 1, full: 0, moon: null, phase: 0, dark: 0, stars: 0, at: 0, showers: [] }; let lookT = -1e9, hourFor = '', hour = 0, hourAt = 0;
+  const sys = createSol(), S = {}, H = new Array(9), IDS = ['sun', ...WANDERERS], told = { ready: true, hid: 0, left: 1, full: 0, moon: null, phase: 0, dark: 0, stars: 0, at: 0, showers: [], road: '', say: '' }; let lookT = -1e9, hourFor = '', hour = 0, hourAt = 0;
   const xyz = (b) => [b.east, b.up, -b.north], low = () => name === 'dusk' || name === 'dawn';
   function look(now, thin) {
     if (abroad) { const a = abroad(); points.visible = a.amt > 0.01; SU.uAmt.value = told.stars = a.amt; SU.uTurn.value.set(...a.turn); a.list.forEach(([w, m], i) => { pos.set(w, 3 * (N + i)); mag[N + i] = m; }); pg.attributes.position.needsUpdate = pg.attributes.aMag.needsUpdate = true; return; }
@@ -98,6 +101,7 @@ export function createHeavens({ scene, lat, lon, light = 'pale', toned = true, a
     const key = `${name},${Math.round(la)},${Math.round(lo)}`; if (key !== hourFor || Math.abs(ms - hourAt) > 60000) { hourFor = key; hourAt = ms; hour = told.hid ? ms : name === 'pale' ? ms : hourOf(name, la, lo, ms); } const at = told.hid || hour - ms < 60000 ? ms : hour; told.at = at;
     const over = Math.max(0, 1 - thin), full = told.full = Math.max(0, (told.hid - 0.985) / 0.015), amt = name === 'night' ? 1 : low() ? 0.5 : 0; told.stars = Math.max(amt, full * 0.6, 0.8 * over); told.showers = []; if (within) told.stars *= api.share;
     points.visible = told.stars > 0.01; SU.uAmt.value = told.stars; SU.uLeast.value = name === 'night' || over > 0.6 ? 6.6 : low() ? 1.5 + 5 * over : full ? 1.6 : 6.6 * over; moon.visible = false; told.moon = null;
+    if (name !== 'night' || !points.visible) roads.stand(null);
     if (points.visible) {
       horizonMatrix(la, lo, at, H); SU.uTurn.value.set(H[0], H[1], H[2], H[6], H[7], H[8], -H[3], -H[4], -H[5]); sky(la, lo, at, S, { ids: IDS }); const M = S.moon, mv = xyz(M), R = M.diameter / 2 * D, wide = R * WIDE, show = amt > 0 && M.up > -0.01 && M.elongation > 4;
       WANDERERS.slice(1).forEach((id, k) => { let d = xyz(S[id]); if (show) { const c = d[0] * mv[0] + d[1] * mv[1] + d[2] * mv[2], sep = Math.acos(Math.min(1, c)); if (sep > R && sep < 0.06) { const to = sep + (wide - R) * (1 - sep / 0.06), t = d.map((x, i) => x - mv[i] * c), l = Math.hypot(...t); d = mv.map((x, i) => x * Math.cos(to) + t[i] / l * Math.sin(to)); } } pos.set(d, 3 * (N + k)); mag[N + k] = Number.isFinite(S[id].magnitude) ? S[id].magnitude : 40; });
@@ -108,6 +112,7 @@ export function createHeavens({ scene, lat, lon, light = 'pale', toned = true, a
         const I = moonIn(at); if (I.pale > 0) { const g = shadowOff(at, la, lo, mv); MU.uShade.value.set(g[0] / I.r, g[1] / I.r, g[2] / I.r, I.umbra / I.r); } else MU.uShade.value.w = 0;
         told.dark = Math.min(1, I.dark); told.moon = mv; told.phase = M.phase; MU.uAmt.value = (low() ? 0.55 : 1) * (within ? (1 - shadeOf(at).face) * (1 + 1.3 * told.dark) : 1);          // (its red is a dim thing, and here it hangs among fires)
       }
+      if (name === 'night') roads.stand(Object.fromEntries(WANDERERS.filter((id) => id !== 'moon' || S.moon.elongation > 4).map((id) => [id, xyz(S[id])])));
       if (name === 'night') { told.showers = showersAt(ms).map((s) => ({ ...s, way: wayOver(H, SHOWERS[s.id].ra, SHOWERS[s.id].dec) })); }
     }
     rate = told.showers; bitten.visible = told.hid > 0.001; if (bitten.visible) { const R = e.R; EU.uOff.value.set(((((e.moon.az - e.sun.az) % 360) + 540) % 360 - 180) * Math.cos(e.sun.alt * D) / R, (e.moon.alt - e.sun.alt) / R, e.r / R); EU.uFull.value = full; }
@@ -115,7 +120,7 @@ export function createHeavens({ scene, lat, lon, light = 'pale', toned = true, a
   // the middle of the Earth's shadow from the Moon's (degrees, across the sky, seen from the Earth's middle), in the place's own ways
   function shadowOff(ms, la, lo) { const E = sys.by.earth, M = sys.by.moon, m = M.at.map((x, k) => x - E.at[k]), ml = Math.hypot(...m), el = Math.hypot(...E.at), a = E.at.map((x) => x / el), u = m.map((x) => x / ml), d = a.map((x, k) => (x - u[k]) / D), G = groundWay(sys.turn(E), la, lo), dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2]; return [dot(d, G.east), dot(d, G.up), -dot(d, G.north)]; }
   const api = {
-    told, fall, WIDE, share: 1,          // share: how much of the stars is let be seen, by whoever hangs it (within)
+    told, fall, WIDE, roads, share: 1,          // share: how much of the stars is let be seen, by whoever hangs it (within)
     /** how large its points are drawn, and how much the stars twinkle low in the sky */
     keen(size, twinkle) { SU.uKeen.value.set(size, twinkle, 0); },
     setLight(n) { name = n; lookT = -1e9; },
@@ -124,6 +129,7 @@ export function createHeavens({ scene, lat, lon, light = 'pale', toned = true, a
       if (at) place = at; group.position.copy(camera.position); const now = performance.now(); let fresh = false; if (now - lookT > 500) { lookT = now; look(now, thin); fresh = true; } SU.uPx.value = px; if (SU.uKeen.value.y) SU.uKeen.value.z = (now / 1000) % 1000;
       if (sun) EU.uTo.value.copy(sun); if (behind) EU.uSky.value.copy(behind);
       if (name === 'night' && !abroad) { let a = 8; for (const s of rate) a += s.rate * Math.max(0, s.way[1]); wait -= dt * a / 3600; if (wait <= 0) { let k = Math.random() * a - 8, id = null; if (k > 0) for (const s of rate) { k -= s.rate * Math.max(0, s.way[1]); if (k <= 0) { id = s.id; break; } } fall(id); wait = -Math.log(Math.max(1e-6, Math.random())); } }
+      if (roads) { const l = roads.step(camera, dt, place[0], place[1], told.at || when(), !!told.over); if (l) told.say = l; told.road = roads.id; }
       for (const r of runs) if (r.o.visible) { r.t += dt / r.long; r.U.uT.value = r.t; r.U.uH.value = height; if (r.t > r.done) r.o.visible = false; }
       return fresh;
     },

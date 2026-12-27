@@ -375,18 +375,22 @@ export function createAdapter({ sid, cwd, emit, audit, bin, env, opts = {}, apiK
     return { ok: true };
   }
 
-  function answerPermission({ requestId, decision, scope, message }) {
+  // (0.3.81: `pick` is the place, among its "always" options, of the one that was pressed. The first of them was sent
+  // whichever it was. Several and none named: the plain yes, once.)
+  function answerPermission({ requestId, decision, scope, message, pick }) {
     const a = asks.get(requestId);
     if (!a) return { ok: false, error: 'That request is no longer waiting.' };
     asks.delete(requestId);
-    let optionId = null;
+    let optionId = null, kept = 'once';
     if (decision === 'allow') {
-      const kindWanted = scope === 'session' || scope === 'always' ? 'allow_always' : 'allow_once';
-      optionId = (a.options.find((o) => o.kind === kindWanted) || a.options.find((o) => o.kind === 'allow_once'))?.optionId || null;
+      const lasting = a.options.filter((o) => o.kind === 'allow_always');
+      const one = scope === 'session' || scope === 'always' ? (Number.isInteger(pick) ? lasting[pick] : lasting.length === 1 ? lasting[0] : null) : null;
+      if (one) kept = 'session';
+      optionId = (one || a.options.find((o) => o.kind === 'allow_once'))?.optionId || null;
     }
     a.resolve({ optionId, message });
-    emit({ type: 'permission.resolved', requestId, decision: optionId ? 'allow' : 'deny', scope: scope || 'once', by: 'user' });
-    audit?.write('permission', { sid, tool: a.kind, decision: optionId ? 'allow' : 'deny', scope: scope || 'once' });
+    emit({ type: 'permission.resolved', requestId, decision: optionId ? 'allow' : 'deny', scope: kept, by: 'user' });
+    audit?.write('permission', { sid, tool: a.kind, decision: optionId ? 'allow' : 'deny', scope: kept });
     if (!asks.size && state === 'waiting') setState('running');
     return { ok: true };
   }

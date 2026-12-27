@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
 import { ACROSS, AT, OPS, codeOf, codeOfMove, pictureOf } from '../src/holo-code.mjs';
 import { FIRST_MOVES } from '../src/holo-moves.mjs';
-import { FN, WAY, moteAt, readHolo, readMoves, rehearse, wayAt } from '../src/holo.mjs';
+import { FN, moteAt, readHolo, readMoves, rehearse, wayAt } from '../src/holo.mjs';
 import { JOBS, inked, standFor, workOut } from '../src/holo-work.mjs'; import { readySound, speakers } from '../src/sound-ready.js';
 let passed = 0; const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ok ' + name); };
 const src = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -26,7 +26,7 @@ function run(code, R) {
       const o = at(++k).slice(0, 3);
       if (op === 'color') { const by = clamp(a, 0, 1); if (by > 0) { const C = R[6] > -5 ? wheel(R[6], R[7]) : R.slice(3, 6); C.forEach((x, j) => { R[3 + j] = x + (o[j] - x) * by; }); R[6] = -9; } continue; }
       let p; if (op === 'turnx') p = turned(P, o, a, 1, 2); else if (op === 'turny') p = turned(P, o, a, 2, 0); else if (op === 'turnz') p = turned(P, o, a, 0, 1); else if (op === 'grow') p = P.map((x, j) => o[j] + (x - o[j]) * clamp(a, -50, 50));
-      else { const pts = Array.from({ length: WAY }, (_, j) => at(k + 1 + j).slice(0, 3)); k += WAY; const { p: q, go: f } = wayAt({ pts, round: b > 0.5 }, a), d = P.map((x, j) => x - o[j]), X = (u, w) => [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; let z = X(f, [-0.05, 1, 0]); const l = Math.hypot(...z); z = z.map((x) => x / l); const y = X(z, f); p = q.map((x, j) => x + f[j] * d[0] + y[j] * d[1] + z[j] * d[2]); }
+      else { const many = (b >> 1) + 1, pts = Array.from({ length: many }, (_, j) => at((c || k + 1) + j)); if (!c) k += many; const { p: q, go: f, up } = wayAt({ pts, round: (b & 1) === 1 }, a); if (up) R[10] = 0; const d = P.map((x, j) => x - o[j]), X = (u, w) => [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; let z = X(f, [-0.05, 1, 0]); const l = Math.hypot(...z); z = z.map((x) => x / l); const y = X(z, f); p = q.map((x, j) => x + f[j] * d[0] + y[j] * d[1] + z[j] * d[2]); }
       p.forEach((x, j) => { R[j] = x; }); continue;
     }
     switch (op) { case 'mov': out = a; break; case '+': out = a + b; break; case '-': out = a - b; break; case '*': out = a * b; break; case 'mad': out = a * b + c; break; case '/': out = a / (Math.abs(b) < 1e-5 ? 1e-5 : b); break; case '%': out = FN.mod[1](a, b); break; case 'neg': out = -a; break; case 'not': out = T(a <= 0.5); break; case 'sq': out = a * a; break;
@@ -56,6 +56,7 @@ scene 10s: everything it can say
   make body: ball 0 0 0 3 2 2 gold | arm: tube .4 2 0 0 5 2 1 7 0 0 blue | tail: cone -3 0 0 -7 1 0 .8 .2 gold
   way road: -6 -2 0, 0 3 2, 6 -1 0, 0 -4 -2, -6 -2 0
   way lane: -6 -2 0, 0 3 2, 6 -1 0
+  way pen: write "Rosa T" 0 1 0 5
   k = t*1.7 + noise(x*.4, y*.4, t*.3)*2
   j = (k % 3) / (q + .1) - -w^2.5
   turn z .3*sin(k) about tail if part == tail
@@ -64,6 +65,8 @@ scene 10s: everything it can say
   grow 1 + .3*max(0, sin(t*2)) about 1 0 0 if part != arm && r > .2 || i < .1
   follow road s*2 + i*.1 about 0 0 0 if part == arm
   follow lane i if part == tail
+  follow pen at s*q if part == body
+  follow pen s if q > .8
   y += clamp(tan(t*.3), -1, 1) + mix(.2, .9, smooth(0, 1, s)) - step(.5, q)*.4 + (r > .5 ? .5 : exp(-t))
   x += sign(q - .5)*fract(t + w)*.8 + floor(r*3)*.1 + min(len(x, y, z)*.05, .4) + pow(s, 3)
   do bow at 2
@@ -76,7 +79,7 @@ scene 10s: everything it can say
   do bow at 5 if q > .3
   show = r < .97 || x == 3`;
 
-await ok('read as data, a scene does what it does: every word there is', () => { const h = readHolo(ALL, { colorOf }); assert.deepEqual(h.odd, []); const n = same(h.scenes[0].lines, h.moves, 10, 'all'); assert.ok(n < 260, String(n)); });
+await ok('read as data, a scene does what it does: every word there is', () => { const h = readHolo(ALL, { colorOf }); assert.deepEqual(h.odd, []); const n = same(h.scenes[0].lines, h.moves, 10, 'all'); assert.ok(n < 380, String(n)); });
 await ok('and so do its first movements, and a name of its own that is also the name of a sense', () => {
   const m = readMoves(FIRST_MOVES, colorOf); assert.equal(Object.keys(m).length, FIRST_MOVES.length);
   for (const [n, v] of Object.entries(m)) { assert.ok(codeOfMove(v), n); same([{ op: 'do', name: n, at: 0.3 }], m, v.seconds + 0.5, n); }
@@ -97,5 +100,11 @@ await ok('the speakers are opened by a silent sound, muted, once, and only where
   const made = []; class Player { constructor(u) { made.push(this); this.u = u; } play() { return Promise.resolve(); } }
   assert.equal(readySound({ nav: {}, Player }), false); assert.equal(speakers(), null); assert.equal(readySound({ nav: { userAgentData: {} }, Player }), true); assert.equal(readySound({ nav: { userAgentData: {} }, Player }), false);
   assert.equal(made.length, 1); assert.equal(made[0].muted, true); assert.ok(speakers()); await speakers(); assert.equal(speakers(), null); assert.match(src('src/holo-sound.mjs'), /const w = !ctx && speakers\(\)/); });
+await ok('in Firefox on a computer it is silence and not a muted sound, it is asked for again if it was refused, and a phone is left alone', async () => {
+  const fresh = await import('../src/sound-ready.js?fox'), made = [], no = { on: true }; class Player { constructor(u) { made.push(this); this.u = u; } play() { return no.on ? Promise.reject(new Error('not yet')) : Promise.resolve(); } }
+  const on = (userAgent) => ({ nav: { userAgent }, Player }), mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/146.0';
+  assert.equal(fresh.readySound(on('Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0')), false); assert.equal(fresh.readySound(on('Mozilla/5.0 (Macintosh) Version/19.0 Safari/605.1.15')), false); assert.equal(made.length, 0);
+  assert.equal(fresh.readySound(on(mac)), true); await fresh.speakers(); no.on = false; assert.equal(fresh.readySound(on(mac)), true); await fresh.speakers(); assert.equal(fresh.readySound(on(mac)), false); assert.equal(made.length, 2); assert.ok(!made[0].muted && !made[1].muted);
+  const b = new Uint8Array(await (await fetch(made[1].u).catch(() => null))?.arrayBuffer?.() ?? []); assert.equal(b.length, 844); assert.ok(b.slice(44).every((x) => x === 128)); assert.match(src('src/main.js'), /'pointerdown', 'keydown', 'click', 'keyup'\]\) window\.addEventListener\(on, \(\) => readySound/); });
 await ok('the game does not stop to ask each program for its errors, unless somebody is looking for them', () => { assert.match(src('src/game/view.js'), /checkShaderErrors = proving\(\)/); });
 console.log(`\n${passed} checks passed.`); process.exit(0);

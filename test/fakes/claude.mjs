@@ -53,6 +53,8 @@
 // "show <file>" (and "show <file> :: a line about it") calls y3k's show tool as Claude Code calls a tool of a server
 // it was started with (--mcp-config): the call goes to that server for real, and what the server answers is the
 // tool's result, word for word (0.3.64).
+// "one more waits" ends its turn and then goes on with another by itself, making room in the middle, as Claude Code 2.1.332
+// does for a line that reached it as the turn was ending (27 Dec 2026, 0.3.72).
 import { readFileSync, writeFileSync, appendFileSync, readdirSync, existsSync, mkdirSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { dirname, join } from 'node:path';
@@ -72,6 +74,8 @@ if (args[0] === 'auth' && args[1] === 'login') {
   await new Promise((r) => { const t = setInterval(() => { if (says() === 'yes') { clearInterval(t); r(); } }, 50); });
   process.exit(0);
 }
+// (`plugin list --json`, as 2.1.332 answers it)
+if (args[0] === 'plugin') { process.stdout.write(JSON.stringify([{ id: 'clay@clay-plugins', version: '2.28.0', scope: 'user', enabled: true, installPath: '/private/place' }, { id: 'tidy@shop', version: 'unknown', enabled: false }, { id: 'cc-plugin-easel@builtin', version: 'unknown', enabled: true }, { id: 'bad; rm@x', enabled: true }])); process.exit(0); }
 if (args[0] === 'auth') {
   const flip = process.env.FAKE_CLAUDE_AUTH_FLIP;
   const a = flip && existsSync(flip) ? 'out' : process.env.FAKE_CLAUDE_AUTH;
@@ -173,6 +177,7 @@ const out = (obj) => {
   // (FAKE_CLAUDE_INIT_MODEL: the model its init says the session is on, as the real one says the model it runs;
   // the recording's is Haiku 4.5)
   if (obj && obj.type === 'system' && obj.subtype === 'init' && process.env.FAKE_CLAUDE_INIT_MODEL) obj = { ...obj, model: process.env.FAKE_CLAUDE_INIT_MODEL };
+  if (obj && obj.type === 'system' && obj.subtype === 'init') obj = { ...obj, skills: ['tides', 'clay:cli', '__inner'], plugins: [{ name: 'clay', path: '/private/place', source: 'clay@clay-plugins', version: '2.28.0' }] };
   if (obj && (obj.type === 'result' || (obj.type === 'system' && obj.subtype === 'init'))) {
     if (obj.type === 'result' && flags.fastMode && FAST === 'nocredits') process.stdout.write(JSON.stringify({ type: 'system', subtype: 'notification', text: 'Fast mode disabled · Out of usage credits', session_id: sessionId }) + '\n');
     obj = { ...obj, ...fastState() };
@@ -185,11 +190,24 @@ let model = args.includes('--model') ? args[args.indexOf('--model') + 1] : null;
 let turns = 0;
 let waiting = null; // { id, resolve }
 let interrupted = false;
+const sideWaits = new Set();   // side questions waiting to be called off
 
 async function turn(text) {
   const mine = ++turns;
   interrupted = false;
   remember(text);
+  if (/one more waits/.test(text)) {
+    const over = () => out({ type: 'result', subtype: 'success', is_error: false, result: 'ok', session_id: sessionId, usage: {}, total_cost_usd: 0, duration_ms: 5 });
+    const nap = (ms) => new Promise((r) => setTimeout(r, ms)), usage = (n) => ({ input_tokens: n, output_tokens: 1, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 });
+    out({ type: 'stream_event', event: { type: 'message_start', message: { id: 'q1', model: 'fake' } }, parent_tool_use_id: null });
+    out({ type: 'assistant', message: { id: 'q1', model: 'fake', role: 'assistant', content: [{ type: 'text', text: 'first' }], usage: usage(1000) }, parent_tool_use_id: null });
+    over(); await nap(120);
+    out({ type: 'stream_event', event: { type: 'message_start', message: { id: 'q2', model: 'fake' } }, parent_tool_use_id: null });
+    out({ type: 'assistant', message: { id: 'q2', model: 'fake', role: 'assistant', content: [{ type: 'text', text: 'second' }], usage: usage(90000) }, parent_tool_use_id: null });
+    await nap(60); out({ type: 'system', subtype: 'status', status: 'compacting' }); await nap(60);
+    out({ type: 'system', subtype: 'compact_boundary', compact_metadata: { trigger: 'auto', pre_tokens: 90000 } });
+    over(); return;
+  }
   if (process.env.FAKE_CLAUDE_SCENARIO === 'signedout') {
     const err = 'Failed to authenticate. API Error: 401 OAuth access token has expired. Re-authenticate to continue.';
     for (const attempt of [1, 2]) out({ type: 'system', subtype: 'api_retry', attempt, max_retries: 10, retry_delay_ms: 500, error_status: 401, error: 'authentication_failed', session_id: sessionId });
@@ -327,6 +345,9 @@ async function turn(text) {
   const answer = await new Promise((resolve) => { waiting = { id: req.request_id, resolve }; });
   log({ kind: 'permission-answer', pid: process.pid, answer });
   if (interrupted || mine !== turns) return;   // (stopped, and the next line perhaps begun already)
+  // (a setMode it was given is taken, and said, as 2.1.332 does)
+  const to = answer.behavior === 'allow' && (answer.updatedPermissions || []).find((x) => x.type === 'setMode')?.mode;
+  if (to) { mode = to; out({ type: 'system', subtype: 'status', status: null, permissionMode: mode, session_id: sessionId }); }
   if (answer.behavior === 'allow') {
     const inp = answer.updatedInput;
     const before = readFileSync(inp.file_path, 'utf8');
@@ -485,15 +506,18 @@ function heardLine(line) {
     turn(text);
   } else if (m.type === 'control_response') {
     if (waiting && m.response?.request_id === waiting.id) { const w = waiting; waiting = null; w.resolve(m.response.response); }
+  } else if (m.type === 'control_cancel_request') {
+    if (sideWaits.delete(m.request_id)) out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: 'Side question cancelled' } });
   } else if (m.type === 'control_request') {
     const r = m.request || {};
     switch (r.subtype) {
       // (FAKE_CLAUDE_MODELS: the list a real Claude Code offers, as JSON in its own shape, for a picker to be seen with)
       case 'initialize': return ok(m.request_id, { models: process.env.FAKE_CLAUDE_MODELS ? JSON.parse(process.env.FAKE_CLAUDE_MODELS)
-        : [{ value: 'default', displayName: 'Default', description: 'fake', supportedEffortLevels: ['low', 'medium', 'high'], supportsFastMode: true }], account: { subscriptionType: 'max' }, ...fastState() });
+        : [{ value: 'default', displayName: 'Default', description: 'fake', supportedEffortLevels: ['low', 'medium', 'high'], supportsFastMode: true }], commands: [{ name: 'tides', description: 'Reads a tide table (user)', argumentHint: '' }, { name: 'clay:cli', description: '(clay) The command line' }, { name: 'compact', description: 'Make room' }], output_style: 'default', available_output_styles: ['default', 'Concise', 'Mine'], account: { subscriptionType: 'max' }, ...fastState() });
       // (FAKE_CLAUDE_FLAG_MS: take that long to answer a switch, so a test can act while one is on its way)
       case 'apply_flag_settings': {
         Object.assign(flags, r.settings || {});
+        if (r.settings?.permissions) log({ kind: 'flag-permissions', permissions: r.settings.permissions });
         const ms = Number(process.env.FAKE_CLAUDE_FLAG_MS) || 0;
         if (!ms) return ok(m.request_id);
         setTimeout(() => ok(m.request_id), ms);
@@ -502,9 +526,16 @@ function heardLine(line) {
       case 'get_settings': {
         const U = process.env.FAKE_CLAUDE_ULTRA || '';
         const asked = flags.ultracode === true;
-        return ok(m.request_id, { applied: { model: 'claude-haiku-4-5-20251001', effort: flags.effortLevel || null, advisor: null,
-          ...(U === 'absent' ? {} : { ultracode: asked && U !== 'unavailable', ultracodeRequested: asked, ultracodeAvailable: U !== 'unavailable' }) } });
+        return ok(m.request_id, { effective: { ...(process.env.FAKE_CLAUDE_STYLE || flags.outputStyle ? { outputStyle: process.env.FAKE_CLAUDE_STYLE || flags.outputStyle } : {}) }, applied: { model: 'claude-haiku-4-5-20251001', effort: flags.effortLevel || null, advisor: null,
+          ...(U === 'absent' ? {} : { ultracode: asked && U !== 'unavailable', ultracodeRequested: asked, ultracodeAvailable: U !== 'unavailable' }) },
+          // (as 2.1.332: each source with its settings, read from the files as they stand; the person's own is made up here)
+          sources: [{ source: 'userSettings', settings: { permissions: { allow: ['Bash(mine:*)'] }, hooks: { Stop: [{ hooks: [{ type: 'command', command: 'say mine' }] }] } } },
+            ...[['projectSettings', 'settings.json'], ['localSettings', 'settings.local.json']].flatMap(([source, name]) => { try { return [{ source, settings: JSON.parse(readFileSync(`${process.cwd()}/.claude/${name}`, 'utf8')) }]; } catch { return []; } }),
+            ...(flags.permissions && !process.env.FAKE_CLAUDE_ONE_FOLDER ? [{ source: 'flagSettings', settings: { permissions: flags.permissions } }] : [])] });
       }
+      // (as 2.1.332: it says yes to any style; FAKE_CLAUDE_STYLE is one that another setting holds)
+      case 'reload_output_styles': return ok(m.request_id, { available_output_styles: ['default', 'Concise', 'Mine'] });
+      case 'update_settings': log({ kind: 'settings', source: r.source, settings: r.settings }); Object.assign(flags, r.settings || {}); return ok(m.request_id, {});
       case 'get_context_usage': return ok(m.request_id, CTX);
       // The recording was made where plan limits were not offered
       // (rate_limits_available: false); a Max plan's answer carries them —
@@ -524,6 +555,20 @@ function heardLine(line) {
         mode = r.mode;
         ok(m.request_id, { mode });
         return out({ type: 'system', subtype: 'status', status: null, permissionMode: mode, session_id: sessionId });
+      // (a side question, as 2.1.332 answers it: at once, mid-turn; "wait" waits to be called off, "limit" is its own words)
+      case 'side_question': {
+        log({ kind: 'side', question: r.question, history: r.history || null });
+        out({ type: 'system', subtype: 'control_request_progress', request_id: m.request_id, status: 'started', session_id: sessionId });
+        if (/^wait/.test(r.question)) { sideWaits.add(m.request_id); return undefined; }
+        return ok(m.request_id, /^limit/.test(r.question) ? { response: 'You have reached your limit.', synthetic: true } : /^nothing/.test(r.question) ? { response: null } : { response: `About **${r.question}**`, synthetic: false });
+      }
+      // (stop_task, as 2.1.332 answers it: yes, then the task's own notification says it was stopped; FAKE_CLAUDE_NO_STOP
+      // refuses, as it does for a task it no longer has)
+      case 'stop_task':
+        log({ kind: 'stop-task', pid: process.pid, task: r.task_id });
+        if (process.env.FAKE_CLAUDE_NO_STOP) return out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: `No task found with ID: ${r.task_id}` } });
+        ok(m.request_id);
+        return out({ type: 'system', subtype: 'task_notification', task_id: r.task_id, tool_use_id: { abg1: 'toolu_bga', bsh1: 'toolu_bgs' }[r.task_id], status: 'stopped', summary: 'Task stopped', session_id: sessionId });
       case 'interrupt':
         interrupted = true;
         if (waiting) { out({ type: 'control_cancel_request', request_id: waiting.id }); waiting.resolve({ behavior: 'deny' }); waiting = null; }

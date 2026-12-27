@@ -28,7 +28,7 @@ import { wireRoomChoice, ultraTitle, ultraNote } from './room-choice.js';
 import { wireInert } from './inert-hidden.js';
 import { detectPlatform } from './code/platform.js';
 import { createSpeedReadout } from './speed.js';
-import { createVersionWatch, newVersionNote } from './ship.js';
+import { createVersionWatch, newVersionNote, kodeWas, forgetKode, WAS_MS } from './ship.js';
 import { createDoor } from './door.js';
 import { createSocial } from './social.js';
 import { createBack } from './back.js';
@@ -90,6 +90,9 @@ import { createReach } from './reach.js';
 import { createChips } from './chips.js';
 import { createHistory } from './history.js';
 import { takePairingFromHash, pendingPairing, hasDesktopBridge, savedPairing, openApproval } from './code/transport.js';
+setTimeout(() => forgetKode({ now: Date.now() }), WAS_MS + 1000);   // (words kept over a reload that nobody came back for)
+// …and the pictures and files beside them, that a closed tab left: looked for only where there is such a database
+setTimeout(async () => { try { if ((await indexedDB.databases()).some((d) => d.name === 'y3k-kode-box')) (await import('./code/kept-files.js')).sweepKept(); } catch { /* nothing is kept */ } }, WAS_MS + 2000);
 
 // The conversation ring's newest line, and a word with airden before yours goes
 // in (src/airden.js): it shows its sentence whole first, so your words never
@@ -839,7 +842,7 @@ const pointerAt = { x: 0, y: 0, ok: false };
 const pointerSeen = (e) => { pointerAt.x = e.clientX; pointerAt.y = e.clientY; pointerAt.ok = true; };
 window.addEventListener('pointermove', pointerSeen, { passive: true });
 window.addEventListener('pointerdown', pointerSeen, { passive: true });
-for (const on of ['pointerdown', 'keydown']) window.addEventListener(on, () => readySound(), { once: true, passive: true, capture: true });      // before there is any sound (sound-ready.js)
+for (const on of ['pointerdown', 'keydown', 'click', 'keyup']) window.addEventListener(on, () => readySound(), { once: true, passive: true, capture: true });      // before there is any sound (sound-ready.js)
 window.addEventListener('pointerout', (e) => { if (!e.relatedTarget) pointerAt.ok = false; }, { passive: true });   // out of the window, not merely off an element
 window.addEventListener('blur', () => { pointerAt.ok = false; });
 body.setFollowSource('pointer', () => pointerAt);
@@ -2084,8 +2087,8 @@ async function revealCode(asked = fetch('/api/health').then((r) => r.json())) {
   btn.hidden = !allowed || (matchMedia('(pointer: coarse)').matches && !hasDesktopBridge());
   fitRailBulge();
   if (btn.hidden) return;
-  // arriving from the engine's own link (it pairs), or from #code: straight in
-  if (pendingPairing() || codeAsked) { codeAsked = false; openCodeRoom(); return; }
+  // arriving from the engine's own link (it pairs), or from #code: straight in; so too back from a reload in kode (ship.js)
+  if (pendingPairing() || codeAsked || (account && !viewing() && kodeWas(account.id))) { codeAsked = false; openCodeRoom(); return; }
   if (!account) return;   // a guest's click only says to sign in: nothing to fetch ahead
   // Otherwise fetch the Code screen's modules a little after the glyph shows,
   // so the first click opens it at once instead of waiting on a chain of

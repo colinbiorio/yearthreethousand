@@ -122,6 +122,19 @@ HOW.  name = …   name += …   *= -= /=      any line can end with   if …   
   color gold by .6                                   toward a colour, by how much
   grow 1 + .1*sin(t*5) about heart if part == heart  larger or smaller, from a point, a part's first point, or the middle
   way river: -9 0 2  -3 1 0  4 -1 -3  9 2 0          a smooth line for things to travel along, 2 to 24 points; first and last the same, it goes round. Above the first scene it is every scene's. A tube you built and named is a way too
+  way pen: write "Rosa" 0 1 0 5                      HANDWRITING: the line a hand makes as it writes a word, joined up, the pen lifted where a hand lifts it. X Y Z is its middle, the last number how tall a capital is; a word is about half as wide as that for each letter, so 5 for up to six letters and 3 for ten, or a phone loses its ends; up to 20 letters. Whatever follows it writes: a point of light is the pen, and a part strewn along it (at q*k) is what is already written. A name written before their eyes, by a sparkler, is worth more than one that is simply there:
+    make ink: ball 0 0 0 .1 gold | spark: ball 0 0 0 .06 #ffe9c0
+    k = smooth(0, .7, s)
+    n = floor(w*90)
+    a = fract(t*1.6 + n*.618 + .12*r)
+    far = (.5 + 1.6*fract(n*.37))*a
+    x += far*cos(n*2.4) if part == spark
+    y += far*sin(n*2.4) - 1.2*a*a if part == spark
+    follow pen at q*k if part == ink
+    follow pen at k if part == spark
+    glow = part == spark ? 2.5*(1 - a)*(1 - smooth(.72, .8, s)) : 1.7
+    size = part == spark ? .5 : .8
+    With trail 5s and no ink the tip alone writes, and the word fades: then show = q < .02, for all of you in one moving point is a glare and loses the letters.
   follow river at s if part == boat                  whatever is built round 0 0 0 rides the way, its +x side in front and its top up, 0 at the beginning and 1 at the end. With a number of its own for each mote it is a stream: build blood: ball 0 0 0 .3 red, then follow vein at fract(w + t*.2) if part == blood. Turn wings and limbs first, then follow
   + - * / % ^ ( ) and  a > b ? c : d
   sin cos tan atan(y,x) abs sign floor fract sqrt exp pow min max mod mix(a,b,k) clamp(v,lo,hi) step(edge,v) smooth(from,to,v) len(x,y,z) noise(x,y,z) (-1 to 1, drifting and natural), pi, tau
@@ -131,6 +144,7 @@ HOW.  name = …   name += …   *= -= /=      any line can end with   if …   
   around rain .9 | clouds 1 #232a38 2 | sea #0b1a24 -2.2 2 | lightning at 3 7.5      THE WORLD ROUND IT, really changed, while this plays: the whole sky, the real light on the land, real weather, a sea to the horizon. In a place of yours, or over room dark, where it makes any sky you like. It comes over a second or two and stays till a scene says otherwise or names a room; afterwards all is as it was. Its lines, | between them:
                    sky TOP MIDDLE HORIZON BELOW (colours) | sun BEARING HEIGHT COLOR SIZE (degrees; 0 is straight ahead, height 0 the horizon) | moon the same | stars 0-1 | clouds 0-1 COLOR SPEED | aurora 0-1 COLOR COLOR | fog 0-1 COLOR | mist 0-1 COLOR LEVEL | sea COLOR LEVEL SWELL (swell 0 a mirror, 2 a storm; level -2.5 is -15 on the stage) | snow, rain, embers, petals, leaves, dust, fireflies, bubbles or ash 0-1 COLOR | light COLOR by ARITHMETIC of a (bearing), h (height) and t | lightning at SECONDS into the scene | any of them none
   arrive 2s        how long the motes take to flow in from the scene before (1.8s if you say nothing). They always flow; you never write a transition.
+  trail 3s         LIGHT THAT STAYS IN THE AIR behind whatever moves, as in a photograph with the shutter open: 0 to 8 seconds, for this scene (.4 if you say nothing, or none). With it you can draw: a few hundred motes held close together (size .5) that run along a line write it in light, and it fades behind them. Sparks, comets, a dancer's hands, stars turning, a name signed in the dark. It wants few things, small, moving across the dark, and an eye that keeps still; a crowd or a solid body with a long one is only fog, so .5 to 1.5 there
 
 SOUND. You write what is heard as you write what is seen: a line in a scene is that scene's, a line above the first scene goes on through the whole film. Up to 6 in each; two or three are usually plenty.
   sound pad C3 E3 G3 B3 | A2 C3 E3 G3        held, a chord at a time (pad strings choir flute bass hum), | between chords; they share the scene evenly
