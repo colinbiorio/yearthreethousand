@@ -1,6 +1,6 @@
 // Caves: the same for everyone; every one can be walked from its mouth to its end and back; nobody in one is lifted through the rock.
 import assert from 'node:assert/strict';
-import { CAVES, dig, doorOf, growths, karst, wildAt, named } from '../src/game/caves/hollow.mjs';
+import { CAVES, dig, doorOf, growths, postsOf, karst, wildAt, named } from '../src/game/caves/hollow.mjs';
 import { frameOf } from '../src/game/earth/lay.mjs';
 import { createWorld } from '../src/game/world.js';
 import { SHOWS } from '../src/show.mjs';
@@ -11,7 +11,7 @@ const groundOf = (h) => ({ height: h, slope: (x, z, e = 0.5) => [(h(x + e, z) - 
 
 ok('every named cave can be walked to its end and out again, on a slope, on flat land and among hills', () => {
   for (const [name, h] of Object.entries(lands)) for (const c of CAVES) {
-    const G = groundOf(h), k = dig(G, { ...c, at: [0, 0] }); assert.ok(k, `${name} ${c.id}`); const m = k.mouth, back = (d) => ({ x: k.way[0].x - Math.sin(m.yaw) * d, z: k.way[0].z - Math.cos(m.yaw) * d }), out = back(14 + k.way[0].w), p = [out.x, h(out.x, out.z), out.z], all = [k.way[0], ...k.way.slice(1), ...k.way.slice(0, -1).reverse(), out];
+    const G = groundOf(h), k = dig(G, { ...c, at: [0, 0] }); k.posts = postsOf(growths(k)); assert.ok(k, `${name} ${c.id}`); const m = k.mouth, back = (d) => ({ x: k.way[0].x - Math.sin(m.yaw) * d, z: k.way[0].z - Math.cos(m.yaw) * d }), out = back(14 + k.way[0].w), p = [out.x, h(out.x, out.z), out.z], all = [k.way[0], ...k.way.slice(1), ...k.way.slice(0, -1).reverse(), out];
     for (const w of all) { let s = 0; for (; s < 400; s++) { const d = [w.x - p[0], w.z - p[2]], l = Math.hypot(...d); if (l < 0.5) break; p[0] += d[0] / l * 0.1; p[2] += d[1] / l * 0.1; const r = k.solve(p, 1.7, 0.3); if (r) { assert.ok(r[1] - r[0] >= 1.7, `${name} ${c.id} low`); assert.ok(Math.abs(r[0] - p[1]) < 1, `${name} ${c.id} a step of ${(r[0] - p[1]).toFixed(2)}`); p[1] = r[0]; } else { assert.ok(Math.abs(h(p[0], p[2]) - p[1]) < 1, `${name} ${c.id} over the rim ${(h(p[0], p[2]) - p[1]).toFixed(2)}`); p[1] = h(p[0], p[2]); } } assert.ok(s < 400, `${name} ${c.id} stuck`); } assert.equal(k.solve(p, 1.7, 0.3), null, 'out in the open');
   }
 });

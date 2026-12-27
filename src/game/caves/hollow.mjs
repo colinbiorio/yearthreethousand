@@ -100,6 +100,7 @@ export function dig(G, c) {
     in(px, py, pz, by9 = 0) { const o = field(px, pz); if (!o || o[1] - o[0] < 0.05 || py < o[0] - 0.8 + by9 * 4) return false; const g = G.height(px, pz); return g < o[1] ? g > o[0] - 0.05 && py < g + 0.4 : py < o[1] - by9; },
     /** a body in it, or stepping into it: null where the ground's own face is what it stands on; else [floor, roof], and it is held off the walls */
     solve(p, tall, rad) {
+      if (cave.posts) for (const g of cave.posts.get(Math.round(p[0] / 2) * 65536 + Math.round(p[2] / 2)) || []) { const dx = p[0] - g[0], dz = p[2] - g[2], d = Math.hypot(dx, dz), r = rad + g[4] * 0.8; if (d < r && p[1] < g[1] + g[3] * 0.8 && p[1] > g[1] - 1) { p[0] = g[0] + (d > 1e-4 ? dx / d : 1) * r; p[2] = g[2] + (d > 1e-4 ? dz / d : 0) * r; } }
       for (let k = 0; k < 5; k++) {
         const o = field(p[0], p[2]); if (!o) return null; const g = G.height(p[0], p[2]), open = g <= o[1] && g > o[0], f = o[0], t = o[1];
         if (g <= f || t - f < 0.05) { if (k === 0) return null; } else if (!open && p[1] > (t + g) / 2) return null; else if (open && p[1] > g + 0.6) return null;
@@ -112,15 +113,19 @@ export function dig(G, c) {
   };
   return cave;
 }
+/** those that stand and are thick enough to be walked round, by squares of 2 m */
+export function postsOf(L) { const m = new Map(); for (const g of L) if (g[5] > 0 && g[4] > 0.16) for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const k = (Math.round(g[0] / 2) + a) * 65536 + Math.round(g[2] / 2) + b; if (!m.has(k)) m.set(k, []); m.get(k).push(g); } return m; }
 /** what hangs and stands in it: [x, y, z, long, thick, up (1) or down (-1), tint] each; and where the floor goes on under water */
 export function growths(cave, lite = false) {
   const L = []; if (cave.kind === 'lava') return L; const S = lite ? 1.7 : 1.15, [x0, z0, x1, z1] = cave.box, start = cave.foot - 2;
   for (let i = Math.floor(x0 / S); i < x1 / S; i++) for (let j = Math.floor(z0 / S); j < z1 / S; j++) {
     const r = hash(i + 4000, j - 900), x = (i + 0.15 + 0.7 * hash(i, j + 77)) * S, z = (j + 0.15 + 0.7 * hash(i - 55, j)) * S, o = cave.field(x, z); if (!o || o[2] < start) continue; const [f, t] = o, gap = t - f; if (gap < 1.6 || cave.skies.some((p) => Math.hypot(p.x - x, p.z - z) < p.sky * 2)) continue;
     const rich = ss(0.42, 0.75, noise(x / 9 + 3, z / 9)) * (cave.dry ? 0.25 : 1), mid = cave.pools.some((p) => Math.hypot(p.x - x, p.z - z) < p.r && f < p.y - 0.2), hall = gap > 6; if (r > 0.12 + 0.75 * rich) continue;
+    // (the way itself is kept clear of what stands)
+    const leg = Math.min(cave.legs.length - 1, Math.floor(o[2])), clear = [-1, 0, 1].every((e) => { const g = cave.legs[leg + e]; if (!g) return true; const A = cave.way[g[0]], C = cave.way[g[1]], dx = C.x - A.x, dz = C.z - A.z, v = clamp01(((x - A.x) * dx + (z - A.z) * dz) / (dx * dx + dz * dz)); return Math.hypot(x - A.x - dx * v, z - A.z - dz * v) > 1.5; });
     const q = hash(i + 13, j + 29), long = Math.min(gap * 0.6, (0.25 + 2.6 * q ** 3) * (hall ? 1.7 : 1)), thick = 0.035 + 0.055 * long * (0.6 + 0.8 * hash(i, j)), tint = hash(i - 3, j + 8);
-    if (q > 0.955 && gap < 11 && !mid && gap > 2.4) { L.push([x, t + 0.3, z, gap * 0.56 + 0.3, 0.16 + 0.05 * gap, -1, tint], [x, f - 0.25, z, gap * 0.56 + 0.25, 0.2 + 0.055 * gap, 1, tint]); continue; }
-    L.push([x, t + 0.4, z, long + 0.4, thick, -1, tint]); if (q > 0.45 && !mid && gap > 2.6 && long > 0.35) L.push([x, f - 0.15, z, long * 0.55 + 0.1, thick * 1.7, 1, tint]);
+    if (q > 0.955 && gap < 11 && !mid && gap > 2.4 && clear) { L.push([x, t + 0.3, z, gap * 0.56 + 0.3, 0.16 + 0.05 * gap, -1, tint], [x, f - 0.25, z, gap * 0.56 + 0.25, 0.2 + 0.055 * gap, 1, tint]); continue; }
+    L.push([x, t + 0.4, z, long + 0.4, thick, -1, tint]); if (q > 0.45 && clear && !mid && gap > 2.6 && long > 0.35) L.push([x, f - 0.15, z, long * 0.55 + 0.1, thick * 1.7, 1, tint]);
   }
   return L;
 }
