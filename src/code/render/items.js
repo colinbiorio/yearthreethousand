@@ -330,7 +330,7 @@ function userItem(it, ctx) {
   const lost = row ? h('div.us-img.us-lost.muted', { hidden: true }) : null;
   const el = h('div.it.us' + (it.auto ? '.auto' : '') + (it.queued ? '.queued' : ''),
     it.auto ? h('div.us-note', it.auto === 'wake' ? 'went on by itself, after the limit' : 'keep going, on its own') : it.withNote ? h('div.us-note', 'with a note from ' + (ctx.companionName || 'your companion')) : null,
-    it.queued ? h('div.us-note.us-queued', 'follows up: it goes when this turn ends') : null,
+    it.queued ? h('div.us-note.us-queued', it.soon ? 'follows up: it reads this at its next step' : 'follows up: it goes when this turn ends') : null,
     h('div.us-text', it.text), row,
     !row ? (it.images ? h('div.us-img.muted', `${it.images} image${it.images === 1 ? '' : 's'}`) : null)
       : more > 0 ? h('div.us-img.muted', `and ${more} more image${more === 1 ? '' : 's'}`) : null,

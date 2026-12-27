@@ -37,6 +37,8 @@ import { DEFAULT_PRESENCE_NAME } from '../presence-name.mjs';
 import { createChecklist, WHY_AI } from './checklist.js';
 import { listText, itemText } from '../checklist-ops.mjs';
 import { createDeck, DECK_KEY } from './deck.js';
+import { createSteps } from './steps.js';
+import { noteKode, kodeWas } from '../ship.js';
 import { createSolids } from './solids.js';
 import { askedStill } from '../motion.js';
 import { rgbOf } from './orrery.js';
@@ -950,8 +952,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
         if (t) part(() => agentLine(els.get(t.uid), a.text, taskSummary(t)));
       }
       fresh.clear();
+      // (steps that are over go behind their line, but never while somebody reads further up: what is above them stays put)
+      if (atBottom && [...dirty].some((it) => it.kind !== 'assistant' || it.done)) part(() => stepsAway(s));
       if (!ro && atBottom) ui.scroll.scrollTop = ui.scroll.scrollHeight; // no ResizeObserver: the old way
     }
+    if (s && s === shown && atBottom && stepsLive !== (s.state === 'running')) part(() => stepsAway(s));
     // the comparison follows every session in its group, and the session on screen
     if (cmpDirty || switched) { cmpDirty = false; part(renderCompareStrip); part(renderCompareView); }
     dirty.clear();
@@ -968,6 +973,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // is still this screen's to act on.
     if (root) { pairFromLink(); if (home.pairing) redrawHome(); return; }
     dropLeaving();
+    // (back from a reload: what was being written is there again. ship.js, WHERE THE PAGE WAS)
+    const was = kodeWas(getAccount?.()?.id, { take: true });
+    if (was?.draft && !draft) draft = was.draft;
+    globalThis.addEventListener?.('pagehide', goingAway);
     root = h('div.code-root', { role: 'region', 'aria-label': 'y3kode' });
     ui = {
       pane: h('div.cv-pane'),
@@ -1056,6 +1065,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     window.Y3K?.body?.reframe?.();
   }
 
+  const goingAway = () => { if (root) noteKode(getAccount?.()?.id, draft); };
   function close() {
     clearTimeout(agentsTimer); agentsTimer = 0;   // the agent panel refreshes only while open
     if (burnPoll) { clearInterval(burnPoll); burnPoll = null; }   // the burn strip polls only while the room is open
@@ -1069,6 +1079,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     closeCompareView(); cmp.key = null;
     clearDesk();
     document.removeEventListener('keydown', onKey, true);
+    globalThis.removeEventListener?.('pagehide', goingAway);
     window.removeEventListener('y3k:chat', onChat);
     window.removeEventListener('y3k:code-mic', onMicAsk);
     window.removeEventListener('dragover', onDragOver);
@@ -2691,7 +2702,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // NO SCROLLER INSIDE THE CONVERSATION (styles.css, the block of that name). A capped part of an item that holds
   // more than its cap fades at its foot and offers the rest. Seen once it is laid out (a ResizeObserver: an item far
   // off screen is not laid out until it comes near), never by reading the layout in a frame.
-  const CAPPED = '.df-body, .tl-out, .pl-body, .todos, .cv-shellout';
+  const CAPPED = '.df-body, .tl-out, .tl-cmd, .pl-body, .todos, .cv-shellout';
   const capSeen = typeof ResizeObserver === 'function' ? new ResizeObserver((entries) => { for (const e of entries) foldIfLong(e.target); }) : null;
   function watchCaps(el) { if (capSeen && el?.querySelectorAll) for (const c of el.querySelectorAll(CAPPED)) if (!c.dataset.fold) capSeen.observe(c); }
   function foldIfLong(c) {
@@ -2764,6 +2775,17 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     trim();
   }
 
+  // a long run of small steps, one line (steps.js)
+  let steps = null, stepsFor = null, stepsLive = false;
+  function stepsAway(s) {
+    if (!ui || !s) return;
+    if (!steps || stepsFor !== ui.list) { stepsFor = ui.list; steps = createSteps({ list: ui.list, find: (uid) => shownItems.get(uid) }); }
+    for (const it of s.items) if (!shownItems.has(it.uid)) shownItems.set(it.uid, it);
+    stepsLive = s.state === 'running';
+    steps.put(stepsLive);
+  }
+  const shownItems = new Map();
+
   // An element leaving the transcript takes its subagent children's entries
   // with it.
   function forget(el) {
@@ -2811,7 +2833,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       if (gen !== rebuildGen || !ui || shown !== s) return;
       const t0 = performance.now();
       const anchor = ui.list.querySelector(':scope > .it');
-      const keep = !atBottom && anchor ? anchor.getBoundingClientRect().top : null;
+      const mark = !atBottom && anchor ? els.get(readPlace()?.uid) || anchor : null;   // (what the reader is looking at; the first row may be put away)
+      const keep = mark ? mark.getBoundingClientRect().top : null;
       // a reader near the top is waiting for these: bigger slices then (4 Dec 2026: the climb ran into the top of
       // what was drawn, about ten exchanges up, and waited there for eight milliseconds of history a frame)
       const budget = !atBottom && ui.scroll.scrollTop < 2 * ui.scroll.clientHeight ? SLICE_MS_NEAR : SLICE_MS;
@@ -2823,7 +2846,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       ui.list.insertBefore(frag, anchor);
       fresh.clear();
       shownFrom = i;
-      if (keep != null) { const moved = anchor.getBoundingClientRect().top - keep; if (moved) ui.scroll.scrollTop += moved; }
+      stepsAway(s);
+      if (keep != null && !mark.classList.contains('cv-away')) { const moved = mark.getBoundingClientRect().top - keep; if (moved) ui.scroll.scrollTop += moved; }
       olderButton();
       if (i > from) later(step);
       else { prepending = false; done?.(); }
@@ -2860,6 +2884,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     capSeen?.disconnect();
     clear(ui.list);
     els.clear();
+    shownItems.clear();
+    steps?.clear();
     ui.older = null;
     shown = s || null;
     shownAs = viewingSid;
@@ -2892,6 +2918,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!items.length) ui.list.appendChild(emptySession(s));
     olderButton();
     if (sync > from) prepend(s, from);
+    stepsAway(s);
+    if (place) steps.show(place.uid);
     renderDock();
     if (place && at >= 0 && putBack(place)) return;
     pin();
@@ -3049,7 +3077,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       lastH = sc.scrollHeight; lastC = sc.clientHeight;
       if (d < -0.5 && atBottom && sized && !handUp && Date.now() - handAt > 1500) { if (gap >= 2) pin(); return; }
       if (d < -0.5) atBottom = !handUp && gap < 2;   // up: off it (a layout's own shrink, with no hand, may stay on)
-      else if (d > 0.5) atBottom = gap < (handUp ? 4 : 48);
+      // (nor does a step down leave it: a long message sent, then the coder's first lines, came between the view going to
+      // the bottom and this hearing of it, and the view was left standing on the message while the work went on below)
+      else if (d > 0.5) { if (atBottom && !handUp) { if (gap >= 48) pin(); } else atBottom = gap < (handUp ? 4 : 48); }
       below(gap);
     }, { passive: true });
     if (typeof ResizeObserver !== 'function') return;
@@ -3175,9 +3205,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     });
     // FOLLOW UP (slice 5; Colin, 1 Dec 2026: "a follow up button instead of only interrupt would be nice"): while the
     // coder works and there is something in the box, beside stop, a way to say it without stopping. It is what Enter
-    // does then: the line goes to the coder now, which takes it when its turn ends (Claude Code's own queue).
+    // does then: the line goes to the coder now, which takes it at its next step (Claude Code) or when its turn ends.
     const follow = h('button.cv-iconbtn.cv-glyphbtn.cv-follow', { type: 'button', hidden: true,
-      title: 'Follow up (Enter): this goes when its turn ends, without stopping it' }, glyph('follow'));
+      title: 'Follow up (Enter): Claude reads this at its next step, another coder when its turn ends; nothing is stopped' }, glyph('follow'));
     follow.addEventListener('click', () => { const s = currentSession(); if (s) send(s, ta); });
     // the running orbit: a layer turned by transform (see .cv-orbit)
     const orbit = h('i.cv-orbit', { 'aria-hidden': 'true' });
@@ -3678,6 +3708,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const t = a.callId && s.byKey.get('t:' + a.callId);
     const el = t && els.get(t.uid);
     if (!el) return;
+    steps?.show(t.uid);
     el.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
     const head = el.querySelector(':scope > .fold > .fold-head');
     if (head && head.getAttribute('aria-expanded') !== 'true') head.click();
@@ -5675,7 +5706,39 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   }
 
   // --- the folder's changes -------------------------------------------------------------------
-  async function renderChanges(path) {
+  // (27 Dec 2026: under what is not committed yet, what the branch holds, commit by commit. A Claude left a finished branch
+  // after an hour and a half, and this panel said "Nothing uncommitted." The engine's half is y3kode 0.3.78: an older one
+  // does not know the ask, and the panel is as it was.)
+  let branchWork = { key: null, commits: [], from: null, more: false }, openCommit = null;
+  async function readBranch(s) {
+    // (the engine tells of the folder when a turn ends: before the first one the panel said there was no git here)
+    let told = false;
+    if (!s.git) { const g = await cmd({ cmd: 'git.status', cwd: s.cwd }); if (g.ok && !s.git && Array.isArray(g.files)) { apply(S, { sid: s.sid, type: 'git.status', branch: g.branch, ahead: g.ahead, behind: g.behind, files: g.files }, { replay: true }); told = true; schedule('meta'); } }
+    const r = s.git ? await cmd({ cmd: 'git.commits', cwd: s.cwd }) : { ok: false };
+    const was = JSON.stringify(branchWork), key = `${s.sid}:${s.branch}:${s.cwd}`;
+    branchWork = { key, commits: r.ok && Array.isArray(r.commits) ? r.commits : [], from: r.from || null, more: !!r.more };
+    return told || JSON.stringify(branchWork) !== was;
+  }
+  function commitRows(s) {
+    if (branchWork.key !== `${s.sid}:${s.branch}:${s.cwd}` || !branchWork.commits.length) return [];
+    const rows = branchWork.commits.map((c) => {
+      const b = h('button.cv-histrow.cv-commit', { type: 'button', 'aria-expanded': String(openCommit?.id === c.id), title: `${c.said}\n${c.id.slice(0, 9)} · ${c.by}` },
+        h('span.cm-said', c.said), h('span.cm-stat', `${c.files} file${c.files === 1 ? '' : 's'} `, h('i.add', `+${c.added}`), ' ', h('i.del', `−${c.removed}`), c.at ? ` · ${timeAgo(c.at)}` : ''));
+      b.addEventListener('click', async () => {
+        if (openCommit?.id === c.id) { openCommit = null; renderChanges(null, true); return; }
+        openCommit = { id: c.id, files: null }; renderChanges(null, true);
+        const r = await cmd({ cmd: 'git.diff', cwd: s.cwd, commit: c.id });
+        if (openCommit?.id !== c.id) return;
+        openCommit = { id: c.id, files: r.ok ? r.files || [] : [], error: r.ok ? null : r.error }; renderChanges(null, true);
+      });
+      if (openCommit?.id !== c.id) return b;
+      const fs = openCommit.files;
+      return [b, h('div.cv-diffs', !fs ? h('div.muted.cv-small', 'Reading it…') : openCommit.error ? h('div.muted.cv-small', openCommit.error) : fs.slice(0, 40).map((d) => renderDiff({ ...d, ...countOf(d.hunks) }, { header: true })),
+        fs?.length > 40 ? h('div.muted.cv-small', `and ${fs.length - 40} more files`) : null)];
+    });
+    return [h('div.cm-head', 'Committed on this branch'), h('div.cv-hist', rows.flat()), branchWork.more ? h('div.muted.cv-small', 'and more before these') : null].filter(Boolean);
+  }
+  async function renderChanges(path, asRead = false) {
     const s = currentSession();
     if (!s) { fill('changes', 'Changes', '', h('div.muted.cv-small', 'The changes in the conversation\'s folder are listed here.')); return; }
     const files = s.git?.files || [];
@@ -5686,8 +5749,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }));
     // (no git status at all: not a repository, or git could not read it)
     const said = s.branch || folderName(s.cwd), body = [files.length ? list : h('div.muted.cv-small', s.git ? 'Nothing uncommitted.' : 'There is no git status for this folder, so there are no changes to list.')];
+    body.push(...commitRows(s));
     fill('changes', 'Changes', said, body);
-    if (!path) return;
+    if (!path) { if (!asRead && (await readBranch(s)) && isUp('changes') && currentSession() === s) renderChanges(null, true); return; }
     const r = await cmd({ cmd: 'git.diff', cwd: s.cwd, path });
     if (!isUp('changes')) return;
     const shown = r.ok && r.files?.length ? r.files.map((d) => renderDiff({ ...d, ...countOf(d.hunks) }, { header: true })) : [h('div.muted.cv-small', r.ok ? 'New file — not tracked yet, so there is nothing to compare it with.' : r.error)];

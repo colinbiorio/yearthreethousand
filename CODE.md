@@ -614,8 +614,8 @@ when its element leaves the page, and every pour when the room closes.
   turning. The camera and the microphone (the chat bar's and kode's) glow in their red with its blink, because what can
   see or hear you says so unmistakably, at least as plainly as the dot did, on a phone and on the lighter path too.
 - **Follow up**: while the coder works and the box has words, a poured arrow beside stop says them without stopping it
-  (what Enter does then: the line goes to Claude Code, which takes it when its turn ends). The line is drawn waiting
-  ("follows up: it goes when this turn ends") until that turn ends.
+  (what Enter does then: the line goes to Claude Code, which gives it to the coder with the next result of a tool: `state.js readBy`; another
+  coder takes it when its turn ends). The line is drawn waiting, and says which, until then.
 - **The orb at the room's centre**: wide, the orb's frame is the window itself, moved so that its centre is the
   room's, under the toolbar's line and between the rails. It is the same size as before. Measured on 1 Dec 2026 it had
   sat at the window's centre, 44px above the middle of the room that can be seen, and a folded rail moved the room
@@ -691,6 +691,26 @@ time over the edge.
   a second (`markdown.js lightEnd`): colour only, no letter hidden or moved. A window has
   its edge as a border, not a mask, and small canvases stay in plain memory
   (`willReadFrequently`): both cost frames in Firefox when a window was dragged.
+- A run of small steps that are over and went well stands behind one line (`steps.js`):
+  `rankOf` says what may be put away, `runsOf` finds the runs. The rows stay in the page,
+  not shown (`.cv-away`), so a row gone to by its number is laid out first
+  (`steps.show`). It folds only while the reader is at the newest line.
+- The Changes panel: what is not committed (`git.status`), then what the branch holds since the
+  repository's main line (`git.commits`, 0.3.78), each commit's own change read when pressed.
+- A reload in kode comes back to kode with what was being written (`ship.js`, WHERE THE
+  PAGE WAS): noted as the page goes, read by `main.js revealCode`, taken by `open()`.
+- Measured and left as it is (27 Dec 2026: why a panel's opening loses its
+  first 100 ms and a drag runs at 45 to 50; a Firefox that draws without a graphics
+  card, a busy Mac, old and new by turns). Opening: the press and the layout take
+  6 ms; one frame of 65 to 85 ms follows the panel's appearing even with every motion
+  stilled, and through the 420 ms about half the frames are drawn. Putting the panels'
+  edge (`.dk-panel::after`, a mask) under the body spares 34 ms where a panel beside a
+  scrolling one changes size, and nothing that could be told apart in a real opening
+  (69 ms lost and 69). Drag: the desk's own script, the pointer, the widths and the
+  layout cost nothing; a window that slides runs at 60, a window that turns at 45,
+  and its blurred shadow is the dearest part (none at all: about 8 more). The shadow
+  on a sheet that turns under the window, as a square or as a picture, and on a sheet
+  that slides and does not turn: 0 to 3 more, inside the day's swing. None is in.
 
 ## threads (27 Dec 2026; 0.3.71)
 

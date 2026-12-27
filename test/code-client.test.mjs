@@ -466,6 +466,9 @@ rmSync(base, { recursive: true, force: true });
     assert.equal(nowDoing(x), 'Writing');
     feed(T, 'n1', [{ type: 'message.end', id: 'm1' }, { type: 'tool.call', callId: 'b1', name: 'Bash', kind: 'bash', input: { command: 'npm test -- --watch=false\necho done' } }]);
     assert.equal(nowDoing(x), 'Running npm test -- --watch=false', 'the command\'s first line');
+    feed(T, 'n1', [{ type: 'tool.result', callId: 'b1', status: 'ok' }, { type: 'tool.call', callId: 'b2', name: 'Bash', kind: 'bash', input: { command: 'cd /a/long/path && npm test', description: 'Run the tests' } }]);
+    assert.equal(nowDoing(x), 'Run the tests', 'its own words for a command, where it gave them');
+    feed(T, 'n1', [{ type: 'tool.result', callId: 'b2', status: 'ok' }]);
     feed(T, 'n1', [{ type: 'tool.result', callId: 'b1', status: 'ok' }, { type: 'tool.call', callId: 'e1', name: 'Edit', kind: 'edit', input: { file_path: '/w/src/hello.txt' } }]);
     assert.equal(nowDoing(x), 'Editing hello.txt');
     feed(T, 'n1', [{ type: 'permission.request', requestId: 'r1', callId: 'e1', tool: 'Edit', kind: 'edit', input: {}, preview: {} }]);
@@ -1079,6 +1082,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
   await ok('the view: a reader scrolled up is not pulled down, and a reconnect does not redraw', () => {
     const sc = $('div.cv-scroll');
     Object.assign(sc, { scrollHeight: 5000, clientHeight: 500, scrollTop: 1000 });
+    sc.dispatch('wheel', { deltaY: -40 });   // (by their hand: a view moved by the layout alone goes back to the newest line)
     sc.dispatch('scroll');
     const list = $('div.cv-list').childNodes.slice();
     cv._feed({ sid, type: 'message.delta', id: 'mv2', block: 0, kind: 'text', text: 'more' });
@@ -2377,7 +2381,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       ta.dispatch('input');
       tick();
       assert.ok(!follow().hidden, 'no follow up beside stop with words in the box');
-      assert.match(follow().title, /goes when its turn ends, without stopping it/);
+      assert.match(follow().title, /reads this at its next step.*nothing is stopped/);
       follow().click();
       await settle(); tick();
       assert.deepEqual(asked('session.send').map((o) => o.text), ['and then add the tests']);
@@ -2387,7 +2391,20 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       tick();
       const bubble = () => [...$$('div.it.us')].find((u) => u.querySelector('div.us-text').textContent === 'and then add the tests');
       assert.ok(bubble().classList.contains('queued'));
-      assert.match(bubble().textContent, /follows up: it goes when this turn ends/);
+      assert.match(bubble().textContent, /follows up: it reads this at its next step/);
+      // (Claude Code hands it over with the next result of a tool, and the coder's next words have heard it: 27 Dec 2026)
+      cv._feed({ sid, type: 'message.delta', id: 'fa', block: 0, kind: 'text', text: 'still on the first' }); tick();
+      assert.ok(bubble().classList.contains('queued'), 'words begun before any result have not heard it');
+      cv._feed({ sid, type: 'tool.call', callId: 'fc', name: 'Bash', kind: 'bash', input: { command: 'ls' } }); cv._feed({ sid, type: 'tool.result', callId: 'fc', status: 'ok' }); tick();
+      assert.ok(bubble().classList.contains('queued'), 'handed over, and nothing said yet');
+      cv._feed({ sid, type: 'message.delta', id: 'fb', block: 0, kind: 'text', text: 'Tests, then.' }); tick();
+      assert.ok(!bubble().classList.contains('queued'), 'read: it waits no more, though the turn goes on');
+      // another coder takes it when its turn ends, and says so
+      const T = createState(), other = (e) => apply(T, { sid: 'ox', ...e });
+      other({ type: 'session.started', provider: 'codex', cwd: '/w', mode: 'ask' }); other({ type: 'turn.started' }); other({ type: 'session.state', state: 'running' }); other({ type: 'message.user', text: 'and this' });
+      other({ type: 'tool.call', callId: 'c', name: 'x', kind: 'bash', input: {} }); other({ type: 'tool.result', callId: 'c', status: 'ok' }); other({ type: 'message.delta', id: 'm', block: 0, kind: 'text', text: 'a' });
+      const line = T.sessions.get('ox').items.find((x) => x.kind === 'user');
+      assert.deepEqual([line.queued, line.soon], [true, false]);
       cv._feed({ sid, type: 'turn.ended', status: 'success' });
       tick();
       assert.ok(!bubble().classList.contains('queued'), 'still waiting after its turn came');
@@ -6752,7 +6769,7 @@ console.log('\ny3kode\'s front door:');
     assert.match(main, /const dropHash = \(\) => \{ try \{ window\.history\.replaceState\(/);
     assert.match(main, /showLoginError\(err\);\s*window\.history\.replaceState\(null, '', location\.pathname\);/);
     assert.ok(!/(?<![\w.])history\.(replaceState|pushState|back|forward|go)\(/.test(main), 'a History call through the conversation\'s name');
-    assert.match(main, /if \(pendingPairing\(\) \|\| codeAsked\) \{ codeAsked = false; openCodeRoom\(\); return; \}/);
+    assert.match(main, /if \(pendingPairing\(\) \|\| codeAsked \|\| \(account && !viewing\(\) && kodeWas\(account\.id\)\)\) \{ codeAsked = false; openCodeRoom\(\); return; \}/);
     // y3k://code into an app window already on the room: the fragment changes, no reload
     const onHash = main.slice(main.indexOf("window.addEventListener('hashchange'"));
     assert.ok(onHash.length < main.length, 'a hashchange listener');

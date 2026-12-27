@@ -5350,7 +5350,8 @@ body.in-code .home-panel-head { display: none; }
 .tk-search .tl-sum::before { content: ''; width: 8px; height: 1.5em; }
 .us-at { display: block; text-align: right; margin-top: 4px; }
 .as-at { display: block; margin-top: 6px; }
-.tl-cmd { display: flex; align-items: flex-start; gap: 8px; padding: 9px 12px; border-radius: 10px; background: #0a0c10; border: 1px solid rgba(255, 255, 255, 0.06); font-size: 0.82rem; }
+/* (27 Dec 2026: ten lines of it, and the rest when asked. A coder writes whole programs as one command, and a running one stands open: it filled the room, and there was nothing else to see until it was done.) */
+.tl-cmd { max-height: 190px; overflow: auto; display: flex; align-items: flex-start; gap: 8px; padding: 9px 12px; border-radius: 10px; background: #0a0c10; border: 1px solid rgba(255, 255, 255, 0.06); font-size: 0.82rem; }
 .tl-cmd code { flex: 1; white-space: pre-wrap; overflow-wrap: anywhere; color: #f0f2f6; }
 .tl-prompt { color: #4dd865; user-select: none; }
 .tl-outwrap { display: flex; flex-direction: column; gap: 4px; }
@@ -5361,7 +5362,7 @@ body.in-code .home-panel-head { display: none; }
    the conversation they keep their caps and never scroll up and down, so a vertical wheel is always the
    conversation's (a diff still scrolls sideways); one that holds more than its cap fades at its foot and shows all of
    itself when asked (code-view.js foldIfLong). */
-.cv-list :is(.df-body, .tl-out, .pl-body, .todos, .cv-shellout) { overflow-y: hidden; }
+.cv-list :is(.df-body, .tl-out, .tl-cmd, .pl-body, .todos, .cv-shellout) { overflow-y: hidden; }
 .cv-list [data-fold="clipped"] { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent);
   mask-image: linear-gradient(to bottom, #000 calc(100% - 56px), transparent); }
 .cv-list [data-fold="open"] { max-height: none !important; }
