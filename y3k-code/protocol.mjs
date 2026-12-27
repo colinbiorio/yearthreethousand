@@ -95,6 +95,7 @@ export const COMMANDS = {
   'workspace.read': { cwd: S(4096), path: S(4096) },
   // ⌘K's "In files" (0.3.73): plain words looked for in a trusted folder's own files
   'workspace.search': { cwd: S(4096), q: S(200) },
+  'workspace.serving': { cwd: S(4096) },   // (0.3.76: what listens on this computer from a trusted folder)
   // the Memory panel (0.3.73, memory.mjs): the memory files a trusted folder keeps, and how each is loaded
   'workspace.memory': { cwd: S(4096) },
   // the threads beside the conversation (0.3.71, threads.mjs)
@@ -113,6 +114,9 @@ export const COMMANDS = {
   'session.send': { sid: S(64), text: S(200000), attachments: A(), handoff: O(), self: O(), from: S(20, false) },
   'session.interrupt': { sid: S(64) },
   'session.stopTask': { sid: S(64), taskId: S(200) },   // (0.3.73: one job of a conversation, stopped from its row in the Jobs panel; the turn goes on)
+  // a side question (0.3.74): asked of the conversation while it works, answered beside it
+  'session.side': { sid: S(64), askId: S(40), text: S(20000), history: A() },
+  'session.sideStop': { sid: S(64), askId: S(40) },
   'session.stop': { sid: S(64) },
   'session.setMode': { sid: S(64), mode: S(20) },
   // keep going (0.3.11): the switch; on keeps the conversation on the screen
@@ -138,6 +142,7 @@ export const COMMANDS = {
   'session.contextUsage': { sid: S(64) },
   'session.limits': { sid: S(64) },
   'session.list': { cwd: S(4096, false) },
+  'session.search': { q: S(200), before: N() },   // (0.3.75: what was said in any of the account's own conversations; `before`: where the answer before had come to)
   'session.load': { sid: S(64) },
   'session.resume': { provider: S(40), cwd: S(4096), providerSessionId: S(200, false), sid: S(64, false), fork: B(), self: O(), hands: B() },
   'session.fork': { sid: S(64) },

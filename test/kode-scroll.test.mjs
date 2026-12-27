@@ -77,9 +77,9 @@ await ok('each item stands at its measured size until seen: an assistant line wi
 
 await ok('a redraw keeps the reader\'s place: the first item in view stays where it stood, nothing pins them to the bottom', () => {
   const src = read('src/code/code-view.js');
-  const fn = src.slice(src.indexOf('  function rebuildTranscript() {'), src.indexOf('  function readPlace() {'));
+  const fn = src.slice(src.indexOf('  function rebuildTranscript('), src.indexOf('  function readPlace() {'));
   assert.match(fn, /const same = !!s && shownSid === s\.sid && shownAs === viewingSid;/);
-  assert.match(fn, /const place = same && !atBottom \? readPlace\(\) : null;/);
+  assert.match(fn, /const place = to != null \? \{ uid: to, offset: 96 \} : same && !atBottom \? readPlace\(\) : null;/);
   assert.match(fn, /if \(same\) noteHeights\(\);/, 'what the seen items measured goes with them into the redraw');
   assert.match(fn, /if \(at >= 0\) sync = Math\.max\(from, Math\.min\(sync, at - 8\)\);/, 'drawn down from just above the place at once');
   assert.match(fn, /if \(!place && i >= items\.length - ENTER_LAST\) enter\(el\);/, 'no rise-in on a redraw while reading');

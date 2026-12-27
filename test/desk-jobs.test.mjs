@@ -186,7 +186,7 @@ try {
   await until((e) => e.type === 'turn.ended' && seen.filter((x) => x.type === 'turn.ended').length >= 2);
 
   await ok('the command is the engine\'s and the page\'s, and the engine is the one that has it', async () => {
-    assert.equal(VERSION, JOBS_STOP_ENGINE);
+    assert.ok(least(VERSION, JOBS_STOP_ENGINE));
     assert.ok(engineProto.COMMANDS['session.stopTask']);
     assert.equal(engineProto.validateCommand?.({ cmd: 'session.stopTask', sid: st.sid }).ok ?? false, false, 'a stop with no job named is not a command');
   });

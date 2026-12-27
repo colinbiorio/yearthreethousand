@@ -664,6 +664,16 @@ time over the edge.
   Claude Code's own `stop_task`, so the turn goes on where Esc would end it) and
   one that is over says how long it took. The stop is shown only where it can be
   done, and the row changes when Claude Code says the job ended, not on the press.
+- The Beside it panel and `/btw` (`session.side`, 0.3.74) ask Claude Code's own side
+  question: answered from what the conversation holds, two at once at most, while the
+  turn goes on. The conversation never sees it. Each counts toward the person's plan.
+- ⌘K finds what was said before (`session.search`, `earlier.mjs` searchPast, 0.3.75),
+  in the account's own conversations and no other's, never a command's output or the
+  presence's hands. It reads for a bounded time and is asked on from where it stopped.
+- The Preview panel (`workspace.serving`, `y3k-code/serving.mjs`, 0.3.76) lists the
+  programs listening on this computer that were started inside the trusted folder, and
+  opens one in a window of its own, its opener taken away first. Nothing is framed:
+  the site's `frame-src` stays as it is.
 - Rules that keep it smooth: nothing blurs what is behind it, what moves moves by
   transform alone, the solids are drawn on one shared clock and rest when unseen,
   and less motion stills all of it. None of it is fetched at the front door.

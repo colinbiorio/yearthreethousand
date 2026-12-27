@@ -723,6 +723,7 @@ export function creditsOf(rl) {
   return { on, why: on === false ? why : null, used: money(sp?.used) ?? cents(x?.used_credits), cap: money(sp?.limit) ?? cents(x?.monthly_limit), currency };
 }
 
+const SIDES_AT_ONCE = 2, SIDE_MS = 120_000;   // side questions (sideAsk): how many at once, and how long one is waited for
 export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, configDir, opts = {} }) {
   if (opts.resumeId && !isSessionId(opts.resumeId)) throw new Error('bad session id');
   const sessionId = opts.fork || !opts.resumeId ? randomUUID() : opts.resumeId;
@@ -834,8 +835,9 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     try { child.stdin.write(JSON.stringify(obj) + '\n'); return true; } catch { return false; }
   }
 
-  function control(request, timeoutMs = 15000) {
+  function control(request, timeoutMs = 15000, named = null) {   // (`named` is told the ask's id, for one that may be called off: sideAsk)
     const request_id = `y3k-${++reqNo}`;
+    named?.(request_id);
     return new Promise((resolve) => {
       const t = setTimeout(() => { pendingOurs.delete(request_id); resolve({ ok: false, error: 'timeout' }); }, timeoutMs);
       t.unref?.();
@@ -1430,6 +1432,38 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     return r.ok ? { ok: true } : { ok: false, code: 'not-stopped', error: 'Claude Code did not stop that job. Esc stops the whole turn.' };
   }
 
+  // A SIDE QUESTION (0.3.74, 27 Dec 2026): Claude Code's own `side_question` (its terminal's /btw; seen in 2.1.332 and tried
+  // on a real one mid-turn). It is answered from what the conversation holds, at once, while the turn goes on; it has no
+  // tools, and neither the question nor the answer enters the conversation. What was asked beside it before goes along
+  // (`history`), so one can follow another. Nothing of it is written down here: it is the page's, while the page is open.
+  const sides = new Map();   // the page's id for it → Claude Code's
+  async function sideAsk(askId, question, history = []) {
+    if (sides.has(askId)) return { ok: false, code: 'busy', error: 'That question is already being answered.' };
+    if (sides.size >= SIDES_AT_ONCE) return { ok: false, code: 'busy', error: 'Two side questions are being answered already. Ask again when one has ended.' };
+    const before = (Array.isArray(history) ? history : []).filter((x) => typeof x?.question === 'string' && typeof x?.response === 'string').slice(-8)
+      .map((x) => ({ question: x.question.slice(0, 4000), response: x.response.slice(0, 12000) }));
+    sides.set(askId, null);
+    let r;
+    try { r = await control({ subtype: 'side_question', question, ...(before.length ? { history: before } : {}) }, SIDE_MS, (id) => sides.set(askId, id)); }
+    finally { const id = sides.get(askId); sides.delete(askId); if (r?.error === 'timeout' && id) write({ type: 'control_cancel_request', request_id: id }); }
+    audit?.write('side.ask', { sid, ok: r.ok });   // (that one was asked, never its words)
+    if (!r.ok) return /cancelled/i.test(r.error || '') ? { ok: false, code: 'stopped', error: 'Stopped.' }
+      : r.error === 'timeout' ? { ok: false, code: 'timeout', error: 'No answer came in two minutes.' }
+      : r.error === 'not running' ? { ok: false, code: 'not-running', error: 'This conversation is not open just now. Send it a message, and it can be asked beside it.' }
+      : /unsupported|unknown|not supported/i.test(r.error || '') ? { ok: false, code: 'unsupported', error: 'This Claude Code cannot be asked a side question yet. Update Claude Code to have it.' }
+      : { ok: false, code: 'refused', error: String(r.error || 'No answer came.').slice(0, 300) };
+    const text = typeof r.response?.response === 'string' ? r.response.response.trim() : '';
+    // (`synthetic`: words of Claude Code's own about why there is no answer, a limit reached for one, and not the model's)
+    if (!text || r.response.synthetic === true) return { ok: false, code: 'refused', error: text.slice(0, 300) || 'No answer came.' };
+    return { ok: true, text: text.slice(0, 40000) };
+  }
+  function sideStop(askId) {
+    const id = sides.get(askId);
+    if (!id) return { ok: false, code: 'gone', error: 'That question is not being answered any more.' };
+    write({ type: 'control_cancel_request', request_id: id });
+    return { ok: true };
+  }
+
   function stop() {
     if (!child) return { ok: true };
     stopping = true;
@@ -1612,7 +1646,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   }
 
   return {
-    caps: CAPS, start, send, interrupt, stopTask, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
+    caps: CAPS, start, send, interrupt, stopTask, sideAsk, sideStop, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
     contextUsage, limits, mcpToggle, mcpReconnect, up, carriesSystem, setSystemAppend,
     get state() { return state; }, get providerSessionId() { return sessionId; },
     get background() { return bgCalls.size; },   // (0.3.52) commands and helpers still working in the background: the computer stays awake for them

@@ -34,7 +34,7 @@ export function readDeck(text, kinds) {
       side: was && (SIDES.includes(was.s) || was.s === 'float') ? was.s : k.side || 'right',
       home: was && SIDES.includes(was.h0) ? was.h0 : k.side || 'right',
       x: num(was?.x, 120), y: num(was?.y, 120), w: num(was?.w, k.w || 380), h: num(was?.h, k.h || 420),
-      grow: clamp(num(was?.g, 1), 0.2, 8), fold: was?.f === 1, at: num(was?.i, k.at ?? 50),
+      grow: clamp(num(was?.g, k.grow ?? 1), 0.2, 8), fold: was?.f === 1, at: num(was?.i, k.at ?? 50),
     };
   }
   return { desk: o.desk !== 0, left: clamp(num(o.l, 288), COL_MIN, COL_MAX), right: clamp(num(o.r, 348), COL_MIN, COL_MAX), p };

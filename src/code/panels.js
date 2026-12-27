@@ -9,7 +9,7 @@
 import { h, s as svg, icon, swap } from './dom.js';
 import { taskName, taskStats, taskTook, todoList } from './render/items.js';
 import { highlight, langOf } from './render/highlight.js';
-import { copyText } from './render/markdown.js';
+import { copyText, markdown } from './render/markdown.js';
 import { holdsSecret } from './hide.js';
 
 export const THREADS_ENGINE = '0.3.71';
@@ -424,6 +424,128 @@ export function createTerm(d) {
   }
   function draw() { if (!d.up('term')) return; const c = d.session()?.cwd; const w = c ? d.folderName(c) : ''; d.say('term', 'Terminal', w); if (where && where.textContent !== w) where.textContent = w; }
   return { show() { if (!input) make(); draw(); }, hide() {}, draw, run };
+}
+
+// ---- BESIDE IT: a question asked while the coder works (27 Dec 2026) -------------------------------------------------------
+// Claude Code's own side question (the engine's session.side, y3kode 0.3.74; /btw in its terminal). It is answered from
+// what the conversation holds while the turn goes on, with no tools, and the conversation never knows it was asked: so
+// what is worth its knowing has a button that puts it in the person's own message. One follows another. Kept by the page
+// alone, while it is open: nothing is written on the device or the computer.
+export const SIDE_ENGINE = '0.3.74', SIDE_KEPT = 30;
+export const sideWords = (x) => `I asked beside this: ${x.q}\nThe answer was:\n${x.a}\n`;
+export function createSide(d) {
+  const said = new Map();   // the conversation → what was asked beside it [{ id, q, a, error, busy, el }]
+  let input = null, list = null, sid = null, no = 0, held = null;
+  const able = () => d.least(d.version(), SIDE_ENGINE);
+  const of = (id) => { if (!said.has(id)) said.set(id, []); return said.get(id); };
+  const why = (s) => (!s ? 'Open a conversation, and it can be asked something here while it works.' : (s.provider || 'claude') !== 'claude' || s.hands ? 'Only Claude Code can be asked something while it works.' : !able() ? `This comes with y3kode ${SIDE_ENGINE}: press “update y3kode”.` : '');
+  function one(x) {
+    const acts = x.busy ? btn('th-act', 'Stop this question', 'Stop', () => { d.cmd({ cmd: 'session.sideStop', sid: x.sid, askId: x.id }).catch(() => {}); })
+      : [x.a ? btn('th-act', 'Put the question and its answer into your message: the coder has not seen them', 'Tell the coder', () => d.ask(sideWords(x))) : null, x.a ? (() => { const c = btn('th-act', 'Copy the answer', 'Copy', () => copyText(x.a, c)); return c; })() : null, x.error ? btn('th-act', 'Ask it again', 'Ask again', () => { drop(x); ask(x.q, true); }) : null];
+    const el = h('div.sd-one' + (x.busy ? '.run' : ''), h('div.sd-q', x.q), x.busy ? h('div.sd-wait', d.solids.solid(x.id, 'run', 22), 'answering, while the work goes on') : x.error ? h('div.sd-err', x.error) : h('div.sd-a', markdown(x.a)), h('div.sd-acts', acts));
+    if (x.el?.parentNode) x.el.replaceWith(el); else if (list && x.sid === sid) list.append(el);
+    x.el = el;
+  }
+  function drop(x) { const all = of(x.sid), i = all.indexOf(x); if (i >= 0) all.splice(i, 1); x.el?.remove(); }
+  // (the newest question at the top of what is seen, so its answer is read from its beginning)
+  const low = () => { const b = d.body('side'), el = list?.lastElementChild; if (!b) return; b.scrollTop = 1e7; const r = el?.getBoundingClientRect?.(), w = b.getBoundingClientRect?.(); if (r && w && r.top < w.top + 4) b.scrollTop -= w.top + 4 - r.top; };
+  function note() { if (!d.up('side')) return; const n = sid ? of(sid).length : 0; d.say('side', 'Beside it', of(sid).some((x) => x.busy) ? 'answering' : ''); list?.classList?.toggle('none', !n); }
+  async function ask(text, again = false) {
+    const q = String(text || '').trim(), s = d.session(), no_ = why(s);
+    if (!q) return;
+    if (no_) { d.toast(no_); return; }
+    if (holdsSecret(q) && held !== q) { held = q; d.toast('That looks like a password or a key, and the coder\'s company would read it. Ask again if you mean to.'); return; }
+    held = null;
+    if (of(s.sid).filter((x) => x.busy).length >= 2) { d.toast('Two are being answered already. Ask again when one has ended.'); return; }
+    const x = { id: `side-${Date.now().toString(36)}-${++no}`, sid: s.sid, q, a: '', error: '', busy: true }, all = of(s.sid);
+    const history = all.filter((y) => y.a).slice(-8).map((y) => ({ question: y.q, response: y.a }));
+    all.push(x); while (all.length > SIDE_KEPT) drop(all[0]);
+    if (input && !again) { input.value = ''; fit(); }
+    if (d.up('side') && sid === s.sid) { one(x); note(); low(); }
+    const r = await Promise.resolve(d.cmd({ cmd: 'session.side', sid: s.sid, askId: x.id, text: q, history })).catch(() => null);
+    x.busy = false;
+    if (r?.ok) x.a = String(r.text || ''); else if (r?.code === 'stopped') { drop(x); note(); return; } else x.error = r?.error || 'No answer came.';
+    if (!list || sid !== x.sid) { x.el = null; if (x.a) d.toast('A side question has its answer.'); return; }
+    one(x); note(); if (d.up('side')) low(); else if (x.a) d.toast('Your side question has its answer.');
+  }
+  const fit = () => { if (!input?.style) return; input.style.height = 'auto'; if (input.scrollHeight) input.style.height = Math.min(input.scrollHeight, 140) + 'px'; };
+  function make() {
+    list = h('div.sd-list', { role: 'log', 'aria-label': 'What was asked beside it' });
+    input = h('textarea.sd-in', { rows: '1', 'aria-label': 'Ask something beside the work', placeholder: 'Ask without stopping it…', spellcheck: 'true' });
+    input.addEventListener('input', fit);
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); ask(input.value); } });
+  }
+  function draw() {
+    if (!d.up('side')) return;
+    const s = d.session(), no_ = why(s);
+    if (!input) make();
+    const key = no_ || s.sid; if (sid === (s?.sid || null) && list.dataset.for === key) { note(); return; }
+    sid = s?.sid || null; list.dataset.for = key;
+    if (no_) { d.say('side', 'Beside it', ''); swap(d.body('side'), h('div.muted.cv-small', no_)); return; }
+    swap(list, h('div.muted.cv-small.sd-first', 'Ask what it is doing, or why, without stopping it. It answers from what it already knows, and the work never hears of it. Each question counts toward your plan.'));
+    swap(d.body('side'), list, h('div.sd-line', input, btn('th-act', 'Ask', icon('send'), () => ask(input.value))));
+    for (const x of of(sid)) { x.el = null; one(x); }
+    note(); low();
+  }
+  return { show() { if (list) list.dataset.for = ''; draw(); }, hide() {}, draw, ask, focus() { input?.focus?.(); } };
+}
+
+// ---- PREVIEW: what is running from the folder, opened in a window of its own (27 Dec 2026) --------------------------------
+// The site's own rule says what may stand inside its page, and a program on someone's computer is not on it; so nothing is
+// framed here. The engine lists what listens (y3k-code/serving.mjs), and a press opens a window at a phone's size or a
+// desk's. The window is let go of the room before it goes there (its opener is taken away), so what it shows can do
+// nothing to this page. Looked at again while the panel is open, and at the end of a turn.
+export const SERVING_ENGINE = '0.3.76', VIEWS = { phone: { w: 390, h: 844, said: 'Phone' }, desk: { w: 1280, h: 800, said: 'Desktop' } };
+const SERVING_MS = 9000;
+export function openApart(url, view, { win = globalThis, was = null } = {}) {
+  const v = VIEWS[view] || VIEWS.desk;
+  let w = null; try { if (was && !was.closed) w = was; } catch { /* another's by now */ }
+  if (!w) {
+    try { w = win.open('about:blank', '_blank', `popup,width=${v.w},height=${v.h}`); } catch { return null; }
+    if (!w) return null;
+    try { w.opener = null; } catch { try { w.close(); } catch { /* gone */ } return null; }
+  }
+  try { w.location.replace(url); w.focus?.(); } catch { return null; }
+  return w;
+}
+export function createPreview(d, { win = globalThis } = {}) {
+  let cwd = null, got = null, said = '', timer = 0, asked = 0, was = '';
+  const open = new Map();   // port:view → its window
+  const seen = () => globalThis.document?.visibilityState !== 'hidden';
+  function later() { clearTimeout(timer); timer = d.up('preview') && cwd ? setTimeout(() => (seen() ? look() : later()), SERVING_MS) : 0; timer?.unref?.(); }
+  async function look() {
+    const c = cwd, n = ++asked;
+    if (!c || !d.up('preview')) return;
+    if (!d.least(d.version(), SERVING_ENGINE)) { said = d.version() === '0' ? 'Looking…' : 'This comes with a newer y3kode: press “update y3kode”.'; paint(); later(); return; }
+    const r = await Promise.resolve(d.cmd({ cmd: 'workspace.serving', cwd: c })).catch(() => null);
+    if (n !== asked || c !== cwd) return;
+    said = r?.ok ? (r.able ? '' : 'What is running cannot be listed on this computer: it needs a program called lsof.') : r?.error || 'No answer came.';
+    got = r?.ok && r.able ? r.list : null; paint(); later();
+  }
+  function go(x, view) {
+    const k = `${x.port}:${view}`, w = openApart(`http://localhost:${x.port}/`, view, { win, was: open.get(k) });
+    if (w) open.set(k, w); else { open.delete(k); d.toast('The browser kept the window shut. Allow pop-ups for this site, and press again.'); }
+  }
+  function paint() {
+    if (!d.up('preview')) return;
+    const sig = JSON.stringify([cwd, got, said]); if (sig === was) return; was = sig;
+    const body = d.body('preview'), pages = (got || []).filter((x) => x.web), rest = (got || []).filter((x) => !x.web);
+    d.say('preview', 'Preview', pages.length ? `${pages.length} running` : '');
+    if (!cwd) { swap(body, h('div.muted.cv-small', 'Open a conversation, and what is running from its folder is shown here.')); return; }
+    if (said || !got) { swap(body, h('div.muted.cv-small', said || 'Looking…')); return; }
+    swap(body,
+      pages.map((x) => h('div.pv-one', h('div.pv-top', d.solids.solid('pv' + x.port, 'run', 30), h('div.pv-what', h('b.pv-title', x.title || x.name || 'A page'), h('div.pv-at', `localhost:${x.port}`, x.dir ? ` · ${x.dir}` : ''))),
+        h('div.pv-acts', Object.entries(VIEWS).map(([id, v]) => btn('th-act', `Open it in a window of its own, ${v.w} by ${v.h}. Press again to load it afresh.`, v.said, () => go(x, id)))))),
+      pages.length ? null : h('div.muted.cv-small', 'Nothing with a page is running from this folder. When something is, it is listed here, and opens in a window of its own.'),
+      pages.length ? null : h('div.pv-acts', btn('th-act', 'Puts the words in the box for you to send', 'Ask the coder to start it', () => d.ask('Start this project so I can look at it in the browser, leave it running in the background, and tell me when it is up.'))),
+      rest.length ? h('div.muted.cv-small.pv-rest', `Also listening, with no page: ${rest.map((x) => `${x.name || 'a program'} at ${x.port}`).join(', ')}`) : null);
+  }
+  function draw() {
+    if (!d.up('preview')) return;
+    const c = d.session()?.cwd || null;
+    if (c !== cwd) { cwd = c; got = null; said = ''; asked++; was = ''; paint(); if (c) look(); } else paint();
+  }
+  return { show() { const c = cwd; was = ''; draw(); if (c && c === cwd) look(); }, hide() { clearTimeout(timer); timer = 0; asked++; }, draw, changed() { if (d.up('preview') && cwd) look(); } };
 }
 
 // ---- PULL REQUEST: the one of the branch in hand, and its checks (27 Dec 2026) --------------------------------------------

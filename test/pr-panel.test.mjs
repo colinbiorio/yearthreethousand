@@ -71,5 +71,5 @@ await ok('a branch with none is told so, and does not stay looking', async () =>
   const old = free; cwd = '/q'; p.draw(); await settle(); old({ ok: true, pr: null }); await settle(); assert.match(body.textContent, /Looking/, 'the last folder\'s answer is not this one\'s');
   free({ ok: true, pr: null }); await settle(); assert.match(body.textContent, /no pull request yet/); p.hide();
 });
-rmSync(base, { recursive: true, force: true });
+rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 60 });
 console.log(`\n${n} passed`); process.exit(0);
