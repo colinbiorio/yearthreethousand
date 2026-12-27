@@ -5,11 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **The Nile floods** (`src/game/city/year.mjs`, `land.js` `setRiver`, `around.js`, `stage.js`, `door.js` `TIMES`; CITY.md "The flood"; `test/city-flood.test.mjs`). At Karnak the river goes by the date:
-  lowest in June, brown with silt from July, over all the fields from August into October, when the city stands in it like an island and boats go over the land. The ship at the landing, her plank, the porters, the skiff and Geru rise
-  and sink with it. Whoever cannot wait for September finds "the time of the year" in the game's menu while in Karnak: today, harvest, low river or the flood; the Sun, the stars, the fields and what people do go by it. The gods there
-  know when the river is over the fields. Mended on the way: evening and night in Karnak come when the Sun is low, in every season, not at one fixed hour; and the visitor's AI is told of Karnak's dawn in its own words. How high the
-  water stood is ours: no record we found says. Not tried on a real phone.
+- **2026-12-27** (latest) — **Villages in the flood, and gods who know the season** (`src/game/city/land.js` HAMLETS, `town.js` farms, `around.js`, `underfoot.js`; `src/land-year.mjs`, `src/gods.mjs`; CITY.md; `test/city-flood.test.mjs`).
+  Eight small villages stand on mounds of their own in the fields round Karnak: among green corn in winter, and out of the water like islands when the Nile is over the land, each with its palms, a boat and a fire in the evening. Where they
+  lie is ours; that people lived so is known. And the gods of all four cities are now told, in fixed words, what month it is and how the river, the fields or the sea stand then. Real Claudes were listened to first, and some had made
+  things up: ripe millet in January, a height for the flood, a morning star. She of the sky now says that she has to look first when nobody has told her what is up. Nobody is seen in the villages yet. Not tried on a real phone.
+- **2026-12-27** — **The Nile floods** (`src/game/city/year.mjs`, `land.js` `setRiver`, `around.js`, `stage.js`, `door.js` `TIMES`; CITY.md "The flood"; `test/city-flood.test.mjs`). At Karnak the river goes by the date:
 - **2026-12-26** — **Snow has a shape, and the ice of Antarctica is whole** (`src/game/earth/land.js` `drift`, `ground.js` `sewn`, `frozen`; `test/undersea.test.mjs`). High snow in the day's light was so evenly
   white that somebody set down on it could take it for nothing at all. It now lies as wind leaves it: long drifts, carved ridges, a fine ripple by the feet, blue in the hollows. Down the meridian of nought through
   Antarctica the survey is torn, and a strip a hundred metres wide fell eight kilometres into the ice: it is laid level. And the flat shelves of ice there were drawn as open lakes; they are snow.
