@@ -1798,7 +1798,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     for (const b of K.combat.bots) { if (shades.length >= 4) break; if (b.mode === 'fight') shades.push({ x: b.p[0], z: b.p[2], y: b.p[1], k: 0.55 }); }
     if (K.place === 'town') for (const a of K.town?.folk.here || []) if (shades.length < 4 && a.p) shades.push({ x: a.p[0], z: a.p[2], y: 0, k: 0.8 });
     V.update(K.clock, camera, shades);
-    { const l = (K.skyWatch ||= createSkyWatch()).step(skyAt(), performance.now() > sayUntil && !menu.isOpen()); if (l) say(l, 9); const T = K.void?.heavens?.told; if (T) T.over = (weatherHere()?.cloud || 0) > 0.55; if (T?.say && !menu.isOpen()) { say(T.say, 13); T.say = ''; } }          // SKY: what is happening overhead, and the road of the planet they look at
+    { const l = (K.skyWatch ||= createSkyWatch()).step(skyAt(), performance.now() > sayUntil && !menu.isOpen()); if (l) say(l, 9); const T = K.void?.heavens?.told; if (T) T.over = (weatherHere()?.cloud || 0) > (T.over ? 0.3 : 0.52); if (T?.say && !menu.isOpen()) { say(T.say, 13); T.say = ''; } }          // SKY: what is happening overhead, and the road of the planet they look at
     K.sky?.light(V.scene, V.air ? V.air.state.night : LIGHTS[V.light].stars);          // SHOW
     if (unmade) { unmade = false; warm(); }          // (after the place's own update: it has just lit what has come into it)
     if (warming) return;                              // the picture that is there stays, and the page goes on

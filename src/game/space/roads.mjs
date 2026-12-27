@@ -41,6 +41,8 @@ export function inviteTo(ways, f) {
   const id = ['mars', 'jupiter', 'saturn', 'venus', 'mercury', 'moon'].find((k) => up.some(([x]) => x === k)), w = ways[id], a = (Math.atan2(f[0] * w[2] - f[2] * w[0], f[0] * w[0] + f[2] * w[2]) * 180) / Math.PI;
   return `${id === 'moon' ? 'the Moon' : NAMES[id]} is up, ${w[1] > 0.85 ? 'overhead' : `${w[1] > 0.5 ? 'high ' : ''}${Math.abs(a) < 30 ? 'ahead of you' : Math.abs(a) > 140 ? 'behind you' : a > 0 ? 'to your right' : 'to your left'}`} · rest your eye on it, and see where it stood on the nights before`;
 }
+/** what is said when somebody looks to where one of them is, and cloud is over it */
+export const hiddenWords = (id) => `${id === 'moon' ? 'the Moon' : NAMES[id]} is up there, behind the cloud · look again when the sky has cleared`;
 /** what is said of a road */
 export function roadWords(id, ms) {
   if (id === 'moon') { const f = Math.round((nextMoon(ms, 180) - ms) / DAY), n = Math.round((nextMoon(ms, 0) - ms) / DAY); return `The Moon, at this hour on the nights gone by, and fainter where it will be · ${f <= n ? `full ${nights(f)}` : `new ${nights(n)}`}`; }

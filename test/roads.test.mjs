@@ -1,9 +1,11 @@
 // THE ROADS OF THE WANDERERS (src/game/space/roads.mjs, roads.js): where a planet stood on the nights before, one bead more each night
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
 import * as R from '../src/game/space/roads.mjs';
 import { horizonMatrix, sky } from '../src/game/solar/ephemeris.js';
 import * as T from '../src/there.mjs';
+registerHooks({ resolve: (id, ctx, next) => (id === 'three' ? { url: new URL('../src/vendor/three@0.160.0/build/three.module.min.js', import.meta.url).href, shortCircuit: true } : next(id, ctx)) });
 let n = 0; const ok = (name, f) => { f(); n += 1; console.log(`  ✓ ${name}`); }, at = (s) => Date.parse(s), read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], apart = (a, b) => (Math.acos(Math.min(1, dot(a, b))) * 180) / Math.PI, LAT = -31.55, LON = 159.08, NOW = at('2025-01-12T11:00:00Z');
 
@@ -32,5 +34,16 @@ ok('its AI is told which one they look at, in our words only, and nothing of it 
   for (const f of ['src/game/space/roads.js', 'src/game/space/roads.mjs']) assert.doesNotMatch(read(f), /storage|fetch\(|Date\.now|Math\.random/);
 });
 ok('nobody is told to look at a planet behind cloud', () => { assert.match(read('src/game/space/roads.js'), /!invited && !over/); assert.match(read('src/game/view.js'), /T\.over = \(weatherHere\(\)\?\.cloud/); });
+{ // the road itself, stepped as the game steps it
+  const { createRoads } = await import('../src/game/space/roads.js'), THREE = await import('three');
+  const own = (o) => o, SU = { uTurn: { value: new THREE.Matrix3() }, uPx: { value: 1 }, uAmt: { value: 1 } }, cam = { getWorldDirection: (v) => v.set(0, 0.6, -0.8) };
+  const go = (r, s, over) => { const said = []; for (let i = 0; i < s * 30; i += 1) { const w = r.step(cam, 1 / 30, LAT, LON, NOW, over); if (w) said.push(w); } return said; };
+  ok('under cloud no road comes, its AI hears of none, and the cloud is said once; when it clears the road is there, and goes when cloud comes back', () => {
+    const r = createRoads({ own, SU, base: '', DEEP: '', END: '' }); r.stand({ mars: [0, 0.6, -0.8] });
+    const a = go(r, 12, true); assert.deepEqual(a, [R.hiddenWords('mars')]); assert.equal(r.id, ''); assert.equal(r.news, null);
+    const b = go(r, 6, false); assert.ok(b.some((w) => /^Mars, where it stood/.test(w)), String(b)); assert.equal(r.id, 'mars'); assert.equal(r.news.by, 'mars');
+    r.step(cam, 1 / 30, LAT, LON, NOW, true); assert.equal(r.news, null); assert.deepEqual(go(r, 6, true), []); assert.equal(r.id, '');
+  });
+}
 ok('only by night, on the Earth, and a city that names a planet does not talk over its road', () => { assert.match(read('src/game/space/heavens.js'), /roads = abroad \? null : createRoads/); assert.match(read('src/game/space/heavens.js'), /if \(name !== 'night' \|\| !points\.visible\) roads\.stand\(null\)/); assert.match(read('src/game/city/night.js'), /H\.roads\?\.id !== o\.id/); });
 console.log(`roads: ${n} checks passed`);

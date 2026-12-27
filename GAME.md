@@ -2744,6 +2744,7 @@ is one bead more. The Moon's is a string of small moons, each lit as it was that
   about as wide as the painted Moon, which is twice its true width.
 - **Kept**: nothing. It is worked out from the date. Their AI is told which one they are looking at while they look, as it is told of the rest of the sky.
 - Said once in a visit by night, to whoever looks up or has stood a while: which of them is up, and which way.
+- Under heavy cloud there is no road: it is said, once for each planet, that cloud hides it, and its AI is told nothing of it. It comes when the sky clears.
 - Not yet: the skies of other worlds, dusk and dawn.
 
 ### Karnak, in Thebes, 974 BC (25 December 2026, `src/game/city/`)
