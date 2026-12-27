@@ -22,7 +22,7 @@ export function createSefer({ root, S, lite, who, tell, rand }) {
   function burst(from3, hard = 1) { release(); g.mode = 'burst'; g.t = 1.5; for (const s of slots) { if (s.c) continue; V.set(s.p.x - from3[0], 0.4 + rand(0.8), s.p.z - from3[2]).normalize(); s.v.addScaledVector(V, hard * (3 + rand(4))); s.v.y += 2.5 + rand(3); s.spin = rand(-9, 9); } tell({ type: 'letters', of: 'burst', at: centre }); }
   const far = () => Math.hypot(who.p.x - centre.x, who.p.z - centre.z);
   return {
-    g, centre, spell, row,
+    g, centre, spell, row, /** where to look for them */ get mid() { if (g.mode !== 'row') return [centre.x, centre.y, centre.z]; const [x, z] = from(C, 0, -9.3); return [x, floor + 0.6, z]; },
     update(dt, t, night) {
       const d = far(), show = d < 260; for (const m of meshes) m.visible = show; if (!show) return; g.calm += dt; g.heed = Math.max(0, g.heed - dt); if (g.calm > 40) g.hits = 0; g.t -= dt;
       if (g.mode !== 'about' && g.t <= 0) { if (g.mode === 'burst' && g.no) { g.no = false; spell(['bet', 'lamed'], 5); } else if (g.queue.length) spell(g.queue.shift()); else { g.mode = 'about'; release(); g.idle = rand(9, 22); } }
@@ -44,7 +44,7 @@ export function createSefer({ root, S, lite, who, tell, rand }) {
     },
     marks(list) { if (far() > 60 || g.mode === 'burst') return; const m = (g.mark ||= { id: 'sefer', wide: 5, mid: () => [centre.x, centre.y, centre.z], met: (o, d, reach, r) => { let best = null; for (const s of slots) { if (s.size < 0.2) continue; const x = s.p.x - o[0], y = s.p.y + s.size * 0.5 - o[1], z = s.p.z - o[2], k = clamp(x * d[0] + y * d[1] + z * d[2], 0, reach); if (Math.hypot(x - d[0] * k, y - d[1] * k, z - d[2] * k) < r + s.size * 0.5 && (best === null || k < best)) best = k; } return best; } }); list.push(m); },
     struck(b, body, c, evs) { g.hits++; g.calm = 0; g.no = b.kind !== 'tone'; if (b.kind === 'tone') { row(6); tell({ type: 'line', id: 'sefer', of: 'bell' }); return; } if (b.kind === 'ring') b.thing.mode = 'back'; evs.push({ type: 'spark', at: [body.p[0] + b.at[0] - who.p.x, b.at[1], body.p[2] + b.at[2] - who.p.z] }); burst(b.at); tell({ type: 'line', id: 'sefer', of: g.hits > 2 ? 'more' : 'first' }); },
-    heed(secs) { g.heed = secs; if (g.mode === 'row') { g.t = 0.1; } }, answer(words) { g.heed = 0; g.queue = words.slice(1); if (words.length) spell(words[0], words.length > 1 ? 6 : 11); },
+    heed(secs) { g.heed = secs; if (g.mode === 'row') { g.t = 0.1; } }, answer(words) { g.heed = 0; g.queue = words.slice(1); if (words.length) spell(words[0], words.length > 1 ? 6 : 11); else if (g.mode === 'word') { release(); g.mode = 'about'; g.idle = 20; } },
     does: { stand: () => { if (g.mode !== 'word') row(12); else g.after = 'row'; }, scatter: () => { if (g.mode === 'word') setTimeout(() => burst([centre.x, floor, centre.z], 0.8), 5200); else burst([centre.x, floor, centre.z], 0.8); }, dance: () => { g.ringT = 12; if (g.mode !== 'word') release(); }, come: () => { g.come = 20; for (const s of slots) if (!s.c) s.t = 0; }, go: () => { g.heed = 0; g.come = 0; for (const s of slots) if (!s.c) { const [x, z] = from(C, rand(-9, 9), rand(-8.5, -4)); s.to.set(x, floor, z); s.t = 12; } } },
     dispose() { root.remove(...meshes); for (const o of geos) o.dispose(); for (const m of meshes) m.dispose(); mat.dispose(); void out; },
   };

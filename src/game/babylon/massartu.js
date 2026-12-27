@@ -52,7 +52,7 @@ export function createMassartu({ root, S, lite, who, tell }) {
   const p = { x: DAY.x, y: 0, z: DAY.z, yaw: 0 }, g = { heed: 0, talk: 0, mode: 'write', t: 0, to: null, stay: 0, chart: 0, drawn: 0, hits: 0, calm: 99, away: 0, ar: 1.15, al: 0.9, ph: 0, seenAt: -99 }, m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e4 = new THREE.Euler(0, 0, 0, 'YXZ'), s4 = new THREE.Vector3(K0, K0, K0), v4 = new THREE.Vector3(); paint(); p.y = footAt(DAY.u, DAY.v, 3); let clock = 0, painted = 0, first = true;
   const dist = () => Math.hypot(p.x - who.p.x, p.z - who.p.z, (p.y - who.p.y) * 0.7), rest = (night) => (night > 0.45 ? NIGHT : DAY), sent = (to) => { g.to = to; g.t = 0; };
   return {
-    g, p, dist, sky: () => up, tex,
+    g, p, dist, sky: () => up, tex, /** the way to the highest figure she draws, to look at it */ figure: () => up.filter((o) => FIGURES[o.id] && o.alt > 10).sort((a, b) => b.alt - a.alt)[0]?.way || null,
     update(dt, t, night) {
       clock += dt; if ((painted += dt) > 300) { painted = 0; paint(); } g.heed = Math.max(0, g.heed - dt); g.talk = Math.max(0, g.talk - dt); g.stay = Math.max(0, g.stay - dt); g.calm += dt; if (g.calm > 40) g.hits = 0; U.uHurt.value = Math.min(9, U.uHurt.value + dt * 0.9); const home = rest(night);
       // she does not walk: she sets in one place, and rises in another

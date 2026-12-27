@@ -142,7 +142,7 @@ export function createGeruLife({ D, who, eye, seen, tell = () => {}, rand, water
     /** What a blow meets: a capsule from his nose to his tail; nothing while he is under. */
     mark(m) { if (g.mode === 'under' || S.sunk > 1.2) return null; const [s, k] = fwd(), y = S.p.y + (S.water > 0.5 ? 0.08 : 0.3); m.a = [S.p.x + s * 2.2, y, S.p.z + k * 2.2]; m.b = [S.p.x - s * 2.6, y, S.p.z - k * 2.6]; m.r = 0.4; return m; },
     does: {
-      carry: () => { g.heed = 0; if (g.on && !BERTHS[g.berth].dry) { if (g.mode !== 'swim') carry(); } else if (g.mode === 'lie' && !lakes() && S.p.x > -420) { if (g.berth !== 'stair' && !g.fleet) to('stair', 2.4); g.t = 180; } },
+      carry: () => { g.heed = 0; if (g.on && !BERTHS[g.berth].dry) { if (g.mode !== 'swim') carry(); } else if (g.mode === 'lie' && !lakes() && S.p.x > -420) { if (g.berth !== 'stair' && !g.fleet) to('stair', 2.4); g.t = 180; if (!g.on) tell({ type: 'line', id: 'geru', of: 'waits' }); } },
       come: () => { g.heed = 0; const b = behindOr(); if (b && S.water > 0.5) { g.mode = 'swim'; g.top = 2; g.way = [[b.a, b.c]]; BERTHS.here = { at: [b.a, b.c], yaw: b.yaw, of: lakes() ? 'lake' : 'river' }; g.berth = 'here'; g.then = () => { g.t = 90; }; } },
       sink: () => { if (!g.on && S.water > 0.5) { g.dip = 8; splash(S.p.x, S.p.z, 0.5); } }, rise: () => { g.dip = 0; S.sunk = 0; if (BERTHS[g.berth].low) g.heed = Math.max(g.heed, 12); tell({ type: 'geru', of: 'breath', at: S.p }); }, open: (k) => { g.open = Math.max(7, k); }, close: (k) => { g.shut = Math.max(5, k); }, hum: () => { g.hum = 4; tell({ type: 'geru', of: 'hum', at: S.p }); },
       go: () => { g.heed = 0; if (!g.on) to(lakes() ? 'lake' : S.p.x < -420 ? 'stair' : 'mid', 1.8); },
