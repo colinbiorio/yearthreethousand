@@ -18,7 +18,7 @@ ok('the lift is the weight of the air it no longer holds, as a real balloon\'s i
   let k = 0; for (let i = 0; i < 4000; i++) k = warm(k, 7, BURNER, 1.225, 0.25); assert.ok(k <= HOTTEST); for (let i = 0; i < 40000; i++) k = warm(k, 7, 0, 1.225, 0.25); assert.ok(k < 1, 'it cools'); assert.ok(keeps(7, 80) > 200 && keeps(7, 80) < 400);
 });
 ok('a paper lantern climbs with the wind while its wick burns, then cools and sinks', () => {
-  const { T, b } = up(LANTERN); run(T, 60); const y = b().p[1]; assert.ok(y > 30 && y < 120, String(y)); assert.ok(b().v[1] > 1 && b().v[1] < 3); assert.ok(Math.hypot(b().p[0], b().p[2]) > 80); run(T, 340); const top = b().p[1]; run(T, 40); assert.ok(b().v[1] < -0.5); assert.ok(b().p[1] < top);
+  const { T, t, b } = up(LANTERN); run(T, 60); const y = b().p[1]; assert.ok(y > 30 && y < 120, String(y)); assert.ok(b().v[1] > 1 && b().v[1] < 3); assert.ok(b().R[4] > 0.95, 'upright'); assert.equal(T.how(t), 'aloft'); assert.ok(Math.hypot(b().p[0], b().p[2]) > 80); run(T, 340); const top = b().p[1]; run(T, 40); assert.ok(b().v[1] < -0.5); assert.ok(b().p[1] < top);
 });
 ok('where there is no air nothing rises', () => { const { T, b } = up(LANTERN, { air: 0 }); const y = b().p[1]; run(T, 60); assert.ok(Math.abs(b().p[1] - y) < 0.2); });
 ok('a balloon stands staked in the wind until its air is warm; ridden, it goes up, along and down again with whoever is in it', () => {

@@ -221,7 +221,7 @@ export const buildFrom = (b) => {
   for (const k of ['unbuild', 'kindle', 'douse']) { const w = plain(b[k]).slice(0, NAME_MAX); if (w) o[k] = w; } const w = kindOf(b.weather); if (w) o.weather = w; if (b.undo === true) o.undo = true; return Object.keys(o).length ? o : null;
 };
 // how a thing that was built is now, as its maker is told of it (there.mjs)
-export const HOWS = { flying: 'flying on its line', new: 'just now being put together', standing: 'standing', moving: 'moving', burning: 'on fire', fallen: 'fallen over', floating: 'floating', sunk: 'at the bottom of the water', broken: 'broken: its joints could not bear what was put on them' };
+export const HOWS = { flying: 'flying on its line', aloft: 'up in the air, lifted by its warm air', new: 'just now being put together', standing: 'standing', moving: 'moving', burning: 'on fire', fallen: 'fallen over', floating: 'floating', sunk: 'at the bottom of the water', broken: 'broken: its joints could not bear what was put on them' };
 /** What its mind is told of building, wherever the two of them can build. `hostName`: the person's. */
 export const BUILD_HINT = (hostName, world = '') => `
 You can BUILD real things here, anything ${hostName} asks for or you two think of. You design it, silent, after your spoken words, one piece a line, in metres, and it is put together before them and stays. The world is honest: each piece weighs what that much of its stuff weighs, and it falls, rests, floats, sinks, topples or breaks at the joints as it would. So design it as a good builder would: true sizes, legs under what is heavy, braces, a wide foot.
