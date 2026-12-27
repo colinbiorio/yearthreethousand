@@ -37,9 +37,9 @@ export function readDeck(text, kinds) {
     const was = o.p && typeof o.p[id] === 'object' && o.p[id] ? o.p[id] : null;
     p[id] = {
       open: was ? was.o === 1 : !!k.first,
-      side: was && (SIDES.includes(was.s) || was.s === 'float') ? was.s : k.side || 'right',
+      side: was && (SIDES.includes(was.s) || was.s === 'float') ? was.s : k.floats ? 'float' : k.side || 'right',   // (floats: one that needs room comes first as a window of its own)
       home: was && SIDES.includes(was.h0) ? was.h0 : k.side || 'right',
-      x: num(was?.x, 120), y: num(was?.y, 120), w: num(was?.w, k.w || 380), h: num(was?.h, k.h || 420),
+      x: num(was?.x, k.x ?? 120), y: num(was?.y, k.y ?? 120), w: num(was?.w, k.w || 380), h: num(was?.h, k.h || 420),
       grow: clamp(num(was?.g, k.grow ?? 1), 0.2, 8), fold: was?.f === 1, at: num(was?.i, k.at ?? 50),
     };
   }

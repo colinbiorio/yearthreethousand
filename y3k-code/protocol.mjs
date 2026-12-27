@@ -94,6 +94,7 @@ export const COMMANDS = {
   // the Files panel (0.3.71): a trusted folder's own, listed and read
   'workspace.tree': { cwd: S(4096), path: S(4096, false) },
   'workspace.read': { cwd: S(4096), path: S(4096) },
+  'workspace.picture': { cwd: S(4096), path: S(4096) },   // (0.3.84)
   // ⌘K's "In files" (0.3.73): plain words looked for in a trusted folder's own files
   'workspace.search': { cwd: S(4096), q: S(200) },
   'workspace.serving': { cwd: S(4096) },   // (0.3.76: what listens on this computer from a trusted folder)

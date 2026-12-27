@@ -40,6 +40,8 @@ const DRAW = {
   kit: { d: 'M4 4.4h6.2v6.2H4zM4 13.8h6.2V20H4zM13.8 13.8H20V20h-6.2zM16.9 3.4c.5 2.6 1.3 3.4 3.9 3.9-2.6.5-3.4 1.3-3.9 3.9-.5-2.6-1.3-3.4-3.9-3.9 2.6-.5 3.4-1.3 3.9-3.9z' },
   // (the Preview panel, 27 Dec 2026: a window, and an eye in it)
   preview: { d: 'M3.6 5h16.8v13.6H3.6zM3.6 8.4h16.8M7 13.4c2.6-3.4 7.4-3.4 10 0-2.6 3.4-7.4 3.4-10 0zM12 13.4h.02' },
+  // (the Pages panel, 27 Dec 2026: a leaf, its corner turned, and a picture in it)
+  pages: { d: 'M5 3.6h9.4L19 8.2v12.2H5zM14 3.6v5h5M7.8 17l2.8-3.8 2 2.2 1.6-1.8 2 3.4z' },
   // (a side question, 27 Dec 2026: a word said beside another)
   side: { d: 'M4 5h11v8H9.4L6.4 15.8V13H4zM18 9.4h2.4v7.4H18v2.6l-2.8-2.6h-4' },
   term: { d: 'M4.4 6.4 10 12l-5.6 5.6M12.6 18.4h7.2' },
@@ -99,6 +101,7 @@ export const POUR = {
   memory: { size: 24, trans: 0.6, seed: 117.9 },
   kit: { size: 24, trans: 0.6, seed: 88.1 },
   preview: { size: 24, trans: 0.6, seed: 73.9 },
+  pages: { size: 24, trans: 0.6, seed: 58.7 },
   side: { size: 24, trans: 0.6, seed: 41.3 },
   term: { size: 24, trans: 0.6, seed: 105.5 },
   diff: { size: 24, trans: 0.6, seed: 106.9 },

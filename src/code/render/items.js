@@ -360,6 +360,8 @@ function toolCard(it, ctx) {
   // built when the card first opens (see fold)
   const body = () => {
     const parts = [toolBody(it)];
+    const seen = (it.tkind === 'edit' || it.tkind === 'write') && it.status === 'ok' ? ctx?.pageOf?.(it.diff?.[0]?.path || it.input?.file_path || it.input?.path) : null;
+    if (seen) parts.unshift(h('button.tl-see', { type: 'button', title: 'Shows it in the Pages panel, as it will look', onclick: () => ctx.seePage(seen) }, 'See it'));
     if (it.tkind === 'task') {
       // A subagent's own items. ctx.renderChild hands back the element the view
       // already has for a child when it has one, so rebuilding this card's head

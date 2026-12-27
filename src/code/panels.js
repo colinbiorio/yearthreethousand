@@ -17,6 +17,11 @@ export const THREADS_ENGINE = '0.3.71';
 export const PR_ENGINE = '0.3.73';
 export const JOBS_STOP_ENGINE = '0.3.73';   // the first y3kode that can stop one job (session.stopTask)
 const btn = (cls, title, kids, fn) => { const b = h('button.' + cls, { type: 'button', title }, kids); b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); }); return b; };
+// what a file can be seen as, by its name (pages.js draws it): a page, a document, a drawing, a picture, or nothing
+export function kindOf(path) {
+  const x = /\.([a-z0-9]+)$/i.exec(String(path || ''))?.[1]?.toLowerCase();
+  return x === 'html' || x === 'htm' ? 'page' : x === 'md' || x === 'markdown' ? 'doc' : x === 'svg' ? 'drawing' : /^(png|jpe?g|gif|webp)$/.test(x || '') ? 'picture' : null;
+}
 const plain = (s, n) => String(s || '').replace(/[`*_#>]+/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 // the first few words of what is asked: a thread's name until it is given another
 export function titleOf(text, most = 56) {
@@ -396,7 +401,7 @@ export function createFiles(d) {
     const n = r?.text ? r.text.split('\n').length - (r.text.endsWith('\n') ? 1 : 0) : 0;
     const mark = line > 0 && line <= n ? h('i.fl-at', { 'aria-hidden': 'true', style: { top: `calc(${line - 1} * 1.55em)` } }) : null;
     const code = r?.ok && r.text != null ? h('div.fl-code', mark, h('pre.fl-nums', { 'aria-hidden': 'true' }, Array.from({ length: n }, (_, i) => i + 1).join('\n')), h('pre.fl-text', { tabindex: '0', 'aria-label': name }, r.text.length < 120000 ? highlight(r.text, langOf(name)) : r.text)) : null;
-    swap(d.body('files'), h('div.fl-top', back, h('span.fl-path', { title: path }, path), code ? (() => { const c = btn('btn.fl-ask', 'Copy the file', 'copy', () => copyText(r.text, c)); return c; })() : null, ask),
+    swap(d.body('files'), h('div.fl-top', back, h('span.fl-path', { title: path }, path), code ? (() => { const c = btn('btn.fl-ask', 'Copy the file', 'copy', () => copyText(r.text, c)); return c; })() : null, r?.ok && d.page && kindOf(path) ? btn('btn.fl-ask', 'Shows it in the Pages panel, as it will look', 'see it', () => d.page(cwd, path)) : null, ask),
       code || h('div.muted.cv-small', r?.ok ? (r.binary ? `Not words: ${Math.round(r.size / 1024)} KB.` : 'Empty.') : r?.error || 'could not be read'), r?.cut ? h('div.muted.cv-small', 'Only its beginning is shown: it is a long file.') : null);
     if (code && mark) mark.scrollIntoView?.({ block: 'center' });
   }
@@ -417,7 +422,7 @@ export function createFiles(d) {
   }
   // (what the coder wrote since: the folder is read again when a turn ends, if it is in sight)
   function changed() { kept.clear(); if (d.up('files') && cwd && !reading && !q) drawTree(); }
-  return { show() { if (cwd === null) at = ''; const c = cwd; cwd = undefined; if (reading && c && foldersOf(d.session()).includes(c)) { cwd = c; read(reading); } else draw(); }, hide() { clearTimeout(wait); }, draw, read: (p, line = 0) => { chosen = null; cwd = d.session()?.cwd || cwd; read(p, false, line); }, changed };
+  return { show() { if (cwd === null) at = ''; const c = cwd; cwd = undefined; if (reading && c && foldersOf(d.session()).includes(c)) { cwd = c; read(reading); } else draw(); }, hide() { clearTimeout(wait); }, draw, read: (p, line = 0) => { chosen = null; cwd = d.session()?.cwd || cwd; read(p, false, line); }, lookIn: (c, p) => { chosen = c === home() ? null : c; cwd = c; chips(); read(p); }, changed };
 }
 
 // ---- A TERMINAL in the conversation's folder: a line, its answer ------------------------------------------------------------
