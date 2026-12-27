@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **Villages in the flood, and gods who know the season** (`src/game/city/land.js` HAMLETS, `town.js` farms, `around.js`, `underfoot.js`; `src/land-year.mjs`, `src/gods.mjs`; CITY.md; `test/city-flood.test.mjs`).
+- **2026-12-27** (latest) — **A smoother page, and Firefox first of all** (`src/mercury-buttons.js` THE ATLAS, `src/game/ready.js`, `src/game/view.js` `lookBar`, `gotReady`, `warm`; `test/smooth.test.mjs`). Colin said the site was sometimes slow. It was
+  measured before anything was changed, in Chrome and in Firefox, on a busy M2 Air with 8 GB; no picture is any plainer for it. (1) Firefox copies the whole of the liquid's canvas each time a glyph is read from it, thirteen times
+  a frame: 158 ms of every frame on the front page there. It is read once, and is only as large as its glyphs need. (2) In the game the bar's glyphs were looked at by their pixels every second, which held the page 13 to 150 ms each time;
+  now that is done once, and again only when one seems gone. (3) A new place's shaders were all made in its first frame. Now they are made beside the page, or one at a time with a picture between them where a browser cannot (Firefox),
+  while the last place is still flown: opening the world froze the page for 1.7 s and now for 0.5 s, and going to the island in Firefox for 7.2 s and now for 0.8 s. (4) The watch that makes a place plainer on a slow machine froze it
+  while doing so; it makes the plainer one beside it too. Not tried on a real phone.
+- **2026-12-27** — **Villages in the flood, and gods who know the season** (`src/game/city/land.js` HAMLETS, `town.js` farms, `around.js`, `underfoot.js`; `src/land-year.mjs`, `src/gods.mjs`; CITY.md; `test/city-flood.test.mjs`).
   Eight small villages stand on mounds of their own in the fields round Karnak: among green corn in winter, and out of the water like islands when the Nile is over the land, each with its palms, a boat and a fire in the evening. Where they
   lie is ours; that people lived so is known. And the gods of all four cities are now told, in fixed words, what month it is and how the river, the fields or the sea stand then. Real Claudes were listened to first, and some had made
   things up: ripe millet in January, a height for the flood, a morning star. She of the sky now says that she has to look first when nobody has told her what is up. Nobody is seen in the villages yet. Not tried on a real phone.
