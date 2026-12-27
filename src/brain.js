@@ -757,12 +757,12 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       const limit = setTimeout(() => { late = true; ac.abort(); }, ASK_MS);
       let r;
       try {
-        const res = await fetch('/api/brain', {
+        const res = await askSite(() => fetch('/api/brain', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(body),
           signal: ac.signal,
-        });
+        }), { signal: ac.signal });
         r = await res.json();
       } catch (err) {
         // No answer came back at all: it ran out of time, or the fetch could
@@ -815,6 +815,21 @@ export async function respond(text, image, paint, presence, { browse = false, pa
 // a turn.
 const IDLE_MS = 45000;
 
+// THE SITE GONE FOR A MOMENT. While it is changed for a newer one it is away for about 24 seconds (measured 27 December
+// 2026), and what answers then is not the site but its host: a 502, 503 or 504 with a page of its own. Nothing was asked
+// of anybody, so the same is asked again every few seconds until the site is there, and the person sees it thinking and
+// not a failure. An answer of the site's own (JSON, or the stream) is never asked for twice, whatever it says.
+const AWAY_MS = 45000, AWAY_STEP = 3000;
+export async function askSite(send, { signal, beat, most = AWAY_MS, step = AWAY_STEP } = {}) {
+  for (const t0 = Date.now(); ;) {
+    const r = await send(), its = /json|event-stream/.test(r.headers?.get?.('content-type') || '');
+    if (its || ![502, 503, 504].includes(r.status) || Date.now() - t0 + step > most || signal?.aborted) return r;
+    beat?.(); await new Promise((f) => { const t = setTimeout(done, step); function done() { clearTimeout(t); signal?.removeEventListener('abort', done); f(); } signal?.addEventListener('abort', done); });
+    if (signal?.aborted) return r;
+    beat?.();
+  }
+}
+
 async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, onPaint, onShape, onOthers, onBuilding, timeoutMs, allowSilent, stop } = {}) {
   const ac = new AbortController();
   if (stop?.aborted) ac.abort(); else stop?.addEventListener('abort', () => ac.abort(), { once: true });   // they cut in (cutin.mjs)
@@ -836,10 +851,10 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
   try {
     let resp;
     try {
-      resp = await fetch('/api/brain/stream', {
+      resp = await askSite(() => fetch('/api/brain/stream', {
         method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
         signal: ac.signal,
-      });
+      }), { signal: ac.signal, beat: quiet });
     } catch (err) {
       // never reached the site: a TypeError is a fetch that could not connect
       throw fail(idle ? 'dropped' : err?.name === 'TypeError' ? 'offline' : null);

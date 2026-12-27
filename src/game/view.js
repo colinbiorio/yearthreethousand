@@ -502,6 +502,9 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   }
   // the same canvas, of plainer stuff: the watch asked for it (fine.js). The void and the body are made again, beside what is
   // there; one that cannot be made leaves what was.
+  // a place put away. Where its many small things stand (InstancedMesh) is the mesh's own to give back, not its shape's: nobody
+  // asked them, and each time the island was left about 11 MB of it stayed on the card (27 December 2026)
+  function putAway(place) { const many = []; place.scene.traverse((o) => { if (o.isInstancedMesh) many.push(o); }); place.dispose(); for (const o of many) o.dispose(); }
   let plainer = false;
   async function plain() {
     if (plainer) return; plainer = true; try { await plainNow(); } finally { plainer = false; }
@@ -514,7 +517,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     let v = null, made = null;
     try { v = K.place === 'island' ? createIsland({ renderer: K.renderer, lite: true, light: st.light, ground: K.island.ground, shape: SHAPE, sky: SKY }) : K.place === 'earth' ? K.earth.again({ renderer: K.renderer, lite: true, light: st.light }) : createVoid({ renderer: K.renderer, lite: true, light: st.light }); made = createFigure({ kind: st.kind, look: st.looks[st.kind], lite: true }); } catch (e) { console.error('[void] the plain picture could not be made', e); v?.dispose(); return; }
     { const was = K.void, body = K.figure, on = await gotReady(v, K.body.p); if (!on || placing || K.void !== was || K.figure !== body || K.space) { v.dispose(); made.dispose(); K.later = true; return; } }          // (they have gone on, or are someone else: asked again)
-    K.figure.dispose(); K.fight.dispose(); K.void.dispose();
+    K.figure.dispose(); K.fight.dispose(); putAway(K.void);
     for (const art of K.arts.values()) art.dispose();
     K.arts.clear(); dropGround(true);
     for (const art of K.shipArts.values()) art.dispose();
@@ -732,7 +735,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       K.shipArts.clear();
       for (const art of K.arts.values()) art.dispose();
       K.arts.clear(); dropGround(); K.fight.dispose(); clearBots(K.combat); K.combat.bolts = []; K.combat.events.length = 0;
-      K.void.dispose(); K.townArt?.dispose(); K.townArt = null; K.folkArt?.dispose(); K.folkArt = null; hearTown(null); K.besideArt?.dispose(); K.besideArt = null; K.beside = null; K.journeyArt?.dispose(); K.journeyArt = null; K.thingsArt?.dispose(); K.thingsArt = null; keepThings();
+      putAway(K.void); K.townArt?.dispose(); K.townArt = null; K.folkArt?.dispose(); K.folkArt = null; hearTown(null); K.besideArt?.dispose(); K.besideArt = null; K.beside = null; K.journeyArt?.dispose(); K.journeyArt = null; K.thingsArt?.dispose(); K.thingsArt = null; keepThings();
       if (K.place === 'earth') { spotNow(); K.world.things = null; K.world.living = null; }
       if (E) { const w = K.worlds.earth = createWorld(); w.ground = E.ground; w.pull = E.body ? siteAt(E.site).g / 9.81 : 1; w.trunks = (x, z) => E.land.trees.near(x, z); w.seats = (x, z, r) => E.land.trees.seats(x, z, r); K.earth = { ...E, again: (o) => { const land = E.make(o); w.trunks = (x, z) => land.trees.near(x, z); w.seats = (x, z, r) => land.trees.seats(x, z, r); return land; } }; K.at.earth = null; }
       if (E?.dress) E.dress(K.worlds.earth);          // TYRE
