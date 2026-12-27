@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **Villages in the flood, and gods who know the season** (`src/game/city/land.js` HAMLETS, `town.js` farms, `around.js`, `underfoot.js`; `src/land-year.mjs`, `src/gods.mjs`; CITY.md; `test/city-flood.test.mjs`).
+- **2026-12-27** (latest) — **One sees what others have lit** (`src/game/stars/shared.mjs`, `mark.js`; GAME.md "What others have lit"; `test/shared-sky.test.mjs`). The universe has been one and the same for everyone from the
+  start, but the only sign of another traveller was a word in a list. Now every star somebody has reached has a thin ring of gold round it in the sky; a star lit while one flies, or since one was last here, is told of once; the list can show
+  only the lit ones, with the day; and on the Moon, Mars and the worlds of other stars small lights show where somebody has stood, and a ring of light lies on the ground there. The server still says the day and never who, and nothing of this
+  is told about the Earth. Not tried on a real phone.
+- **2026-12-27** — **Villages in the flood, and gods who know the season** (`src/game/city/land.js` HAMLETS, `town.js` farms, `around.js`, `underfoot.js`; `src/land-year.mjs`, `src/gods.mjs`; CITY.md; `test/city-flood.test.mjs`).
   Eight small villages stand on mounds of their own in the fields round Karnak: among green corn in winter, and out of the water like islands when the Nile is over the land, each with its palms, a boat and a fire in the evening. Where they
   lie is ours; that people lived so is known. And the gods of all four cities are now told, in fixed words, what month it is and how the river, the fields or the sea stand then. Real Claudes were listened to first, and some had made
   things up: ripe millet in January, a height for the flood, a morning star. She of the sky now says that she has to look first when nobody has told her what is up. Nobody is seen in the villages yet. Not tried on a real phone.
