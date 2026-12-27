@@ -2773,6 +2773,17 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
 - **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
 
+### What others have lit (27 December 2026, `src/game/stars/shared.mjs`, `mark.js`)
+
+Two travellers in one universe never met each other's traces but as a word in a list. Now they do, and still nothing says who.
+
+- **In the sky**: a thin ring of gold round every star somebody has reached, however faint the star (`draw.js` RING_V). The nearer, the wider; the more there are, the fainter. Not drawn on the way at the speed of light, nor during first light.
+- **News**: the list of lit stars is asked for on coming aboard and every two minutes of flight. What is new since this browser last heard is said once, and its ring swells once, slowly. Heard of is kept in the browser only (`y3k.heard`).
+- **On the worlds**: `GET /api/universe/grounds/<star>` gives the places on the Moon, Mars and made worlds where a country was lit, with the day, 160 to a world. They are small lights on the globe, and the newest four stand in `where to`.
+- **On the ground**: a ring of light at the middle of that country, the same spot for everyone, with a faint light over it to find it by.
+- **Never the Earth**: a person may well go and look at where they live first of all, so lit countries of the Earth are not listed or marked.
+- **Not yet**: nobody sees another ship, and what is built stays in its builder's browser. Both would show something of a person.
+
 ### Under the sea, and the northern lights (26 December 2026, `src/game/sea/`, `src/game/earth/aurora.mjs`, `aurora.js`)
 
 The sea of the wild Earth has an inside. On foot, sink (C) goes under and jump comes up; between, a body goes where the eye looks. A ship sinks onto open
