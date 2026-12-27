@@ -310,7 +310,7 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 :root[data-still="yes"] .cv-steps svg { transition: none; }
 
 /* what the branch holds, in the Changes panel */
-.cm-head { margin: 14px 0 6px; font-size: 0.75rem; color: #929cac; }
-.cv-histrow.cv-commit { display: flex; flex-direction: column; align-items: stretch; gap: 2px; text-align: left; }
+.cm-head { margin: 4px 0 -4px; font-size: 0.75rem; color: #929cac; }
+.cv-histrow.cv-commit { display: flex; flex-direction: column; align-items: stretch; gap: 2px; text-align: left; font-size: 0.82rem !important; }
 .cm-said { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cv-commit[aria-expanded="true"] .cm-said { white-space: normal; }
 .cm-stat { font-size: 0.74rem; color: #929cac; } .cm-stat i { font-style: normal; } .cm-stat .add { color: #8fe0a8; } .cm-stat .del { color: #ff9d94; }

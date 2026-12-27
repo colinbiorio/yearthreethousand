@@ -5711,11 +5711,13 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // does not know the ask, and the panel is as it was.)
   let branchWork = { key: null, commits: [], from: null, more: false }, openCommit = null;
   async function readBranch(s) {
-    const key = `${s.sid}:${s.branch}:${s.cwd}`;
+    // (the engine tells of the folder when a turn ends: before the first one the panel said there was no git here)
+    let told = false;
+    if (!s.git) { const g = await cmd({ cmd: 'git.status', cwd: s.cwd }); if (g.ok && !s.git && Array.isArray(g.files)) { apply(S, { sid: s.sid, type: 'git.status', branch: g.branch, ahead: g.ahead, behind: g.behind, files: g.files }, { replay: true }); told = true; schedule('meta'); } }
     const r = s.git ? await cmd({ cmd: 'git.commits', cwd: s.cwd }) : { ok: false };
-    const was = JSON.stringify(branchWork);
+    const was = JSON.stringify(branchWork), key = `${s.sid}:${s.branch}:${s.cwd}`;
     branchWork = { key, commits: r.ok && Array.isArray(r.commits) ? r.commits : [], from: r.from || null, more: !!r.more };
-    return JSON.stringify(branchWork) !== was;
+    return told || JSON.stringify(branchWork) !== was;
   }
   function commitRows(s) {
     if (branchWork.key !== `${s.sid}:${s.branch}:${s.cwd}` || !branchWork.commits.length) return [];
@@ -5734,7 +5736,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       return [b, h('div.cv-diffs', !fs ? h('div.muted.cv-small', 'Reading it…') : openCommit.error ? h('div.muted.cv-small', openCommit.error) : fs.slice(0, 40).map((d) => renderDiff({ ...d, ...countOf(d.hunks) }, { header: true })),
         fs?.length > 40 ? h('div.muted.cv-small', `and ${fs.length - 40} more files`) : null)];
     });
-    return [h('div.cm-head', `Committed on this branch${branchWork.from ? `, since ${branchWork.from}` : ''}`), h('div.cv-hist', rows.flat()), branchWork.more ? h('div.muted.cv-small', 'and more before these') : null].filter(Boolean);
+    return [h('div.cm-head', 'Committed on this branch'), h('div.cv-hist', rows.flat()), branchWork.more ? h('div.muted.cv-small', 'and more before these') : null].filter(Boolean);
   }
   async function renderChanges(path, asRead = false) {
     const s = currentSession();
