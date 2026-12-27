@@ -4,8 +4,8 @@
 // stand. Houses, trees, boats and fields are made, after what such places were (town.js); the hills' place and height are known.
 import * as THREE from 'three';
 import { RIVER, QUAY, PYLON, AXIS, LAKE, toCity } from './plan.js';
-import { ROWS, STRIPS, bend, ease, hash, hillTable, n2, plainAt } from './land.js';
-import { lots, stores } from './town.js';
+import { HAMLETS, ROWS, SIDE, STRIPS, bend, hamletEdge, ease, hash, hillTable, n2, plainAt } from './land.js';
+import { farms, lots, stores } from './town.js';
 import { kit } from './build.js';
 
 const rnd = (s) => () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
@@ -33,6 +33,16 @@ function house(K, h, r) {
 export function town(lite = false) {
   const r = rnd(7), parts = new Map(); for (const h of lots) { const a = (h.a0 + h.a1) / 2, c = (h.c0 + h.c1) / 2; if (lite && !(a < -136 && Math.abs(c) < 170) && h.k % 2) continue; const k = a < -136 ? (c < 0 ? 'nw' : 'sw') : c < -150 ? (a < 90 ? 'n1' : 'n2') : c > 300 ? (a < 100 ? 's1' : 's2') : 'e'; if (!parts.has(k)) parts.set(k, kit()); house(parts.get(k), h, r); }
   return [...parts.values()];
+}
+/** The villages out on the fields: [the kit of its houses, its y], and the mounds they stand on, drawn as the ground is. */
+export const villages = () => { const r = rnd(53); return HAMLETS.map(([, , , y], v) => { const K = kit(); for (const h of farms) if (h.v === v) house(K, h, r); return [K, y]; }); };
+export function mounds() {
+  const g = new THREE.BufferGeometry(), p = [], over = [], idx = [], N = 48, put = (a, y, c) => { p.push(a, y, c); over.push(bend(c)); return p.length / 3 - 1; };
+  HAMLETS.forEach(([a, c, , top], v) => {
+    const mid = put(a, top, c), rings = [[0, top], [(top + 2.2) / SIDE, -2.2]].map(([out, y]) => Array.from({ length: N }, (_, i) => { const w = (i / N) * 2 * Math.PI, d = hamletEdge(v, w) + out; return put(a + Math.cos(w) * d, y, c + Math.sin(w) * d); }));
+    for (let i = 0; i < N; i++) { const j = (i + 1) % N; idx.push(mid, rings[0][j], rings[0][i], rings[0][i], rings[0][j], rings[1][i], rings[1][i], rings[0][j], rings[1][j]); }
+  });
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aBend', new THREE.Float32BufferAttribute(over, 1)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
 // the storehouses: barrels of brick side by side, a low wall across their ends, a door to each
 export function storehouses() {
@@ -111,7 +121,8 @@ function flooded() {
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aBend', new THREE.Float32BufferAttribute(over, 1)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
 /** Boats out over the fields, when there is water on them (Herodotus, II 97, five centuries later: they sail over the plain, and the towns stand like islands): [a, c, way, size]. */
-export const OUT = [[-742, 60, 0.5, 0.9], [-1010, -260, 1.9, 1.1], [-1420, 330, 2.7, 1], [560, -140, 1.2, 0.8], [690, 300, 0.2, 1], [130, 640, 1.5, 0.9], [-60, -520, 0.4, 0.85]];
+export const OUT = [[-742, 60, 0.5, 0.9], [-1010, -260, 1.9, 1.1], [-1420, 330, 2.7, 1], [560, -140, 1.2, 0.8], [690, 300, 0.2, 1], [130, 640, 1.5, 0.9], [-60, -520, 0.4, 0.85],
+  ...HAMLETS.map(([a, c, r], i) => [a - r * 1.12 - 14, c + (i % 2 ? 9 : -12), 1.5 + (i % 3) * 0.12, 0.5])];          // (and a small one at each village)
 // the river's face, from bank to bank
 export function river() {
   if (RIVER.over) {          // (from desert to desert, but for the lake, which has its own)

@@ -8,7 +8,7 @@
 // (x east, z south) the origin is the middle of the gate's front, on the ground.
 import { BODY, STEP_UP } from '../world.js';
 import { solveBoxes, inBox, rayBox } from '../solids.js';
-import { AXIS, LAKE, RIVER, inLake, landAt, westOf } from './land.js';
+import { AXIS, LAKE, RIVER, hamletAt, inLake, landAt, westOf } from './land.js';
 export { AXIS, LAKE, RIVER, bend, inLake, landAt, waterAt } from './land.js';          // the river, its banks, the lake, the hills
 
 export const CITY = { name: 'Karnak', lat: 25.7188, lon: 32.6573, site: 'sol/earth/25.7188,32.6573' };
@@ -148,7 +148,7 @@ export const inRock = (a, y, c, m = 0) => { const G = near(a, c); if (y < landAt
 /** which part of it a place is, in one word (../../there.mjs CITY_PARTS): for the one who walks beside somebody */
 export function partOf(a, y, c) {
   const inside = (b, by = 0) => a > b.a0 - by && a < b.a1 + by && c > b.c0 - by && c < b.c1 + by;
-  const land = landAt(a, c), west = westOf(a, c); if (y - Math.max(0, land) > 40) return 'over'; if (land > 14) return 'hills'; if (RIVER.over && land < RIVER.level && !inLake(a, c) && (west < 0 || west > 454)) return 'flood'; if (west > 0) return land < RIVER.level + 1 ? 'river' : 'fields'; if (a < QUAY.a1 && Math.abs(c) < QUAY.c + 6) return 'landing'; if (a < PYLON.a0 && Math.abs(c) < 14) return 'way'; if (a < PYLON.a1 && Math.abs(c) < 8 && a >= PYLON.a0) return 'gate';
+  const land = landAt(a, c), west = westOf(a, c); if (y - Math.max(0, land) > 40) return 'over'; if (land > 14) return 'hills'; if (hamletAt(a, c, 6) >= 0) return 'village'; if (RIVER.over && land < RIVER.level && !inLake(a, c) && (west < 0 || west > 454)) return 'flood'; if (west > 0) return land < RIVER.level + 1 ? 'river' : 'fields'; if (a < QUAY.a1 && Math.abs(c) < QUAY.c + 6) return 'landing'; if (a < PYLON.a0 && Math.abs(c) < 14) return 'way'; if (a < PYLON.a1 && Math.abs(c) < 8 && a >= PYLON.a0) return 'gate';
   if (a >= HALL.a0 && a <= HALL.a1 && Math.abs(c) < HALL.c) return 'hall'; if (inside(LAKE, 14)) return 'lake'; if (inside(TOWN)) return 'temple'; return Math.abs(a - 60) < 420 && Math.abs(c - 60) < 460 ? 'town' : 'fields';
 }
 export function underRoof(a, y, c) { if (y > GREAT.roof) return 0; const s = Math.min((a - 3) / 9, (HALL.a1 - a) / 0.5, (HALL.c + 1 - Math.abs(c)) / 1.5); return Math.max(0, Math.min(1, s)); }
