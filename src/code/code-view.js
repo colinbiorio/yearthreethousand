@@ -5706,7 +5706,37 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   }
 
   // --- the folder's changes -------------------------------------------------------------------
-  async function renderChanges(path) {
+  // (27 Dec 2026: under what is not committed yet, what the branch holds, commit by commit. A Claude left a finished branch
+  // after an hour and a half, and this panel said "Nothing uncommitted." The engine's half is y3kode 0.3.78: an older one
+  // does not know the ask, and the panel is as it was.)
+  let branchWork = { key: null, commits: [], from: null, more: false }, openCommit = null;
+  async function readBranch(s) {
+    const key = `${s.sid}:${s.branch}:${s.cwd}`;
+    const r = s.git ? await cmd({ cmd: 'git.commits', cwd: s.cwd }) : { ok: false };
+    const was = JSON.stringify(branchWork);
+    branchWork = { key, commits: r.ok && Array.isArray(r.commits) ? r.commits : [], from: r.from || null, more: !!r.more };
+    return JSON.stringify(branchWork) !== was;
+  }
+  function commitRows(s) {
+    if (branchWork.key !== `${s.sid}:${s.branch}:${s.cwd}` || !branchWork.commits.length) return [];
+    const rows = branchWork.commits.map((c) => {
+      const b = h('button.cv-histrow.cv-commit', { type: 'button', 'aria-expanded': String(openCommit?.id === c.id), title: `${c.said}\n${c.id.slice(0, 9)} · ${c.by}` },
+        h('span.cm-said', c.said), h('span.cm-stat', `${c.files} file${c.files === 1 ? '' : 's'} `, h('i.add', `+${c.added}`), ' ', h('i.del', `−${c.removed}`), c.at ? ` · ${timeAgo(c.at)}` : ''));
+      b.addEventListener('click', async () => {
+        if (openCommit?.id === c.id) { openCommit = null; renderChanges(null, true); return; }
+        openCommit = { id: c.id, files: null }; renderChanges(null, true);
+        const r = await cmd({ cmd: 'git.diff', cwd: s.cwd, commit: c.id });
+        if (openCommit?.id !== c.id) return;
+        openCommit = { id: c.id, files: r.ok ? r.files || [] : [], error: r.ok ? null : r.error }; renderChanges(null, true);
+      });
+      if (openCommit?.id !== c.id) return b;
+      const fs = openCommit.files;
+      return [b, h('div.cv-diffs', !fs ? h('div.muted.cv-small', 'Reading it…') : openCommit.error ? h('div.muted.cv-small', openCommit.error) : fs.slice(0, 40).map((d) => renderDiff({ ...d, ...countOf(d.hunks) }, { header: true })),
+        fs?.length > 40 ? h('div.muted.cv-small', `and ${fs.length - 40} more files`) : null)];
+    });
+    return [h('div.cm-head', `Committed on this branch${branchWork.from ? `, since ${branchWork.from}` : ''}`), h('div.cv-hist', rows.flat()), branchWork.more ? h('div.muted.cv-small', 'and more before these') : null].filter(Boolean);
+  }
+  async function renderChanges(path, asRead = false) {
     const s = currentSession();
     if (!s) { fill('changes', 'Changes', '', h('div.muted.cv-small', 'The changes in the conversation\'s folder are listed here.')); return; }
     const files = s.git?.files || [];
@@ -5717,8 +5747,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }));
     // (no git status at all: not a repository, or git could not read it)
     const said = s.branch || folderName(s.cwd), body = [files.length ? list : h('div.muted.cv-small', s.git ? 'Nothing uncommitted.' : 'There is no git status for this folder, so there are no changes to list.')];
+    body.push(...commitRows(s));
     fill('changes', 'Changes', said, body);
-    if (!path) return;
+    if (!path) { if (!asRead && (await readBranch(s)) && isUp('changes') && currentSession() === s) renderChanges(null, true); return; }
     const r = await cmd({ cmd: 'git.diff', cwd: s.cwd, path });
     if (!isUp('changes')) return;
     const shown = r.ok && r.files?.length ? r.files.map((d) => renderDiff({ ...d, ...countOf(d.hunks) }, { header: true })) : [h('div.muted.cv-small', r.ok ? 'New file — not tracked yet, so there is nothing to compare it with.' : r.error)];

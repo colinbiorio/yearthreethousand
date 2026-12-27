@@ -102,7 +102,8 @@ export const COMMANDS = {
   'thread.list': {},
   'thread.set': { sid: S(64), done: B(), drop: B() },
   'git.status': { cwd: S(4096) },
-  'git.diff': { cwd: S(4096), path: S(4096, false), staged: B() },
+  'git.commits': { cwd: S(4096) },   // (0.3.78: what the branch holds)
+  'git.diff': { cwd: S(4096), path: S(4096, false), staged: B(), commit: S(64, false) },
   'github.pr': { cwd: S(4096) },   // the pull request of the branch a trusted folder is on, and its checks (0.3.72)
   'github.repos': { q: S(200, false) },
   'github.clone': { repo: S(200), dest: S(4096, false) },
