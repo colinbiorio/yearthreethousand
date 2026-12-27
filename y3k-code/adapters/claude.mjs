@@ -671,6 +671,30 @@ export const SIGNED_OUT_TEXT = `Claude Code's sign-in on this computer has expir
 // The slash commands Claude Code reports at initialize, bounded: a name, its
 // argument hint, a line of description, its aliases, and whether it is one of
 // Claude Code's own. Anything that is not a plain name is dropped.
+// SKILLS, PLUGINS AND THE STYLE IT SPEAKS IN (0.3.77, 27 Dec 2026; the page's Skills panel): from what Claude Code says
+// itself. Its init line names the skills and plugins this conversation loaded; the answer to `initialize` describes them
+// and lists the output styles; `claude plugin list --json` says which plugins stand here, on or off. No paths go to the
+// page, and nothing here turns a plugin on or off: the page puts that line in the person's own terminal.
+const STYLE = /^[^\u0000-\u001f\u007f]{1,60}$/;
+export const stylesOf = (r) => (Array.isArray(r?.available_output_styles) ? r.available_output_styles.map(String).filter((x) => STYLE.test(x)).slice(0, 60) : []);
+export function skillsOf(names, commands) {
+  if (!Array.isArray(names)) return null;
+  const by = new Map((commands || []).map((c) => [c.name, c]));
+  return names.map(String).filter((n) => /^[\w:.-]{1,80}$/.test(n) && !n.startsWith('__')).slice(0, 400).map((name) => {
+    // ("(clay) …" and "… (user)" are Claude Code's own marks of where one comes from)
+    const said = by.get(name)?.description || '', at = name.indexOf(':'), mark = /\s\((user|project|local|managed)\)$/.exec(said);
+    return { name, from: at > 0 ? name.slice(0, at) : mark ? (mark[1] === 'user' ? 'yours' : mark[1] === 'managed' ? 'your organization' : 'this folder') : '', what: said.replace(/\s\((user|project|local|managed)\)$/, '').replace(at > 0 ? `(${name.slice(0, at)}) ` : /^$/, '') };
+  });
+}
+export function pluginsOf(stood, loaded) {
+  const here = new Set((Array.isArray(loaded) ? loaded : []).map((p) => String(p?.source || p?.name || '')));
+  const all = Array.isArray(stood) ? stood : (Array.isArray(loaded) ? loaded : []).map((p) => ({ id: p?.source || p?.name, version: p?.version, enabled: true }));
+  return all.filter((p) => /^[\w.-]{1,80}(@[\w.-]{1,80})?$/.test(String(p?.id || ''))).slice(0, 200).map((p) => {
+    const [name, shop = ''] = String(p.id).split('@');
+    return { id: String(p.id), name: shop === 'builtin' ? name.replace(/^cc-plugin-/, '') : name, shop, version: /^[\w.+-]{1,40}$/.test(String(p.version || '')) && p.version !== 'unknown' ? String(p.version) : '', on: p.enabled !== false, here: here.has(String(p.id)) };
+  });
+}
+
 export function commandsOf(list) {
   if (!Array.isArray(list)) return [];
   const out = [];
@@ -777,6 +801,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   // Ultracode is read back from get_settings' `applied` after each ask.
   const fast = { asked: false, state: null, why: null };
   let fastTurnRefused = false;      // this turn: "out of usage credits", so it ran at standard speed
+  const kitSaid = { styles: [], commands: [], skills: null, plugins: null };   // (0.3.77: what it has said it has)
   const ultra = { on: false, requested: false, available: null };
   const fastSaid = () => emit({ type: 'fast.changed', asked: fast.asked, state: fast.state, why: fast.why });
   function fastFrom(e) {
@@ -902,6 +927,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
         mode = fromClaude(e.permissionMode) || mode;
         model = e.model || model;
         fastFrom(e);
+        kitSaid.skills = Array.isArray(e.skills) ? e.skills : null; kitSaid.plugins = Array.isArray(e.plugins) ? e.plugins : null;
         emit({ type: 'session.ready', providerSessionId: e.session_id || sessionId, tools: e.tools || [], mcp: e.mcp_servers || [], model: e.model, mode, cwd: e.cwd, version: e.claude_code_version, auth: e.apiKeySource || null });
         emit({ type: 'mcp.status', servers: (e.mcp_servers || []).map((s) => ({ name: s.name, status: s.status, source: s.source || null })) });
         // a turn the CLI began itself, to tell the main agent a background
@@ -1340,7 +1366,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       });
     };
     const initialize = () => control({ subtype: 'initialize' }, 20000).then((r) => {
-      if (r.ok) fastFrom(r.response);
+      if (r.ok) { fastFrom(r.response); kitSaid.styles = stylesOf(r.response); kitSaid.commands = commandsOf(r.response?.commands); }
       if (r.ok && r.response?.models) emit({ type: 'provider.status', provider: 'claude', models: r.response.models.map((m) => ({ id: m.value, label: m.displayName, description: m.description, efforts: m.supportedEffortLevels || [], autoMode: !!m.supportsAutoMode, resolved: m.resolvedModel || '', ...(m.supportsFastMode ? { fast: true } : {}) })), account: r.response.account ? { type: r.response.account.subscriptionType || null } : null,
         // THE SLASH COMMANDS this Claude Code has here — its built-ins, the
         // person's own commands and skills, the project's — for the composer's
@@ -1535,6 +1561,27 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     return { ok: true, ...a };
   }
 
+  // THE KIT (0.3.77; skillsOf, above). `skills` is null until its first reply has begun: only then has it said them.
+  const styleNow = async () => { const g = await control({ subtype: 'get_settings' }); const v = g.ok ? g.response?.effective?.outputStyle : null; return typeof v === 'string' && STYLE.test(v) ? v : 'default'; };
+  async function kit() {
+    const again = await control({ subtype: 'reload_output_styles' });   // (one written since it began; an older one does not know the question)
+    if (again.ok && stylesOf(again.response).length) kitSaid.styles = stylesOf(again.response);
+    const [style, listed] = await Promise.all([styleNow(), run(bin, ['plugin', 'list', '--json'], { cwd, env, timeout: 12000 })]);
+    let stood = null; try { stood = JSON.parse(listed.stdout); } catch { /* an older one: what it loaded is what is known */ }
+    return { ok: true, style, styles: kitSaid.styles, skills: skillsOf(kitSaid.skills, kitSaid.commands), plugins: pluginsOf(stood, kitSaid.plugins) };
+  }
+  // THE STYLE, kept for the folder as Claude Code's own /config keeps it (its update_settings: outputStyle, in the folder's
+  // .claude/settings.local.json), in effect from its next step. It says yes to any name, so only one it listed is sent, and
+  // what is in effect is read back.
+  async function setStyle(style) {
+    if (!kitSaid.styles.includes(style)) return { ok: false, error: 'Claude Code has no style by that name here.' };
+    const r = await control({ subtype: 'update_settings', source: 'localSettings', settings: { outputStyle: style } });
+    const now = r.ok ? await styleNow() : null;
+    audit?.write('style.set', { sid, style, ok: r.ok, took: now === style });
+    if (!r.ok) return { ok: false, error: /unknown|unsupported|not supported/i.test(String(r.error || '')) ? 'This Claude Code cannot change its style from here yet: run claude update in Terminal.' : r.error };
+    return now === style ? { ok: true, style: now } : { ok: false, style: now, error: `Another of your settings keeps it at ${now}.` };
+  }
+
   async function setEffort(eff) {
     if (!EFFORTS.includes(eff)) return { ok: false, error: 'unknown effort' };
     const r = await control({ subtype: 'apply_flag_settings', settings: { effortLevel: eff } });
@@ -1646,7 +1693,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   }
 
   return {
-    caps: CAPS, start, send, interrupt, stopTask, sideAsk, sideStop, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
+    caps: CAPS, start, send, interrupt, stopTask, sideAsk, sideStop, kit, setStyle, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
     contextUsage, limits, mcpToggle, mcpReconnect, up, carriesSystem, setSystemAppend,
     get state() { return state; }, get providerSessionId() { return sessionId; },
     get background() { return bgCalls.size; },   // (0.3.52) commands and helpers still working in the background: the computer stays awake for them

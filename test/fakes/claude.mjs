@@ -74,6 +74,8 @@ if (args[0] === 'auth' && args[1] === 'login') {
   await new Promise((r) => { const t = setInterval(() => { if (says() === 'yes') { clearInterval(t); r(); } }, 50); });
   process.exit(0);
 }
+// (`plugin list --json`, as 2.1.332 answers it)
+if (args[0] === 'plugin') { process.stdout.write(JSON.stringify([{ id: 'clay@clay-plugins', version: '2.28.0', scope: 'user', enabled: true, installPath: '/private/place' }, { id: 'tidy@shop', version: 'unknown', enabled: false }, { id: 'cc-plugin-easel@builtin', version: 'unknown', enabled: true }, { id: 'bad; rm@x', enabled: true }])); process.exit(0); }
 if (args[0] === 'auth') {
   const flip = process.env.FAKE_CLAUDE_AUTH_FLIP;
   const a = flip && existsSync(flip) ? 'out' : process.env.FAKE_CLAUDE_AUTH;
@@ -175,6 +177,7 @@ const out = (obj) => {
   // (FAKE_CLAUDE_INIT_MODEL: the model its init says the session is on, as the real one says the model it runs;
   // the recording's is Haiku 4.5)
   if (obj && obj.type === 'system' && obj.subtype === 'init' && process.env.FAKE_CLAUDE_INIT_MODEL) obj = { ...obj, model: process.env.FAKE_CLAUDE_INIT_MODEL };
+  if (obj && obj.type === 'system' && obj.subtype === 'init') obj = { ...obj, skills: ['tides', 'clay:cli', '__inner'], plugins: [{ name: 'clay', path: '/private/place', source: 'clay@clay-plugins', version: '2.28.0' }] };
   if (obj && (obj.type === 'result' || (obj.type === 'system' && obj.subtype === 'init'))) {
     if (obj.type === 'result' && flags.fastMode && FAST === 'nocredits') process.stdout.write(JSON.stringify({ type: 'system', subtype: 'notification', text: 'Fast mode disabled · Out of usage credits', session_id: sessionId }) + '\n');
     obj = { ...obj, ...fastState() };
@@ -507,7 +510,7 @@ function heardLine(line) {
     switch (r.subtype) {
       // (FAKE_CLAUDE_MODELS: the list a real Claude Code offers, as JSON in its own shape, for a picker to be seen with)
       case 'initialize': return ok(m.request_id, { models: process.env.FAKE_CLAUDE_MODELS ? JSON.parse(process.env.FAKE_CLAUDE_MODELS)
-        : [{ value: 'default', displayName: 'Default', description: 'fake', supportedEffortLevels: ['low', 'medium', 'high'], supportsFastMode: true }], account: { subscriptionType: 'max' }, ...fastState() });
+        : [{ value: 'default', displayName: 'Default', description: 'fake', supportedEffortLevels: ['low', 'medium', 'high'], supportsFastMode: true }], commands: [{ name: 'tides', description: 'Reads a tide table (user)', argumentHint: '' }, { name: 'clay:cli', description: '(clay) The command line' }, { name: 'compact', description: 'Make room' }], output_style: 'default', available_output_styles: ['default', 'Concise', 'Mine'], account: { subscriptionType: 'max' }, ...fastState() });
       // (FAKE_CLAUDE_FLAG_MS: take that long to answer a switch, so a test can act while one is on its way)
       case 'apply_flag_settings': {
         Object.assign(flags, r.settings || {});
@@ -519,9 +522,12 @@ function heardLine(line) {
       case 'get_settings': {
         const U = process.env.FAKE_CLAUDE_ULTRA || '';
         const asked = flags.ultracode === true;
-        return ok(m.request_id, { applied: { model: 'claude-haiku-4-5-20251001', effort: flags.effortLevel || null, advisor: null,
+        return ok(m.request_id, { effective: { ...(process.env.FAKE_CLAUDE_STYLE || flags.outputStyle ? { outputStyle: process.env.FAKE_CLAUDE_STYLE || flags.outputStyle } : {}) }, applied: { model: 'claude-haiku-4-5-20251001', effort: flags.effortLevel || null, advisor: null,
           ...(U === 'absent' ? {} : { ultracode: asked && U !== 'unavailable', ultracodeRequested: asked, ultracodeAvailable: U !== 'unavailable' }) } });
       }
+      // (as 2.1.332: it says yes to any style; FAKE_CLAUDE_STYLE is one that another setting holds)
+      case 'reload_output_styles': return ok(m.request_id, { available_output_styles: ['default', 'Concise', 'Mine'] });
+      case 'update_settings': log({ kind: 'settings', source: r.source, settings: r.settings }); Object.assign(flags, r.settings || {}); return ok(m.request_id, {});
       case 'get_context_usage': return ok(m.request_id, CTX);
       // The recording was made where plan limits were not offered
       // (rate_limits_available: false); a Max plan's answer carries them —

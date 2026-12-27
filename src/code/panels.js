@@ -423,7 +423,7 @@ export function createTerm(d) {
     d.body('term').addEventListener('click', (e) => { if (!e.target.closest?.('button, a') && !String(globalThis.getSelection?.() || '')) input.focus(); });
   }
   function draw() { if (!d.up('term')) return; const c = d.session()?.cwd; const w = c ? d.folderName(c) : ''; d.say('term', 'Terminal', w); if (where && where.textContent !== w) where.textContent = w; }
-  return { show() { if (!input) make(); draw(); }, hide() {}, draw, run };
+  return { show() { if (!input) make(); draw(); }, hide() {}, draw, run, put(text) { if (!input) make(); input.value = text; at = -1; draft = ''; input.focus?.(); } };   // (put: a line laid ready, for the person to press Enter on)
 }
 
 // ---- BESIDE IT: a question asked while the coder works (27 Dec 2026) -------------------------------------------------------
@@ -488,6 +488,71 @@ export function createSide(d) {
     note(); low();
   }
   return { show() { if (list) list.dataset.for = ''; draw(); }, hide() {}, draw, ask, focus() { input?.focus?.(); } };
+}
+
+// ---- SKILLS: what it can do here, the plugins, and the style it speaks in (27 Dec 2026) -----------------------------------
+// All of it is Claude Code's own word (the engine's session.kit, y3kode 0.3.77). A style is chosen by a press and kept
+// for the folder, as Claude Code's /config keeps it. A skill pressed goes into the message box, for the person to finish
+// and send. A plugin is code that runs on the computer, so this page turns none on or off: it lays the line in the
+// Terminal panel, and the person presses Enter.
+export const KIT_ENGINE = '0.3.77';
+export const STYLES = { default: ['As it is', 'Claude Code as it comes'], Proactive: ['Proactive', 'gets on with it, and asks less'], Concise: ['Concise', 'says less'], Explanatory: ['Explanatory', 'explains its choices as it works'], Learning: ['Learning', 'leaves you some of the work, to learn by'] };
+export function kitFind(skills, words) {
+  const w = String(words || '').toLowerCase().split(/\s+/).filter(Boolean);
+  // (the person's own and the folder's before what came with plugins; and while finding, a name before a description)
+  const rank = (s) => (w.length && !s.name.toLowerCase().includes(w[0]) ? 2 : 0) + (s.name.includes(':') ? 1 : 0);
+  return (skills || []).filter((s) => w.every((x) => `${s.name} ${s.what}`.toLowerCase().includes(x))).sort((a, b) => rank(a) - rank(b));
+}
+export function createKit(d) {
+  let sid = null, kit = null, said = '', asked = 0, find = null, list = null, busy = '', was = '', turns = -1;
+  const why = (s) => (!s ? 'Open a conversation, and its skills are listed here.' : (s.provider || 'claude') !== 'claude' || s.hands ? 'Only Claude Code lists its skills, plugins and styles.' : d.version() === '0' ? 'Looking…' : !d.least(d.version(), KIT_ENGINE) ? 'This comes with a newer y3kode: press “update y3kode”.' : '');
+  async function look() {
+    const s = d.session(), n = ++asked; if (!d.up('kit') || !s || why(s)) return;
+    const r = await Promise.resolve(d.cmd({ cmd: 'session.kit', sid: s.sid })).catch(() => null);
+    if (n !== asked || sid !== s.sid) return;
+    if (r?.ok) { kit = r; said = ''; } else { kit = null; said = r?.error || 'No answer came.'; }
+    was = ''; paint();
+  }
+  async function wear(style) {
+    if (busy || !kit || kit.style === style) return;
+    const of = sid; busy = style; was = ''; paint();
+    const r = await Promise.resolve(d.cmd({ cmd: 'session.style', sid: of, style })).catch(() => null);
+    busy = ''; was = ''; if (sid !== of) return;
+    if (r?.ok) kit.style = r.style; else { if (r?.style) kit.style = r.style; d.toast(r?.error || 'The style could not be changed.'); }
+    paint();
+  }
+  function rows() {
+    const all = kitFind(kit.skills, find.value);
+    swap(list, all.map((s) => btn('kt-skill', 'Puts it in the box for you to finish and send', [h('b', '/', s.name.includes(':') ? h('em', s.name.slice(0, s.name.indexOf(':') + 1)) : null, s.name.slice(s.name.indexOf(':') + 1)), s.from && !s.name.startsWith(s.from + ':') ? h('i', s.from) : null, s.what ? h('span', s.what) : null], () => d.begin2('/' + s.name + ' '))),
+      all.length ? null : h('div.muted.cv-small', kit.skills.length ? 'None by that name.' : 'It has none here.'));
+  }
+  function paint() {
+    if (!d.up('kit')) return;
+    const s = d.session(), no = why(s), body = d.body('kit'), sig = JSON.stringify([sid, no, said, busy, kit]); if (sig === was) return; was = sig;
+    d.say('kit', 'Skills', kit?.skills ? String(kit.skills.length) : '');
+    if (no || said || !kit) { swap(body, h('div.muted.cv-small', no || said || 'Looking…')); return; }
+    const typed = find?.value || '';
+    if (kit.skills) { find = h('input.kt-find', { type: 'search', placeholder: 'find a skill', 'aria-label': 'Find a skill', autocomplete: 'off', spellcheck: false }); find.value = typed; find.addEventListener('input', rows); list = h('div.kt-list'); }
+    const mine = kit.plugins.filter((p) => p.shop !== 'builtin'), own = kit.plugins.filter((p) => p.shop === 'builtin' && p.on);
+    swap(body,
+      kit.styles.length ? [h('div.kt-h', 'How it speaks'), h('div.kt-styles', { role: 'radiogroup', 'aria-label': 'How it speaks' }, kit.styles.map((x) => { const on = (busy || kit.style) === x, b = h('button.kt-style' + (on ? '.on' : '') + (busy === x ? '.busy' : ''), { type: 'button', role: 'radio', 'aria-checked': String(on), title: STYLES[x]?.[1] || 'A style of your own' }, STYLES[x]?.[0] || x); b.addEventListener('click', () => wear(x)); return b; })),
+        h('div.muted.cv-small', `${STYLES[kit.style]?.[1] ? STYLES[kit.style][1][0].toUpperCase() + STYLES[kit.style][1].slice(1) : 'A style of your own'}. Kept for this folder.`)] : null,
+      mine.length || own.length ? h('div.kt-h', 'Plugins') : null,
+      mine.map((p) => h('div.kt-plug' + (p.on ? '' : '.off'), h('div', h('b', p.name), h('span', [p.version, p.shop, !p.on ? 'off' : kit.skills && !p.here ? 'from your next conversation' : ''].filter(Boolean).join(' · '))),
+        btn('th-act', 'Puts the line in the Terminal panel. It runs when you press Enter, and counts from your next conversation.', p.on ? 'Turn off…' : 'Turn on…', () => d.line(`claude plugin ${p.on ? 'disable' : 'enable'} ${p.id}`)))),
+      own.length ? h('div.muted.cv-small.kt-own', `Built in: ${own.map((p) => p.name).join(', ')}`) : null,
+      h('div.kt-h', 'Skills'), kit.skills ? [kit.skills.length > 8 ? find : null, list] : h('div.muted.cv-small', 'It names them with its first reply. Say something to it, and they are listed here.'));   // (last: there may be a hundred)
+    if (kit.skills) rows();
+  }
+  function draw() {
+    if (!d.up('kit')) return;
+    const s = d.session();
+    if ((s?.sid || null) !== sid) { sid = s?.sid || null; kit = null; said = ''; busy = ''; asked++; was = ''; paint(); look(); return; }
+    // (its first reply has begun, or it is open again: now it can say)
+    if (s && !why(s) && ((!kit && !said) || (said && s.state !== 'ended' && turns !== s.usage?.turns))) { turns = s.usage?.turns; look(); }
+    paint();
+  }
+  return { show() { was = ''; const had = sid; draw(); if (had && had === sid) look(); }, hide() { asked++; }, draw, changed() { if (d.up('kit') && kit && !kit.skills) look(); } };
 }
 
 // ---- PREVIEW: what is running from the folder, opened in a window of its own (27 Dec 2026) --------------------------------
