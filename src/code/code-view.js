@@ -1148,6 +1148,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       openConversation, openThread, begin: beginThread, changed: () => { redrawOffers(); paintShelf(); }, reveal: revealTask,
       mention: (path) => { const ta = dockUi?.ta; if (!ta) { toast('Open a conversation first.'); return; } setDraft((draft ? draft.replace(/\s*$/, ' ') : '') + '@' + path + ' '); ta.focus?.(); },
       toCoder: (l) => { if (dockUi?.ta) shellToCoder(l); else toast('Open a conversation first.'); },
+      // (27 Dec 2026: what a panel keeps on this device, where one was in a folder and the terminal's lines)
+      kept: (k) => pref(`${k}:${getAccount()?.id || ''}`), keep: (k, v) => { pref(`${k}:${getAccount()?.id || ''}`, v); },   // (each account its own: a shared computer's next person does not read them)
     };
     panels = { threads: createThreads(d), jobs: createJobs(d), files: createFiles(d), term: createTerm(d) };
     const shows = { checklist: renderChecklist, changes: () => renderChanges(), connectors: renderConnectors, agents: renderAgents, activity: renderActivity, providers: renderProviders };

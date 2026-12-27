@@ -10,6 +10,7 @@ import { h, icon, swap } from './dom.js';
 import { taskName, taskStats, todoList } from './render/items.js';
 import { highlight, langOf } from './render/highlight.js';
 import { copyText } from './render/markdown.js';
+import { holdsSecret } from './hide.js';
 
 export const THREADS_ENGINE = '0.3.71';
 const btn = (cls, title, kids, fn) => { const b = h('button.' + cls, { type: 'button', title }, kids); b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); }); return b; };
@@ -201,8 +202,36 @@ export function createJobs(d) {
 }
 
 // ---- FILES: the folder, and a file of it to read --------------------------------------------------------------------------
+// WHERE ONE WAS IN A FOLDER IS KEPT (27 Dec 2026; begun by a real Claude at work in kode, on trial). For each folder: the
+// folders of it that stood open and the file that was being read. Names only, never what is in a file; on this device and
+// nowhere else; the forty folders last looked in. Read with care: anything that is not such a list is nothing kept.
+export const FILES_KEY = 'y3k-code:files';
+const PLACES_MAX = 40, OPEN_MAX = 200;
+const aPath = (x) => typeof x === 'string' && x.length > 0 && x.length <= 1024;
+export function readPlaces(text) {
+  let v = null; try { v = JSON.parse(text || 'null'); } catch { /* not ours */ }
+  const out = new Map();
+  if (!v || v.v !== 1 || !v.f || typeof v.f !== 'object' || Array.isArray(v.f)) return out;
+  for (const [cwd, p] of Object.entries(v.f).slice(-PLACES_MAX)) {
+    if (!aPath(cwd) || !p || typeof p !== 'object') continue;
+    out.set(cwd, { open: (Array.isArray(p.o) ? p.o : []).filter(aPath).slice(0, OPEN_MAX), reading: aPath(p.r) ? p.r : null });
+  }
+  return out;
+}
+// (the one just looked in goes last, so the oldest is the one let go)
+export function keepPlace(places, cwd, open, reading) {
+  places.delete(cwd);
+  const o = [...open].filter(aPath).slice(0, OPEN_MAX);
+  if (o.length || aPath(reading)) places.set(cwd, { open: o, reading: aPath(reading) ? reading : null });
+  while (places.size > PLACES_MAX) places.delete(places.keys().next().value);
+  return JSON.stringify({ v: 1, f: Object.fromEntries([...places].map(([k, p]) => [k, { o: p.open, ...(p.reading ? { r: p.reading } : {}) }])) });
+}
+
 export function createFiles(d) {
   let cwd = null, at = '', reading = null, q = '', asked = 0, wait = 0;
+  let places = null;   // read once from the device, then held here: with no storage (a private window) it lasts as long as the room
+  const place = (c) => (places ||= readPlaces(d.kept?.(FILES_KEY))).get(c) || { open: [], reading: null };
+  const keep = () => { if (!cwd) return; place(cwd); d.keep?.(FILES_KEY, keepPlace(places, cwd, openDirs, reading)); };
   const kept = new Map(), openDirs = new Set();   // `${cwd}\n${path}` → its entries, for as long as the panel is this folder's
   let tree = null, find = null;
   const able = () => d.least(d.version(), THREADS_ENGINE);
@@ -224,12 +253,13 @@ export function createFiles(d) {
       const fill = async () => { const r = await entries(full); swap(kids, r?.ok ? [r.entries.map((x) => line(x, full, depth + 1)), r.more ? h('div.muted.cv-small', `and ${r.more} more`) : null, r.entries.length ? null : h('div.muted.cv-small', { style: { paddingLeft: 24 + depth * 14 + 'px' } }, 'empty')] : h('div.muted.cv-small', r?.error || 'could not be read')); };
       wrap.append(kids);
       if (openDirs.has(full)) fill();
-      el.addEventListener('click', () => { const on = !openDirs.has(full); if (on) openDirs.add(full); else openDirs.delete(full); el.setAttribute('aria-expanded', String(on)); if (on) fill(); else swap(kids); });
+      el.addEventListener('click', () => { const on = !openDirs.has(full); if (on) openDirs.add(full); else openDirs.delete(full); keep(); el.setAttribute('aria-expanded', String(on)); if (on) fill(); else swap(kids); });
     } else el.addEventListener('click', () => read(full));
     return wrap;
   }
   async function drawTree() {
-    reading = null; at = '';
+    if (reading) { reading = null; keep(); }
+    at = '';
     d.say('files', 'Files', d.folderName(cwd));
     const mine = ++asked;
     if (!find) {
@@ -250,12 +280,15 @@ export function createFiles(d) {
     if (mine !== asked) return;
     swap(tree, r?.ok ? [r.entries.map((e) => line(e, '', 0)), r.more ? h('div.muted.cv-small', `and ${r.more} more`) : null] : h('div.muted.cv-small', r?.error || 'could not be read'));
   }
-  async function read(path) {
+  async function read(path, remembered = false) {
     if (!able()) { d.mention(path); return; }
     if (!cwd) { cwd = d.session()?.cwd || null; if (!cwd) return; }
     const mine = ++asked; reading = path;
     const r = await d.cmd({ cmd: 'workspace.read', cwd, path });
     if (mine !== asked) return;
+    // (a file remembered from another day that is gone, or is now kept private: the folder, and not a complaint about it)
+    if (remembered && !r?.ok) { drawTree(); return; }
+    keep();
     const name = path.split('/').pop();
     d.say('files', name, path.split('/').slice(0, -1).join('/') || d.folderName(cwd));
     const back = btn('dk-btn', 'Back to the folder', icon('back'), () => drawTree().then(() => [...tree.querySelectorAll('.fl-row')].find((x) => x.dataset.path === path)?.focus()));
@@ -272,6 +305,9 @@ export function createFiles(d) {
     if (c !== cwd) { kept.clear(); openDirs.clear(); q = ''; if (find) find.value = ''; }
     cwd = c;
     if (!c) { at = null; d.say('files', 'Files', ''); swap(d.body('files'), h('div.muted.cv-small', 'The folder of the conversation on screen is shown here.')); return; }
+    const was = place(c);
+    for (const o of was.open) openDirs.add(o);
+    if (was.reading && able()) { at = ''; read(was.reading, true); return; }
     drawTree();
   }
   // (what the coder wrote since: the folder is read again when a turn ends, if it is in sight)
@@ -281,11 +317,38 @@ export function createFiles(d) {
 
 // ---- A TERMINAL in the conversation's folder: a line, its answer ------------------------------------------------------------
 const TERM_KEPT = 60;
+// THE TERMINAL'S LINES OUTLAST A RELOAD (27 Dec 2026, the same trial). On this device only, and for the account they were
+// typed under, the sixty last lines
+// that finished, each answer cut to its end. Before anything is written it is looked at as hide.js looks at what is
+// said: a line whose command looks as if it holds a password or a key is not written at all (it stays on screen until
+// the room is closed, and no longer); a line whose answer does keeps its command, and not its answer.
+export const TERM_KEY = 'y3k-code:term';
+const TERM_SAY = 2000;   // of an answer, the characters kept: its end, where a test or a build says how it went
+const aLine = (l) => l && typeof l.command === 'string' && l.command.trim() && l.command.length <= 4096 && typeof l.cwd === 'string' && l.cwd;
+export function keepLines(lines) {
+  const out = [];
+  for (const l of lines) {
+    if (l.busy || !aLine(l) || holdsSecret(l.command) || holdsSecret(l.cwd)) continue;
+    const shut = holdsSecret([l.output, l.error].filter(Boolean).join('\n'));
+    const o = shut ? '' : String(l.output || ''), cut = o.length > TERM_SAY;
+    out.push({ cwd: l.cwd, command: l.command, output: cut ? o.slice(-TERM_SAY) : o, code: Number.isFinite(l.code) ? l.code : null, ms: Number.isFinite(l.ms) ? l.ms : null, error: shut || typeof l.error !== 'string' ? null : l.error.slice(0, 500), ...(cut ? { cut: true } : {}), ...(shut ? { shut: true } : {}) });
+  }
+  return JSON.stringify(out.slice(-TERM_KEPT));
+}
+export function readLines(text) {
+  let v = null; try { v = JSON.parse(text || 'null'); } catch { /* not ours */ }
+  if (!Array.isArray(v)) return [];
+  return v.filter(aLine).slice(-TERM_KEPT).map((l) => ({ cwd: l.cwd, command: l.command, output: typeof l.output === 'string' ? l.output.slice(-TERM_SAY) : '', code: Number.isFinite(l.code) ? l.code : null, ms: Number.isFinite(l.ms) ? l.ms : null, error: typeof l.error === 'string' ? l.error.slice(0, 500) : null, cut: l.cut === true, shut: l.shut === true }))
+    .filter((l) => !holdsSecret(l.command) && !holdsSecret(l.output));   // (written by an older page, or by hand: looked at again)
+}
+
 export function createTerm(d) {
-  const lines = [];   // { id, cwd, command, output, code, ms, error, busy, el }
+  const lines = [];   // { id, cwd, command, output, code, ms, error, busy, cut, shut, el }
+  const keep = () => d.keep?.(TERM_KEY, keepLines(lines));
   let input = null, list = null, at = -1, draft = '', where = null;
   function paint(l) {
-    const say = l.busy ? h('div.tm-wait', h('i'), 'running… (your computer may ask you first)') : [l.output ? h('pre.tm-out', l.output) : null, l.error ? h('div.tm-err', l.error) : null];
+    const say = l.busy ? h('div.tm-wait', h('i'), 'running… (your computer may ask you first)') : [l.cut ? h('div.muted.cv-small', 'Only the end of its answer was kept.') : null, l.output ? h('pre.tm-out', l.output) : null, l.error ? h('div.tm-err', l.error) : null,
+      l.shut ? h('div.muted.cv-small', 'Its answer was not kept: it looked as if it held a password or a key.') : null];
     const acts = l.busy ? null : h('span.tm-acts', h('span', [l.code ? `exit ${l.code}` : null, l.ms != null ? `${(l.ms / 1000).toFixed(1)}s` : null].filter(Boolean).join(' · ')), l.output ? btn('cv-link', 'Put the line and its answer into your message', 'to the coder', () => d.toCoder(l)) : null, btn('cv-link', 'Run it again', 'again', () => run(l.command)));
     const el = h('div.tm-one' + (l.code || l.error ? '.bad' : ''), h('div.tm-cmd', h('b', '›'), h('span', l.command), acts), say);
     if (l.el?.parentNode) l.el.replaceWith(el); else list.append(el);
@@ -295,13 +358,14 @@ export function createTerm(d) {
     const c = String(command || '').trim(), cwd = d.session()?.cwd;
     if (!c) return;
     if (!cwd) { d.toast('Open a conversation first: a line runs in its folder.'); return; }
-    if (c === 'clear') { lines.length = 0; swap(list); input.value = ''; return; }
+    if (c === 'clear') { lines.length = 0; swap(list); input.value = ''; keep(); return; }
     const l = { cwd, command: c, busy: true }; lines.push(l);
     while (lines.length > TERM_KEPT) lines.shift().el?.remove();
     input.value = ''; at = -1; draft = '';
     paint(l); d.body('term').scrollTop = 1e7;
     const r = await d.cmd({ cmd: 'shell.run', cwd, command: c }).catch(() => null);
     Object.assign(l, { busy: false, output: r?.output || '', code: r?.code ?? null, ms: r?.ms ?? null, error: r?.ok ? r.error || null : r?.error || 'it could not be run' });
+    keep();
     if (list.contains?.(l.el)) { paint(l); d.body('term').scrollTop = 1e7; }
   }
   function make() {
@@ -321,6 +385,8 @@ export function createTerm(d) {
     });
     const line = h('label.tm-line', where, h('b', '›'), input);
     swap(d.body('term'), list, line);
+    for (const l of readLines(d.kept?.(TERM_KEY))) { lines.push(l); paint(l); }
+    if (lines.length) d.body('term').scrollTop = 1e7;
     d.body('term').addEventListener('click', (e) => { if (!e.target.closest?.('button, a') && !String(globalThis.getSelection?.() || '')) input.focus(); });
   }
   function draw() { if (!d.up('term')) return; const c = d.session()?.cwd; const w = c ? d.folderName(c) : ''; d.say('term', 'Terminal', w); if (where && where.textContent !== w) where.textContent = w; }
