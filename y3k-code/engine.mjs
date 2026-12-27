@@ -41,7 +41,7 @@ import { createWaker } from './wake.mjs';
 import { createAwake, sleptLine } from './awake.mjs';
 import { createBurn } from './burn.mjs';
 import { listAgents } from './agents.mjs';
-import { cleanThread, threadNote, toldBlock, threadsOf, makeCopy, dropCopy, copyRoot, listFolder, readText, REPORT_MAX } from './threads.mjs';
+import { cleanThread, threadNote, toldBlock, threadsOf, makeCopy, dropCopy, copyRoot, listFolder, readText, searchText, reportOf } from './threads.mjs';
 import { transcriptHome } from './adapters/claude.mjs';
 import { HANDS_SANDBOX_PLATFORMS } from './hands.mjs';
 import { parseUnified } from './diff.mjs';
@@ -655,7 +655,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     if (ev.type === 'message.block' && ev.kind === 'text' && !ev.parentCallId && String(ev.text || '').trim()) s.lastText = String(ev.text);
     if (ev.type === 'turn.started') s.lastText = '';
     if (ev.type !== 'turn.ended' || !s.lastText) return;
-    indexWrite({ sid: s.sid, report: hideSaid(s.lastText.trim()).slice(-REPORT_MAX), reportAt: now() });
+    indexWrite({ sid: s.sid, report: reportOf(hideSaid(s.lastText.trim())), reportAt: now() });
     s.lastText = '';
   }
   // ...told to the conversation with the person's next line in it, once for each account
@@ -1439,6 +1439,14 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       if (t.error) return { ok: false, error: t.error, code: t.code };
       const r = await readText(t.real, path);
       return r.error ? { ok: false, error: r.error } : { ok: true, ...r };
+    },
+    // WORDS INSIDE ITS FILES (0.3.73, ⌘K's "In files"; threads.mjs searchText): plain words, in the files the panel above
+    // would show and no other, bounded in hits, size and time; a newer question from the same page ends the older one.
+    // The audit keeps that it was asked, as of a file read, and never the words.
+    'workspace.search': async ({ cwd, q }, ctx) => {
+      const t = trusted(cwd);
+      if (t.error) return { ok: false, error: t.error, code: t.code };
+      return { ok: true, ...(await searchText(t.real, q, { who: `${ctx.via || ''}|${ctx.origin || ''}|${ctx.ownerH || ''}` })) };
     },
     // THE THREADS (0.3.71, threads.mjs): the account's own; one marked done, or not; one's copy put away
     'thread.list': async (_c, ctx) => ({ ok: true, threads: threadsOf(indexRead().filter((r) => !r.ownerH || r.ownerH === ctx.ownerH), (sid) => sessions.has(sid)) }),

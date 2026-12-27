@@ -165,8 +165,8 @@ export function createThreads(d) {
 }
 
 // ---- JOBS: what this conversation has in hand, and what runs beside it ----------------------------------------------------
-// A JOB IS STOPPED FROM ITS ROW, AND ONE THAT IS OVER SAYS HOW LONG IT TOOK (27 Dec 2026; Colin: "the jobs panel should
-// let me stop a job from its row, and say how long each took"). The stop is Claude Code's own for one task (the engine's
+// A JOB IS STOPPED FROM ITS ROW, AND ONE THAT IS OVER SAYS HOW LONG IT TOOK (27 Dec 2026; made by a real Claude at
+// work in kode, on trial). The stop is Claude Code's own for one task (the engine's
 // session.stopTask, y3kode 0.3.73): the helper or the command ends and the turn goes on, where Esc ends the turn. It is
 // offered only where it can be done (that engine, Claude Code, a job still running), is not asked twice of one job, and
 // a no is said in the engine's own words. The row changes when Claude Code says the job ended, never on the press alone.
@@ -310,7 +310,7 @@ export function createFiles(d) {
     if (mine !== asked) return;
     swap(tree, r?.ok ? [r.entries.map((e) => line(e, '', 0)), r.more ? h('div.muted.cv-small', `and ${r.more} more`) : null] : h('div.muted.cv-small', r?.error || 'could not be read'));
   }
-  async function read(path, remembered = false) {
+  async function read(path, remembered = false, line = 0) {   // (`line`: where ⌘K found its words; it is marked and brought into sight)
     if (!able()) { d.mention(path); return; }
     if (!cwd) { cwd = d.session()?.cwd || null; if (!cwd) return; }
     const mine = ++asked; reading = path;
@@ -324,9 +324,11 @@ export function createFiles(d) {
     const back = btn('dk-btn', 'Back to the folder', icon('back'), () => drawTree().then(() => [...tree.querySelectorAll('.fl-row')].find((x) => x.dataset.path === path)?.focus()));
     const ask = btn('btn.fl-ask', 'Write it into your message', 'mention', () => d.mention(path));
     const n = r?.text ? r.text.split('\n').length - (r.text.endsWith('\n') ? 1 : 0) : 0;
-    const code = r?.ok && r.text != null ? h('div.fl-code', h('pre.fl-nums', { 'aria-hidden': 'true' }, Array.from({ length: n }, (_, i) => i + 1).join('\n')), h('pre.fl-text', { tabindex: '0', 'aria-label': name }, r.text.length < 120000 ? highlight(r.text, langOf(name)) : r.text)) : null;
+    const mark = line > 0 && line <= n ? h('i.fl-at', { 'aria-hidden': 'true', style: { top: `calc(${line - 1} * 1.55em)` } }) : null;
+    const code = r?.ok && r.text != null ? h('div.fl-code', mark, h('pre.fl-nums', { 'aria-hidden': 'true' }, Array.from({ length: n }, (_, i) => i + 1).join('\n')), h('pre.fl-text', { tabindex: '0', 'aria-label': name }, r.text.length < 120000 ? highlight(r.text, langOf(name)) : r.text)) : null;
     swap(d.body('files'), h('div.fl-top', back, h('span.fl-path', { title: path }, path), code ? (() => { const c = btn('btn.fl-ask', 'Copy the file', 'copy', () => copyText(r.text, c)); return c; })() : null, ask),
       code || h('div.muted.cv-small', r?.ok ? (r.binary ? `Not words: ${Math.round(r.size / 1024)} KB.` : 'Empty.') : r?.error || 'could not be read'), r?.cut ? h('div.muted.cv-small', 'Only its beginning is shown: it is a long file.') : null);
+    if (code && mark) mark.scrollIntoView?.({ block: 'center' });
   }
   function draw() {
     if (!d.up('files')) return;
@@ -342,7 +344,7 @@ export function createFiles(d) {
   }
   // (what the coder wrote since: the folder is read again when a turn ends, if it is in sight)
   function changed() { kept.clear(); if (d.up('files') && cwd && !reading && !q) drawTree(); }
-  return { show() { if (cwd === null) at = ''; const c = cwd; cwd = undefined; if (reading && c === (d.session()?.cwd || null)) { cwd = c; read(reading); } else draw(); }, hide() { clearTimeout(wait); }, draw, read: (p) => { cwd = d.session()?.cwd || cwd; read(p); }, changed };
+  return { show() { if (cwd === null) at = ''; const c = cwd; cwd = undefined; if (reading && c === (d.session()?.cwd || null)) { cwd = c; read(reading); } else draw(); }, hide() { clearTimeout(wait); }, draw, read: (p, line = 0) => { cwd = d.session()?.cwd || cwd; read(p, false, line); }, changed };
 }
 
 // ---- A TERMINAL in the conversation's folder: a line, its answer ------------------------------------------------------------

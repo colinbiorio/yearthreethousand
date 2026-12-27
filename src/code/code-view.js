@@ -1297,7 +1297,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }
     if (wideEnough()) put2('Do', deck.desk ? 'The room around the orb' : 'The desk', deck.desk ? 'put the panels away' : 'panels around the conversation', 'laptop', () => deck.setDesk(!deck.wants));
     if (s && !viewingSid) for (const c of slashCommands(s) || []) if (!c.local) put2('Commands', '/' + c.name, plainNote(c.description), 'chevron', () => { setDraft('/' + c.name + ' '); dockUi?.ta?.focus(); });
+    // (words inside the folder's files, under the names: asked of an engine that has workspace.search, 0.3.73, and opened
+    // in the Files panel at the line; 27 Dec 2026)
+    const deep = s?.cwd && versionAtLeast(hello?.version, '0.3.73') && panels.threads.able();
     finder = openFinder({ root, items, onClose: () => { finder = null; },
+      inside: deep ? async (q) => { const r = await cmd({ cmd: 'workspace.search', cwd: s.cwd, q }); return r?.ok ? r : null; } : null, open: (path, line) => { deck.open('files'); panels.files.read(path, line); },
       files: s?.cwd ? async (q) => ((await cmd({ cmd: 'workspace.files', cwd: s.cwd, q }))?.files || []).filter((f) => !f.endsWith('/')).map((f) => ({ group: 'Files', label: f, icon: 'file', run: () => { if (panels.threads.able()) { deck.open('files'); panels.files.read(f); } else { setDraft((draft ? draft.replace(/\s*$/, ' ') : '') + '@' + f + ' '); dockUi?.ta?.focus(); } } })) : null });
   }
   const plainNote = (t) => String(t || '').replace(/\s+/g, ' ').slice(0, 80);

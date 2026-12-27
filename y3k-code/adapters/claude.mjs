@@ -1417,7 +1417,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   }
 
-  // ONE JOB, STOPPED (0.3.73; Colin, 27 Dec 2026: "the jobs panel should let me stop a job from its row"). Claude Code's
+  // ONE JOB, STOPPED (0.3.73). Claude Code's
   // own `stop_task` (seen in 2.1.332): a helper or a command left running is ended and the turn goes on, where Esc ends
   // the whole turn. It is asked by the CLI's own id for the task, which the page never holds: the page names the job as
   // the conversation drew it. A job the CLI has not announced yet, or one that is over, has no such id, and that is said.

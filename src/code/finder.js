@@ -19,25 +19,38 @@ export function found(items, q, most = 40) {
     .filter((x) => x.r >= 0).sort((a, b) => a.r - b.r || a.i - b.i).slice(0, most).map((x) => x.it);
 }
 
-// `items`: [{ label, note, group, icon, words, run }]; `files(q)`: a promise of more of the same.
-export function openFinder({ root, items, files = null, onClose = () => {} }) {
+// WORDS INSIDE FILES (27 Dec 2026). `inside(q)` answers
+// { hits: [{ path, line, text }], more } (the engine's workspace.search); each hit is a row under "In files": the path and
+// its line, the line itself as the note. Asked for INSIDE_MIN letters or more, after the same pause as the names, and
+// an answer to an older question is never drawn. `open(path, line)` is what a row does.
+export const INSIDE_MIN = 3, INSIDE_SHOWN = 24;
+export function insideRows(r, open) {
+  const hits = Array.isArray(r?.hits) ? r.hits.filter((x) => x && typeof x.path === 'string' && x.path) : [];
+  const rows = hits.slice(0, INSIDE_SHOWN).map((x) => ({ group: 'In files', label: x.path + ':' + (x.line | 0), note: String(x.text || '').trim(), icon: 'file', deep: true, run: () => open(x.path, x.line | 0) }));
+  if (rows.length && (r.more || hits.length > rows.length)) rows[rows.length - 1].last = 'There is more: type more of it.';
+  return rows;
+}
+
+// `items`: [{ label, note, group, icon, words, run }]; `files(q)`: a promise of more of the same; `inside(q)`: as above.
+export function openFinder({ root, items, files = null, inside = null, open: openAt = () => {}, onClose = () => {} }) {
   const from = document.activeElement;
-  const input = h('input.fd-in', { type: 'text', placeholder: 'Find a panel, a thread, a file, a command…', 'aria-label': 'Find', autocomplete: 'off', spellcheck: 'false', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'fd-list' });
+  const input = h('input.fd-in', { type: 'text', placeholder: inside ? 'Find a panel, a thread, a file, words in a file…' : 'Find a panel, a thread, a file, a command…', 'aria-label': 'Find', autocomplete: 'off', spellcheck: 'false', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'fd-list' });
   const list = h('div.fd-list', { id: 'fd-list', role: 'listbox', 'aria-label': 'What was found' });
   const box = h('div.fd', { role: 'dialog', 'aria-label': 'Find anything in y3kode' }, h('div.fd-top', icon('search'), input, h('kbd', 'esc')), list);
   const wrap = h('div.fd-wrap', box);
-  let rows = [], at = 0, more = [], asked = 0, timer = 0, open = true;
+  let rows = [], at = 0, more = [], deep = [], asked = 0, timer = 0, open = true;
   function light(i) { rows[at]?.el.classList.remove('on'); rows[at]?.el.setAttribute('aria-selected', 'false'); at = rows.length ? (i + rows.length) % rows.length : 0; const r = rows[at]; if (r) { r.el.classList.add('on'); r.el.setAttribute('aria-selected', 'true'); input.setAttribute('aria-activedescendant', r.el.id); r.el.scrollIntoView?.({ block: 'nearest' }); } }
   function draw() {
     const q = input.value;
-    const got = [...found(items, q, q ? 24 : 60), ...(q ? more : [])];
+    const got = [...found(items, q, q ? 24 : 60), ...(q ? more : []), ...(q ? deep : [])];
     let group = null; const out = [];
     rows = got.map((it, i) => {
-      if (it.group !== group && (!q || it.group === 'Files')) { group = it.group; out.push(h('div.fd-group', { role: 'presentation' }, group)); }
-      const el = h('div.fd-row', { role: 'option', id: 'fd-' + i, 'aria-selected': 'false' }, it.el || icon(it.icon || 'dot'), h('span.fd-name', it.label), it.note ? h('span.fd-note', it.note) : null);
+      if (it.group !== group && (!q || it.group === 'Files' || it.group === 'In files')) { group = it.group; out.push(h('div.fd-group', { role: 'presentation' }, group)); }
+      const el = h(it.deep ? 'div.fd-row.deep' : 'div.fd-row', { role: 'option', id: 'fd-' + i, 'aria-selected': 'false' }, it.el || icon(it.icon || 'dot'), h('span.fd-name', it.label), it.note ? h('span.fd-note', it.note) : null);
       el.addEventListener('pointermove', () => { if (at !== i) light(i); });
       el.addEventListener('click', () => go(it));
       out.push(el);
+      if (it.last) out.push(h('div.fd-more', { role: 'presentation' }, it.last));
       return { el, it };
     });
     swap(list, out.length ? out : h('div.fd-none', 'Nothing by that name.'));
@@ -55,10 +68,15 @@ export function openFinder({ root, items, files = null, onClose = () => {} }) {
     e.stopPropagation();   // (what is typed here is this box's: the room's keys never see it)
   }
   input.addEventListener('input', () => {
-    more = []; draw();
+    more = []; deep = []; draw();
     const q = input.value.trim(), mine = ++asked;
     clearTimeout(timer);
-    if (files && q.length > 1) timer = setTimeout(async () => { const r = await Promise.resolve(files(q)).catch(() => []); if (open && mine === asked && r?.length) { const keep = rows[at]?.it; more = r.slice(0, 14); draw(); const i = rows.findIndex((x) => x.it === keep); if (i > 0) light(i); } }, 140);
+    // (each answer is drawn as it comes, the row that was lit stays lit, and neither is drawn over a newer question)
+    const put = (set) => { if (!open || mine !== asked) return; const keep = rows[at]?.it; set(); draw(); const i = rows.findIndex((x) => x.it === keep); if (i > 0) light(i); };
+    if ((files && q.length > 1) || (inside && q.length >= INSIDE_MIN)) timer = setTimeout(() => {
+      if (files) Promise.resolve().then(() => files(q)).catch(() => []).then((r) => { if (r?.length) put(() => { more = r.slice(0, 14); }); });
+      if (inside && q.length >= INSIDE_MIN) Promise.resolve().then(() => inside(q)).catch(() => null).then((r) => { const got = insideRows(r, openAt); if (got.length) put(() => { deep = got; }); });
+    }, 140);
   });
   wrap.addEventListener('pointerdown', (e) => { if (e.target === wrap) close(); });
   document.addEventListener('keydown', key, true);

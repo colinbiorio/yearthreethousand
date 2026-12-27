@@ -93,6 +93,8 @@ export const COMMANDS = {
   // the Files panel (0.3.71): a trusted folder's own, listed and read
   'workspace.tree': { cwd: S(4096), path: S(4096, false) },
   'workspace.read': { cwd: S(4096), path: S(4096) },
+  // ⌘K's "In files" (0.3.73): plain words looked for in a trusted folder's own files
+  'workspace.search': { cwd: S(4096), q: S(200) },
   // the threads beside the conversation (0.3.71, threads.mjs)
   'thread.list': {},
   'thread.set': { sid: S(64), done: B(), drop: B() },

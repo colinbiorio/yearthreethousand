@@ -22,7 +22,7 @@ export const EVENTS = [
 export const COMMANDS = [
   'engine.hello', 'provider.list', 'provider.refresh', 'provider.install', 'provider.login',
   'provider.setKey', 'provider.clearKey', 'models.list', 'workspace.pick', 'workspace.browse',
-  'workspace.open', 'workspace.recent', 'workspace.forget', 'workspace.files', 'workspace.tree', 'workspace.read', 'thread.list', 'thread.set', 'git.status', 'git.diff',
+  'workspace.open', 'workspace.recent', 'workspace.forget', 'workspace.files', 'workspace.tree', 'workspace.read', 'workspace.search', 'thread.list', 'thread.set', 'git.status', 'git.diff',
   'github.pr', 'github.repos', 'github.clone', 'session.start', 'session.send', 'session.interrupt', 'session.stopTask',
   'session.stop', 'session.setMode', 'keep.set', 'wake.status', 'wake.set', 'wake.arm', 'wake.cancel', 'compact.set', 'awake.set', 'helpers.set', 'burn.set', 'burn.status', 'agents.list', 'session.setModel', 'session.setEffort', 'session.setFast', 'session.setUltracode', 'session.contextUsage',
   'session.limits', 'session.list', 'session.load', 'session.resume', 'session.fork', 'session.rename', 'files.put', 'session.rewind',
