@@ -32,8 +32,8 @@ export function createGods({ root, S, lite, at, seed = 0 }) {
     where(id) { if (id === 'massartu') return { p: [W.p.x, W.p.y + 2.1, W.p.z], wide: 0.9, up: 0.03 }; if (id === 'umamu') return U.g.there ? { p: [U.p.x, U.p.y + U.kinds[U.g.on].tall * 0.9, U.p.z], wide: 0.7, up: 0.05, near: 3 } : null; const s = B.g.shape && B.g.at, q = B.g.with; return s && B.g.shape !== 'over' ? { p: [s.x, s.y + 2.4, s.z], wide: 2.6 } : q ? { p: [q.x, q.y + 1.45, q.z], wide: 0.6, up: 0.05, near: 2.4 } : null; },
     places() { const l = [['massartu', W.p.x, W.p.z]], b = B.nearest(70)?.o; if (U.g.there) l.push(['umamu', U.p.x, U.p.z]); if (b) l.push(['libittu', b.x, b.z]); return l.filter(([, x, z]) => Math.hypot(x - who.p.x, z - who.p.z) < 90).map(([id, x, z]) => ({ id, at: [x + at[0], z + at[1]] })); },
     does: Object.fromEntries(Object.entries(all).map(([k, v]) => [k, Object.keys(v.does)])),
-    /** whether there is room for it: they do not leave the river while somebody stands on them */
-    can: (id, act) => id !== 'libittu' || !/^(?:lion|tower)$/.test(act) || (!B.raft(who.p.x, who.p.y + 0.2, who.p.z) && B.room()),
+    /** why it cannot be done just now, or '': they do not leave the river while somebody stands on them */
+    can: (id, act) => (id === 'libittu' && /^(?:lion|tower)$/.test(act) && (B.raft(who.p.x, who.p.y + 0.2, who.p.z) || !B.room()) ? 'there is no room for that here · ask again on open ground' : ''),
     /** somebody asks to be taken to a place (../../leads.mjs) */
     lead: (place) => B.take(place),
     dispose() { if (world?.raft === B.raft) world.raft = null; W.dispose(); B.dispose(); U.dispose(); },

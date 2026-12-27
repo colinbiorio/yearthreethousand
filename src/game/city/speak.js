@@ -147,7 +147,7 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
   function asks() {
     const box = form.querySelector('.city-asks'), list = canLive() ? [] : ASKS[to] || []; box.replaceChildren(...list.map((q) => Object.assign(doc.createElement('button'), { type: 'button', textContent: q.text, onclick: () => { const id = to; shut(); wordless(id, q); } }))); if (box.firstChild) box.prepend(Object.assign(doc.createElement('span'), { textContent: `ask ${them(to)}:` }));
   }
-  function wordless(id, q) { if (busy || gone) return; if (gods.can?.(id, q.act) === false) { gods.heed(id, 0); put(id, '', { about: 'there is no room for that here · ask again on open ground', secs: 5 }); return; } gods.heed(id, 8); gods.answer(id, { acts: q.act ? [q.act] : [], shapes: q.draw ? [q.draw] : [], secs: 5 }); note(id, 'met'); lookTo(id, 4); put(id, '', { about: q.draw ? 'she is drawing it, over you' : didOf[id]?.[q.act] || '', secs: 5 }); }
+  function wordless(id, q) { if (busy || gone) return; const not = gods.can?.(id, q.act); if (not) { gods.heed(id, 6); put(id, '', { about: not, secs: 6 }); return; } gods.heed(id, 8); gods.answer(id, { acts: q.act ? [q.act] : [], shapes: q.draw ? [q.draw] : [], secs: 5 }); note(id, 'met'); lookTo(id, 4); put(id, '', { about: q.draw ? 'she is drawing it, over you' : didOf[id]?.[q.act] || '', secs: 5 }); }
   function foot() {
     bag(); leads(); asks();
     const small = form.querySelector('small'), list = form.querySelector('ul'), k = kept[to], was = ['met', 'struck'].map((of) => marks.get(to, of)).filter(Boolean), n = k.notes.length + k.past.length + was.length; list.hidden = true;
