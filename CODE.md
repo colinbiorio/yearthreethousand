@@ -678,6 +678,16 @@ time over the edge.
   plugins and output styles as it says them. A style is kept for the folder by Claude
   Code's own writer (`.claude/settings.local.json`). The page never turns a plugin on or
   off: it lays the line in the Terminal panel, and the person runs it.
+- Remarks on a change (`src/code/remarks.js`): `renderDiff` hands back its rows, and the Changes
+  panel lets a remark be written under any of them. They go to the coder as one message, on the
+  person's press, through the same `send` as any other (so a key in one is still held). A remark
+  holds its lines' words and is found again by them; it stays in the tab for the one account.
+- The Allowed panel (`session.allowed`, `session.takeBack`, `y3k-code/allowed.mjs`, 0.3.80) lists
+  what Claude Code may do unasked in the folder, and its hooks, from Claude Code's own answer. It
+  only ever takes away (`allow`, `additionalDirectories`); `deny`, `ask` and hooks are shown, and
+  the person's settings for every folder are counted, never said.
+- A permission card's offers are one button each, and each gives itself alone (`pick`, 0.3.80).
+  Before that, any of them gave them all: with an older engine the page shows one button that says so.
 - Rules that keep it smooth: nothing blurs what is behind it, what moves moves by
   transform alone, the solids are drawn on one shared clock and rest when unseen,
   and less motion stills all of it: `motion.js askedStill`, `:root[data-still]`,

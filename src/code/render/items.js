@@ -437,9 +437,11 @@ function permissionCard(it, ctx) {
   const deny = h('button.btn.btn-deny', { type: 'button', title: 'Esc' }, 'Decline', h('kbd', 'esc'));
   deny.addEventListener('click', () => ctx.answerPermission(it, 'deny', 'once', note.value.trim()));
   note.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ctx.answerPermission(it, 'deny', 'once', note.value.trim()); } });
-  const always = (it.suggestions || []).map((sg) => {
+  // (each offer is its own button and gives that one alone; ctx.picks: whether this y3kode can)
+  const offers = it.suggestions || [], apart = offers.length < 2 || !ctx.picks || ctx.picks();
+  const always = (apart ? offers : [{ label: `All of this: ${offers.map((o) => o.label).join(' · ')}`, scope: offers.some((o) => (o.scope || 'always') === 'always') ? 'always' : 'session' }]).map((sg, i) => {
     const b = h('button.btn.btn-always', { type: 'button' }, sg.label);
-    b.addEventListener('click', () => ctx.answerPermission(it, 'allow', sg.scope || 'always'));
+    b.addEventListener('click', () => ctx.answerPermission(it, 'allow', sg.scope || 'always', undefined, apart ? i : undefined));
     return b;
   });
   return h('div.it.pm.risk-' + (it.risk || 'read'),
