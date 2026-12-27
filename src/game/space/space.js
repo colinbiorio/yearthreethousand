@@ -85,8 +85,10 @@ export function createSpace({ kit: K9 = null, renderer, root, storage, arts, loo
   let F = null;
   if (from) { const G = from.lat === undefined ? G0() : groundWay(sys.turn(sys.by[by0]), from.lat, from.lon); F = createFlight({ near: by0, rel: G.up.map((x) => x * (sys.by[by0].r + OUT)), eye: eyeFrom(G, from.yaw, clamp(from.pitch, -0.05, 0.06)), kind }); F.v = turned(F.eye, [0, 0, -1]).map((x) => x * 6); F.thr = Math.min(4, from.thr || 0); }
   else F = back0 ? null : cleanFlight(kept?.flight, sys);
-  // asked for from the map, for the first time: beside the Earth, in the light, the Moon somewhere behind it
-  if (!F) { const s = unit(earth.at).map((x) => -x), n = unit(cross(s, [0, 1, 0])), w = unit(add(add(s, n, 0.75), [0, 1, 0], 0.18)); F = createFlight({ near: 'earth', rel: w.map((x) => x * earth.r * 2.6), eye: looking(w.map((x) => -x), [0, 1, 0]), kind }); }
+  // asked for from the map, for the first time or after it had gone down somewhere (its last breath of space would take it straight down again):
+  // beside that world, in the light; by the Earth the Moon is somewhere behind it
+  const low9 = !from && F && !F.journey && kept?.in === false && sys.by[F.near].solid && len(F.rel) - sys.by[F.near].r < 22 ? sys.by[F.near] : null;
+  if (!F || low9) { const b = low9 || earth, s = unit(b.at).map((x) => -x), n = unit(cross(s, [0, 1, 0])), w = unit(add(add(s, n, 0.75), [0, 1, 0], 0.18)); F = createFlight({ near: b.id, rel: w.map((x) => x * b.r * 2.6), eye: looking(w.map((x) => -x), [0, 1, 0]), kind }); }
   F.kind = cleanShip(kept && !from ? kept.flight?.kind || kind : kind);
   let onward = null;          // where on the Earth, once it is come to
   let target = sys.by[kept?.target] && !from && !back0 ? kept.target : null, armed = !from, guide = null, light = F.journey ? 1 : 0, sinceSave = 0, listAt = 0, fov = FOV, zoom = 0, clock = 0, aim = null, still = 0, sayLow = 0, coming = 0;

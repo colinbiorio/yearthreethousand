@@ -21,4 +21,7 @@ ok('what was got ready is let go when they stay down, or leave the game', () => 
   assert.match(view, /\(fitIdle \+= dt\) > 30\) unfit\(\)/); assert.match(view, /endSpace\(true\); unfit\(\);/); assert.match(view, /if \(!alive\(\)\) unfit\(f\);/);
 });
 ok('the rings of lit stars have their program before the first star is lit', () => assert.match(draw, /\n {2}lights\(\[\]\);\n/));
+ok('asked for from the map after flying home, it stays in space', () => {
+  assert.match(space, /low9 = !from && F && !F\.journey && kept\?\.in === false && sys\.by\[F\.near\]\.solid && len\(F\.rel\) - sys\.by\[F\.near\]\.r < 22 \?/); assert.match(space, /if \(!F \|\| low9\) \{ const b = low9 \|\| earth/);
+});
 console.log(`space ready: ${n} checks`);

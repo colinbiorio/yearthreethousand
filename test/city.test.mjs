@@ -291,7 +291,7 @@ ok('nobody pays for the city who does not go there', () => {
   const view = read('src/game/view.js'); assert.deepEqual([...view.matchAll(/from '\.\/city\/([a-z]+)\.js'/g)].map((m) => m[1]), ['door']);
 });
 { // a ship that climbs out of the air goes on the way it was looking: a place's own spot says which way the BODY stood
-  const m = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8').match(/from = sh && !asked \? (\{.*?\}) : null, make/), way = (place) => new Function('K', 'sh', 'spotNow', 'CITY_AT', `return ${m[1]}`)({ place, eye: { yaw: 1, pitch: 0.2 } }, { thr: 3 }, () => ({ lat: 5, lon: 6, yaw: 1 + Math.PI }), CITY_AT);
+  const m = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8').match(/from = sh && !asked \? (\{.*?\}) : null[,;]/), way = (place) => new Function('K', 'sh', 'spotNow', 'CITY_AT', `return ${m[1]}`)({ place, eye: { yaw: 1, pitch: 0.2 } }, { thr: 3 }, () => ({ lat: 5, lon: 6, yaw: 1 + Math.PI }), CITY_AT);
   for (const p of ['earth', 'city', 'island']) assert.equal(way(p).yaw, 1, p); assert.equal(way('earth').lat, 5); assert.equal(way('city').lat, CITY_AT.lat); console.log('  ok out of the air, the way it was looking');
 }
 console.log(`\n${passed} checks passed.`);
