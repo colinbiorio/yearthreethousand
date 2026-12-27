@@ -1,0 +1,35 @@
+// A SMOOTH PAGE (27 December 2026): a place got ready a little at a time (src/game/ready.js), the bar asked whether its liquid
+// stands without reading a pixel (src/game/view.js lookBar), and the liquid's atlas read once a frame where a read copies it all.
+import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
+globalThis.requestAnimationFrame = (f) => setTimeout(() => { frames++; f(performance.now()); }, 1); let frames = 0;
+const { ready } = await import('../src/game/ready.js');
+const src = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8');
+
+// a scene and a renderer of nothing, that say what was done to them
+const mesh = (n, map) => ({ name: n, material: { uuid: n, map }, traverse(f) { f(this); } });
+const world = (n) => { const pics = [...Array(n)].map((_, i) => ({ isTexture: true, version: 1, image: { i } })), kids = pics.map((p, i) => mesh('m' + i, p)), sun = { isLight: true, castShadow: true, traverse(f) { f(this); } }; return { pics, sun, kids: [sun, ...kids], add(...l) { assert.ok(l.length && l.every(Boolean)); this.kids.push(...l); }, remove(...l) { this.kids = this.kids.filter((k) => !l.includes(k)); }, traverse(f) { f(this); for (const k of this.kids) k.traverse(f); } }; };
+const drawn = (beside) => { const r = { sent: [], made: [], waited: [], target: null, seen: [], extensions: { has: () => beside }, info: { programs: [] }, initTexture: (t) => r.sent.push(t), getRenderTarget: () => r.target, setRenderTarget: (t) => { r.target = t; },
+  compile(o, cam, scene) { let of = null; o.traverse((x) => { of = x; }); const key = [of.name, scene.sun.castShadow, r.target?.name || 'screen'].join(); r.seen.push(scene.kids.length); if (!r.made.includes(key)) { r.made.push(key); r.info.programs.push({ isReady: () => true, getUniforms: () => r.waited.push([key, frames]) }); } } }; return r; };
+
+for (const beside of [true, false]) {
+  const w = world(5), r = drawn(beside), light = { clone: () => ({ isLight: true, traverse() {} }) }, was = w.kids.length;
+  await ready(r, w, {}, { lights: [light, light], into: [{ name: 'mirror' }] });
+  assert.equal(r.sent.length, 5, 'every picture is sent');
+  assert.equal(r.made.length, 5 * 2 * 2, 'made with and without a shadow, for the screen and for the mirror');
+  assert.ok(r.seen.every((n) => n === was + 2), 'the lights to come are counted while a shader is made');
+  assert.equal(w.kids.length, was, 'and are gone after it'); assert.equal(w.sun.castShadow, true); assert.equal(r.target, null);
+  // where the shaders cannot be made beside the page, each is waited for by itself, with a picture between it and the next
+  assert.equal(r.waited.length, beside ? 0 : 20);
+  if (!beside) assert.equal(new Set(r.waited.map((x) => x[1])).size, 20, 'no two in one frame');
+  // again: what the card has is not sent twice, and a picture that changed is
+  w.pics[2].version++; await ready(r, w, {}, {}); assert.equal(r.sent.length, 6);
+}
+{ const w = world(4), r = drawn(true); await ready(r, w, {}, {}); assert.equal(r.made.length, 8, 'with no light to come, nothing is added'); }
+{ const w = world(4), r = drawn(true); await ready(r, w, {}, { alive: () => false }); assert.equal(r.sent.length + r.made.length, 0, 'nobody waits for it: nothing is done'); }
+
+const view = src('game/view.js'), merc = src('mercury-buttons.js');
+{ const at = view.indexOf('function lookBar()'), look = view.slice(at, view.indexOf('\n  }', at)); assert.ok(at > 0 && !/getImageData|drawImage/.test(look), 'the look of every second reads no pixel'); assert.ok(look.includes('lookN === 4'), 'the one that does is made once'); }
+assert.ok(merc.includes("const COPIES = typeof navigator !== 'undefined' && /firefox/i.test"));
+{ const at = merc.indexOf('const flushBlits = () => {'), f = merc.slice(at, merc.indexOf('\n  };', at)); assert.equal(f.split('drawImage(r.canvas').length, 2, 'one read of the atlas a frame'); assert.ok(f.includes('b.octx.drawImage(from,')); }
+assert.ok(/if \(warming\) return;/.test(view), 'the picture that stands is kept while the next is got ready');
+console.log('smooth: ok');

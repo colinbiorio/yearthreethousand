@@ -1679,6 +1679,10 @@ const SHAPES = { plus: 0, bars: 1, broadcast: 2, bubble: 3, ring: 4, blobs: 5, b
 // one shared canvas; per-frame cost is unchanged (each body still renders
 // only its own viewport within it).
 
+// Does this browser copy the whole of a GL canvas at every drawImage from it (Firefox)? See THE ATLAS.
+const COPIES = typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent || '');
+const ATLAS_W = 1024, ATLAS_H = 256;     // the atlas such a browser begins with
+
 // SIZED TO THE DISPLAY, not to a guess. 3072x2048 was a fixed pair, and on any
 // screen wider than 1536 CSS px at dpr 2 the clamp bound on the biggest surface
 // in the app: measured on a 16" MacBook, the full-viewport frame ring came out
@@ -1973,13 +1977,45 @@ function startLoop() {
   // so a frame allocates nothing: no slot object, no pending record.
   let atlasX = 0, atlasY = 0, shelfH = 0;
   const pending = [];   // bodies drawn this pass, awaiting their blit
+  // FIREFOX COPIES THE WHOLE CANVAS EVERY TIME IT IS READ, however small the piece asked for and however often: thirteen
+  // glyphs were thirteen copies of 2560x1536, 100 to 250 ms of every frame, and the home page ran at three to five
+  // pictures a second there (measured 27 December 2026, when Colin said the site was sometimes slow). So there the
+  // atlas is read once a frame, into a flat canvas of its size, and each body takes its piece from that; and the
+  // atlas is only as large as its bodies need. The same pixels, one copy. Elsewhere one resolve serves every read.
+  const stage = COPIES ? document.createElement('canvas') : null, sctx = stage && stage.getContext('2d');
+  let needW = 0, needH = 0, needA = 0, calm = 0;      // the most the atlas has held lately
+  const sizeAtlas = (w, h) => {
+    w = Math.min(RES_W, w); h = Math.min(RES_H, h); needW = needH = needA = calm = 0;
+    if (r.canvas.width === w && r.canvas.height === h) return;
+    r.canvas.width = stage.width = w; r.canvas.height = stage.height = h;
+  };
+  // after a while of holding much less than it could: half the height, or the narrow width
+  const easeAtlas = () => {
+    const W = r.canvas.width, H = r.canvas.height;
+    if (++calm < 240) return;
+    if (W > ATLAS_W && needW <= ATLAS_W && needA * 1.5 < ATLAS_W * H) sizeAtlas(ATLAS_W, H);
+    else if (H > ATLAS_H && needH <= H / 2) sizeAtlas(W, Math.max(ATLAS_H, H / 2));
+    else needW = needH = needA = calm = 0;
+  };
+  if (stage) { stage.width = stage.height = 1; sizeAtlas(ATLAS_W, ATLAS_H); }
   const firsts = [];    // bodies owed a first (or fresh) paint this pass
   const flushBlits = () => {
+    let from = r.canvas;
+    const H = r.canvas.height;
+    if (stage && pending.length) {
+      const w = r.canvas.width, h = Math.min(H, atlasY + shelfH);
+      sctx.clearRect(0, H - h, w, h);
+      sctx.drawImage(r.canvas, 0, H - h, w, h, 0, H - h, w, h);
+      from = stage; needH = Math.max(needH, h);
+      let a = 0;
+      for (const b of pending) { a += b._sw * b._sh; needW = Math.max(needW, b._sw); }
+      needA = Math.max(needA, a);
+    }
     for (const b of pending) {
       b.octx.clearRect(0, 0, b.out.width, b.out.height);
       // GL y-up: a viewport at (x, y) reads from the 2D snapshot at
-      // top = RES_H - y - vpH
-      b.octx.drawImage(r.canvas, b._sx, RES_H - b._sy - b._sh, b._sw, b._sh, 0, 0, b.out.width, b.out.height);
+      // top = the canvas's height - y - vpH
+      b.octx.drawImage(from, b._sx, H - b._sy - b._sh, b._sw, b._sh, 0, 0, b.out.width, b.out.height);
       b.painted = true;
       if (b.phOn) clearPlaceholder(b);   // the liquid has arrived: the stand-in goes
     }
@@ -1988,8 +2024,12 @@ function startLoop() {
   };
   const allocSlot = (b) => {
     const w = b.vpW, h = b.vpH;
-    if (atlasX + w > RES_W) { atlasX = 0; atlasY += shelfH; shelfH = 0; } // next shelf
-    if (atlasY + h > RES_H) { flushBlits(); }                            // atlas full: resolve and reuse
+    if (atlasX + w > r.canvas.width) { atlasX = 0; atlasY += shelfH; shelfH = 0; } // next shelf
+    if (atlasY + h > r.canvas.height || w > r.canvas.width) {            // atlas full: resolve and reuse
+      flushBlits();
+      // (a small atlas grows, once, to what was asked of it)
+      if (stage) sizeAtlas(w > r.canvas.width ? RES_W : r.canvas.width, Math.max(2 * r.canvas.height, h));
+    }
     b._sx = atlasX; b._sy = atlasY; b._sw = w; b._sh = h;
     atlasX += w; shelfH = Math.max(shelfH, h);
   };
@@ -2284,6 +2324,7 @@ function startLoop() {
       firsts.length = 0;
     }
     flushBlits(); // one resolve for the whole frame's buttons
+    if (stage && !prime) easeAtlas();
     // everything mounted up to here has now been seen by a loop pass
     if (!prime) r.primeFrom = mountSeq;
   };
@@ -3315,6 +3356,9 @@ export function mount(el, config = {}) {
     // READY TO BE SEEN (the intro waits on its own mark with this before it pours it): true once the art's bake has
     // landed and can be drawn, false if the bake failed; at once for a shape that is drawn, not baked.
     baked() { return b.baked || Promise.resolve(true); },
+    // DOES ITS POUR STAND: neither the liquid's canvas nor its own lost. No pixel is read (the world's bar asks this every
+    // second, src/game/view.js lookBar).
+    shows() { return !r.gl.isContextLost() && !b.octx.isContextLost?.(); },
     // THE SHINE, ONCE: the hover-enter glint (uSweep) crossing the metal, asked for without a pointer; with `ms`, one
     // slow highlight travelling across at an even pace, rising and setting, `k` times as bright as the glint at its
     // height (the intro's, while its mark holds).

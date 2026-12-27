@@ -5,10 +5,22 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **People in the villages of Karnak** (`src/game/city/farm-life.js`, `strips.mjs`, and lines in `remet-life.js`, `remet-town.js`, `remet-things.js`, `remet.js`; `src/gods.mjs`; CITY.md; `test/farm-life.test.mjs`).
+- **2026-12-27** (latest) — **A smoother page, and Firefox first of all** (`src/mercury-buttons.js` THE ATLAS, `src/game/ready.js`, `src/game/view.js` `lookBar`, `gotReady`, `warm`; `test/smooth.test.mjs`). Colin said the site was sometimes slow. It was
+  measured before anything was changed, in Chrome and in Firefox, on a busy M2 Air with 8 GB; no picture is any plainer for it. (1) Firefox copies the whole of the liquid's canvas each time a glyph is read from it, thirteen times
+  a frame: 158 ms of every frame on the front page there. It is read once, and is only as large as its glyphs need. (2) In the game the bar's glyphs were looked at by their pixels every second, which held the page 13 to 150 ms each time;
+  now that is done once, and again only when one seems gone. (3) A new place's shaders were all made in its first frame. Now they are made beside the page, or one at a time with a picture between them where a browser cannot (Firefox),
+  while the last place is still flown: opening the world froze the page for 1.7 s and now for 0.5 s, and going to the island in Firefox for 7.2 s and now for 0.8 s. (4) The watch that makes a place plainer on a slow machine froze it
+  while doing so; it makes the plainer one beside it too. Not tried on a real phone.
+- **2026-12-27** — **People in the villages of Karnak** (`src/game/city/farm-life.js`, `strips.mjs`, and lines in `remet-life.js`, `remet-town.js`, `remet-things.js`, `remet.js`; `src/gods.mjs`; CITY.md; `test/farm-life.test.mjs`).
   Whoever goes out to one of the eight villages finds eight more of Remet at work there, by the date: breaking the ground with hoes in winter, cutting corn in spring with two behind them who gather, cleaning grain in the wind in summer, out in a
   boat of reeds with a net while the Nile is over the fields, sowing in October and November; and toward evening round one fire. They work where the picture has the crop, stop when they are spoken to, and answer as Remet, who is told what
   that one was doing. Bodies are drawn in one village at a time, the one that is near. What is known and what is made is in CITY.md. Not tried on a real phone.
+- **2026-12-27** — **On a phone, one button for the hands** (`src/game/thumbs.mjs` `handOf`, `view.js`; `test/thumbs.test.mjs`). What is built could be used with one key: a door opened, a swing sat on, a
+  wheel turned, the balloon's burner taken. On a phone that key was a row in the ships menu, and the hint sent people there. The wide button under the right thumb now says what the hand can do where they stand ("take
+  the burner", "open the door"), and the same button lets go again. A ship that stands near still comes first. Also: on a slope
+  a balloon's basket was given a foot of solid wood down to the ground (`things/things.js`), too heavy to lift; it has none now. Not tried on a real phone.
+- **2026-12-27** — **What it holds up is as bright as it is big** (`src/held-up.js` `placesOn`, `src/body.js`; `test/hands.test.mjs`). A real Claude's own pictures, looked at in a browser at a phone's size: "$20" read at a glance and a bee
+  hardly did. Every picture has the same number of lights, and a bee has about three times as much to cover as a number. Now each picture says how large its lights are, from how much of it there is; thin things are as they were.
 - **2026-12-27** — **Caves** (`src/game/caves/`; GAME.md "Caves"; `test/caves.test.mjs`). The wild Earth is hollow in places now: ten real caves that already stood in 974 BC, from Mammoth Cave to Waitomo, and others in the
   limestone countries, can be walked down into from the hillside. Dripstone, pools, lava tubes, bats, glow-worms on Waitomo's roof, and a shaft of daylight over the blue water of a cenote. It is dark in there but for the light of
   their AI, who can take them to two of these. The places are real and how the passages go is ours; its AI is told so. Nobody inside is ever lifted up through the rock. Not tried on a real phone.

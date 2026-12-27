@@ -2816,6 +2816,9 @@ Everything out there could be done with keys. On a phone some of it could not be
 - Landing on a world picks the nearest ground in daylight to where the ship is.
 - **Sizes and places** (`styles.css`, UNDER THE THUMB): 44 px for what is pressed (the bar over the picture is 31 wide on a small phone, so that all of it
   fits); nothing on anything else; on a phone on its side the small buttons stand beside the bar. While first light comes, nothing stands before it.
+- **Every place is got ready before it is shown** (`ready.js`, 27 December 2026): on foot too, the last place stays drawn while the next one's pictures
+  are sent and its shaders made, a few milliseconds in a frame. Firefox cannot make them beside the page, so there each is waited for alone. The plainer
+  place that fine.js asks for is made the same way.
 - **A new ground is got ready while the ship still flies in the haze over it** (`ready.js`): its pictures sent one a frame, its shaders compiled beside
   the page, its ship made. The number of lights is part of a program: ready.js is told the lights the view will bring, or all of it is made twice. A ship made again
   finds how its corners see the sky already worked out (`forge.js`). With the processor slowed four times the longest stop while the Moon's ground opens went
