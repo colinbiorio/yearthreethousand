@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **The site changed without being away, built and switched off** (`swap.mjs`, `SWAP.md`; `test/swap.test.mjs`). An update takes the site away for about 36 seconds, 27 of them before the new server has begun, because Render moves the disk from one machine to another.
+- **2026-12-27** (latest) — **Zhouyuan has its days and its feasts** (`src/feasts.mjs` `sixty`, `FEASTS.zhou`; `src/game/zhou/feast.js`, new, fetched only on a feast; lines in `city/feast-day.js`, `earth/cities.js`, `zhou/stage.js`, `scrub.js`, `ji.js`, `menu.js`, `gods.mjs`; ZHOU.md "The days, and the feasts"; `test/feasts.test.mjs`).
+  The fourth city was the one without a calendar. Its four gods are now told the day as its bronzes name it, by a round of sixty, with the month and what they said of the Moon; and four times it is dressed for something. At the first
+  furrow a field outside the southern gate is turned with forked spades, two and two, by the world's clock, the cut earth dark behind them. After the harvest millet stands along the way and ale in pairs of jars up the great court. For the winter
+  offering the bronzes steam before the hall between tall fires, with two red bulls, and one mat laid for nobody. And on the day dinghai a crucible goes from mould to mould at the foundry. Nobody is seen at any of it: the hands are Ji's. What is
+  known, argued over and made up is in ZHOU.md. Not tried on a real phone.
+- **2026-12-27** — **The site changed without being away, built and switched off** (`swap.mjs`, `SWAP.md`; `test/swap.test.mjs`). An update takes the site away for about 36 seconds, 27 of them before the new server has begun, because Render moves the disk from one machine to another.
   `swap.mjs` keeps the machine and changes only the program on it: it holds the door, tries a new version on an empty folder, stops the old one, waits for it to be gone, and starts the new one on the data; if that does not answer the old one comes back. It takes only the commit that is main and has passed the whole suite,
   which a job on GitHub is to mark by moving the branch `live` (it is not here yet). Nothing starts it: updates go exactly as they did. SWAP.md says how it is switched on and off. Not tried on Render itself.
 - **2026-12-27** — **A Skills panel in y3kode, and the desk tried in Firefox** (y3kode 0.3.77; `y3k-code/adapters/claude.mjs`, `engine.mjs`; `src/code/panels.js`, `code-view.js`, `desk.css`; `test/kit.test.mjs`, `test/preview.test.mjs`).

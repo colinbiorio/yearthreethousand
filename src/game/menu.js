@@ -30,7 +30,7 @@ export const MODE_LINES = {
   creative: 'all of survival, and flight: the fly key, or a second jump in the air. jump climbs, sink comes down; on the water, sink lands.',
 };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const FEAST = { city: 'karnak', tyre: 'tyre', babylon: 'babylon' };          // FEASTS: what is kept there today, or comes next (city/feast-day.js)
+const FEAST = { city: 'karnak', tyre: 'tyre', babylon: 'babylon', zhou: 'zhou' };          // FEASTS: what is kept there today, or comes next (city/feast-day.js)
 const feasts = (el) => import('./city/feast-day.js').then((D) => { for (const i of el.querySelectorAll('[data-feast]')) { const l = D.feastLine(i.dataset.feast); if (l) i.textContent = ` · ${l}`; } }).catch(() => {});
 const SLOT_WORDS = { 0: 'first key', 1: 'second key', pad: 'controller button' };
 export const PLACE_LINES = {

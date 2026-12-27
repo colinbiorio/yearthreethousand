@@ -111,7 +111,7 @@ the account when they sign out, and "forget me" empties it. The site keeps none 
 
 She speaks first only to somebody she has spoken with before: when they come back, and when they have stopped fighting.
 
-**The day, and the feasts** (`../../feasts.mjs`, `feast-day.js`, `feast.js`; for all three cities). Every god is told what day it is by the count of her own
+**The day, and the feasts** (`../../feasts.mjs`, `feast-day.js`, `feast.js`; for all four cities, Zhouyuan's own in `../zhou/feast.js` and ZHOU.md). Every god is told what day it is by the count of her own
 city, whether it is a feast, and when the next will be. On a feast day the city is dressed for it, and a line on the map says so. `?feast=valley` (or `opet`, `year`,
 `ten`; `akitu`, `eshsheshu`; `waking`, `new`, `full`) in the address puts one up on any day, for pictures; the gods still go by the true day.
 - *Known:* Egypt's year of 365 days, unbroken, from which the date here is reckoned (by 974 BC "harvest" had slid into the winter). Opet's days as Medinet Habu's list
