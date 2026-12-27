@@ -233,7 +233,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
     read: () => ({ held, paint: sheets.map((t) => t.image.width), gods: !!gods, sky: air?.read?.().milkyWay ?? null, level, bias: air?.bias ?? 0, light: name, when: clock.when(), triangles: Object.fromEntries(Object.entries(parts).map(([k, o]) => [k, Math.round((o.geometry.index?.count || 0) / 3) * (o.count || 1)])) }),
     update(t, camera) {
       const dt = Math.min(0.1, Math.max(0, t - time.value)); time.value = t;
-      if (!own && clock.pinned === null && clock.when() - instantOf(name) > (KEPT[name] || 20) * 60000) setClock();          // (an hour kept: the light asked for does not run out)
+      if (!own && clock.pinned === null) { const past = clock.when() - instantOf(name); if (past > (KEPT[name] || 20) * 60000 || past < -60000) setClock(); }          // (an hour kept: the light asked for does not run out; nor is it lost when the city is made again and the old one, as it goes, gives the real time back)
       const L = air ? air.update({ camera, t, key, fill, sea: sun, scene, indoor: 1 }) : null, x = air ? air.state.exposure : 1;
       if (!air) sun.uSun.value.set(...toWorldDir(name)); const dir = sun.uSun.value;
       key.target.position.copy(camera.position); key.position.copy(dir).multiplyScalar(400).add(camera.position); key.target.updateMatrixWorld(); key.updateMatrixWorld();

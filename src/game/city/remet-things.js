@@ -42,7 +42,7 @@ function goods(K, s, r) {
   else if (s.of === 'linen') { const tones = [LINEN, '#e8dfcb', '#c9b791', '#8d3b22', '#d6c7a4', '#35566a']; for (let i = 0; i < 6; i++) for (let k = 0; k < 2 + (i % 3); k++) K.box(0.42, 0.045, 0.28, tones[(i + (k === 1 ? 2 : 0)) % 6], P(-0.55 + (i % 3) * 0.54, 0.7 + Math.floor(i / 3) * 0.36, 0.04 + k * 0.048, (r() - 0.5) * 0.12), { rough: 0.14 }); }
   else if (s.of === 'fish') { for (let i = 0; i < 9; i++) fish(K, P(-0.6 + (i % 5) * 0.28, 0.68 + Math.floor(i / 5) * 0.3, 0.05, PI / 2 + (r() - 0.5) * 0.5, 0.85 + 0.4 * r())); put(0.72, 0.98, 'onions'); }
   else if (s.of === 'figs') { put(-0.64, 0.74, 'figs'); put(-0.12, 0.92, 'grapes'); put(0.42, 0.74, 'figs'); bowl(K, P(0.74, 1.08, 0.015, 0, 0.8)); }
-  // out of season: dates, raisins, and dried figs pressed flat and threaded on cords
+  // out of season: dates, and dried figs pressed flat and threaded on cords
   else if (s.of === 'dry') { put(-0.64, 0.74, 'dates'); put(0.42, 0.74, 'dates'); bowl(K, P(0.74, 1.08, 0.015, 0, 0.8)); for (let i = 0; i < 4; i++) for (let k = 0; k < 9; k++) K.put(new THREE.CylinderGeometry(0.032, 0.036, 0.017, 9), k % 3 ? '#9a7447' : '#7d5a36', P(-0.32 + i * 0.135 + 0.02 * Math.sin(k), 0.72 + k * 0.052, 0.026, 0, 1), { rough: 0.3 }); }
   else if (s.of === 'pots') { for (const [x, z, k] of [[-0.68, 0.7, 1], [-0.32, 0.92, 0.8], [0.06, 0.72, 1.1], [0.42, 0.94, 0.7], [0.7, 0.7, 0.9]]) jar(K, P(x, z, 0.02, r() * 6, k), r() < 0.4 ? DARKCLAY : CLAY); for (const [x, z] of [[-0.5, 1.12], [-0.12, 1.14], [0.2, 1.16], [0.64, 1.14]]) for (let k = 0; k < 3; k++) bowl(K, P(x, z, 0.015 + k * 0.03, 0, 0.7)); }
 }
