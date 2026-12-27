@@ -1,6 +1,7 @@
 // WHAT ITS BODY TURNS INTO BY ITSELF (src/quiet-life.mjs): at rest, at a thought, as somebody comes back.
 import assert from 'node:assert/strict';
-import { FIRST_QUIET, MOMENTS, createQuietLife, luck3, readQuiet } from '../src/quiet-life.mjs';
+import { readFileSync } from 'node:fs';
+import { FIRST_QUIET, MOMENTS, createQuietLife, createRecall, lateness, luck3, readQuiet } from '../src/quiet-life.mjs';
 import { lasts, moteAt, readHolo, readLiving, rehearse, isSo } from '../src/holo.mjs';
 import { colorOf, parseHoloAsk, stripHoloAsk, scrubTags } from '../src/tags.mjs';
 import { FIRST_LIVING } from '../src/holo-moves.mjs';
@@ -42,7 +43,7 @@ await ok('it is wished for in a reply, and never said', () => {
 });
 
 // a page: a stage that keeps time, and somebody who may be there
-function page({ pieces = [], seed = 1 } = {}) {
+function page({ pieces = [], seed = 1, hour = 12, said = [] } = {}) {
   let T = 0, s = seed; const random = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };
   const is = { free: true, still: true, thinking: false }, log = [], st = { film: null, leaving: false, held: false, t: 0, over: 0, freed: 0, get on() { return !!this.film; } }; let tick = null;
   Object.assign(st, {
@@ -50,10 +51,11 @@ function page({ pieces = [], seed = 1 } = {}) {
     show(k, _, fn) { st.film = k; st.leaving = false; st.held = false; st.t = 0; st.over = 1; tick = fn; log.push({ at: T, title: k.holo.title, x: JSON.stringify(k.holo.scenes[0].lines) }); },
     hold(v) { st.held = v; }, leave() { st.leaving = true; },
   });
-  const q = createQuietLife({ stage: st, still: () => is.still, free: () => is.free, thinking: () => is.thinking, greet: () => log.push({ at: T, greet: true }), colorOf, random, now: () => T * 1000 });
+  const recall = createRecall(random), dreams = [], drowsy = [], seen2 = { woke: 0 }; for (const l of said) recall.heard(l);
+  const q = createQuietLife({ recall, dream: (pic) => { dreams.push({ at: T, pic }); return true; }, wake: () => { seen2.woke++; }, drowse: (v) => drowsy.push(v), hour: () => hour, stage: st, still: () => is.still, free: () => is.free, thinking: () => is.thinking, greet: () => log.push({ at: T, greet: true }), colorOf, random, now: () => T * 1000 });
   q.learn(pieces);
   const run = async (secs) => { for (let i = 0; i < secs * 4; i++) { T += 0.25; if (st.film) { const end = lasts(st.film.holo.scenes[0]); st.t += 0.25; if (st.leaving) { st.over -= 0.25; if (st.over <= 0) { const f = st.film; st.film = null; f.free(); tick({ gone: true }); } else tick({ leaving: true, k: 0 }); } else tick({ k: 0, done: st.t >= end }); } q.tick(0.25); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); await Promise.resolve(); } };
-  return { q, st, is, log, run };
+  return { q, st, is, log, run, dreams, drowsy, get woke() { return seen2.woke; } };
 }
 await ok('an hour beside it: something now and then, mostly plain quiet, never the same twice and never one twice running', async () => {
   const p = page(); await p.run(3600); const l = p.log; assert.ok(l.length > 24 && l.length < 60, String(l.length));
@@ -79,4 +81,29 @@ await ok('something else that takes the stage is left alone', async () => {
   const p = page(); while (!p.st.on) await p.run(1); const film = { holo: { scenes: [{ seconds: 9 }] }, free() {} }; p.st.film = film; p.is.still = false; p.q.tick(0.25); assert.ok(!p.st.leaving); assert.equal(p.q.on, null);
 });
 await ok('luck is three numbers from 0 to 1', () => { const l = luck3(); assert.equal(l.length, 3); assert.ok(l.every((v) => v >= 0 && v < 1)); });
+
+// THE HOUR, AND WHAT WAS TALKED ABOUT (26 December 2026)
+await ok('late is late, and it comes and goes without a step', () => {
+  for (const [h, v] of [[12, 0], [19, 0], [23.6, 1], [3, 1], [9, 0], [24, 1], [-1, 0.95], [NaN, 0]]) assert.ok(Math.abs(lateness(h) - v) < 0.06, `${h} ${lateness(h)}`);
+  for (let h = 0; h < 24; h += 0.1) assert.ok(Math.abs(lateness(h + 0.1) - lateness(h)) < 0.08, String(h));
+});
+await ok('it stirs less at night, breathes then, and has a piece for late and one for early', async () => {
+  const count = async (h) => { const p = page({ hour: h }); await p.run(3600); return p; }, noon = await count(12), night = await count(2), dawn = await count(6);
+  assert.ok(night.log.length < noon.log.length * 0.75, `${night.log.length} ${noon.log.length}`); const has = (p, t) => p.log.some((e) => e.title === t);
+  assert.ok(has(night, 'its own night sky') && !has(noon, 'its own night sky') && !has(dawn, 'its own night sky')); assert.ok(has(dawn, 'a low sun coming up') && !has(noon, 'a low sun coming up') && !has(night, 'a low sun coming up'));
+  assert.equal(Math.max(...noon.drowsy), 0); assert.equal(Math.max(...night.drowsy), 1); night.is.still = false; await night.run(1); assert.equal(night.drowsy.at(-1), 0);
+});
+await ok('something they talked about comes back, turn about with a piece of its own, twice and no more', async () => {
+  const p = page({ said: ['My grandmother kept bees by the sea.', 'What is a lighthouse for?'] }); await p.run(3600);
+  assert.deepEqual([...p.dreams.map((d) => d.pic)].sort(), ['🌊', '🌊', '🐝', '🐝']); for (let i = 1; i < 4; i++) assert.ok(p.log.some((e) => e.at > p.dreams[i - 1].at && e.at < p.dreams[i].at), 'two running'); assert.ok(p.dreams[0].at > 30);
+  const q = page({ said: ['the moon'] }); while (!q.dreams.length) await q.run(1); q.is.still = false; await q.run(0.5); assert.equal(q.woke, 1);
+});
+await ok('a line that carries something heavy brings nothing back, before it or after; a new conversation begins again', () => {
+  for (const line of ['My dog died last week.', 'she has cancer', 'I miss him so much', 'we lost our house by the sea', 'He is dying.']) { const r = createRecall(() => 0); r.heard('we walked by the sea with the dog'); assert.equal(r.size, 2); r.heard(line); r.heard('tell me about bees'); r.showed('🌙'); assert.equal(r.next(), null, line); r.forget(); r.heard('bees'); assert.equal(r.next(), '🐝'); }
+  const r = createRecall(() => 0); r.heard('beeswax, moonlight, sealed'); r.showed('1969'); r.heard(null); assert.equal(r.size, 0); for (const w of 'bee honey moon star rain snow tree owl'.split(' ')) r.heard(w); assert.equal(r.size, 6);
+});
+await ok('what was said is kept in the page and goes nowhere', () => {
+  const src = (f) => readFileSync(new URL('../src/' + f, import.meta.url), 'utf8'), m = src('main.js'), b = src('body.js'); assert.doesNotMatch(src('quiet-life.mjs'), /fetch\(|localStorage|sessionStorage/);
+  assert.equal(m.split('recalls').length, 6); assert.match(m, /newThread\(\); recalls\.forget\(\);/); assert.match(m, /if \(theirs && said\) recalls\.heard\(said\);/); assert.match(b, /dream: \(what\) => !askedStill\(\) && holdUp\(what, true\)/);
+});
 console.log(`\n${n} checks passed.`);
