@@ -36,7 +36,7 @@ THEIR LINE. ${host} can draw in the air with a finger, and some of your motes fl
   z = lz(u)
 drawn is 0 to 1, how much there is one now.
 LIGHT THAT STAYS. trail 3s, a line in a scene, leaves the light in the air behind whatever moves, for that long (0 to 8 seconds; .4 if you say nothing). So you can draw: a few hundred motes held close (size .5, and show = 0 for the rest) that run along a line write it in the dark, and it fades behind them. For a few small things that move, with the eye held still: sparks, comets, a dancer's hands, a signature. A crowd or a solid body with a long one is only fog. In one scene of four or so.
-HANDWRITING. A way can be a word as a hand writes it, joined up (up to 20 letters; X Y Z its middle, then how tall a capital is; about half as wide as that for each letter), and whatever follows it writes it. A sparkler writes a name, and the name stays:
+HANDWRITING. A way can be a word as a hand writes it, joined up (up to 20 letters; X Y Z its middle, then how tall a capital is; about half as wide as that for each letter, so 5 for up to six letters and 3 for ten, or a phone loses its ends), and whatever follows it writes it. A sparkler writes a name, and the name stays:
   way pen: write "Rosa" 0 1 0 5
   make ink: ball 0 0 0 .1 gold | spark: ball 0 0 0 .06 #ffe9c0
   k = smooth(0, .7, s)

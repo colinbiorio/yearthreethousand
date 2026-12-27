@@ -122,7 +122,7 @@ HOW.  name = …   name += …   *= -= /=      any line can end with   if …   
   color gold by .6                                   toward a colour, by how much
   grow 1 + .1*sin(t*5) about heart if part == heart  larger or smaller, from a point, a part's first point, or the middle
   way river: -9 0 2  -3 1 0  4 -1 -3  9 2 0          a smooth line for things to travel along, 2 to 24 points; first and last the same, it goes round. Above the first scene it is every scene's. A tube you built and named is a way too
-  way pen: write "Rosa" 0 1 0 5                      HANDWRITING: the line a hand makes as it writes a word, joined up, the pen lifted where a hand lifts it. X Y Z is its middle, the last number how tall a capital is; a word is about half as wide as that for each letter; up to 20 letters. Whatever follows it writes: a point of light is the pen, and a part strewn along it (at q*k) is what is already written. A name written before their eyes, by a sparkler, is worth more than one that is simply there:
+  way pen: write "Rosa" 0 1 0 5                      HANDWRITING: the line a hand makes as it writes a word, joined up, the pen lifted where a hand lifts it. X Y Z is its middle, the last number how tall a capital is; a word is about half as wide as that for each letter, so 5 for up to six letters and 3 for ten, or a phone loses its ends; up to 20 letters. Whatever follows it writes: a point of light is the pen, and a part strewn along it (at q*k) is what is already written. A name written before their eyes, by a sparkler, is worth more than one that is simply there:
     make ink: ball 0 0 0 .1 gold | spark: ball 0 0 0 .06 #ffe9c0
     k = smooth(0, .7, s)
     n = floor(w*90)
