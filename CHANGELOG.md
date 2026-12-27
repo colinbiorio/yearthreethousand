@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **The desk made beautiful** (`src/code/orrery.js`, `solids.js`, `deck.js`, `desk.css`, `panels.js`, `code-view.js`, `render/markdown.js`, `render/items.js`; `test/desk.test.mjs`).
+- **2026-12-27** (latest) — **What a whole piece of work in y3kode showed** (`src/code/steps.js`, `code-view.js`, `state.js`, `desk.css`, `styles.css`, `src/ship.js`, `main.js`; `test/kode-steps.test.mjs`).
+  The page only: nothing of it waits for "update y3kode". A real Claude was given one longer job in a y3kode of its own, from the ask to a finished branch, and watched. A reload of the page left kode for the home screen and dropped the
+  half-written message, and the founder's page reloads itself at every update, many times on a working day: it goes back in now, to the same conversation, with the words still there (this tab only, the same account, five minutes). After a
+  long message was sent the view stood still on it while the work went on below: it follows. A run of small steps that are over and went well is one line, "Read 5 files · ran 13 commands · 4m 25s", which a press opens; what was said, what
+  was changed, what failed and the newest three stay in sight, and nothing folds while somebody reads further up. A long command keeps to ten lines until asked for the rest: one that writes a program had filled the room for as long as it ran.
+  And what the coder is at is said in its own words for it, where it gave them, instead of the command's first line. Not tried on a real phone or with a screen reader.
+- **2026-12-27** — **The desk made beautiful** (`src/code/orrery.js`, `solids.js`, `deck.js`, `desk.css`, `panels.js`, `code-view.js`, `render/markdown.js`, `render/items.js`; `test/desk.test.mjs`).
   The page only: nothing of it waits for "update y3kode". The solids are liquid metal now and not lines, each face lit as chrome is. The Jobs panel begins with an orrery: the coder is the sun, in the orb's colours; each job that runs is a
   body on an orbit of its own, and the steps of the plan are beads on the outermost ring; a job that ends well falls into the sun, one that failed goes out. The panels are lit by the orb, from where it is and in what it wears. A panel comes
   out of its glyph and goes back into it, the others slide over, a window let go of while it moves glides on, comes to rest whole inside the frame, and stands to the edges of it and of other windows. New words are lit and cool to the page's

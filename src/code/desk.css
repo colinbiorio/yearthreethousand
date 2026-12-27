@@ -303,7 +303,7 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 /* a long run of small steps, behind one line (steps.js) */
 .cv-list > .cv-away { display: none !important; }
 .cv-steps { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 5px 12px 5px 8px; border: 0; border-radius: 999px; background: none;
-  color: var(--t2, #a9b1bf); font: inherit; font-size: 0.78rem; text-align: left; cursor: pointer; transition: color .16s, background .16s; }
+  color: var(--t2, #a9b1bf); font: inherit; font-size: 0.78rem !important; text-align: left; cursor: pointer; transition: color .16s, background .16s; }
 .cv-steps svg { width: 13px; height: 13px; flex: none; transition: transform .22s cubic-bezier(.2, .8, .2, 1); }
 .cv-steps[aria-expanded="true"] svg { transform: rotate(90deg); }
 .cv-steps:hover, .cv-steps:focus-visible { color: var(--t1, #eef1f6); background: rgba(255, 255, 255, 0.06); }

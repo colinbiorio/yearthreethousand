@@ -691,6 +691,12 @@ time over the edge.
   a second (`markdown.js lightEnd`): colour only, no letter hidden or moved. A window has
   its edge as a border, not a mask, and small canvases stay in plain memory
   (`willReadFrequently`): both cost frames in Firefox when a window was dragged.
+- A run of small steps that are over and went well stands behind one line (`steps.js`):
+  `rankOf` says what may be put away, `runsOf` finds the runs. The rows stay in the page,
+  not shown (`.cv-away`), so a row gone to by its number is laid out first
+  (`steps.show`). It folds only while the reader is at the newest line.
+- A reload in kode comes back to kode with what was being written (`ship.js`, WHERE THE
+  PAGE WAS): noted as the page goes, read by `main.js revealCode`, taken by `open()`.
 
 ## threads (27 Dec 2026; 0.3.71)
 
