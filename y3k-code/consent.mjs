@@ -35,7 +35,7 @@ function shown(v) {
 export function describe(kind, d = {}) {
   switch (kind) {
     case 'pair': return `${d.origin ? shown(d.origin) : 'A web page'}${d.agent ? ` (${shown(d.agent)})` : ''} wants to connect to y3kode on this computer. It will be able to start coding sessions in folders you trust.`;
-    case 'folder.trust': return [`Trust ${shown(d.path)}?`, 'Coding sessions will be able to read and (with your permission) change files here.',
+    case 'folder.trust': return [d.make ? `Make a new folder, ${shown(d.path)}, and trust it?` : `Trust ${shown(d.path)}?`, 'Coding sessions will be able to read and (with your permission) change files here.',
       ...(d.findings?.length ? ['This folder contains things that can run commands or change how coding tools behave:', ...d.findings.map((f) => `  • ${shown(f.file)}: ${shown(f.detail)}`)] : [])].join('\n');
     // What a connector is given matters as much as what it runs: an env like
     // NODE_OPTIONS or npm_config_registry changes what that command does. The

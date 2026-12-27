@@ -1053,6 +1053,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     renderDock();
     rebuildTranscript();
     markBar();
+    bareRoom();
     deck.fit();                      // (last: the panels it opens draw what the lines above have made)
     paintShelf();
   }
@@ -1162,6 +1163,18 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // with Smooth's frame there was room for all of it (measured in Firefox, drawing without a graphics card, 27 Dec 2026).
   const isLess = askedStill;
   const wideEnough = () => globalThis.matchMedia?.('(min-width: 901px)')?.matches === true;
+  // THE DESK COMES WITH THE FIRST WORD (27 Dec 2026, y3kode opened as somebody who has never seen it): three empty panels,
+  // sixteen glyphs and five switches stood around a card that asked for one thing. Until something has been said to a coder
+  // on this device there is the card alone; then the panels come, with something in them. One who has moved a panel has met it.
+  const MET_KEY = 'y3k-code:desk-met';
+  let met = false;
+  const deskMet = () => (met ||= !!(pref(MET_KEY) || pref(DECK_KEY)) || !!currentSession()?.items?.some((i) => i.kind === 'user'));
+  function meetDesk() { met = true; pref(MET_KEY, '1'); deck?.fit(); paintShelf(); }
+  function bareRoom() {
+    const was = met, now = deskMet();
+    if (now && !was) meetDesk();
+    root?.classList.toggle('dk-newhere', !now && wideEnough());
+  }
   function layDesk() {
     deskStyles();
     solids = createSolids({ still: isLess });
@@ -1188,7 +1201,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     kinds.context.show = () => { if (!deck.desk) return; if (panel.open && !panel.docked) closePanel(); panel.docked = true; panel.el = null; panel.key = null; openPanel(); };
     kinds.context.hide = () => { if (panel.docked) { closePanel(); panel.docked = false; } };
     Object.assign(kinds.term, { w: 520, h: 340 }); Object.assign(kinds.files, { w: 460, h: 520 }); Object.assign(kinds.changes, { w: 560, h: 520 }); Object.assign(kinds.memory, { w: 460, h: 520 }); Object.assign(kinds.pr, { w: 420, h: 480 }); Object.assign(kinds.kit, { w: 420, h: 560, grow: 2.4 }); Object.assign(kinds.preview, { w: 380, h: 340 }); Object.assign(kinds.side, { w: 420, h: 460, grow: 2.4 });
-    deck = createDeck({ root, main: ui.desk, kinds, wide: wideEnough, less: isLess, onWell: seatOrb, onChange: () => paintShelf(), from: (id) => tabs.get(id)?.getBoundingClientRect?.(),
+    deck = createDeck({ root, main: ui.desk, kinds, wide: () => wideEnough() && deskMet(), less: isLess, onWell: seatOrb, onChange: () => paintShelf(), from: (id) => tabs.get(id)?.getBoundingClientRect?.(),
       store: { get: () => pref(DECK_KEY), set: (v) => pref(DECK_KEY, v) } });
     // the shelf: a glyph for each panel, lit while it is open
     shelf = h('div.dk-shelf', { role: 'toolbar', 'aria-label': 'Panels', 'aria-orientation': 'vertical' });
@@ -1272,6 +1285,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function drawDesk() {
     deskDirty = false;
     if (!deck) return;
+    bareRoom();
     const sid = currentSession()?.sid || null, moved = sid !== deskFor; deskFor = sid;
     panels.threads.draw(); panels.jobs.draw(); panels.files.draw(); panels.term.draw(); panels.pr.draw(); panels.memory.draw(); panels.side.draw(); panels.preview.draw(); panels.kit.draw();
     if (moved) { if (isUp('changes')) renderChanges(); if (panel.docked) renderPanel(); }
@@ -1354,7 +1368,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       for (const m of MODES) put2('Do', `Mode: ${MODE_INFO[m].label}`, s.mode === m ? 'now' : MODE_INFO[m].long, 'dot', () => setMode(s, m));
       for (const [name, c] of [['Status', 'status'], ['Export this conversation', 'export'], ['Rename this conversation', 'rename'], ['Stop what it is doing', 'stop'], ['Every key and command', 'help']]) put2('Do', name, '/' + c, 'dot', () => localCommand(s, '/' + c));
     }
-    if (wideEnough()) put2('Do', deck.desk ? 'The room around the orb' : 'The desk', deck.desk ? 'put the panels away' : 'panels around the conversation', 'laptop', () => deck.setDesk(!deck.wants));
+    if (wideEnough() && deskMet()) put2('Do', deck.desk ? 'The room around the orb' : 'The desk', deck.desk ? 'put the panels away' : 'panels around the conversation', 'laptop', () => deck.setDesk(!deck.wants));
     if (s && !viewingSid) for (const c of slashCommands(s) || []) if (!c.local) put2('Commands', '/' + c.name, plainNote(c.description), 'chevron', () => { setDraft('/' + c.name + ' '); dockUi?.ta?.focus(); });
     // (words inside the folder's files, under the names: asked of an engine that has workspace.search, 0.3.73, and opened
     // in the Files panel at the line; 27 Dec 2026)
@@ -1769,7 +1783,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const findBtn = h('button.cv-iconbtn.cv-glyphbtn.dk-dup.cv-findbtn', { type: 'button', title: 'Find anything (⌘K)' }, glyph('find'));
     findBtn.addEventListener('click', () => find());
     const deskBtn = h('button.cv-iconbtn.cv-glyphbtn.cv-deskbtn', { type: 'button', title: DESK_TITLE.off, 'aria-pressed': 'false' }, glyph('desk'));
-    deskBtn.addEventListener('click', () => { deck.setDesk(!deck.wants); });
+    deskBtn.addEventListener('click', () => { if (!deskMet()) { deck.setDesk(true); meetDesk(); } else deck.setDesk(!deck.wants); });
     right.append(rapid, ultra, burnBtn, keep, plan, threadsBtn, agentsBtn, plug, act, keys, findBtn, deskBtn);
     return right;
   }
@@ -3043,8 +3057,15 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
 
   function emptySession(s) {
     return h('div.cv-empty', h('div.cv-emptymark', icon('laptop')), h('div.cv-emptytitle', `${AGENT_NAME[s.provider] || 'The coder'} is ready in ${folderName(s.cwd)}`),
-      h('div.muted', `${MODE_INFO[s.mode]?.long || ''} — ${MODE_INFO[s.mode]?.hint || ''}`));
+      h('div.muted', `${MODE_INFO[s.mode]?.long || ''} — ${MODE_INFO[s.mode]?.hint || ''}`),
+      viewingSid || s.thread ? null : h('div.cv-starts', { role: 'group', 'aria-label': 'Ways to begin' }, STARTS.map((t) => {
+        const b = h('button.cv-start', { type: 'button' }, t);
+        b.addEventListener('click', () => { setDraft(t); dockUi?.ta?.focus(); });
+        return b;
+      })));
   }
+  // (a press lays the line in the box, to be changed or sent: nothing goes by itself)
+  const STARTS = ['Look around and tell me what this is.', 'Find one thing worth fixing here.', 'Help me build something new.'];
 
   // FOLLOWING THE NEWEST LINE, without asking the layout. The scroll listener
   // keeps `atBottom` (reading scrollTop there is free: the layout is clean when
@@ -3558,7 +3579,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     keyed(d.card, [s.sid, comp?.name, viewingSid, n ? `${n.state}:${n.include}:${s.items.some((i) => i.kind === 'user')}` : '', s.noteBack && !told.has(s.sid) ? 'back' : '',
       rememberOn() || '-', s.rememberAsk ? 'ask' : '', s.remembered ? 'rem' + s.remembered.t : '',
       // One Orion: the ask, until answered; and the lines it kept that can still be struck
-      canSelf() ? `self:${selfPref() || '?'}` : '', (s.kept || []).filter((k) => !struck.has(k.t)).map((k) => k.t).join(',')].join('|'),
+      canSelf() ? `self:${selfPref() || (answered(s) ? (askOpen ? '??' : '?') : '-')}` : '', (s.kept || []).filter((k) => !struck.has(k.t)).map((k) => k.t).join(',')].join('|'),
       () => selfAskCard(s) || keptCard(s) || noteCard(s) || noteBackCard(s) || rememberCard(s));
     // AFTER A LIMIT (y3kode 0.3.27): the plan's limit stopped this conversation, and it can go on by itself at the reset
     const wk = S.wake?.get(s.sid) || null;
@@ -3774,6 +3795,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const comp = companion();
     // the one who codes is the presence itself (One Orion): there is no one for it to write a note to
     if (!comp || !link?.writeNote || !notesOn() || selfOn()) return;
+    if (!deskMet() && wideEnough()) return;   // (somebody's first conversation, 27 Dec 2026: there is little to tell yet, and writing it asked the computer a question of its own before a word was said)
     notes.set(sid, { state: 'writing' });
     renderDock();
     link.writeNote().then((r) => {
@@ -3957,15 +3979,23 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (e.late === true && (r.t || !r.ok)) lateSaid(!!r.ok);
     return done(r.ok ? { ok: true, ...(r.t ? { t: r.t, text: String(r.text || '').slice(0, 600) } : {}) } : { ok: false, why: String(r.why || 'it was not kept').slice(0, 300) });
   }
-  // Asked once for this presence, the first time a conversation is open with an engine that can.
+  // Asked once for this presence, with an engine that can, and once the coder has answered something here (27 Dec 2026: a
+  // newcomer met this long question before they had said a word).
+  const answered = (s) => s.state !== 'running' && s.state !== 'waiting' && s.items.some((i) => i.kind === 'user') && s.items.some((i) => i.kind === 'assistant');
+  let askOpen = false;   // (one line until it is opened, so the first answer is not pushed out of sight; the yes is only under the whole of it)
   function selfAskCard(s) {
     const comp = companion();
-    if (!comp || !canSelf() || selfPref() || viewingSid) return null;
+    if (!comp || !canSelf() || selfPref() || viewingSid || !answered(s)) return null;
     const tool = AGENT_NAME[s.provider] || 'the coding tool';
     const yes = h('button.btn.btn-allow', { type: 'button' }, `Yes, ${comp.name} codes as itself`);
     yes.addEventListener('click', () => { pref(selfKey(), 'on'); selfData = null; renderDock(); toast(`${comp.name}'s memory goes with the next conversation you begin or pick up here`); });
     const no = h('button.btn', { type: 'button' }, 'Not now');
     no.addEventListener('click', () => { pref(selfKey(), 'off'); renderDock(); });
+    if (!askOpen) {
+      const more = h('button.btn', { type: 'button' }, 'What it means');
+      more.addEventListener('click', () => { askOpen = true; renderDock(); });
+      return h('div.cv-notecard.cv-selfask.short', h('div.cv-notehead', h('span.or-dot'), h('b', `Let ${comp.name} be the one who codes here?`), h('span.cv-grow'), no, more));
+    }
     return h('div.cv-notecard.cv-selfask',
       h('div.cv-notehead', h('span.or-dot'), h('b', `Let ${comp.name} be the one who codes here?`)),
       h('div.muted.cv-small', `${comp.name} codes with you as itself, with its own memory: its three tiers, its newest journal lines and what it has noticed go with each conversation to ${tool}, and so to its maker, as your room's conversations do on your own sign-in. As it works it can keep a journal line (why a fix mattered) or something it noticed about itself; each shows here with a strike for a day. It never rewrites its tiers from here, and what it keeps here it hears again only with you, off air. You can turn this off in the coding tools drawer.`),
@@ -5405,9 +5435,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const browse = h('button.btn.cv-pick' + (S.recent.length ? '' : '.btn-allow'), { type: 'button' }, icon('folder'), ' Choose a folder…');
     // In the desktop app the OS's own picker chooses (the page never names the
     // path); in a browser, a list of the folders in your home folder.
+    const fresh = canMake() ? h('button.btn', { type: 'button' }, icon('plus'), ' New folder…') : null;
+    fresh?.addEventListener('click', () => { home.screen = 'browse'; home.browse = null; home.making = true; loadBrowse(null); });
     browse.addEventListener('click', async () => {
       if (transport?.kind === 'desktop') { afterOpen(await cmd({ cmd: 'workspace.pick' })); return; }
-      home.screen = 'browse'; home.browse = null; loadBrowse(null);
+      home.screen = 'browse'; home.browse = null; home.making = false; loadBrowse(null);
     });
     const provider = h('select.cv-select', { 'aria-label': 'Coding tool' });
     for (const p of known) {
@@ -5446,7 +5478,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       // what this screen is for comes first; thinking it through first is below it (24 Dec 2026: on a laptop's window a
       // newcomer saw the plan, and "Choose a folder" was under the edge)
       h('div.cv-card', h('div.cv-cardhead', h('b', S.recent.length ? 'Recent' : 'Your first folder'), h('span.cv-grow'), h('span.cv-sel', 'with ', glassSelect(provider))),
-        S.recent.length ? recent : null, h('div.cv-acts', gh, browse)),
+        S.recent.length ? recent : null, h('div.cv-acts', gh, fresh, browse)),
       planCard());
   }
 
@@ -5466,9 +5498,25 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     return rows.length ? h('div.cv-card.cv-full', rows) : null;
   }
 
+  // A NEW FOLDER (0.3.79): somebody with an idea and no project had nowhere to begin. The app's own picker makes one itself.
+  const canMake = () => transport?.kind !== 'desktop' && versionAtLeast(hello?.version, '0.3.79');
+  function makeRow(b) {
+    const name = h('input.cv-keyin', { type: 'text', placeholder: 'a name for the new folder', value: b.newName || '', maxlength: 80, autocomplete: 'off', spellcheck: false, 'aria-label': 'Name of the new folder' });
+    const go = h('button.btn.btn-allow', { type: 'button', disabled: !name.value.trim() }, 'Make it here');
+    const make = async () => { if (!name.value.trim() || go.disabled) return; go.disabled = true; home.error = null;
+      const r = await cmd({ cmd: 'workspace.make', parent: b.path, name: name.value.trim() });
+      if (!r.ok && r.code !== 'declined') { b.makeError = r.error; redrawHome(); return; }
+      home.making = false; afterOpen(r); };
+    name.addEventListener('input', () => { b.newName = name.value; go.disabled = !name.value.trim(); });
+    name.addEventListener('keydown', (e) => { if (e.key === 'Enter') make(); });
+    go.addEventListener('click', make);
+    if (globalThis.matchMedia?.('(pointer: fine)')?.matches) setTimeout(() => { if (name.isConnected) name.focus(); }, 0);
+    return h('div.cv-make', h('div.cv-keyrow', name, go), b.makeError ? h('div.cv-note.err', b.makeError) : null);
+  }
+
   async function loadBrowse(path) {
     const r = await cmd({ cmd: 'workspace.browse', path: path || undefined });
-    home.browse = r.ok ? r : { error: r.error, entries: [] };
+    home.browse = r.ok ? { ...r, newName: home.browse?.newName || '' } : { error: r.error, entries: [] };   // (a name being typed goes along to where it will stand)
     redrawHome();
   }
 
@@ -5523,7 +5571,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     use.addEventListener('click', () => chooseFolder(b.path));
     const back = h('button.btn', { type: 'button' }, 'Back');
     back.addEventListener('click', () => { home.screen = 'folders'; redrawHome(); });
-    return h('div.cv-center.cv-wide', h('div.cv-card', crumbs, find ? h('div.cv-keyrow', find) : null, b.error ? h('div.cv-note.err', b.error) : null, list, h('div.cv-acts', back, use)));
+    const making = home.making && canMake() && !b.error;
+    const more = !making && canMake() && !b.error ? h('button.btn', { type: 'button' }, icon('plus'), ' New folder…') : null;
+    more?.addEventListener('click', () => { home.making = true; redrawHome(); });
+    return h('div.cv-center.cv-wide', h('div.cv-card', crumbs, making ? makeRow(b) : null, find ? h('div.cv-keyrow', find) : null, b.error ? h('div.cv-note.err', b.error) : null, list, h('div.cv-acts', back, more, making ? null : use)));
   }
 
   // `provider`: the tool this folder should open with — "Continue" passes the

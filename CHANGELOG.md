@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **The lights of the bells' tune can be seen by day** (`src/game/zhou/score.js`).
+- **2026-12-27** (latest) — **y3kode for somebody who has never seen it** (y3kode 0.3.79; `src/code/code-view.js`, `onboard.js`, `desk.css`, `src/ship.js`, `brain.js`, `main.js`; `y3k-code/workspace.mjs`, `engine.mjs`, `consent.mjs`; `test/code-client.test.mjs`, `test/code-tools.test.mjs`, `test/kode-steps.test.mjs`).
+  Opened in Firefox with nothing: no y3kode running, no project, no conversation. Three empty panels, a shelf of glyphs and five switches stood round a card that asked for one thing: now there is the card alone, and the desk comes
+  with the first message. The card led with a desktop app that cannot be downloaded yet, and the line that does start y3kode was under the edge: while no app is published the line leads, and what to do after copying it is brought into sight.
+  Somebody with an idea and no project had nowhere to begin: "New folder" makes one (y3kode 0.3.79, `workspace.make`): one plain name, inside the home folder, by the rules a folder is opened by, and only on the yes given on the computer, which
+  is its trust as well. An empty conversation offers three ways to begin, laid in the box and never sent by themselves. The question whether the presence may be the one who codes stood there before a word was said; it waits for the first answer,
+  as one line, and its yes is only under the whole of its words. The presence's note to the coder is left out of a first conversation, where it asked the computer for a permission before anything had begun. And a half-written message kept over
+  a reload is forgotten at sign-out and when its five minutes are over. Tried in Firefox with a real Claude from the first card to a commit. Not tried on a real phone, in Safari or with a screen reader.
+- **2026-12-27** — **The lights of the bells' tune can be seen by day** (`src/game/zhou/score.js`).
   Zhouyuan's tune of the days is drawn over the bells for whoever has no sound; by day, from where the bells greet one, it was a few tiny gold points against the trees, and the days to come could not be made out. The lights are larger, stand wider apart, have a dark rim against sky and leaves, and never shrink below what can be seen. Looked at from thirteen metres by day, under cloud and in sun, and at night.
 - **2026-12-27** — **Whoever has just greeted you in the old cities answers first** (`src/greeter.mjs`, new; `src/game/city/speak.js`; `test/greeter.test.mjs`).
   Zhouyuan's bells greet from some fifteen metres off, and R then opened a talk with Ji, whose footprints were passing nearer. For ten seconds after a greeting, and for as long as the two are speaking, it is the one who greeted, in all four cities; not over somebody one is already speaking with, or is being carried by.

@@ -1345,6 +1345,30 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
   // ONE ORION, THE PAGE (y3kode 0.3.26; Colin, 3-4 Dec 2026: "Make orion the one who codes in kode, carrying the same
   // memory tiers, journal and noticings as the orion in the room"; "no OTHER users of the site should have access to MY
   // 'orion's' specific memories")
+  await ok('the desk comes with the first word: a newcomer has the card alone, and one press lays a beginning in the box without sending it', async () => {
+    const sent = [], kept = new Map(), realStore = globalThis.localStorage, hadStore = 'localStorage' in globalThis, realMedia = globalThis.matchMedia;
+    window.y3kCode = { cmd: async (o) => { sent.push(o); return { ok: true }; }, onEvent: () => () => {}, since: async () => [] };
+    globalThis.localStorage = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+    globalThis.matchMedia = (q) => ({ matches: q === '(min-width: 901px)', addEventListener() {}, removeEventListener() {} });
+    const wide = () => document.body.classList.contains('kode-desk');
+    try {
+      const cv = await viewWith('firstlook');
+      cv.open(); await settle(20);
+      assert.equal(wide(), false, 'empty panels stand round the first card');
+      const sid = 'fl1';
+      cv._feed({ sid, type: 'session.started', provider: 'claude', cwd: '/tmp/fl', mode: 'ask' }); tick(); await settle(); tick();
+      assert.equal(wide(), false, 'and round an empty conversation');
+      const one = [...$('div.cv-starts').querySelectorAll('button')][0];
+      one.click(); assert.equal($('textarea.cv-input').value, one.textContent);
+      assert.ok(!sent.some((o) => o.cmd === 'session.send'), 'it was sent by itself');
+      cv._feed({ sid, type: 'message.user', text: 'hello' }); cv._feed({ sid, type: 'turn.started', t: 1 }); tick(); await settle(); tick();
+      assert.equal(wide(), true, 'the desk did not come'); assert.equal(kept.get('y3k-code:desk-met'), '1', 'nor is it remembered');
+      cv.close();
+      const again = await viewWith('firstlook2'); again.open(); await settle(20);
+      assert.equal(wide(), true, 'one who has met it waits for it again'); again.close();
+    } finally { globalThis.matchMedia = realMedia; if (hadStore) globalThis.localStorage = realStore; else delete globalThis.localStorage; delete window.y3kCode; }
+  });
+
   await ok('One Orion: whose page it is goes with every command to an engine that knows; once asked, the presence codes as itself; its asks are answered once; what it keeps shows with a strike', async () => {
     const sent = [];
     let claimOk = true;
@@ -1390,7 +1414,18 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       cv._feed({ sid, type: 'session.started', provider: 'claude', cwd: '/tmp/oo', mode: 'ask' });
       tick(); await settle(); tick();
       const ask = () => $('div.cv-selfask');
+      assert.ok(!ask(), 'asked before a word was said');
+      cv._feed({ sid, type: 'message.user', text: 'hello' });
+      cv._feed({ sid, type: 'turn.started', t: 1 });
+      cv._feed({ sid, type: 'message.start', id: 'a1' });
+      tick(); await settle(); tick();
+      assert.ok(!ask(), 'asked while the coder was answering');
+      cv._feed({ sid, type: 'turn.ended', status: 'success', t: 2 });
+      tick(); await settle(); tick();
       assert.ok(ask(), 'the ask is shown');
+      const askBtn = (re) => [...ask().querySelectorAll('button')].find((b) => re.test(b.textContent));
+      assert.ok(!askBtn(/^Yes/), 'a yes is offered before its words');
+      askBtn(/^What it means$/).click(); tick(); await settle(); tick();
       assert.match(ask().textContent, /Let Nova be the one who codes here\?/);
       assert.match(ask().textContent, /its three tiers, its newest journal lines and what it has noticed go with each conversation to Claude, and so to its maker/);
       assert.match(ask().textContent, /It never rewrites its tiers from here/);
@@ -6539,8 +6574,8 @@ console.log('\ny3kode\'s front door:');
     assert.match(t.box.textContent, /Our best guess for this computer\. To check: Apple menu → About This Mac/);
     t = mkOb({ setup: async () => ({ ...setupAnswer, builds: builds(null) }) });
     t.draw(); await tick(); await tick();
-    const off = all(t.box, (e) => e.tagName === 'BUTTON' && /\bob-dl\b/.test(e.className || ''))[0];
-    assert.ok(off && off.disabled, 'an unpublished build is a link to nothing');
+    assert.equal(all(t.box, (e) => /\bob-(dl|build)\b/.test(e.className || '')).length, 0, 'an app nobody can have yet is offered');
+    assert.ok(t.box.textContent.indexOf('Start it from Terminal') < t.box.textContent.indexOf('desktop app isn'), 'the way that works does not come first');
     assert.match(t.box.textContent, /The desktop app isn’t published yet|The desktop app isn't published yet/);
     assert.equal(dlLink(t.box), undefined);
     t = mkOb({ setup: async () => ({ ...setupAnswer, builds: builds('https://dl.test') }), platformFn: async () => ({ os: 'ios', arch: null, sure: true }) });
@@ -6859,7 +6894,7 @@ console.log('\ny3kode\'s front door:');
     // every screen without a session carries it: planning needs no engine
     assert.match(cv, /const withPlan = \(screen\) => \{ const card = planCard\(\);/, 'the card is not on the setup screens');
     assert.match(cv, /return withPlan\(ob\.firstRun\(/, 'the first-run screen has no planning card');
-    assert.match(cv, /draft\.trim\(\) \? h\('div\.cv-note'[\s\S]{0,2400}h\('div\.cv-acts', gh, browse\)\),\s*planCard\(\)\);/, 'the folders screen has no planning card under its folders, or does not say a prompt is waiting');
+    assert.match(cv, /draft\.trim\(\) \? h\('div\.cv-note'[\s\S]{0,2600}h\('div\.cv-acts', gh, fresh, browse\)\),\s*planCard\(\)\);/, 'the folders screen has no planning card under its folders, or does not say a prompt is waiting');
     // what is said goes to the presence as a private turn, through the link — never to the engine
     const send = cv.slice(cv.indexOf('function planSend()'), cv.indexOf('function planUse('));
     assert.match(send, /link\.talk\(text\);/, 'the plan does not talk to the presence');

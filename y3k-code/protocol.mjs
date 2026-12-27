@@ -87,6 +87,7 @@ export const COMMANDS = {
   'workspace.pick': {},
   'workspace.browse': { path: S(4096, false) },
   'workspace.open': { path: S(4096) },
+  'workspace.make': { parent: S(4096, false), name: S(80) },   // (0.3.79: a new folder, made and trusted on one yes)
   'workspace.recent': {},
   'workspace.forget': { path: S(4096) },
   'workspace.files': { cwd: S(4096), q: S(200, false) },

@@ -1031,7 +1031,7 @@ await ok('signing out lets go of the one this tab was keeping, and of the one ev
   assert.ok(body('function watchOwner(').includes('{ forgetWait(); reloadPage(); }'));
   const gone = [];
   new Function('sessionStorage', `${/\nfunction forgetWait\(\) \{.*\}\n/.exec(brain)[0]}; forgetWait();`)({ removeItem: (k) => gone.push(k) });
-  assert.deepEqual(gone, [WAIT_KEY]);
+  assert.deepEqual(gone, [WAIT_KEY, 'y3k.kode.was']);
 });
 
 // (the rows above hand the wiring its names. In the page they have to be brought in, from files that give them.)
