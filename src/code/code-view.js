@@ -40,7 +40,7 @@ import { createDeck, DECK_KEY } from './deck.js';
 import { createSolids } from './solids.js';
 import { settle } from './settle.js';
 import { openFinder } from './finder.js';
-import { createThreads, createJobs, createFiles, createTerm, titleOf } from './panels.js';
+import { createThreads, createJobs, createFiles, createTerm, createPr, createMemory, titleOf } from './panels.js';
 const LIST_SAID = { add: 'Added', edit: 'Changed', move: 'Moved', done: 'Done', remove: 'Let go of', undo: 'Put back' };
 import { hasFiles, dropTarget, dropState, fitsAsIs, KODE_B64_MAX, INLINE_IMAGES, INLINE_MAX, MANY_ENGINE, KODE_SIDE, splitPictures } from '../kode-drop.js';
 import { shrinkPicture, pictureSize } from '../picture.js';
@@ -270,6 +270,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const fresh = reborn;
     reloadLive = false; reborn = false;
     hello = r;
+    panels?.threads.soon();   // (asked before the engine had said hello, there was nobody to ask: a page loaded again showed no threads, 27 Dec 2026)
     // A STREAM ON AN ENGINE THAT LEFT. The hello names the engine's epoch; the
     // stream knows the one it hears. Two different ones mean the stream is on
     // a process that is gone — an update's old half, still answering its old
@@ -979,13 +980,15 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       mid: h('div.cv-mid'),
       main: h('div.cv-main'),
       scroll: h('div.cv-scroll'),
+      below: h('button.cv-below', { type: 'button', hidden: true, title: 'Go to the newest line, and follow it' }, icon('down'), h('span', 'newest')),
       list: h('div.cv-list'),
       homeEl: h('div.cv-home'),
       dock: h('div.cv-dock'),
     };
     ui.scroll.append(ui.list);
     ui.barWrap.append(ui.bar, ...ui.barLines);
-    ui.main.append(ui.scroll, ui.homeEl);
+    ui.main.append(ui.scroll, ui.homeEl, ui.below);
+    ui.below.addEventListener('click', () => { pin(); ui.below.hidden = true; });
     ui.mid.append(ui.main, ui.dock);
     ui.desk.append(ui.mid);
     ui.pane.append(ui.barWrap, ui.cmp, ui.banner, ui.desk);
@@ -1128,8 +1131,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     ['jobs', 'Jobs', 'jobs', 'left', true, 'what is in hand, and what runs beside it'],
     ['checklist', 'Checklist', 'plan', 'left', false, 'what is planned, in order'],
     ['files', 'Files', 'files', 'left', false, 'the folder, and its files to read'],
+    ['memory', 'Memory', 'memory', 'left', false, 'the memory files the folder keeps, and which are loaded'],   // (panels.js createMemory)
     ['term', 'Terminal', 'term', 'right', false, 'a line for the folder\'s shell'],
     ['changes', 'Changes', 'diff', 'right', false, 'what is not committed yet'],
+    ['pr', 'Pull request', 'merge', 'right', false, 'the branch\'s pull request, and its checks as they run'],
     ['context', 'Context', 'gauge', 'right', true, 'what fills its memory, and your plan'],
     ['agents', 'Agents', 'agents', 'right', false, 'every live agent on this computer'],
     ['connectors', 'Connectors', 'plug', 'right', false, 'the tools it can reach'],
@@ -1148,8 +1153,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       openConversation, openThread, begin: beginThread, changed: () => { redrawOffers(); paintShelf(); }, reveal: revealTask,
       mention: (path) => { const ta = dockUi?.ta; if (!ta) { toast('Open a conversation first.'); return; } setDraft((draft ? draft.replace(/\s*$/, ' ') : '') + '@' + path + ' '); ta.focus?.(); },
       toCoder: (l) => { if (dockUi?.ta) shellToCoder(l); else toast('Open a conversation first.'); },
+      ask: (text) => { if (!dockUi?.ta) { toast('Open a conversation first.'); return; } setDraft(draft.trim() ? draft.replace(/\s*$/, '\n\n') + text : text); dockUi.ta.focus?.(); },
+      // (27 Dec 2026: what a panel keeps on this device, where one was in a folder and the terminal's lines)
+      kept: (k) => pref(`${k}:${getAccount()?.id || ''}`), keep: (k, v) => { pref(`${k}:${getAccount()?.id || ''}`, v); },   // (each account its own: a shared computer's next person does not read them)
     };
-    panels = { threads: createThreads(d), jobs: createJobs(d), files: createFiles(d), term: createTerm(d) };
+    panels = { threads: createThreads(d), jobs: createJobs(d), files: createFiles(d), term: createTerm(d), pr: createPr(d), memory: createMemory(d) };
     const shows = { checklist: renderChecklist, changes: () => renderChanges(), connectors: renderConnectors, agents: renderAgents, activity: renderActivity, providers: renderProviders };
     const kinds = {};
     PANELS.forEach(([id, title, , side, first], at) => {
@@ -1157,7 +1165,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     });
     kinds.context.show = () => { if (!deck.desk) return; if (panel.open && !panel.docked) closePanel(); panel.docked = true; panel.el = null; panel.key = null; openPanel(); };
     kinds.context.hide = () => { if (panel.docked) { closePanel(); panel.docked = false; } };
-    Object.assign(kinds.term, { w: 520, h: 340 }); Object.assign(kinds.files, { w: 460, h: 520 }); Object.assign(kinds.changes, { w: 560, h: 520 });
+    Object.assign(kinds.term, { w: 520, h: 340 }); Object.assign(kinds.files, { w: 460, h: 520 }); Object.assign(kinds.changes, { w: 560, h: 520 }); Object.assign(kinds.memory, { w: 460, h: 520 }); Object.assign(kinds.pr, { w: 420, h: 480 });
     deck = createDeck({ root, main: ui.desk, kinds, wide: wideEnough, less: isLess, onWell: seatOrb, onChange: () => paintShelf(),
       store: { get: () => pref(DECK_KEY), set: (v) => pref(DECK_KEY, v) } });
     // the shelf: a glyph for each panel, lit while it is open
@@ -1217,7 +1225,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function deskHears(e) {
     if (/^(session\.(started|ended|title|state)|turn\.ended|permission\.|question\.|plan\.)/.test(e.type)) { deskDirty = true; frame(); }
     if (S.sessions.get(e.sid)?.thread && /^(session\.(started|ended|title)|turn\.ended)$/.test(e.type)) panels.threads.soon();
-    if (e.type === 'turn.ended' && e.sid === currentSession()?.sid) panels.files.changed();
+    if (e.type === 'turn.ended' && e.sid === currentSession()?.sid) { panels.files.changed(); panels.pr.changed(); panels.memory.changed(); }
+    if (e.type === 'usage.context' && e.memory && e.sid === currentSession()?.sid) { deskDirty = true; frame(); }   // (Claude Code has said which memory files it loaded)
     if (e.type === 'git.status' && e.sid === currentSession()?.sid && isUp('changes') && !deck.body('changes').querySelector?.('.cv-diffs')) renderChanges();
   }
   let deskFor = null;
@@ -1225,7 +1234,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     deskDirty = false;
     if (!deck) return;
     const sid = currentSession()?.sid || null, moved = sid !== deskFor; deskFor = sid;
-    panels.threads.draw(); panels.jobs.draw(); panels.files.draw(); panels.term.draw();
+    panels.threads.draw(); panels.jobs.draw(); panels.files.draw(); panels.term.draw(); panels.pr.draw(); panels.memory.draw();
     if (moved) { if (isUp('changes')) renderChanges(); if (panel.docked) renderPanel(); }
     paintShelf();
   }
@@ -1234,8 +1243,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // the presence's hands.
   function theConversation() {
     const aside = (x) => [...S.compares.values()].some((c) => c.asides.includes(x.sid));
-    const all = S.order.map((sid) => S.sessions.get(sid)).filter((x) => x && !x.thread && !x.hands && !x.closing && !/^Compare: /.test(String(x.title || '')) && !aside(x));
-    return all.filter((x) => x.state !== 'ended').at(-1) || all.at(-1) || null;
+    const all = S.order.map((sid) => S.sessions.get(sid)).filter((x) => x && !x.thread && !x.hands && !/^Compare: /.test(String(x.title || '')) && !aside(x));
+    return all.filter((x) => x.state !== 'ended' && !x.closing).at(-1) || all.at(-1) || null;
   }
   async function openConversation() {
     const s = theConversation();
@@ -1279,7 +1288,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function find() {
     if (finder || !root) return;
     const s = currentSession(), items = [], put2 = (group, label, note, ic, run, words) => items.push({ group, label, note, icon: ic, run, words });
-    const ic = { threads: 'agent', jobs: 'todo', checklist: 'plan', files: 'folder', term: 'terminal', changes: 'branch', context: 'compact', agents: 'agents', connectors: 'plug', activity: 'activity', providers: 'key' };
+    const ic = { threads: 'agent', jobs: 'todo', checklist: 'plan', files: 'folder', memory: 'file', term: 'terminal', changes: 'branch', pr: 'branch', context: 'compact', agents: 'agents', connectors: 'plug', activity: 'activity', providers: 'key' };
     for (const [id, title, , , , what] of PANELS) put2('Panels', title, isUp(id) ? 'open' : what, ic[id], () => { if (id === 'context') { if (!panel.open) togglePanel(); } else deck.open(id, { focus: true }); }, what);
     put2('Threads', 'The conversation', 'go back to it', 'agent', () => openConversation());
     if (panels.threads.able()) put2('Threads', 'New thread', 'a piece of work with a fresh memory', 'plus', () => { deck.open('threads'); panels.threads.begin(); });
@@ -1290,7 +1299,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }
     if (wideEnough()) put2('Do', deck.desk ? 'The room around the orb' : 'The desk', deck.desk ? 'put the panels away' : 'panels around the conversation', 'laptop', () => deck.setDesk(!deck.wants));
     if (s && !viewingSid) for (const c of slashCommands(s) || []) if (!c.local) put2('Commands', '/' + c.name, plainNote(c.description), 'chevron', () => { setDraft('/' + c.name + ' '); dockUi?.ta?.focus(); });
+    // (words inside the folder's files, under the names: asked of an engine that has workspace.search, 0.3.73, and opened
+    // in the Files panel at the line; 27 Dec 2026)
+    const deep = s?.cwd && versionAtLeast(hello?.version, '0.3.73') && panels.threads.able();
     finder = openFinder({ root, items, onClose: () => { finder = null; },
+      inside: deep ? async (q) => { const r = await cmd({ cmd: 'workspace.search', cwd: s.cwd, q }); return r?.ok ? r : null; } : null, open: (path, line) => { deck.open('files'); panels.files.read(path, line); },
       files: s?.cwd ? async (q) => ((await cmd({ cmd: 'workspace.files', cwd: s.cwd, q }))?.files || []).filter((f) => !f.endsWith('/')).map((f) => ({ group: 'Files', label: f, icon: 'file', run: () => { if (panels.threads.able()) { deck.open('files'); panels.files.read(f); } else { setDraft((draft ? draft.replace(/\s*$/, ' ') : '') + '@' + f + ' '); dockUi?.ta?.focus(); } } })) : null });
   }
   const plainNote = (t) => String(t || '').replace(/\s+/g, ' ').slice(0, 80);
@@ -2970,21 +2983,31 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // way back down, had rejoined within 120px and pinned the view again).
   function follow() {
     atBottom = true;
-    let lastTop = 0;
-    const sc = ui.scroll;
+    let lastTop = 0, lastH = 0, lastC = 0, handAt = 0;
+    const sc = ui.scroll, hand = () => { handAt = Date.now(); };
+    for (const t of ['wheel', 'touchmove', 'pointerdown', 'keydown']) sc.addEventListener(t, hand, { passive: true });
     sc.addEventListener('wheel', (e) => { if (e.deltaY < 0) wentUp(); }, { passive: true });
     sc.addEventListener('scroll', () => {
       const gap = sc.scrollHeight - sc.scrollTop - sc.clientHeight, d = sc.scrollTop - lastTop;
       lastTop = sc.scrollTop;
       const handUp = Date.now() - wentUpAt < 1200;
+      // (27 Dec 2026, seen with a real coder at work: the transcript drawn afresh, or the desk laid out round it, moved
+      // the view up with nobody's hand on it, and that was taken for a reader who had gone up: the view stood at the
+      // top while the work went on below. A step up that comes with a change of size and no hand is the layout's.)
+      const sized = sc.scrollHeight !== lastH || sc.clientHeight !== lastC;
+      lastH = sc.scrollHeight; lastC = sc.clientHeight;
+      if (d < -0.5 && atBottom && sized && !handUp && Date.now() - handAt > 1500) { if (gap >= 2) pin(); return; }
       if (d < -0.5) atBottom = !handUp && gap < 2;   // up: off it (a layout's own shrink, with no hand, may stay on)
       else if (d > 0.5) atBottom = gap < (handUp ? 4 : 48);
+      below(gap);
     }, { passive: true });
     if (typeof ResizeObserver !== 'function') return;
-    ro = new ResizeObserver(() => { if (atBottom && ui) ui.scroll.scrollTop = ui.scroll.scrollHeight; });
+    ro = new ResizeObserver(() => { if (!ui) return; if (atBottom) ui.scroll.scrollTop = ui.scroll.scrollHeight; below(ui.scroll.scrollHeight - ui.scroll.scrollTop - ui.scroll.clientHeight); });
     ro.observe(ui.list);
     ro.observe(ui.scroll);
   }
+  // (27 Dec 2026: away from the newest line, a small way back to it; there was only scrolling)
+  function below(gap) { const no = atBottom || gap < 160 || !currentSession(); if (ui.below.hidden !== no) ui.below.hidden = no; }
   function wentUp() { wentUpAt = Date.now(); atBottom = false; }
   // To the bottom, and stay there. Observing afresh makes the observer report
   // after the next layout even if nothing changed size, so this never forces a
@@ -3760,7 +3783,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (selfBind || !link?.self || !companion()) return selfBind;
     const r = await link.self({ bindOnly: true });
     if (r?.bind) {
-      selfBind = r.bind;
+      selfBind = r.bind; panels?.threads.soon();
       // learned after kode connected (a slow site): the stream again, saying whose it is, and this account's
       // conversations read again with it (a companion's stream reads them as it reconnects; the desktop's is asked)
       if (transport && !transport.reconnect?.()) refreshHello();
@@ -3771,7 +3794,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!selfOn()) return null;
     if (selfData && Date.now() - selfAt < maxAge) return selfData;
     const r = await link.self({});
-    if (r?.v) { selfData = r; selfAt = Date.now(); if (r.bind) selfBind = r.bind; }
+    if (r?.v) { selfData = r; selfAt = Date.now(); if (r.bind && r.bind !== selfBind) { selfBind = r.bind; panels?.threads.soon(); } }
     return selfData;
   }
   // What goes with a command: whose page this is, to an engine that knows (an older one refuses a field it does not

@@ -57,15 +57,22 @@ const taskTime = (ms, running) => {
 };
 // How far it has come: "4 tool uses · 14.1k tokens · 10.5s". While it runs,
 // the time counts on from when it started.
-export function taskStats(a, now = Date.now()) {
+export function taskStats(a, now = Date.now(), { time = true } = {}) {
   if (!a) return '';
   const parts = [];
   if (a.tools != null && taskName(a) !== 'shell') parts.push(`${a.tools} tool use${a.tools === 1 ? '' : 's'}`);
   if (a.tokens != null) parts.push(`${fmtTokens(a.tokens)} tokens`);
   const running = a.status === 'running';
   const ms = running ? (a.at ? now - a.at : a.ms) : (a.ms ?? (a.end && a.at ? a.end - a.at : null));
-  if (ms != null) parts.push(taskTime(ms, running));
+  if (ms != null && time) parts.push(taskTime(ms, running));
   return parts.join(' · ');
+}
+// How long one that is over took, alone ("1m 05s"); '' where nobody timed it (a conversation read back from before
+// its events carried their times). The Jobs panel says it in words (27 Dec 2026).
+export function taskTook(a) {
+  if (!a || a.status === 'running') return '';
+  const ms = a.ms ?? (a.end && a.at ? a.end - a.at : null);
+  return ms != null && ms >= 0 ? taskTime(ms, false) : '';
 }
 
 // Collapsible block: a head that toggles a body. It follows its default (which
@@ -640,7 +647,8 @@ export function updateItem(it, el, ctx) {
 
 export function renderItem(it, ctx) {
   switch (it.kind) {
-    case 'user': return userItem(it, ctx);
+    // (the room's own ask, code-view.js COMPACT_FOCUS: nobody typed it, so it is not drawn as their words)
+    case 'user': return /^\/compact Keep what matters to continuing/.test(it.text || '') ? h('div.it.sys', icon('compact'), 'Making room, and keeping what matters.') : userItem(it, ctx);
     case 'assistant': return assistant(it, ctx);
     case 'orion': return h('div.it.or.or-' + it.who,
       h('div.or-who', h('span.or-dot'), it.who === 'you' ? `you → ${it.name || ctx.companionName}` : (it.name || ctx.companionName), h('span.muted', ' · the coder does not see this')),
