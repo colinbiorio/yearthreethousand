@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **Snow has a shape, and the ice of Antarctica is whole** (`src/game/earth/land.js` `drift`, `ground.js` `sewn`, `frozen`; `test/undersea.test.mjs`). High snow in the day's light was so evenly
+- **2026-12-27** (latest) — **The Nile floods** (`src/game/city/year.mjs`, `land.js` `setRiver`, `around.js`, `stage.js`, `door.js` `TIMES`; CITY.md "The flood"; `test/city-flood.test.mjs`). At Karnak the river goes by the date:
+  lowest in June, brown with silt from July, over all the fields from August into October, when the city stands in it like an island and boats go over the land. The ship at the landing, her plank, the porters, the skiff and Geru rise
+  and sink with it. Whoever cannot wait for September finds "the time of the year" in the game's menu while in Karnak: today, harvest, low river or the flood; the Sun, the stars, the fields and what people do go by it. The gods there
+  know when the river is over the fields. Mended on the way: evening and night in Karnak come when the Sun is low, in every season, not at one fixed hour; and the visitor's AI is told of Karnak's dawn in its own words. How high the
+  water stood is ours: no record we found says. Not tried on a real phone.
+- **2026-12-26** — **Snow has a shape, and the ice of Antarctica is whole** (`src/game/earth/land.js` `drift`, `ground.js` `sewn`, `frozen`; `test/undersea.test.mjs`). High snow in the day's light was so evenly
   white that somebody set down on it could take it for nothing at all. It now lies as wind leaves it: long drifts, carved ridges, a fine ripple by the feet, blue in the hollows. Down the meridian of nought through
   Antarctica the survey is torn, and a strip a hundred metres wide fell eight kilometres into the ice: it is laid level. And the flat shelves of ice there were drawn as open lakes; they are snow.
 - **2026-12-27** — **It holds a picture up on the word, not after it** (`server.mjs` "YOU CAN HOLD SOMETHING UP", `src/tags.mjs` `PICTURED`; `test/hands.test.mjs`). The first talks with a real Claude choosing its own

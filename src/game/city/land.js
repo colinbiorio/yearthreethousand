@@ -6,8 +6,9 @@
 // kings' valley lies behind (el-Qurn, 6.4 km off at 286 degrees). Likely: the river's way past here, after the one it has now, out of
 // the south-west and off to the north-east. The frame is plan.js's: `a` along the temple's axis, inward; `c` across it, to the south.
 export const AXIS = (27 * Math.PI) / 180;                                  // south of east
+import { FIELD } from './year.mjs';
 const UA = Math.cos(AXIS), UC = Math.sin(AXIS), S = -186, W = -640, BED = -9;
-export const RIVER = { shore: S, far: W, level: -4.2, bed: BED };
+export const RIVER = { shore: S, far: W, level: -4.2, bed: BED, silt: 0, over: false };          // (`level`, `silt`, `over`: as the day has them, setRiver)
 export const SLIDE = 75;          // where, along the near bank, Geru comes up out of the river to lie: the reeds are pressed down there
 export const LAKE = { a0: 146, a1: 270, c0: 74, c1: 154, level: -1.5, bed: -4.2, steps: 6 };
 
@@ -59,14 +60,27 @@ export function hillAt(x, z) {
 }
 
 // ---- the land itself, and how high the water stands where there is any
+/** The river as it is on a day (year.mjs riverOn): the stage asks for it before anything is made. */
+export function setRiver({ level, silt, over }) { Object.assign(RIVER, { level, silt, over }); LAKE.level = -1.5 + (over ? 0.35 : 0); }          // (the lake is fed through the ground, and follows a little)
+// the mound the city stands on, seen only when the fields round it are under water: nothing within it, then how far down its side (m)
+const M0 = 454, M1 = -232, C0 = -350, C1 = 505, ROUND = 70;
+function mound(a, c) {
+  const qa = Math.max(M1 + ROUND - a, a - (M0 - ROUND)), qc = Math.max(C0 + ROUND - c, c - (C1 - ROUND)), d = Math.hypot(Math.max(0, qa), Math.max(0, qc)) + Math.min(0, Math.max(qa, qc)) - ROUND;
+  return d < -14 ? 0 : Math.max(0, d + 9 * (n2(a / 31, c / 31) - 0.5)) * 0.12;
+}
+/** The plain without the hills. When the river is over the fields they lie as low as they truly did beside the city: under it. */
+export function plainAt(a, c = 0) {
+  const b = a - bend(c), dry = b >= S ? 0 : b > S - 9 ? ((S - b) / 9) * BED : b > W + 14 ? BED : b > W ? BED + ((0.4 - BED) * (W + 14 - b)) / 14 : b > W - 300 ? 0.4 + (0.2 * (W - b)) / 300 : b > -4200 ? 0.6 + (0.4 * (W - 300 - b)) / (4200 + W - 300) : 1;
+  if (!RIVER.over) return dry; if (b < -3700) return FIELD + (dry - FIELD) * Math.min(1, (-3700 - b) / 250); if (b > 2700) return FIELD * (1 - Math.min(1, (b - 2700) / 250));
+  return Math.min(dry, b < W + 14 ? FIELD : Math.max(FIELD, 0 - mound(a, c)));
+}
 export const inLake = (a, c) => a > LAKE.a0 && a < LAKE.a1 && c > LAKE.c0 && c < LAKE.c1;
 export const waterAt = (a, c = 0) => (inLake(a, c) ? LAKE.level : RIVER.level);
 /** How far west of the river's near shore a place is (m; less than nothing: on the city's own bank). */
 export const westOf = (a, c = 0) => S - a + bend(c);
 export function landAt(a, c = 0) {
-  if (inLake(a, c)) return LAKE.bed; const b = a - bend(c); if (b >= S) return 0;
-  if (b > W) return b > S - 9 ? ((S - b) / 9) * BED : b > W + 14 ? BED : BED + ((0.4 - BED) * (W + 14 - b)) / 14;
-  return Math.max(b > W - 300 ? 0.4 + (0.2 * (W - b)) / 300 : b > -4200 ? 0.6 + (0.4 * (W - 300 - b)) / (4200 + W - 300) : 1, a > -3000 && c < 4000 && c > -4000 ? NONE : hillAt(a * UA - c * UC, a * UC + c * UA));
+  if (inLake(a, c)) return LAKE.bed; const b = a - bend(c), y = plainAt(a, c); if (b > W) return y;
+  return Math.max(y, a > -3000 && c < 4000 && c > -4000 ? NONE : hillAt(a * UA - c * UC, a * UC + c * UA));
 }
 
 // ---- the year in the fields: [day of the year, how high the crops stand, how ripe, how much is cut, how much of the flax is in flower]
