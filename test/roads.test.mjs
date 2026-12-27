@@ -31,5 +31,6 @@ ok('its AI is told which one they look at, in our words only, and nothing of it 
   const w = T.skyWords(R.roadNews('mars', NOW)); assert.match(w, /they are looking at Mars.*going backward now.*turns forward again in 4\d days/); assert.match(T.skyWords(R.roadNews('moon', NOW)), /full in 2\d* (days|hours)|full in \d+ hours/); assert.equal(T.skyLine(R.roadNews('mars', NOW)), '');
   for (const f of ['src/game/space/roads.js', 'src/game/space/roads.mjs']) assert.doesNotMatch(read(f), /storage|fetch\(|Date\.now|Math\.random/);
 });
+ok('nobody is told to look at a planet behind cloud', () => { assert.match(read('src/game/space/roads.js'), /!invited && !over/); assert.match(read('src/game/view.js'), /T\.over = \(weatherHere\(\)\?\.cloud/); });
 ok('only by night, on the Earth, and a city that names a planet does not talk over its road', () => { assert.match(read('src/game/space/heavens.js'), /roads = abroad \? null : createRoads/); assert.match(read('src/game/space/heavens.js'), /if \(name !== 'night' \|\| !points\.visible\) roads\.stand\(null\)/); assert.match(read('src/game/city/night.js'), /H\.roads\?\.id !== o\.id/); });
 console.log(`roads: ${n} checks passed`);

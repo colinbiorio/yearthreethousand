@@ -129,7 +129,7 @@ export function createHeavens({ scene, lat, lon, light = 'pale', toned = true, a
       if (at) place = at; group.position.copy(camera.position); const now = performance.now(); let fresh = false; if (now - lookT > 500) { lookT = now; look(now, thin); fresh = true; } SU.uPx.value = px; if (SU.uKeen.value.y) SU.uKeen.value.z = (now / 1000) % 1000;
       if (sun) EU.uTo.value.copy(sun); if (behind) EU.uSky.value.copy(behind);
       if (name === 'night' && !abroad) { let a = 8; for (const s of rate) a += s.rate * Math.max(0, s.way[1]); wait -= dt * a / 3600; if (wait <= 0) { let k = Math.random() * a - 8, id = null; if (k > 0) for (const s of rate) { k -= s.rate * Math.max(0, s.way[1]); if (k <= 0) { id = s.id; break; } } fall(id); wait = -Math.log(Math.max(1e-6, Math.random())); } }
-      if (roads) { const l = roads.step(camera, dt, place[0], place[1], told.at || when()); if (l) told.say = l; told.road = roads.id; }
+      if (roads) { const l = roads.step(camera, dt, place[0], place[1], told.at || when(), !!told.over); if (l) told.say = l; told.road = roads.id; }
       for (const r of runs) if (r.o.visible) { r.t += dt / r.long; r.U.uT.value = r.t; r.U.uH.value = height; if (r.t > r.done) r.o.visible = false; }
       return fresh;
     },

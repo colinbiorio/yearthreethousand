@@ -24,12 +24,12 @@ export function createRoads({ own, SU, base, DEEP, END }) {
     /** where each stands now over this place: { mars: [east, up, south] … }, or null while there is no night to see them in */
     stand(w) { ways = w || {}; if (!w) { cand = ''; if (id) off = 1e9; } },
     /** a frame: the eye, and for which place and instant. Answers what is to be said, once, when a road has come */
-    step(camera, dt, lat, lon, ms) {
+    step(camera, dt, lat, lon, ms, over = false) {          // over: under cloud, where nobody is told to look
       camera.getWorldDirection(f); let best = '', b0 = Math.cos(NEAR * Math.PI / 180); for (const [k, w] of Object.entries(ways)) if (w[1] > 0.03) { const c = f.x * w[0] + f.y * w[1] + f.z * w[2]; if (c > b0) { b0 = c; best = k; } }
       if (best && best === cand) held += dt; else { cand = best; held = 0; } let said = '';
       if (cand && cand !== id && held > HELD && U.uAmt.value < 0.02) { id = cand; off = 0; lay(id, lat, lon, ms); U.uGrow.value = 0; U.uBack.value = ROADS[id].back + 1; U.uMoon.value = id === 'moon' ? 1 : 0; U.uCol.value.set(...TINT[id]); U.uThin.value = THIN[id] || 1; words = roadWords(id, ms); said = words; }
       // once in a visit, to somebody who looks up, or has stood a while in the night: that there is something to see
-      if (Object.keys(ways).length && !invited) { dark += dt; upward = f.y > 0.2 ? upward + dt : 0; if (id) invited = true; else if (upward > 2 || dark > 14) { said = inviteTo(ways, [f.x, f.y, f.z]); if (said) invited = true; dark = 0; upward = 0; } }
+      if (Object.keys(ways).length && !invited && !over) { dark += dt; upward = f.y > 0.2 ? upward + dt : 0; if (id) invited = true; else if (upward > 2 || dark > 14) { said = inviteTo(ways, [f.x, f.y, f.z]); if (said) invited = true; dark = 0; upward = 0; } }
       if (!id && primed < 3 && Object.keys(ways).length) { primed += 1; beads.visible = thread.visible = primed < 3; }          // (drawn empty once as night comes, so that its programs are made before it is asked for)
       if (!id) return said; if (Math.abs(ms - at) > 600000) lay(id, lat, lon, ms);
       // looked away from all of it for a while, or to another one: it goes, sooner in the second case
