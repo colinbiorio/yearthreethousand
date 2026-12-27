@@ -48,7 +48,7 @@ import { openFinder } from './finder.js';
 import { foldersOf, createThreads, createJobs, createFiles, createTerm, createPr, createMemory, createSide, createPreview, createKit, titleOf } from './panels.js';
 import { createAllowed } from './allowed.js';
 import { createPages, kindOf, placeOf } from './pages.js';
-import { createKeptFiles } from './kept-files.js';
+import { createKeptFiles, sweepKept } from './kept-files.js';
 const LIST_SAID = { add: 'Added', edit: 'Changed', move: 'Moved', done: 'Done', remove: 'Let go of', undo: 'Put back' };
 import { hasFiles, dropTarget, dropState, fitsAsIs, KODE_B64_MAX, INLINE_IMAGES, INLINE_MAX, MANY_ENGINE, KODE_SIDE, splitPictures } from '../kode-drop.js';
 import { shrinkPicture, pictureSize } from '../picture.js';
@@ -980,7 +980,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // (back from a reload: what was being written is there again. ship.js, WHERE THE PAGE WAS)
     const was = kodeWas(getAccount?.()?.id, { take: true });
     if (was?.draft && !draft) draft = was.draft;
-    if (was?.kept) backInBox(was.kept); else kept.sweep();
+    if (was?.kept) backInBox(was.kept); else sweepKept();
     globalThis.addEventListener?.('pagehide', goingAway);
     root = h('div.code-root', { role: 'region', 'aria-label': 'y3kode' });
     ui = {
@@ -4171,10 +4171,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // …and those of before a reload, in their order, ahead of any put in since
   async function backInBox(note) {
     const who = getAccount?.()?.id, back = await kept.take(note);
-    if (!back.length || getAccount?.()?.id !== who) { for (const a of back) kept.drop(a.kept); kept.sweep(); return; }
+    if (!back.length || getAccount?.()?.id !== who) { for (const a of back) kept.drop(a.kept); sweepKept(); return; }
     back.sort((a, b) => a.seq - b.seq);   // (a file is read sooner than a picture picked before it, and was written sooner)
     back.forEach((a, i) => attach({ ...a, ...(a.kind === 'image' ? { url: `data:${a.mediaType};base64,${a.data}` } : {}) }, i - back.length));   // (below any number a pick of this page takes)
-    kept.sweep();
+    sweepKept();
   }
   async function addImage(file, seq) {
     // (a picture dragged from a Firefox page into Chrome can come as a file of no bytes: Mozilla's bug 1812611)
