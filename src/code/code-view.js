@@ -5275,6 +5275,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       if (e.isComposing || e.keyCode === 229) return;
       if (mic.release) { e.preventDefault(); stopMic(); return; }     // the microphone first: it is the thing most plainly "on"
       if (panel.open && !panel.docked) { e.preventDefault(); closePanel(true); return; }
+      // a panel over the conversation goes first, and stops nothing (a field of its own keeps the key)
+      if (deck?.over && !away && (isComposer || !e.target.closest?.('input, select, textarea'))) { e.preventDefault(); e.stopPropagation(); deck.close(deck.over, true); return; }
       if (e.target.classList?.contains('pm-note')) { declineWithNote(s, e); return; }
       if (away || (isComposer ? talkTo === 'orion' && !!companion() : !!e.target.closest?.('input, select, textarea, .gs.open, .cv-drawer'))) return;
       if (justCome(req)) { e.preventDefault(); return; }
