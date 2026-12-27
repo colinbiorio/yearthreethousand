@@ -1,6 +1,7 @@
 // door.js: the way to the ground of another world, for ../earth/door.js. Nothing of it is fetched until somebody comes down there.
 import { anchorIn, createWorldGround, surveyOf } from './ground.js';
 import { isMade, surveyed, worldAt } from './recipe.mjs';
+import { orElse } from '../earth/patience.mjs';
 
 /** a country of another world, lit: what ../earth/door.js lightEarth gives */
 export async function lightWorld({ body, lat, lon, high = 0 }, { renderer, lite, light, alive = () => true }, lit) {
@@ -11,6 +12,6 @@ export async function lightWorld({ body, lat, lon, high = 0 }, { renderer, lite,
   try {
     const eye = { x, y: 0, z }, t0 = performance.now();
     for (;;) { if (!alive()) { land.dispose(); return null; } land.look(eye, Math.max(2, high)); if (land.has(high > 400 ? 5 : 0)) break; if (performance.now() - t0 > 40000) throw new Error('the ground did not come'); await new Promise((r) => setTimeout(r, 90)); }
-    return { make, body, g: worldAt(body).g, site: a.site, lat: a.lat, lon: a.lon, ground, tint, land, x, z, first: (await lit)?.first === true };
+    return { make, body, g: worldAt(body).g, site: a.site, lat: a.lat, lon: a.lon, ground, tint, land, x, z, first: (await orElse(lit, 1200))?.first === true };
   } catch (e) { land.dispose(); throw e; }
 }

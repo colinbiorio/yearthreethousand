@@ -56,7 +56,7 @@ export function eyeBack(G, q) { const f = turned(q, [0, 0, -1]); return { yaw: M
 /** what was kept, or null */
 export function keptSpace(storage) { try { const k = JSON.parse(storage?.getItem?.(SPACE_KEY) || 'null'); return k && typeof k === 'object' ? k : null; } catch { return null; } }
 
-export function createSpace({ renderer, root, storage, arts, look = () => null, lite = false, kind = 'skiff', from = null, figure = null, say = () => {}, key = (x) => x, touch = false, onHome = () => {}, onGround = () => {}, onLed = null }) {
+export function createSpace({ renderer, root, storage, arts, look = () => null, lite = false, kind = 'skiff', from = null, figure = null, say = () => {}, key = (x) => x, touch = false, onHome = () => {}, onGround = () => {}, onTurn = () => {}, onLed = null }) {
   const sol = createSol(), kept = keptSpace(storage); let ms = when(); const up = from && worldAt(from.body)?.page ? worldAt(from.body) : null, by0 = up ? up.o.id : from?.body || 'earth';       // up: off the ground of another star's world
   let sys = up ? createSystem(star(up.star), up.page) : sol; sol.update(ms); sys.update(ms);
   // another star's worlds, where it was left: asked for again, and only the star until they come
@@ -261,10 +261,10 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   // ---- under a thumb (../thumbs.mjs): the next thing there is to do here, and it done
   function deed() {
     const b = sys.by[F.near], s = starOf(target), t = s || sys.by[target], here = t && !s && len(sub(t.at, at())) < standOff(t) * 1.3;
-    return deedIn({ wait: !!wait || asked, busy: !!coming || !!rise || homing, dawn: !!dawn?.held, cross: !!X, turned: X?.id === X?.from || X?.c.part === 'in' || X?.c.part === 'there', journey: !!F.journey, guide: !!guide, target: t && !here ? the(t.name) : '', by: b ? the(b.name) : '', high: b ? gap(b) : Infinity, stand: b ? standOff(b) * 1.5 : 0, home: sys === sol && F.near === 'earth', ground: !!groundKey(), deep: !!b?.deep });
+    return deedIn({ lighting: coming > 2, wait: !!wait || asked, busy: !!coming || !!rise || homing, dawn: !!dawn?.held, cross: !!X, turned: X?.id === X?.from || X?.c.part === 'in' || X?.c.part === 'there', journey: !!F.journey, guide: !!guide, target: t && !here ? the(t.name) : '', by: b ? the(b.name) : '', high: b ? gap(b) : Infinity, stand: b ? standOff(b) * 1.5 : 0, home: sys === sol && F.near === 'earth', ground: !!groundKey(), deep: !!b?.deep });
   }
   function act(id) {
-    if (id === 'go') { unled(); go(); } else if (id === 'home' || id === 'down') choose(id); else if (id === 'land') land(sys.by[F.near]);
+    if (id === 'up') onTurn(); else if (id === 'go') { unled(); go(); } else if (id === 'home' || id === 'down') choose(id); else if (id === 'land') land(sys.by[F.near]);
     else if (id === 'back') { unled(); turnRound(); } else if (id === 'stop') { unled(); if (guide) { guide = null; F.v = [0, 0, 0]; } else stop(); }
   }
   /** a way toward the day: the first place on the way there where the sun stands well up */
@@ -450,7 +450,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
       if (guide && (back || Math.abs(hands.move?.[0] || 0) > 0.3 || hands.move?.[1] > 0.3)) { guide = null; F.v = [0, 0, 0]; unled(); }
       if (F.thr >= 9.99) { F.thr = 9; if (target) go(); else { F.thr = 9; say(`the light needs somewhere to go · ${touch ? 'where to' : key('board')} lists the worlds`, 5); } }
       if (rise) { stepLook(hands); rising(dt); }
-      else if (coming) { coming += dt; stepLook(hands); }                   // the ground under it is being lit: it waits in the haze over it
+      else if (coming) { coming += dt; stepLook(hands); if (coming > 2 && back) onTurn(); }                   // the ground under it is being lit: it waits in the haze over it
       else if (guide) { stepLook(hands); guided(dt); }
       else stepFlight(F, sys, { look: hands.look, move: braked ? [0, 0] : hands.move, up: hands.up, down: hands.down, sprint: hands.sprintHeld ?? hands.sprint }, dt, { turn: S.turn || 2 });
       if (F.thr > 9 && F.thr < 9.9 && !(hands.sprintHeld ?? hands.sprint)) F.thr = 9;

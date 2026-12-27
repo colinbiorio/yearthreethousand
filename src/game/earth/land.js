@@ -10,6 +10,7 @@ import { RE, RINGS, countryAt, forestAt, warmth } from './lay.mjs';
 import { createTrees } from './trees.js';
 import { CLOUDS, cloudUniforms, createVeil, hazed, tintClouds } from '../weather-art.js';
 import { under } from '../weather.js';
+import { within } from './patience.mjs';
 
 export const FAR_EARTH = 260000, RIM = new THREE.Color(0.075, 0.038, 0.016);          // (RIM: past the edge of an eclipse's shadow it is day still: a sunset all the way round)
 const BEND = (1 / (2 * RE)) * 0.86;                    // the Earth's curve, less what the air bends the light round it
@@ -17,7 +18,7 @@ const TILE = 240;                                      // m: every surface's sid
 const PICTURE = '../space/maps/earth.jpg', pictures = new Map();
 /** the picture of the Earth round a place, as numbers (lay.mjs tintAt) */
 export async function tintFor(lat, lon, url = PICTURE, half = 3.4) {
-  let p = pictures.get(url); if (!p) pictures.set(url, p = new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { pictures.delete(url); no(new Error('the picture of the world did not arrive')); }; i.src = new URL(url, import.meta.url).href; }));
+  let p = pictures.get(url); if (!p) { pictures.set(url, p = within(new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { pictures.delete(url); no(new Error('the picture of the world did not arrive')); }; i.src = new URL(url, import.meta.url).href; }), 25000, 'the picture of the world')); p.catch(() => pictures.delete(url)); }
   const img = await p, per = img.naturalWidth / 360, wide = Math.min(180, half / Math.max(0.03, Math.cos(lat * Math.PI / 180))), x0 = Math.floor((lon + 180 - wide) * per), w = Math.min(img.naturalWidth, Math.ceil(wide * 2 * per) + 2), y0 = Math.max(0, Math.floor((90 - lat - half) * per)), h = Math.min(img.naturalHeight - y0, Math.ceil(half * 2 * per) + 2);
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
   for (const o of [0, img.naturalWidth, -img.naturalWidth]) g.drawImage(img, -x0 + o, -y0);

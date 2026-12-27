@@ -4,6 +4,7 @@
 
 /** the wide one in space. s: { wait, cross, turned, journey, guide, dawn, busy, target, by, high, stand, home, ground, deep } */
 export function deedIn(s) {
+  if (s.lighting) return { id: 'up', text: 'back up' };          // (the ground under it is being lit)
   if (s.wait || s.busy || s.dawn) return null;
   if (s.cross) return s.turned ? null : { id: 'back', text: 'turn round' };
   if (s.journey || s.guide) return { id: 'stop', text: 'stop' };
