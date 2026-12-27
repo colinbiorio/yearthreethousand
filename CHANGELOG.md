@@ -5,7 +5,9 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **Tern Brow, a place to fly from, and air that rises** (`src/game/island/brow.js`; `life.js`, `terrain.js`, `creatures.js`, `map.js`, `things/physics.js`, `things/wing.js`, `view.js`, `src/there.mjs`; GAME.md "Tern Brow, and air that rises").
+- **2026-12-27** (latest) — **A sign-out leaves no half-written message behind** (`src/ship.js` accountLeft, `src/brain.js`, `src/settings.js`; `test/kode-steps.test.mjs`).
+  Signing out with y3kode open cleared the words kept for a reload, and then the page, as it loaded again, kept them again in the tab for up to five minutes. A page whose account has left keeps none: after a sign-out, a change of account in another tab, a guest's sign-in, or an account deleted.
+- **2026-12-27** — **Tern Brow, a place to fly from, and air that rises** (`src/game/island/brow.js`; `life.js`, `terrain.js`, `creatures.js`, `map.js`, `things/physics.js`, `things/wing.js`, `view.js`, `src/there.mjs`; GAME.md "Tern Brow, and air that rises").
   A glider had nowhere clear to run and nowhere to go. A hill over the beach where one arrives has a grassy brow now, with a strip of cloth on a pole; run off it and one glides home. On the way, by day and in fair weather, warm air goes up over
   the flats, and terns turn in it: a glider that turns among them climbs. The first flight in the running game was pressed into the ground behind the hill, because the wind there was made to follow the slope all the way down; it breaks away
   from a steep one now and is weaker in the hill's lee. A person's AI knows the place, and makes the glider up there and not among the palms. Not tried on a real phone. Test: `test/brow.test.mjs`.
