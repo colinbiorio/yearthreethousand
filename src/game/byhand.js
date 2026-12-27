@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { holoMaterial, TINTS } from './blueprint.js';
 import { glyphSvg } from './glyphs.js';
 import { MATTER } from '../build.mjs';
-import { NAME, SHAPES, SIZES, STUFF, ahead, frameFor, hold, look, pick, pieceOf, place, release, snap, solidIn, touched } from './things/hand.js';
+import { SHAPES, SIZES, STUFF, ahead, frameFor, hold, look, pick, pieceOf, place, release, snap, solidIn, touched } from './things/hand.js';
 
 const LIST = Object.keys(SHAPES), SWATCH = { pine: '#c79a62', oak: '#94683c', bamboo: '#c9b45e', thatch: '#bf9c4a', limestone: '#cfc6ae', granite: '#8d8f94', brick: '#a5553d', glass: '#a9d6de', iron: '#5d6168' };
 const ICONS = {
@@ -17,7 +17,7 @@ const icon = (id, px = 20) => (ICONS[id] ? `<svg viewBox="0 0 24 24" width="${px
 
 /** `view`: what the page lends it: { scene, camera, eye(), body, floor, sea, T(), el, touch, key(id), say, sound, kept, ask(words) or null, esc, who() } */
 export function createByHand(view) {
-  const S = { shape: 'post', size: 1, of: 'pine', turn: 0, own: null, a: null, F: null, piece: null, on: [], hit: null, no: '' }, ids = new Set(); let mine = null, open = true, fell = null, line = '', lineT = 0, key = '';
+  const S = { shape: 'post', size: 1, of: 'pine', turn: 0, own: null, a: null, F: null, piece: null, on: [], hit: null }, ids = new Set(); let mine = null, open = true, line = '', lineT = 0, key = '';
   const mat = holoMaterial(0.5, 0.9), edge = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.75, depthTest: false }), mesh = new THREE.Mesh(new THREE.BufferGeometry(), mat), rim = new THREE.LineSegments(new THREE.BufferGeometry(), edge), dot = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, depthTest: false }));
   const taken = new THREE.LineSegments(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.8, depthTest: false })); for (const m of [mesh, rim, dot, taken]) { m.frustumCulled = false; m.renderOrder = 6; m.visible = false; view.scene.add(m); }
   const dir = new THREE.Vector3(), T = () => view.T(), tell = (s, ms = 3500) => { line = s; lineT = performance.now() + ms; key = ''; };
@@ -52,8 +52,7 @@ export function createByHand(view) {
     if (!S.piece) { tell('a little further off'); return; }
     const r = place(W, S.F, S.piece); if (r.did !== 'up') { tell(NO[r.did] || NO.nothing); S.a = null; return; }
     mine = r.t.id; ids.add(mine); for (const id of [...ids]) if (!W.at(id)) ids.delete(id); hold(W, ids); const stone = ['stone', 'brick', 'marble', 'metal'].includes(MATTER[S.piece.of].look); view.sound(stone ? 'stone' : 'wood', 0.6);
-    // a beam goes on from where it ended, and so does a wall: a ring of them is one press each
-    S.a = null; if (S.own) S.own = null; fell = null; view.kept();
+    S.a = null; if (S.own) S.own = null; view.kept();
   }
   const turn = () => { S.turn = (S.turn + 1) % 8; key = ''; };
   function take() {
