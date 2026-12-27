@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **The island for somebody with no AI connected** (`src/game/things/ready.js`; `view.js`, `things/things.js`, `thumbs.mjs`, `styles.css`; GAME.md "Ready to make, with no AI").
+- **2026-12-27** (latest) — **The first flight, for somebody with no AI** (`src/game/view.js`, `src/game/space/space.js`, `src/game/input.js`; GAME.md "The whole universe by thumb"; `test/first-flight.test.mjs`).
+  Walked as a newcomer with a keyboard: ship, sky, Moon, ground, a star, home. Nothing said that the sky leads to space (holding space for half a minute climbed 350 m of 2,400), or how to land; a phone had a button for both.
+  E does the next thing now, and the line at the foot says it first: up to space, land on the Moon, home. Asked for the ground, the ship goes all the way down: it was left hovering, on the Moon 85 m up, and who stepped off fell and could not get back in. The horizon
+  is in sight when it comes to rest. Home ends on the beach. A ship out of reach says which key brings it. "No star has been lit yet" says where the stars are listed. The word about the five bodies waits till one is out of the ship. Not tried on a real phone.
+- **2026-12-27** — **The island for somebody with no AI connected** (`src/game/things/ready.js`; `view.js`, `things/things.js`, `thumbs.mjs`, `styles.css`; GAME.md "Ready to make, with no AI").
   Visited as a newcomer would, with nothing remembered and real keys. Arriving and walking were good; making things was a shut door, since all that flies or floats was "ask your AI for it". Four things are ready to make now: a glider, a sky lantern,
   a balloon and a raft. The glider waits on Tern Brow and the way there is told; whoever climbs up looks away from the beach, and was sent running into the palms, so taking it there turns them round. The board key helps one into a balloon's basket.
   What is built out of sight is said to be left, right or behind. The build list's "let it go" for a plant or an animal did nothing when pressed: it was never listened for. Not tried on a real phone. Test: `test/ready.test.mjs`.

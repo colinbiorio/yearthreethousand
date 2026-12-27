@@ -2627,6 +2627,10 @@ from the front, the three-quarter and the side.
 - Nothing points a first visitor to the body button.
 - There is nothing to do yet but move. Stage 6 gives survival its reason.
 - No full-screen button yet. The standing hint is long.
+- **With keys the same** (27 December 2026): E does what the wide button would, and the standing line says it first ("E up to space", "E land on the Moon"); high over a
+  place Q goes on up to space. Before this nothing told a person with a keyboard that the sky leads anywhere, or how to land. Who asks for the ground, by
+  E, the button or the list, is set down on it: the ship used to be left hovering, on the Moon 85 m up, and stepping off it was a fall with no way back aboard.
+  Whoever flies down by hand keeps the ship. A ship out of reach says which key brings it (Y, the skiff).
 
 ### Space (25 December 2026, `src/game/space/`)
 
