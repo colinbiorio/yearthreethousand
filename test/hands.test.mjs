@@ -38,6 +38,8 @@ ok('a picture is read in its own colours and shape, and its dark parts are dim l
   const p = placesOn(paper(40, 20, (x, y) => (y < 4 || y > 15 ? [0, 0, 0, 0] : x < 20 ? [255, 0, 0, 255] : [0, 0, 0, 255])), 40, 20);
   assert.equal(p.length, PICTURE * 4); let left = 0;
   for (let k = 0; k < PICTURE; k++) { const [x, y, c] = p.slice(k * 4, k * 4 + 3); assert.ok(Math.abs(x) <= 0.53 && Math.abs(y) <= 0.2, `${x} ${y}`); const r = Math.floor(c / 65536), g = Math.floor(c / 256) % 256; if (r > 200) left++; else assert.ok(g > 60, 'a black mote, on a dark sky'); if (Math.abs(x) > 0.05) assert.equal(r > 200, x < 0); }
+  const g = (ink) => placesOn(paper(40, 40, ink), 40, 40)[3], thin = g((x) => (x % 10 ? [0, 0, 0, 0] : [255, 255, 255, 255])), full = g(() => [255, 200, 0, 255]);
+  assert.equal(thin, 1); assert.ok(full > 1.6 && full <= 1.8, 'what is solid gets larger lights, or it is a faint one'); assert.match(src('src/body.js'), /1\.9 \* mix\(hWas\.w, hNow\.w, hg\)/);
   assert.ok(left > PICTURE * 0.4 && left < PICTURE * 0.6); assert.equal(placesOn(paper(9, 9, () => [0, 0, 0, 0]), 9, 9), null);
 });
 const uni = () => Object.fromEntries(['uHoldP', 'uHold', 'uHoldGo', 'uHoldTurn', 'uHoldStill', 'uHoldIn'].map((n) => [n, { value: 0 }]).concat([['uHoldAt', { value: new THREE.Vector4() }]]));

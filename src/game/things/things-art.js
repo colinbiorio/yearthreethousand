@@ -10,6 +10,7 @@ import { createFireArt } from './fire-art.js';
 import { createRopeArt } from './rope-art.js';
 import { createFieldArt } from './field-art.js';
 import { createFootArt } from './foot-art.js';
+import { createBag } from './bag-art.js';
 import { createStreamArt } from './stream-art.js';
 import { add, mv, sub, tmv } from './hull.js';
 import { MATTER } from '../../build.mjs';
@@ -165,8 +166,9 @@ export function createThingsArt(scene, { lite = false } = {}) {
   const drawn = new Map(), q = new THREE.Quaternion(), v = new THREE.Vector3(); uses.n += 1; let fire = null, water = null, ropes = null, land = null, foot = null;
   let room = null, making = null, roomKey = '', roomT = 0;
   function make(b) {
-    const group = new THREE.Group(), by = new Map(), rows = [], spans = [];
+    const group = new THREE.Group(), by = new Map(), rows = [], spans = [], bags = [];
     b.parts.forEach((x, pi) => {
+      if (x.bag) { const g = createBag(x.d.n[3], x.i ?? pi, lite); bags.push({ uid: x.uid, g }); return; }
       let t = by.get(x.of); if (!t) by.set(x.of, t = { p: [], n: [], g: [], m: [], s: [], idx: [] });
       const s = shapeOf(x, rnd((x.i ?? pi) + 1)), at = t.p.length / 3; q.set(...x.q);
       for (let i = 0; i < s.p.length; i += 3) { v.set(s.p[i], s.p[i + 1], s.p[i + 2]).applyQuaternion(q); t.p.push(v.x + x.p[0], v.y + x.p[1], v.z + x.p[2]); v.set(s.n[i], s.n[i + 1], s.n[i + 2]).applyQuaternion(q); t.n.push(v.x, v.y, v.z); t.s.push(rnd((x.i ?? pi) * 3.7 + 2), s.k[i / 3]); }
@@ -178,7 +180,7 @@ export function createThingsArt(scene, { lite = false } = {}) {
       const m = new THREE.Mesh(geo, matOf(of)); const pane = MATTER[of].look === 'glass'; m.castShadow = !lite && !pane; if (pane) m.userData.isleShadow = false; m.receiveShadow = true; m.userData.of = of; m.userData.steps = rows.filter((r) => r[0] === of).map((r) => r[1]); if (MATTER[of].look === 'glass') m.renderOrder = 4; m.matrixAutoUpdate = false; group.add(m);
     }
     for (const p of spans) { p.m = group.children.find((m) => m.userData.of === p.of); p.base = p.m.geometry.attributes.position.array.slice(p.at * 3, p.to * 3); }
-    group.matrixAutoUpdate = false; scene.add(group); return { group, spans, came: [...b.came] };
+    for (const { g } of bags) group.add(...g.meshes); group.matrixAutoUpdate = false; scene.add(group); return { group, spans, bags, came: [...b.came] };
   }
   // a piece that is bent, or burnt thinner, is drawn so: each corner moved, only while it changes
   function reshape(d, b) {
@@ -219,7 +221,7 @@ export function createThingsArt(scene, { lite = false } = {}) {
       ROOM.uRoom.value?.dispose(); ROOM.uRoom.value = tex; ROOM.uRoomA.value.set(...room.min, room.cell); ROOM.uRoomB.value.set(w * room.cell, h * room.cell, d * room.cell, 1);
     }
   }
-  const drop = (d) => { scene.remove(d.group); for (const m of d.group.children) m.geometry.dispose(); };
+  const drop = (d) => { scene.remove(d.group); for (const m of d.group.children) m.geometry.dispose(); for (const { g } of d.bags) g.dispose(); };
   return {
     scene,
     update(T, { sea = null, dt = 0, pale = false, eye = { x: 0, y: 2, z: 0 }, at = null, damp = 0.7, snow = 0, ages = true, soil = null } = {}) {
@@ -236,6 +238,7 @@ export function createThingsArt(scene, { lite = false } = {}) {
         let d = drawn.get(b); if (!d) { d = make(b); drawn.set(b, d); }
         // (what lies as it lay is drawn as it was)
         const calm = b.asleep && !b.swings && d.whole && !b.parts.some((x) => x.lit || x.heat > 0); if (calm && d.calm && d.px === b.p[0] && d.pz === b.p[2] && d.py === b.p[1]) continue; d.calm = calm; [d.px, d.py, d.pz] = b.p;
+        for (const { uid, g } of d.bags) { const x = b.parts.find((q) => q.uid === uid); if (x) g.update(add(x.p, sub(b.came, d.came)), b.burner > 0 || x.wick > 0, dt, CLOCK.value); }
         reshape(d, b); d.group.position.set(...add(b.p, mv(b.R, sub(d.came, b.came)))); d.group.quaternion.set(...b.q); d.group.updateMatrix();
         // put together piece by piece, when it is new
         const t = T.at(b.thing)?.t ?? 9; if (t < GROW || !d.whole) { d.whole = t >= GROW; for (const m of d.group.children) { const s = m.userData.steps, k = Math.min(s.length, Math.ceil(t / GROW * s.length)); m.geometry.setDrawRange(0, d.whole ? Infinity : k ? s[k - 1] : 0); } }
