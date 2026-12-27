@@ -13,7 +13,7 @@ export function hoursOf(job, n, part, season, stops) {
   const go = (now, ...l) => ({ now, stops: l }), yard = job === 'mould' ? n : job === 'mix' ? 4 + n : job === 'haul' ? 7 + n : -1;
   if (part === 'day') {
     if (season !== 'winter' || (job !== 'mould' && job !== 'mix')) return { now: null, stops };
-    const u = Y.u - 60 + yard * 17; return go('store', [u, Y.v + 8, 0, 'lift', 14], [u + 4, Y.v + 8, 0, 'lift', 14], [u + 2, Y.v + 6, PI, 'look', 9]);
+    const u = Y.u + 46 + (yard % 3) * 9, v = Y.v - 18 + Math.floor(yard / 3) * 12; return go('store', [u - 1.3, v, PI, 'lift', 14], [u + 1.3, v, PI, 'lift', 14], [u, v + 0.8, 0, 'look', 9]);          // (beside the stacks: town.js)
   }
   if (part === 'dusk') { if (yard >= 0) return go('fire', sit('yard', yard)); if (job === 'stall' && n < 6) return go('fire', sit(['s1', 's2', 's3'][n >> 1], n % 2)); if (job === 'scribe') return go('fire', sit('court', n + 1)); return { now: null, stops }; }
   if (job === 'scribe') return go('sky', [...stops[0].slice(0, 3), 'look', 26], [...stops[0].slice(0, 3), 'write', 14]);
