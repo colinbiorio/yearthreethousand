@@ -1404,7 +1404,7 @@ void main(){
       vec2 hp = mix(hWas.xy, hNow.xy, hg) * uHoldAt.w; vec3 go = uHoldAt.xyz + vec3(hp.x * cos(uHoldTurn), hp.y, hp.x * sin(uHoldTurn)) - mv.xyz;
       vec3 hc = mix(vec3(floor(hWas.z / 65536.0), mod(floor(hWas.z / 256.0), 256.0), mod(hWas.z, 256.0)), vec3(floor(hNow.z / 65536.0), mod(floor(hNow.z / 256.0), 256.0), mod(hNow.z, 256.0)), hg) / 255.0;
       mv.xyz += go * hk + vec3(-go.y, go.x, 0.0) * (0.55 * hk * (1.0 - hk));
-      gl_PointSize = mix(gl_PointSize, 1.9 * (uPointK / -mv.z) * (0.85 + aRand * 0.3), hk);
+      gl_PointSize = mix(gl_PointSize, 1.9 * mix(hWas.w, hNow.w, hg) * (uPointK / -mv.z) * (0.85 + aRand * 0.3), hk);
       vGuide = mix(vGuide, vec4(hc, 1.0), hk); vGuideE = mix(vGuideE, vec2(1.1, 1.0), hk); vGuideE.y *= seen;
     } else if (uHoldIn > 0.0) {      // the rest of it opens round what is shown inside it
       vec2 out2 = mv.xy - uHoldAt.xy; float l = length(out2), room = 0.6 * uHoldAt.w, edge = 1.7 * room;

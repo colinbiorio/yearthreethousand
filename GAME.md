@@ -447,7 +447,26 @@ In the same place, "change" (7) turns the row of shapes into a row of things to 
 - **Where:** `things/change.js` (no page; `test/change.test.mjs`), the panel in `byhand.js`, the words in `src/build.mjs`.
 - **Not there:** something fallen over cannot be moved whole, only taken up piece by piece; what turns cannot be stretched; undo is forgotten when the page closes.
 
+### What rises by warm air (27 December 2026)
+
+A bag (`things/hot-air.js`; "canvas ball x y z r bag" in a design) is a ball of cloth, open below. It weighs its cloth, by the square metre, and not
+the ball it is drawn as.
+
+- **Its air** is warmed by what burns under its mouth and cools through its skin, four times a second. Warm air is thinner, and the lift is the weight
+  of the air the bag no longer holds. It goes with the wind, a little faster higher up. No air, no lift.
+- **A paper lantern** (radius 1 or less, "lit") carries its own wick for six minutes, climbs at about 2 m/s, then cools and sinks. Its frame and wick
+  weigh nothing here, since a piece can be drawn no thinner than two centimetres and would be too heavy.
+- **A balloon** has its burner (3 MW, as real ones have) without its being drawn. The board key takes it in the basket: ahead burns, back opens the top.
+  A bag of radius 7 lifts some 380 kg at 80 degrees over the air about it.
+- **Simpler than life**: on the ground and too cool to lift, a balloon stands staked and a lantern is held, for the wind would tip them before they could go; and it is turned
+  upright as it flies, where a real one hangs so by its weight. The air is no thinner higher up.
+
+`bag-art.js` draws it: cloth in gores, seen into from below, lit by its flame. `T.how` says "aloft", and its AI is told so.
+
 ### Machines that do a job (25 December 2026)
+
+(Since 27 December: `silled` in `physics.js` ties what stands loose of a machine that hauls on cords, a winch's posts, to its frame along the ground, and gives
+the frame feet toward what it lifts.)
 
 Gears, pulleys, a windlass, a gate on a rope, a catapult, a clock: each works from its parts, by the same physics as the rest. Nothing is played back.
 
@@ -2599,6 +2618,12 @@ true land and heights, no city, road or field of today, in the same year as the 
   palms, thorn trees, ferns and grass, each tree in its own place for everyone. A landed ship stands in a clearing.
 - **Snow** lies in drifts and carved ridges, as the wind leaves it (`land.js` `drift`): looks only, the foot stands on the ground under it. Where the
   survey is torn, down the meridian of nought through Antarctica, `ground.js` `sewn` lays it level; flat ice (`frozen`) is never a lake.
+- **Caves** (`../caves/`): ten that are real and were there in 974 BC (`hollow.mjs` CAVES), and in the limestone countries one here and there that is ours (`wildAt`, by the Earth's own squares, the same for
+  everyone). Where they are is true, and what they are made in; how the passages go is made here. No lava tube is on the list that is younger than the year (Kazumura and Surtshellir are). A cave is a way of points, each with
+  a width and a height; from them every place has a floor and a roof (`field`), and the wall is where they meet. The hill is cut open where its own face lies between the two, so a mouth is where the way comes out and nobody
+  places it. `world.js solve` stands on the cave's floor under its roof; whatever fails, somebody inside stays where they last stood and is never lifted through the rock. `cave.js` (fetched within 700 m of one, worked out a
+  few ms a frame) draws it with its own light: the day that comes in at the mouth and by fallen roofs, and the light of their AI. One floor to a place: a passage cannot cross over another. **Not yet**: a ship does not go in,
+  what is built in there would stand on the hill above, and there is no diving in the pools.
 - **Places made by hand keep their ground**: a line in `door.js` OWN, and a ship that comes near goes there instead.
 - **Not yet**: rivers are only as wide as the surveys show them, a lake is walked on, there are no animals and no weather.
 
