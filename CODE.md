@@ -674,6 +674,10 @@ time over the edge.
   programs listening on this computer that were started inside the trusted folder, and
   opens one in a window of its own, its opener taken away first. Nothing is framed:
   the site's `frame-src` stays as it is.
+- The Skills panel (`session.kit`, `session.style`, 0.3.77) shows Claude Code's skills,
+  plugins and output styles as it says them. A style is kept for the folder by Claude
+  Code's own writer (`.claude/settings.local.json`). The page never turns a plugin on or
+  off: it lays the line in the Terminal panel, and the person runs it.
 - Rules that keep it smooth: nothing blurs what is behind it, what moves moves by
   transform alone, the solids are drawn on one shared clock and rest when unseen,
   and less motion stills all of it. None of it is fetched at the front door.

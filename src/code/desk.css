@@ -83,7 +83,9 @@ body.kode-desk .cv-slashwrap, body.kode-desk .cv-keys { left: 50%; margin-left: 
   background: linear-gradient(178deg, rgba(41, 44, 56, 0.95), rgba(18, 19, 26, 0.97)); box-shadow: 0 26px 70px rgba(0, 0, 0, 0.55), 0 4px 16px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.13); transition: box-shadow 0.25s ease, scale 0.25s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .dk-layer > .dk-panel.in { animation: dk-rise 0.3s cubic-bezier(0.18, 0.9, 0.24, 1); }
 @keyframes dk-rise { from { opacity: 0; scale: 0.96; } }
-.dk-layer > .dk-panel.held { scale: 1.012; box-shadow: 0 44px 110px rgba(0, 0, 0, 0.62), 0 8px 26px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
+/* (held, it moves and turns, and Firefox draws a turning shadow anew for every frame: with the wide one, 22 frames a second for
+   60. A small one while it is held, and taken at once: a shadow easing from one to the other cost the same.) */
+.dk-layer > .dk-panel.held { scale: 1.012; transition: scale 0.25s cubic-bezier(0.2, 0.9, 0.3, 1); box-shadow: 0 18px 24px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.2); }
 .dk-layer > .dk-panel > .dk-size { display: block; position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; cursor: nwse-resize; touch-action: none; }
 .dk-size::after { content: ''; position: absolute; right: 6px; bottom: 6px; width: 7px; height: 7px; border-right: 1.5px solid rgba(206, 218, 240, 0.5); border-bottom: 1.5px solid rgba(206, 218, 240, 0.5); border-radius: 0 0 4px 0; }
 .dk-seat { flex: 0 0 74px; border-radius: 18px; border: 1.5px dashed rgba(190, 210, 245, 0.45); background: rgba(150, 180, 240, 0.07); animation: dk-in 0.2s ease; }
@@ -192,6 +194,15 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 
 /* a line found from an earlier day (code-view.js openPast): lit a moment, where it was said */
 .cv-found { animation: cv-found 2.5s ease-out; } @keyframes cv-found { 0%, 45% { filter: brightness(1.45); outline: 1.5px solid rgba(172, 198, 250, 0.75); outline-offset: 5px; border-radius: 16px; } 100% { filter: none; outline: 1.5px solid transparent; outline-offset: 5px; } }
+/* its skills, plugins and style (panels.js createKit) */
+.kt-h { margin: 16px 0 8px; font-size: 0.765rem; color: #939cab; } .kt-h:first-child { margin-top: 2px; } .kt-styles { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 7px; }
+.kt-style { font: inherit; font-size: 0.8rem; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.09); background: rgba(255, 255, 255, 0.045); color: #cdd4e0; cursor: pointer; transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease; } .kt-style:hover { background: rgba(255, 255, 255, 0.1); }
+.kt-style.on { color: #f6f9ff; border-color: rgba(172, 198, 250, 0.6); background: linear-gradient(120deg, rgba(172, 198, 250, 0.3), rgba(172, 198, 250, 0.12)); } .kt-style.busy { opacity: 0.6; } .kt-style:focus-visible, .kt-skill:focus-visible { outline: 2px solid rgba(172, 198, 250, 0.8); outline-offset: 2px; }
+.kt-find { width: 100%; box-sizing: border-box; font: inherit; font-size: 0.82rem; padding: 7px 12px; margin-bottom: 6px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04); color: #f4f6fa; outline: none; } .kt-find:focus { border-color: rgba(172, 198, 250, 0.5); }
+.kt-skill { display: block; width: 100%; box-sizing: border-box; height: auto; text-align: left; padding: 7px 8px; border: 0; border-radius: 10px; background: none; color: #d6dbe5; cursor: pointer; font: inherit; content-visibility: auto; contain-intrinsic-size: auto 54px; } .kt-skill:hover { background: rgba(255, 255, 255, 0.055); }
+.kt-skill b { font-weight: 560; font-size: 0.84rem; color: #f2f4f8; overflow-wrap: anywhere; } .kt-skill em { font-style: normal; font-weight: 400; color: #939cab; } .kt-skill i { font-style: normal; font-size: 0.74rem; color: #939cab; margin-left: 8px; } .kt-skill span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; font-size: 0.775rem; line-height: 1.4; color: #a3acba; }
+.kt-plug { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; } .kt-plug > div { min-width: 0; } .kt-plug b { font-weight: 560; font-size: 0.84rem; color: #f2f4f8; } .kt-plug span { display: block; font-size: 0.765rem; color: #939cab; overflow-wrap: anywhere; } .kt-plug.off b { color: #939cab; }
+.kt-plug .th-act { flex: none; width: auto; height: auto; padding: 6px 12px; font-size: 0.78rem; color: #e6eaf2; background: rgba(255, 255, 255, 0.075); border-radius: 999px; } .kt-own { margin-top: 6px; }
 /* what is running, to look at (panels.js createPreview) */
 .pv-one { padding: 10px 0 12px; } .pv-one + .pv-one { border-top: 1px solid rgba(255, 255, 255, 0.07); } .pv-top { display: flex; align-items: center; gap: 12px; } .pv-what { min-width: 0; }
 .pv-title { display: block; font-weight: 560; font-size: 0.9rem; color: #f2f4f8; overflow-wrap: anywhere; } .pv-at { margin-top: 2px; font-size: 0.765rem; color: #939cab; overflow-wrap: anywhere; }

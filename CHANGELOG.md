@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **Three more things Claude Code has, in y3kode: a question beside the work, what was said before, and a preview** (y3kode 0.3.76; `y3k-code/adapters/claude.mjs`, `earlier.mjs`, `serving.mjs`, `engine.mjs`;
+- **2026-12-27** (latest) — **A Skills panel in y3kode, and the desk tried in Firefox** (y3kode 0.3.77; `y3k-code/adapters/claude.mjs`, `engine.mjs`; `src/code/panels.js`, `code-view.js`, `desk.css`; `test/kit.test.mjs`, `test/preview.test.mjs`).
+  The Skills panel shows, in Claude Code's own words, how it speaks (as it comes, Concise, Explanatory and the rest, and styles of the person's own), its plugins, and every skill it has. A style is chosen by a press, takes effect from its next
+  step, and is kept for the folder as Claude Code itself keeps it; Claude Code says yes to any name, so only one it listed is sent, and what is in effect is read back. A skill pressed goes into the message box. A plugin is code that runs on the
+  computer, so the page turns none on or off: it lays the line in the Terminal panel for the person to run. In a real Firefox: a panel being dragged ran at 22 to 28 frames a second, because its wide shadow was drawn anew for every frame as it
+  turned; held, it now has a smaller one, and moves at close to 60. And a preview pressed a second time said the browser had kept the window shut: Firefox lets no page send on a window it has let go of, so there it is closed and opened afresh.
+  The engine's half comes with "update y3kode". Not tried on a real phone.
+- **2026-12-27** — **Three more things Claude Code has, in y3kode: a question beside the work, what was said before, and a preview** (y3kode 0.3.76; `y3k-code/adapters/claude.mjs`, `earlier.mjs`, `serving.mjs`, `engine.mjs`;
   `src/code/panels.js`, `finder.js`, `code-view.js`; `test/desk-side.test.mjs`, `test/said-before.test.mjs`, `test/preview.test.mjs`). The Beside it panel, or `/btw`: ask the coder what it is doing while it works. It is Claude Code's own side
   question, answered from what the conversation holds; the turn goes on, and nothing of it enters the conversation. Watched with a real Claude: asked in a turn's first moments it answered about the turn before, so what it was last asked goes
   along. ⌘K, "Said before": what the person said and what the coder answered, in any conversation of theirs on this computer, newest first; a row opens the conversation at that line, with a way back. Never what a command gave, another

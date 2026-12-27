@@ -36,6 +36,8 @@ const DRAW = {
   threads: { d: 'M5 3v18M5 8c0 5 6 2.5 6 7.5V21M5 5.5c0 6.5 13 3 13 10.5V21M11 21h.02M18 21h.02' },
   jobs: { d: 'M12 3.4a8.6 8.6 0 1 0 8.6 8.6M12 7.8a4.2 4.2 0 1 0 4.2 4.2M12 12l7.4-7.4M15.6 4.4h4v4' },
   files: { d: 'M4 19V6.4A1.9 1.9 0 0 1 5.9 4.5h3.7l2.1 2.4h6.4A1.9 1.9 0 0 1 20 8.8V11M4 19l3-8h15l-3 8z' },
+  // (the Skills panel, 27 Dec 2026: four pieces, one of them a spark)
+  kit: { d: 'M4 4.4h6.2v6.2H4zM4 13.8h6.2V20H4zM13.8 13.8H20V20h-6.2zM16.9 3.4c.5 2.6 1.3 3.4 3.9 3.9-2.6.5-3.4 1.3-3.9 3.9-.5-2.6-1.3-3.4-3.9-3.9 2.6-.5 3.4-1.3 3.9-3.9z' },
   // (the Preview panel, 27 Dec 2026: a window, and an eye in it)
   preview: { d: 'M3.6 5h16.8v13.6H3.6zM3.6 8.4h16.8M7 13.4c2.6-3.4 7.4-3.4 10 0-2.6 3.4-7.4 3.4-10 0zM12 13.4h.02' },
   // (a side question, 27 Dec 2026: a word said beside another)
@@ -94,6 +96,7 @@ export const POUR = {
   jobs: { size: 24, trans: 0.6, seed: 102.7 },
   files: { size: 24, trans: 0.6, seed: 104.1 },
   memory: { size: 24, trans: 0.6, seed: 117.9 },
+  kit: { size: 24, trans: 0.6, seed: 88.1 },
   preview: { size: 24, trans: 0.6, seed: 73.9 },
   side: { size: 24, trans: 0.6, seed: 41.3 },
   term: { size: 24, trans: 0.6, seed: 105.5 },

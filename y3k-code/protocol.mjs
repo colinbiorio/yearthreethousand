@@ -135,6 +135,8 @@ export const COMMANDS = {
   'burn.status': {},
   'agents.list': {},
   'session.setModel': { sid: S(64), model: S(120) },
+  'session.kit': { sid: S(64) },   // (0.3.77: its skills, plugins and output styles)
+  'session.style': { sid: S(64), style: S(60) },
   'session.setEffort': { sid: S(64), effort: S(20) },
   // rapid and ultracode (0.3.25): each the person's own switch
   'session.setFast': { sid: S(64), on: B(true) },
