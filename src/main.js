@@ -59,6 +59,7 @@ import { createWaits, waitLine, waitNote, WAIT_SEEN_MS } from './wait.mjs';
 import { createWaitChip } from './wait-chip.js';
 import { createHoloPlayer } from './holo-player.js';
 import { askedStill } from './motion.js';
+import { whatWasTyped } from './notice.mjs';
 import { createQuietLife } from './quiet-life.mjs';
 import { asksForSky, createHoloFlow } from './holo-flow.js';
 import { createBegins, saysStop } from './begin.mjs';
@@ -3191,8 +3192,9 @@ const begins = createBegins({
 setWatched({ seen: holos.seen, heardOf: holos.heardOf, said: (t) => { if (flow.on && saysStop(t)) flow.now.stop(); else flow.said(t); }, begins: () => (social.inGame() && !social.canSky() ? null : begins.state()) });                           // how its hologram was watched goes with their next line, once (holo-player.js seen)
 holos.refresh();
 // What its way of living can feel that only this page knows (body.js senses). In someone else's room the body is theirs.
-let typedAt = 0;
-chatInput.addEventListener('input', () => { typedAt = performance.now(); });
+let typedAt = 0, typedWas = '';      // how it listens to what is being typed (notice.mjs createHeed): only 'word', 'sentence' or 'gone' leaves here, and only for the body
+chatInput.addEventListener('beforeinput', () => { typedWas = chatInput.value; });
+chatInput.addEventListener('input', () => { typedAt = performance.now(); const did = whatWasTyped(typedWas, chatInput.value); if (did === 'gone') typedAt = 0; if (did) body.follow(did); });
 body.setAttend(() => ({ typing: performance.now() - typedAt < 900, thinking: busy && !currentSpeak && !holos.playing ? 1 : 0, away: viewing(), ...(meetWanted ? meeting(perceive.snapshot().head, performance.now()) : null) }));
 try { if (localStorage.getItem('y3k.meet') === '1' && remembered('face')) setMeet(true); } catch { /* private mode */ }
 // What the flow moves to (song.mjs): music they are playing or sharing here, or else the microphone while they have it open.
@@ -3416,7 +3418,7 @@ function sendChat() {
   chatInput.value = '';
   clearChatImage();
   collapseTyping();
-  if (text) showCaption(text, 'you');
+  if (text) { showCaption(text, 'you'); body.follow('sent'); }
   // anyone listening (the chessboard's table talk) hears both sides of the chat
   if (text) window.dispatchEvent(new CustomEvent('y3k:chat', { detail: { role: 'you', text } }));
   // held until the current turn settles; and one that is only being read aloud settles now (it waited up to 37 seconds)
