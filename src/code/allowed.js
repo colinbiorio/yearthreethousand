@@ -30,7 +30,7 @@ const WHEN = { PreToolUse: 'before', PostToolUse: 'after', PostToolUseFailure: '
 export const hookSaid = (k) => { const w = WHEN[k.on] || k.on, tools = /^(PreToolUse|PostToolUse|PostToolUseFailure|PermissionRequest)$/.test(k.on); return tools ? `${w} ${k.match ? k.match.split('|').join(', ') : 'every step'}` : w; };
 
 export function createAllowed(d) {
-  let sid = null, got = null, said = '', asked = 0, busy = '', was = '', state = '';
+  let sid = null, got = null, said = '', asked = 0, busy = '', was = '', state = '', mode = '';
   const why = (s) => (!s ? 'Open a conversation, and what it may do without asking is listed here.' : (s.provider || 'claude') !== 'claude' || s.hands ? 'Only Claude Code keeps such a list.'
     : d.version() === '0' ? 'Looking…' : !d.least(d.version(), ALLOWED_ENGINE) ? 'This comes with a newer y3kode: update it in Coding tools.' : '');
   async function look() {
@@ -40,6 +40,7 @@ export function createAllowed(d) {
     if (r?.ok) { got = r; said = ''; } else { got = null; said = r?.error || 'No answer came.'; }
     paint();
   }
+  const soon = () => { if (d.up('allowed')) for (const ms of [400, 2500]) setTimeout(look, ms); };
   async function back(x) {
     if (busy) return;
     const of = sid; busy = x.id; asked++; paint();
@@ -85,11 +86,12 @@ export function createAllowed(d) {
   function draw() {
     if (!d.up('allowed')) return;
     const s = d.session();
-    if ((s?.sid || null) !== sid) { sid = s?.sid || null; got = null; said = ''; busy = ''; asked++; state = s?.state; paint(); look(); return; }
+    if ((s?.sid || null) !== sid) { sid = s?.sid || null; got = null; said = ''; busy = ''; asked++; state = s?.state; mode = s?.mode; paint(); look(); return; }
     if (s && said && state !== s.state) look();   // (open again: now it can say)
-    state = s?.state;
+    if (s && mode && s.mode !== mode) soon();   // (the switch: how the folder begins may have gone with it)
+    state = s?.state; mode = s?.mode;
     paint();
   }
   return { show() { was = ''; const had = sid; draw(); if (had && had === sid) look(); }, hide() { asked++; }, draw, // (Claude Code saves an "always" and then reads its file again, in its own time)
-    changed() { if (d.up('allowed')) for (const ms of [400, 2500]) setTimeout(look, ms); } };
+    changed: soon };
 }
