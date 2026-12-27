@@ -1,5 +1,5 @@
-// THREADS (0.3.71, 27 Dec 2026). Colin: "you've been working so well from here, but sometimes you get lost in y3kode.
-// figure out why and fix it so that you can move in". What was found: everything ever asked of the coder in kode went
+// THREADS (0.3.71, 27 Dec 2026). Colin asked why the one who codes loses its way in y3kode when it does not elsewhere,
+// and for that to be mended. What was found: everything ever asked of the coder in kode went
 // into the one conversation, so one memory held every job at once; it had been made shorter hundreds of times, each time
 // a summary of the summary before; and it stood in the folder of the first job while it worked on others, so it was
 // never given the notes of the project it was working in.

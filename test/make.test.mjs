@@ -143,6 +143,11 @@ ok('every example it is taught, and every one the settings show, is read whole',
   for (const [, t] of shown) assert.ok(parseKommand(t).ok, t);
 });
 
+ok('what a real mind drew badly without is still taught (27 Dec 2026): dark vanishes, a patch lies flat, an action is a pose, a bent limb is one tube', () => {
+  for (const r of [/black and dark parts vanish/, /a patch is a thin ball lying on the surface/, /limbs flung wide, not standing/, /A limb that bends is one tube/]) assert.match(server, r);
+  for (const [, t] of server.matchAll(/<<make: ([^>]*)>>/g)) assert.ok(!/\bblack\b/.test(t), 'an example wears black');
+});
+
 ok('a hostile block costs nothing', () => {
   const t = performance.now(); parseShape('<<make:'.repeat(9000)); parseShape('<<make: ' + ' '.repeat(64000)); stripShape('<<make: ' + 'ball '.repeat(12000));
   readMade('1 '.repeat(40000), () => null); assert.ok(performance.now() - t < 900, 'it took ' + (performance.now() - t));

@@ -1,5 +1,5 @@
-// THE DESK (Colin, 27 Dec 2026: y3kode as a dashboard, "with lots of options for opening and closing panels", "floating,
-// rotating objects", "interactable windows", and "it should work amazingly smooth").
+// THE DESK (asked for by Colin, 27 Dec 2026: y3kode as a dashboard, its panels opened and closed at will, things that float and
+// turn, windows to take hold of, and all of it smooth).
 //
 // What stands around the conversation. Wide, the room is a desk: the conversation has the middle, and panels stand in a
 // column on either side of it, several at once, each opened and closed by its glyph; the orb sits in a well at the top

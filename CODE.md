@@ -630,6 +630,42 @@ when its element leaves the page, and every pour when the room closes.
   same glass, its own tint over it, with the world glass's soft shadow round its words so they hold over a bright sky.
   Smooth still makes them solid.
 
+## the desk (27 Dec 2026)
+
+Where there is width for it (above 900 px) kode is a desk (`src/code/deck.js`,
+`desk.css`): the conversation has the middle, panels stand in a column on either
+side, and the orb sits in a well at the top of the right one. A shelf of glyphs
+opens and closes them; what each is lives in `code-view.js` `PANELS`. A panel is
+one element for as long as the room is open, so what is half written in it is
+kept when it is shut. Taken by its head it is a window: moved, sized, folded,
+put back (arrow keys move it, Escape puts it down). What stands where is kept on
+the device (`y3k-code:deck`). One press (the desk glyph in the bar) gives the
+orb the whole room back, and there, as on a narrow screen, panels open one at a
+time over the edge.
+
+- ⌘K (Ctrl K) finds a panel, a thread, a file or a command (`finder.js`).
+- The Files panel only looks (`workspace.tree`, `workspace.read`), inside a
+  trusted folder; what may hold a secret is named and not opened.
+- The Terminal panel runs a line exactly as `!` does, in the person's own name.
+- Rules that keep it smooth: nothing blurs what is behind it, what moves moves by
+  transform alone, the solids are drawn on one shared clock and rest when unseen,
+  and less motion stills all of it. None of it is fetched at the front door.
+
+## threads (27 Dec 2026; 0.3.71)
+
+The one conversation (line 8) held every job at once, in one memory that was
+summarized again and again; that is how the coder lost its way. A thread
+(`y3k-code/threads.mjs`) is a piece of work beside it: its own session, a memory
+that begins fresh, one goal, a brief, a trusted folder.
+
+- Only the person starts one. The coder may offer one (the `thread` tool), and
+  the offer is a card with the whole brief on it.
+- It may work in a copy: a git worktree in `.y3k/threads/` on a branch
+  `kode/…`. Nothing here merges, pushes or deletes a branch.
+- What it came to is told to the conversation once, with the person's next line.
+- Keep going keeps the conversation and never a thread. When as many sessions
+  run as may, the thread longest at rest is let go, and goes on when spoken to.
+
 ## more of what the coding tools offer
 
 Colin, 29 Nov 2026: "there's a couple other options that are available from the
