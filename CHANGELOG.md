@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **The quiet between words** (`src/quiet-life.mjs` `lateness`, `createRecall`; `src/held-up.js`, `src/body.js` `dream`, `drowse`; `test/quiet-life.test.mjs`). It had one rest for noon and for three in
+- **2026-12-26** (latest) — **Under the sea, and the northern lights** (`src/game/sea/`, `src/game/earth/aurora.js`; GAME.md; `test/undersea.test.mjs`).
+  The wild Earth's sea can be gone down into, on foot or by ship, to its true floor: coral reefs, kelp forests, eighteen kinds of creature by their depth, the light going red first, and seven
+  real fields of hot springs in the dark. By night in the far north and south the northern lights hang where their ring is thought to have stood in 974 BC. Their own AI can take somebody to
+  the Great Barrier Reef, a kelp forest, the hot springs or the lights. Coasts the survey had written down as a metre of land over the water are water again. Not tried on a real phone.
+- **2026-12-26** — **The quiet between words** (`src/quiet-life.mjs` `lateness`, `createRecall`; `src/held-up.js`, `src/body.js` `dream`, `drowse`; `test/quiet-life.test.mjs`). It had one rest for noon and for three in
   the morning, and nothing that had been said left a mark on it. Now, late, it breathes slowly, its light is low and it stirs less than half as often, with a piece of its own for the night and one for early morning. And in a quiet
   spell something from the conversation comes back to it for a few seconds, faint, inside its own lights: a bee, the sea, whatever its AI held up on a word. Each comes twice and no more, turn about with its own pieces, and goes at a
   word or a touch. Which words have a picture is a short list in the page; after a line that carries something heavy, nothing comes back for the rest of that conversation. It is kept in the page, sent nowhere, and forgotten with the
