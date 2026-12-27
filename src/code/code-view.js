@@ -46,6 +46,7 @@ import { rgbOf } from './orrery.js';
 import { settle } from './settle.js';
 import { openFinder } from './finder.js';
 import { createThreads, createJobs, createFiles, createTerm, createPr, createMemory, createSide, createPreview, createKit, titleOf } from './panels.js';
+import { createAllowed } from './allowed.js';
 const LIST_SAID = { add: 'Added', edit: 'Changed', move: 'Moved', done: 'Done', remove: 'Let go of', undo: 'Put back' };
 import { hasFiles, dropTarget, dropState, fitsAsIs, KODE_B64_MAX, INLINE_IMAGES, INLINE_MAX, MANY_ENGINE, KODE_SIDE, splitPictures } from '../kode-drop.js';
 import { shrinkPicture, pictureSize } from '../picture.js';
@@ -1149,6 +1150,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     ['memory', 'Memory', 'memory', 'left', false, 'the memory files the folder keeps, and which are loaded'],   // (panels.js createMemory)
     ['side', 'Beside it', 'side', 'right', false, 'a question asked while it works, without stopping it'],   // (panels.js createSide; /btw)
     ['kit', 'Skills', 'kit', 'left', false, 'its skills and plugins, and how it speaks'],   // (panels.js createKit)
+    ['allowed', 'Allowed', 'shield', 'left', false, 'what it may do without asking, and what runs by itself'],   // (allowed.js)
     ['preview', 'Preview', 'preview', 'right', false, 'what is running from the folder, in a window of its own'],   // (panels.js createPreview)
     ['term', 'Terminal', 'term', 'right', false, 'a line for the folder\'s shell'],
     ['changes', 'Changes', 'diff', 'right', false, 'what is not committed yet'],
@@ -1193,7 +1195,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       // (27 Dec 2026: what a panel keeps on this device, where one was in a folder and the terminal's lines)
       kept: (k) => pref(`${k}:${getAccount()?.id || ''}`), keep: (k, v) => { pref(`${k}:${getAccount()?.id || ''}`, v); },   // (each account its own: a shared computer's next person does not read them)
     };
-    panels = { threads: createThreads(d), jobs: createJobs(d), files: createFiles(d), term: createTerm(d), pr: createPr(d), memory: createMemory(d), side: createSide(d), preview: createPreview(d), kit: createKit(d) };
+    panels = { threads: createThreads(d), jobs: createJobs(d), files: createFiles(d), term: createTerm(d), pr: createPr(d), memory: createMemory(d), side: createSide(d), preview: createPreview(d), kit: createKit(d), allowed: createAllowed(d) };
     const shows = { checklist: renderChecklist, changes: () => renderChanges(), connectors: renderConnectors, agents: renderAgents, activity: renderActivity, providers: renderProviders };
     const kinds = {};
     PANELS.forEach(([id, title, , side, first], at) => {
@@ -1278,7 +1280,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function deskHears(e) {
     if (/^(session\.(started|ended|title|state)|turn\.ended|permission\.|question\.|plan\.)/.test(e.type)) { deskDirty = true; frame(); }
     if (S.sessions.get(e.sid)?.thread && /^(session\.(started|ended|title)|turn\.ended)$/.test(e.type)) panels.threads.soon();
-    if (e.type === 'turn.ended' && e.sid === currentSession()?.sid) { panels.files.changed(); panels.pr.changed(); panels.memory.changed(); panels.preview.changed(); panels.kit.changed(); }
+    if (e.type === 'turn.ended' && e.sid === currentSession()?.sid) { panels.files.changed(); panels.pr.changed(); panels.memory.changed(); panels.preview.changed(); panels.kit.changed(); panels.allowed.changed(); }
+    if (e.type === 'permission.resolved' && e.sid === currentSession()?.sid) panels.allowed.changed();
     if (e.type === 'usage.context' && e.memory && e.sid === currentSession()?.sid) { deskDirty = true; frame(); }   // (Claude Code has said which memory files it loaded)
     if (e.type === 'git.status' && e.sid === currentSession()?.sid && isUp('changes') && !remarks?.writing) { if (openFile) openFile = { path: openFile.path, files: null, key: openFile.key }; renderChanges(); }   // (never under somebody writing on a line)
   }
@@ -1288,7 +1291,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!deck) return;
     bareRoom();
     const sid = currentSession()?.sid || null, moved = sid !== deskFor; deskFor = sid;
-    panels.threads.draw(); panels.jobs.draw(); panels.files.draw(); panels.term.draw(); panels.pr.draw(); panels.memory.draw(); panels.side.draw(); panels.preview.draw(); panels.kit.draw();
+    panels.threads.draw(); panels.jobs.draw(); panels.files.draw(); panels.term.draw(); panels.pr.draw(); panels.memory.draw(); panels.side.draw(); panels.preview.draw(); panels.kit.draw(); panels.allowed.draw();
     if (moved) { if (isUp('changes')) renderChanges(); if (panel.docked) renderPanel(); }
     paintShelf();
   }
@@ -2671,10 +2674,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     threadsAble: () => !!panels?.threads.able(),
     startThread: (it) => startOffered(it),
     openThread: (t) => openThread(t),
-    answerPermission: async (it, decision, scope, message) => {
+    // (an engine before 0.3.80 gave Claude Code every offer on a card whichever was pressed: there they are one button)
+    picks: () => currentSession()?.provider !== 'claude' || versionAtLeast(hello?.version, '0.3.80'),
+    answerPermission: async (it, decision, scope, message, pick) => {
       const s = currentSession();
       if (!s || viewingSid) return;
-      const r = await cmd({ cmd: 'permission.answer', sid: s.sid, requestId: it.requestId, decision, scope, message: message || undefined });
+      const r = await cmd({ cmd: 'permission.answer', sid: s.sid, requestId: it.requestId, decision, scope, message: message || undefined, ...(pick !== undefined && versionAtLeast(hello?.version, '0.3.80') ? { pick } : {}) });
       if (!r.ok) toast(r.error || 'that answer did not go through');
     },
     answerQuestion: async (it, answers) => {
@@ -4865,6 +4870,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     { name: 'context', description: 'what fills the context window', builtin: true, local: true },
     { name: 'usage', description: 'your plan\'s limits, and the cost', builtin: true, local: true, aliases: ['limits', 'cost'] },
     { name: 'mcp', description: 'connectors (/connectors too)', builtin: true, local: true },
+    { name: 'permissions', description: 'what it may do without asking, to take back', builtin: true, local: true, aliases: ['allowed', 'hooks'] },
     { name: 'tools', description: 'coding tools and keys', builtin: true, local: true },
     { name: 'threads', description: 'pieces of work with a memory of their own', builtin: true, local: true },
     { name: 'thread', hint: '<the work>', description: 'begin one', builtin: true, local: true },
@@ -4928,6 +4934,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       case 'context': togglePanel(bar?.ring || null, true); return true;
       case 'usage': case 'limits': case 'cost': togglePanel(bar?.bars || bar?.ring || null, true); return true;
       case 'mcp': case 'connectors': toggleDrawer('connectors'); return true;
+      case 'permissions': case 'allowed': case 'hooks': toggleDrawer('allowed'); return true;
       case 'tools': toggleDrawer('providers'); return true;
       case 'threads': case 'files': case 'jobs': toggleDrawer(name); return true;
       case 'tasks': case 'terminal': toggleDrawer(name === 'tasks' ? 'jobs' : 'term'); return true;
@@ -5671,7 +5678,17 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!S.sessions.has(r.sid)) apply(S, { sid: r.sid, type: 'session.started', provider, cwd: p.path, mode }, { replay: true });
     rebuildTranscript();
     renderChrome();
-    setTimeout(() => ui?.dock.querySelector('.cv-input')?.focus(), 50);
+    // (the box may be drawn after this: asked for once, at 50 ms, it was not there yet and the first words typed went nowhere,
+    // seen in Firefox 27 Dec 2026. So it is tried until it takes the caret, and left alone once the person has gone to
+    // something else or a few seconds are over)
+    const sid = r.sid, began = Date.now();
+    const settle = () => {
+      const ta = ui?.dock.querySelector('.cv-input'), on = document.activeElement;
+      if (S.active !== sid || (on && on !== document.body && on !== ta && on.isConnected !== false)) return;
+      ta?.focus();
+      if ((!ta || document.activeElement !== ta) && Date.now() - began < 8000) setTimeout(settle, 120);
+    };
+    setTimeout(settle, 50);
   }
 
   // --- drawers: providers and keys, connectors, changes, activity -----------------------------
