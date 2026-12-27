@@ -50,4 +50,10 @@ assert.ok(src('game/figures/bones.js').includes('for (const g of worn) g.dispose
 // …only on the stream: the plain route answers after the whole reply is thought, so its host's error may come after a provider was paid
 { const b = src('brain.js'); assert.equal(b.split('askSite(').length, 3, 'made once, used once'); assert.ok(b.includes("askSite(() => fetch('/api/brain/stream',")); assert.ok(b.includes("const res = await fetch('/api/brain', {"));
   const srv = readFileSync(new URL('../server.mjs', import.meta.url), 'utf8'), at = srv.indexOf("'/api/brain/stream'"); assert.ok(at > 0); }
+// the liquid's canvas, where a read copies it all: whole after something opened, and cut to what it holds a third of a second later
+{ const at = merc.indexOf('const easeAtlas = () => {'), body = merc.slice(at, merc.indexOf('\n  };', at) + 5), r = { canvas: { width: 2560, height: 1536 } }, cuts = [];
+  const at2 = new Function('r', 'cuts', `const ATLAS_W = 1024, ATLAS_H = 256; let needW = 0, needH = 0, needA = 0, calm = 0; const sizeAtlas = (w, h) => { cuts.push([w, h]); r.canvas.width = w; r.canvas.height = h; needW = needH = needA = calm = 0; }; ${body} return (w, h, a) => { needW = Math.max(needW, w); needH = Math.max(needH, h); needA = Math.max(needA, a); easeAtlas(); };`)(r, cuts);
+  for (let i = 0; i < 20; i++) at2(185, 47, 185 * 47); assert.deepEqual(cuts, [[1024, 256]], 'one small label does not keep it whole');
+  for (let i = 0; i < 100; i++) at2(185, 47, 185 * 47); assert.equal(cuts.length, 1, 'and it is not cut twice');
+  r.canvas = { width: 2560, height: 1536 }; for (let i = 0; i < 60; i++) at2(1671, 764, 1671 * 764); assert.deepEqual([r.canvas.width, r.canvas.height], [2560, 1024], 'what needs the width keeps it'); }
 console.log('smooth: ok');

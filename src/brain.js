@@ -839,15 +839,19 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
   let watch = 0;
   const quiet = () => { clearTimeout(watch); watch = setTimeout(() => { idle = true; ac.abort(); }, IDLE_MS); };
   const limit = timeoutMs ? setTimeout(() => ac.abort(), timeoutMs) : 0;
-  let speech = '';
-  // Asked again only when nothing was heard and nothing was refused: a cut
-  // line, or a reason the server could not name. Never after the provider said
+  let speech = '', begun = false;   // begun: the provider had been asked, and broke off (server.mjs, the stream's error)
+  // Asked again only when nothing was heard, nothing was refused and nothing was
+  // begun: a provider never reached, or a reason the server could not name. NOT A CUT
+  // LINE (27 Dec 2026): the site asks the provider as soon as the stream is open, so
+  // what broke while it was still thinking had been paid for, and the other route
+  // paid for the whole of it again. The person is told, and asks again themselves.
+  // Never after the provider said
   // no (key, credit, rate, model, busy): the same key would be refused again
   // at once, or add load where there was too much, and a reply already half
   // said would be paid for twice.
   const fail = (why, { provider = null, again } = {}) => Object.assign(new Error(why || 'stream incomplete'), {
     why: why || null, provider,
-    again: again ?? (!speech.trim() && (!why || why === 'unreachable' || why === 'dropped')),
+    again: again ?? (!speech.trim() && !begun && (!why || why === 'unreachable')),
   });
   quiet();
   try {
@@ -911,7 +915,7 @@ async function streamRequest(body, { onMood, onText, onForm, onScheme, onMorph, 
 
         else if (ev === 'done') { gotDone = true; if (p.mood) mood = p.mood; if (FORMS.includes(p.form)) form = p.form; if (SCHEMES.includes(p.scheme)) scheme = p.scheme; if (MORPHS.includes(p.morph)) morph = p.morph; if (p.liquid) liquid = p.liquid; if (p.speech) speech = p.speech; if (Array.isArray(p.paint)) anchors = p.paint; if (p.shape) shape = p.shape; if (p.score) score = p.score; if (p.body) bodyBlock = p.body; if (p.invite) invite = p.invite; if (p.room && typeof p.room === 'object') room = p.room; if (p.speed && typeof p.speed === 'object') speed = p.speed; if (typeof p.model === 'string' && p.model) answeredBy = p.model; if (Number.isInteger(p.first)) { firstLeft = p.first; last = p.first === 0; } reach = reachOf(p); }
         // the provider's reason, as a word from a fixed list (server.mjs upstreamRefused)
-        else if (ev === 'error') { errored = true; why = known(p.why) ? p.why : null; provider = typeof p.provider === 'string' ? p.provider : null; }
+        else if (ev === 'error') { errored = true; begun = p.begun === true; why = known(p.why) ? p.why : null; provider = typeof p.provider === 'string' ? p.provider : null; }
       }
     }
     // Words were already said when it failed: whatever broke, what the person
@@ -1134,8 +1138,8 @@ export async function openingStream({ onMood, onText, onForm, onScheme, onPaint,
       // cannot use): the arrival says which, off the air and not kept, as a
       // reply would. It used to be a stray thought in the orb's voice, and the
       // person learned why only after typing to it. A stream that was slow or
-      // cut ('again', streamRequest) still gets the stray thought, below.
-      const line = e?.again === false && e.why ? whyLine(e.why, e.provider) : null;
+      // cut still gets the stray thought, below.
+      const line = e?.again === false && e.why && !['dropped', 'unreachable'].includes(e.why) ? whyLine(e.why, e.provider) : null;
       if (line) {
         onMood?.('calm');
         onText?.(line);

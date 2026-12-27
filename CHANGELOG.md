@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **The old cities, smoother** (`src/game/city/mix.mjs`, `aside.mjs`, `light.js`, `stage.js`; `babylon/plan.js`, `zhou/plan.js`; CITY.md "What a picture costs"; `test/city-smooth.test.mjs`).
+- **2026-12-27** (latest) — **A long visit, measured: chatting is lighter in Firefox, and a reply that broke off is not bought twice** (`src/mercury-buttons.js` `easeAtlas`, `src/brain.js` `fail`, `server.mjs` the stream's error, `src/game/fight.js`; `test/smooth.test.mjs`, `test/upstream-why.test.mjs`).
+  Chat, a place, home again, round after round, in Chrome and Firefox: timers, listeners and memory hold level, the home page stays at 60 pictures a second, and the hundredth line costs what the first did. What it found: in Firefox the canvas all the icons are
+  drawn in stayed at its full size long after something had opened, and one small label painted in every picture had the whole of it copied, 23 ms each time; it is cut to what it holds a third of a second later, and the copy costs under 2 ms. And when the line to
+  the site was cut, or a provider broke off, before a word had come, the page asked the other route for the same reply by itself, though the first may have been paid for. Now it says what happened, and the person asks again if they want to. A provider that was
+  never reached is still asked once more. Not tried: a real phone, Firefox in a real window.
+- **2026-12-27** — **The old cities, smoother** (`src/game/city/mix.mjs`, `aside.mjs`, `light.js`, `stage.js`; `babylon/plan.js`, `zhou/plan.js`; CITY.md "What a picture costs"; `test/city-smooth.test.mjs`).
   All four were measured first, on an M2 Air with 8 GB that was busy with other work: Tyre kept sixty pictures a second, Babylon and Zhouyuan nearly always, and Karnak was the heavy one. What costs the most there
   is the light on each dot of its stone. Stone turned away from the Sun no longer asks what stands between, nor are grains too fine to be seen, or fields that lie under the town, worked out: by day it is drawn about a tenth
   quicker, and set beside the old picture dot by dot it is the same but for a few hundredths of a percent of its dots. By night the light in the stone, which flickers with the fires, was added up whole eleven times a
