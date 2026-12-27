@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **The old cities, smoother** (`src/game/city/mix.mjs`, `aside.mjs`, `light.js`, `stage.js`; `babylon/plan.js`, `zhou/plan.js`; CITY.md "What a picture costs"; `test/city-smooth.test.mjs`).
+- **2026-12-27** (latest) — **No pause when a god first comes near** (`src/game/city/stage.js` `warm`, `lightOn`, `gods.js`, `remet-town.js`; `src/game/sky.js` `dress`; `src/game/earth/land.js`; `test/city-smooth.test.mjs`).
+  The gods and people of Karnak had their shaders made ready before they were stood up, but before the air and the city's light had been put on them: so those were thrown away, and each was made again in the picture it was
+  first seen in, which held it up to 110 ms. They are dressed first now, and the few things round them that were not made ready at all (pools of firelight, shadows, tools, footprints) are too. Traced by day and by night: none is
+  made late any more. And on the Earth, each time the clouds changed by a step, the sky was wrapped anew round what stands in it with a box behind it that nobody can see, whose shader was made and thrown away each time: up to
+  42 ms of the page's own time and now 1 to 4, and the wrapped sky is the same to the last bit. Not tried on a real phone.
+- **2026-12-27** — **The old cities, smoother** (`src/game/city/mix.mjs`, `aside.mjs`, `light.js`, `stage.js`; `babylon/plan.js`, `zhou/plan.js`; CITY.md "What a picture costs"; `test/city-smooth.test.mjs`).
   All four were measured first, on an M2 Air with 8 GB that was busy with other work: Tyre kept sixty pictures a second, Babylon and Zhouyuan nearly always, and Karnak was the heavy one. What costs the most there
   is the light on each dot of its stone. Stone turned away from the Sun no longer asks what stands between, nor are grains too fine to be seen, or fields that lie under the town, worked out: by day it is drawn about a tenth
   quicker, and set beside the old picture dot by dot it is the same but for a few hundredths of a percent of its dots. By night the light in the stone, which flickers with the fires, was added up whole eleven times a
