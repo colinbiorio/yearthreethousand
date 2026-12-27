@@ -25,7 +25,7 @@ ok('it is lowest in June, highest in September, over the fields from August into
 ok('in the flood the city is dry and stands alone: every house, box and tree of it, and water on every side', () => {
   setRiver(on('2026-09-12')); for (const h of lots) for (const a of [h.a0, h.a1]) for (const c of [h.c0, h.c1]) assert.equal(landAt(a, c), 0, `a house at ${a}, ${c}`);
   for (const b of boxes) if (b.x0 > RIVER.shore && b.y0 >= 0) for (const a of [b.x0, b.x1]) for (const c of [b.z0, b.z1]) if (a > RIVER.shore) assert.ok(landAt(a, c) >= 0 || (a >= LAKE.a0 && a <= LAKE.a1), `${b.kind || ''} at ${a}, ${c}`);
-  for (const p of [...palms, ...figs]) if (p.lod < 2 && !t.up) assert.equal(landAt(p.a, p.c), 0); assert.equal(landAt(ARRIVE.a, ARRIVE.c), 0); assert.ok(QUAY.top > RIVER.level);
+  for (const p of [...palms, ...figs]) if (p.lod < 2 && !p.up) assert.equal(landAt(p.a, p.c), 0); assert.equal(landAt(ARRIVE.a, ARRIVE.c), 0); assert.ok(QUAY.top > RIVER.level);
   for (const [a, c] of [[520, 0], [100, -420], [100, 580], [-700, 0], [-3000, 50], [2000, -900], [500, 540], [-100, 4000]]) { assert.ok(landAt(a, c) < waterAt(a, c), `dry at ${a}, ${c}`); }
   assert.equal(partOf(700, 0, 0), 'flood'); assert.equal(partOf(-900, 0, 40), 'flood'); assert.equal(partOf(-300, 0, 0), 'river'); assert.equal(partOf(200, 0, 110), 'lake'); assert.ok(landAt(-4100, 0) > RIVER.level && landAt(3000, 0) > RIVER.level, 'the desert stays dry'); setRiver(winter);
 });
