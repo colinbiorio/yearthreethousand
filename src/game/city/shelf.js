@@ -5,13 +5,13 @@ import { LETTERS } from '../../word-between.mjs';
 
 const BENCH = { karnak: [0.60, 0.49, 0.33], tyre: [0.55, 0.51, 0.43], babylon: [0.43, 0.33, 0.21], zhou: [0.50, 0.40, 0.25] }, MANY = 10;
 // one body of several: each piece a geometry, where it lies, its colour
-function join(list) {
+export function join(list) {
   const P = [], N = [], C = []; for (const [g0, m, tint] of list) { const g = g0.index ? g0.toNonIndexed() : g0; g.applyMatrix4(m); P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) C.push(...tint); g.dispose(); if (g !== g0) g0.dispose(); }
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); o.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return o;
 }
-const M = (x, y, z, turn = 0, tip = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, tip, 'YXZ')), new THREE.Vector3(1, 1, 1)), dim = (c, k) => c.map((v) => v * k);
+export const M = (x, y, z, turn = 0, tip = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, turn, tip, 'YXZ')), new THREE.Vector3(1, 1, 1)), dim = (c, k) => c.map((v) => v * k);
 /** a flat thing with soft edges: `w` by `d`, `h` thick */
-function pillow(w, h, d, hard = 4) { const g = new THREE.SphereGeometry(1, 18, 10), p = g.attributes.position, sq = (v, n) => Math.sign(v) * Math.abs(v) ** (1 / n); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z) || 1e-6, m = Math.max(Math.abs(x), Math.abs(z)) / r || 1, k = (1 / m) ** (1 - 1 / hard); p.setXYZ(i, x * k * w / 2, sq(y, 2.2) * h / 2, z * k * d / 2); } g.computeVertexNormals(); return g; }
+export function pillow(w, h, d, hard = 4) { const g = new THREE.SphereGeometry(1, 18, 10), p = g.attributes.position, sq = (v, n) => Math.sign(v) * Math.abs(v) ** (1 / n); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), r = Math.hypot(x, z) || 1e-6, m = Math.max(Math.abs(x), Math.abs(z)) / r || 1, k = (1 / m) ** (1 - 1 / hard); p.setXYZ(i, x * k * w / 2, sq(y, 2.2) * h / 2, z * k * d / 2); } g.computeVertexNormals(); return g; }
 function thing(from, x, y, z, turn) {
   const L = LETTERS[from], t = L.tint, put = (gx, gy, gz, tip = 0) => new THREE.Matrix4().multiplyMatrices(M(x, y, z, turn), M(gx, gy, gz, 0, tip));
   if (L.kind === 'roll') return [[new THREE.CylinderGeometry(0.036, 0.036, 0.30, 14, 1), put(0, 0.036, 0, Math.PI / 2), t], [new THREE.CylinderGeometry(0.026, 0.026, 0.304, 12), put(0, 0.036, 0, Math.PI / 2), dim(t, 0.55)], [new THREE.CylinderGeometry(0.0385, 0.0385, 0.012, 14, 1), put(0, 0.036, 0, Math.PI / 2), dim(t, 0.4)], [pillow(0.034, 0.016, 0.03), put(0, 0.076, 0), [0.16, 0.08, 0.04]]];
@@ -34,5 +34,5 @@ export function createShelf({ root, at, home, post, material = null, again = () 
     mesh.position.set(at[0], at[1], at[2]); mesh.rotation.y = at[3] || 0; mesh.castShadow = mesh.receiveShadow = true; mesh.name = 'letters'; root.add(mesh); again();
   }
   build();
-  return { step(dt) { if ((t += dt) > 0.5) { t = 0; build(); } }, get mesh() { return mesh; }, at, dispose() { clear(); plain.dispose(); } };
+  return { step(dt) { if ((t += dt) > 0.5) { t = 0; build(); } }, get mesh() { return mesh; }, at, root, home, again, dispose() { clear(); plain.dispose(); } };
 }

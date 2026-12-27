@@ -6746,6 +6746,21 @@ body.in-void:not(.airden) .chat-air { visibility: hidden; }
 .game-plan[data-did="steep"] .game-plan-btn.main { background: rgba(255, 196, 110, 0.2); border-color: rgba(255, 205, 130, 0.62); }
 .game-plan-btn.on { border-color: rgba(255, 205, 130, 0.8); background: rgba(255, 196, 110, 0.16); color: #fff6e6; }
 .game-plan-btn.off { opacity: 0.42; }
+.by-hand { gap: 6px; padding: 8px 10px; }
+.game-hint:has(~ .by-hand) { visibility: hidden; }
+.by-hand .game-plan-btn { min-height: 32px; padding: 4px 10px; gap: 6px; font-size: 0.76rem; }
+.by-hand .game-plan-row { gap: 5px; flex-wrap: nowrap; }
+.hand-shapes > span { display: flex; gap: 3px; }
+.hand-shapes > span .game-plan-btn { position: relative; min-width: 42px; justify-content: center; padding: 4px; }
+.hand-shapes > span .game-plan-btn kbd { position: absolute; top: 0; right: 2px; padding: 0 2px; border: 0; background: none; font-size: 0.56rem; opacity: 0.7; }
+.game-plan-btn.pick { border-color: rgba(150, 225, 255, 0.75); background: rgba(120, 210, 255, 0.16); color: #f4fbff; }
+.hand-of { width: 14px; height: 14px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
+@media (pointer: coarse) { .by-hand .game-plan-btn { min-height: 40px; } }
+.by-thumb #game-t-jump, .by-thumb #game-t-dash, .by-thumb .game-tfight { display: none; }
+@media (max-width: 560px) { .by-hand.game-plan { padding: 6px; gap: 5px; } .by-hand .game-plan-row { gap: 4px; } .by-hand .game-plan-btn { padding: 4px 8px; font-size: 0.7rem; }
+  .hand-does [data-hand="other"] span, .hand-does [data-hand="of"] span, .hand-does [data-hand="take"] span, .hand-does [data-hand="finish"] span { display: none; } .hand-shapes > span .game-plan-btn { min-width: 0; }
+  /* both rows are as wide as the panel, and share it out, so that nothing hangs over its edge on a narrow phone */
+  .by-hand.game-plan { width: 100vw; } .by-hand .game-plan-row, .hand-shapes > span { width: 100%; } .hand-shapes > span .game-plan-btn, .hand-does .game-plan-btn { flex: 1 1 auto; justify-content: center; padding: 4px 3px; } }
 .game-plan-btn kbd { font: inherit; font-size: 0.68rem; padding: 1px 6px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.2); color: #c9d2dc; background: rgba(0, 0, 0, 0.2); }
 @media (pointer: coarse) { .game-plan-btn { min-height: 44px; } }
 /* the thumb's buttons stand inside the panel's hole (on a phone its edge and the rail's glyphs are 58px in) */

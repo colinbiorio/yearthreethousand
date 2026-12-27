@@ -157,7 +157,8 @@ function put(b) {
   b.W = mm(mm(b.R, b.iI), tr(b.R));
 }
 export const speedAt = (b, x) => add(b.v, cross(b.w, sub(x, b.p)));
-export const wake = (b) => { b.asleep = false; b.still = 0; };
+// (what someone is building is held still by them until it is done: hand.js)
+export const wake = (b) => { if (b.held) return; b.asleep = false; b.still = 0; };
 /** a push (N·s) at a place in the world, on one of its pieces */
 export function push(b, i, x, J) { wake(b); b.v = add(b.v, J, b.im); b.w = add(b.w, mv(b.W, cross(sub(x, b.p), J))); feel(b, i, x, mul(J, 1 / STEP)); }
 // what each piece is asked to bear, kept for the strain: a force at a place
@@ -176,6 +177,7 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
   const same = new Set(), pair = (a, b) => (a.id < b.id ? a.id * 1e7 + b.id : b.id * 1e7 + a.id);         // two that a hinge joins do not press on one another
   let kept = new Map(), left = 0, ticks = 0;
   P.add = (list, joints, p, q) => { const made = bodiesOf(list, joints, p, q); P.bodies.push(...made); P.stamp += 1; return made; };
+  P.place = put;
   P.remove = (gone) => { for (const b of P.bodies) if (!gone.includes(b) && gone.some((g) => len(sub(g.p, b.p)) < g.r + b.r + 0.2)) wake(b); P.bodies = P.bodies.filter((b) => !gone.includes(b)); P.stamp += 1; const u = new Set(gone.flatMap((b) => b.parts.map((x) => x.uid))); P.hinges = P.hinges.filter((h) => !u.has(h.a) && !u.has(h.b)); P.cords = P.cords.filter((k) => !u.has(k.ua) && !u.has(k.ub)); };
   // a foot set into the ground stays as deep as it was dug, and no deeper
   P.turned = (b, at, w, a) => { const q = qaxis(w, a), d = mv(quatM(q), sub(b.p, at)); b.q = qnorm(qmul(q, b.q)); b.p = add(at, d); put(b); };

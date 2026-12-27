@@ -21,7 +21,7 @@ import { BEATS, NAMED_DIR, shapeFrom } from './tags.mjs';
 import { createSwarm, epsOf } from './pendulum.js';
 import { standOn } from './make.mjs';
 import { easeForSeconds, flashPeriod } from './score.js';
-import { createNotice } from './notice.mjs';
+import { createHeed, createNotice } from './notice.mjs';
 import { reducedMotion } from './motion.js';
 import { askedStill } from './motion.js';
 import { createBreath } from './breath.js';
@@ -1131,6 +1131,7 @@ uniform sampler2D uBehind; uniform float uBehindOn; varying vec2 vBehind;
 float behindAt(vec2 at) { return dot(texture2D(uBehind, at).rgb, vec3(0.2126, 0.7152, 0.0722)); }
 uniform float uDay; varying float vDay;
 uniform vec3 uNotice;
+uniform float uHeed; uniform vec3 uRingAt, uRingGo, uRingK;
 uniform float uTime,uAmp,uFreq,uSize,uRadius,uAudio,uGlitch,uPlasma,uPointK;
 // WHERE ALONG ITS OWN PATH THE FIELD IS. The noise used to be sampled at
 // z = uTime*uSpeed, and uSpeed eases on every mood and is kicked by every beat
@@ -1156,6 +1157,8 @@ uniform float uHueBase,uHueRange,uHueFlow,uHueSweep,uSat,uVal,uCFreq,uSpeckle;
 // THE FIELD AS A CHOICE, not a fixed fact. How many of it there are, how far in
 // it has drawn itself, and where in the room it is standing.
 uniform float uCondense;   // 0 a whole sphere · 1 every surviving node at one point
+uniform highp sampler2D uHoldP;         // held up (held-up.js): the picture there is, and under it the one there was
+uniform float uHold, uHoldGo, uHoldTurn, uHoldStill, uHoldIn; uniform vec4 uHoldAt;      // how much of it is there; how far one has become the other; where, seen from the eye, and its size
 uniform float uKeep;       // fraction of the field alive, by rank. 0 = exactly one.
 uniform vec3  uOffset;     // where the body is, in world units. (0,0,0) is home.
 attribute float aRand;
@@ -1247,6 +1250,8 @@ void main(){
   float disp=n*uAmp*(1.0+uAudio*1.6)+g*0.25;
   gShade = clamp(disp*1.5+0.5,0.0,1.0);   // the light, for @lit — the same number vShade gets below, needed before the ladder runs
   disp += dot(uNotice, uNotice) > 0.0 ? length(uNotice) * exp(3.2 * (dot(dir, normalize(uNotice)) - 1.0)) : 0.0;   // it leans to what it notices (notice.mjs)
+  if (uHeed > 0.0) disp += 0.05 * uHeed - n * uAmp * 0.6 * uHeed;      // it listens: nearer, and still (notice.mjs createHeed)
+  if (uRingK.x + uRingK.y + uRingK.z > 0.0) { vec3 off = (vec3(acos(clamp(dot(dir, uRingAt), -1.0, 1.0))) - uRingGo) * 4.5; disp += dot(uRingK, exp(-off * off)); }      // and a word runs across it
   vec3 pos=dir*(uRadius+disp);
   // THE POSTURE. Off by default and free when off — one uniform compare. The
   // mood's own displacement rides ALONG the new surface rather than being
@@ -1388,6 +1393,25 @@ void main(){
     gl_PointSize = mix(gl_PointSize * (uGuideMode == 2 ? gP.w : 1.0), 1.8 * (uPointK / -mv.z) * (0.80 + aRand * 0.40) * gP.w, gW);
     vGuide.rgb *= mix(1.0, 0.62 + 0.46 * smoothstep(-1.3, 1.3, mv.z - modelViewMatrix[3].z), gW);   // nearer is brighter: what gives it depth
   }
+  // WHAT IT HOLDS UP on a word (held-up.js): a share of its lights leave for a small picture beside it, each in its own time
+#ifndef CARRY_OUT
+  if (uHold > 0.0 && !(uGuide > 0.0 && uGuideMode == 1)) {
+    int hn = int(aRank * (uCount - 1.0) + 0.5);
+    if (hn < 2560) {
+      ivec2 ht = ivec2(hn % 64, hn / 64); vec4 hNow = texelFetch(uHoldP, ht, 0), hWas = texelFetch(uHoldP, ht + ivec2(0, 40), 0);
+      float hk = clamp(uHold * 1.4 - aRand * 0.4, 0.0, 1.0), hg = clamp(uHoldGo * 1.4 - aRand * 0.4, 0.0, 1.0); hk = hk * hk * (3.0 - 2.0 * hk); hg = hg * hg * (3.0 - 2.0 * hg);
+      float seen = 1.0; if (uHoldStill > 0.5) { seen = abs(2.0 * hk - 1.0) * abs(2.0 * hg - 1.0); hk = step(0.5, hk); hg = step(0.5, hg); }
+      vec2 hp = mix(hWas.xy, hNow.xy, hg) * uHoldAt.w; vec3 go = uHoldAt.xyz + vec3(hp.x * cos(uHoldTurn), hp.y, hp.x * sin(uHoldTurn)) - mv.xyz;
+      vec3 hc = mix(vec3(floor(hWas.z / 65536.0), mod(floor(hWas.z / 256.0), 256.0), mod(hWas.z, 256.0)), vec3(floor(hNow.z / 65536.0), mod(floor(hNow.z / 256.0), 256.0), mod(hNow.z, 256.0)), hg) / 255.0;
+      mv.xyz += go * hk + vec3(-go.y, go.x, 0.0) * (0.55 * hk * (1.0 - hk));
+      gl_PointSize = mix(gl_PointSize, 1.9 * (uPointK / -mv.z) * (0.85 + aRand * 0.3), hk);
+      vGuide = mix(vGuide, vec4(hc, 1.0), hk); vGuideE = mix(vGuideE, vec2(1.1, 1.0), hk); vGuideE.y *= seen;
+    } else if (uHoldIn > 0.0) {      // the rest of it opens round what is shown inside it
+      vec2 out2 = mv.xy - uHoldAt.xy; float l = length(out2), room = 0.6 * uHoldAt.w, edge = 1.7 * room;
+      if (l < edge) { if (uHoldStill > 0.5) vGuideE.y *= 1.0 - 0.94 * uHoldIn * (1.0 - smoothstep(0.8 * room, edge, l)); else mv.xy += out2 / max(l, 1e-3) * (mix(room, edge, l / edge) - l) * uHoldIn; }
+    }
+  }
+#endif
   gl_Position=projectionMatrix*mv;
   vBehind = vec2(0.0);      // how bright it is behind this mote, and behind the middle of the picture, which is one answer for them all
 #ifndef CARRY_OUT
@@ -1721,6 +1745,7 @@ const LINE_VERT = /* glsl */`
 
 uniform float uAmp,uFreq,uRadius,uAudio;
 uniform vec3 uNotice;
+uniform float uHeed; uniform vec3 uRingAt, uRingGo, uRingK;
 uniform vec3 uMotionAt;                 // the body's own noise phase (see VERT), by reference
 uniform float uOct;                     // and its octave ceiling, so the web never out-details the dots
 uniform float uMesh,uCount;             // the mesh remap, shared by reference with the body
@@ -1777,6 +1802,8 @@ void main(){
   vSh=clamp(disp*1.5+0.5,0.0,1.0);
   gShade = vSh;                         // the light, for @lit — the web's disp has no glitch term, so its @lit is a hair off the dots'
   disp += dot(uNotice, uNotice) > 0.0 ? length(uNotice) * exp(3.2 * (dot(dir, normalize(uNotice)) - 1.0)) : 0.0;
+  if (uHeed > 0.0) disp += 0.05 * uHeed - n * uAmp * 0.6 * uHeed;      // it listens: nearer, and still (notice.mjs createHeed)
+  if (uRingK.x + uRingK.y + uRingK.z > 0.0) { vec3 off = (vec3(acos(clamp(dot(dir, uRingAt), -1.0, 1.0))) - uRingGo) * 4.5; disp += dot(uRingK, exp(-off * off)); }      // and a word runs across it
   vW=aW;
   vec3 pos=dir*(uRadius+disp);
   if (uShapeMix > 0.001) {
@@ -2881,12 +2908,14 @@ export function createBody(container) {
     // THE FIELD ITSELF. Defaults are the body exactly as it has always been:
     // no collapse, every node alive, standing at the centre of its own room.
 
+    uHoldP: { value: null }, uHold: { value: 0 }, uHoldGo: { value: 1 }, uHoldTurn: { value: 0 }, uHoldStill: { value: 0 }, uHoldIn: { value: 0 }, uHoldAt: { value: new THREE.Vector4(0, 0, -5, 1) },
     uCondense: { value: 0 }, uKeep: { value: 1 }, uFlashPeriod: { value: 0 }, uGrain: { value: 1 }, uMesh: { value: 0 }, uCount: { value: COUNT },
     // Two pinches, one per hand. w is the reach; 0 means nobody is holding it.
     uPinchA: { value: new THREE.Vector4(0, 0, 1, 0) }, uPinchAV: { value: new THREE.Vector3() },
     uPinchB: { value: new THREE.Vector4(0, 0, 1, 0) }, uPinchBV: { value: new THREE.Vector3() },
     uOffset: { value: new THREE.Vector3(0, 0, 0) },
     uScatter: { value: new THREE.Vector3(0, 2.4, 1.35) },   // amount, halfW, halfH — see SHAPE_GLSL
+    uHeed: { value: 0 }, uRingAt: { value: new THREE.Vector3(0, -1, 0) }, uRingGo: { value: new THREE.Vector3() }, uRingK: { value: new THREE.Vector3() },   // how it listens (notice.mjs createHeed)
     uNotice: { value: new THREE.Vector3() },   // which way it attends, and how far it swells there (notice.mjs)
     uBehind: { value: null }, uBehindOn: { value: 0 },             // what stands behind a film, small (place-stage.js behind)
     uNoon: { value: 0 }, uDay: { value: 0 },                       // how bright a place it stands in (place-stage.js glareOf)
@@ -3197,7 +3226,7 @@ export function createBody(container) {
     uniforms: {
       ...carryUniforms(),
       uMotionAt: uniforms.uMotionAt, uOct: uniforms.uOct, uAmp: uniforms.uAmp, uFreq: uniforms.uFreq,
-      uRadius: uniforms.uRadius, uAudio: uniforms.uAudio, uNotice: uniforms.uNotice,
+      uRadius: uniforms.uRadius, uAudio: uniforms.uAudio, uNotice: uniforms.uNotice, uHeed: uniforms.uHeed, uRingAt: uniforms.uRingAt, uRingGo: uniforms.uRingGo, uRingK: uniforms.uRingK,
       uCondense: uniforms.uCondense, uOffset: uniforms.uOffset, uScatter: uniforms.uScatter,
       // BY REFERENCE, every one of them: LINE_VERT keeps its own uniform map,
       // so any shape uniform left out here would silently never reach the web.
@@ -3265,7 +3294,7 @@ export function createBody(container) {
       // edges would sit on a sphere the body had already left.
       ...carryUniforms(),
       uMotionAt: uniforms.uMotionAt, uOct: uniforms.uOct, uAmp: uniforms.uAmp, uFreq: uniforms.uFreq,
-      uRadius: uniforms.uRadius, uAudio: uniforms.uAudio, uNotice: uniforms.uNotice,
+      uRadius: uniforms.uRadius, uAudio: uniforms.uAudio, uNotice: uniforms.uNotice, uHeed: uniforms.uHeed, uRingAt: uniforms.uRingAt, uRingGo: uniforms.uRingGo, uRingK: uniforms.uRingK,
       uCondense: uniforms.uCondense, uOffset: uniforms.uOffset, uScatter: uniforms.uScatter,
       uShapeMix: uniforms.uShapeMix, uShapeId: uniforms.uShapeId, uShapeA: uniforms.uShapeA,
       uShapeB: uniforms.uShapeB, uShapeTime: uniforms.uShapeTime,
@@ -3346,16 +3375,20 @@ export function createBody(container) {
   // IT NOTICES YOU (notice.mjs). Its light goes to where its mind is and its surface swells on that side; the eyes of a
   // body are read twenty times a second and eased every frame. Not while a film, a made thing or the mirror has the body,
   // and not for a person who asked for stillness.
-  const notice = createNotice(), _way = new THREE.Vector3(), _turn = new THREE.Quaternion();
+  const notice = createNotice(), heeding = createHeed(), _way = new THREE.Vector3(), _turn = new THREE.Quaternion();
   let sensed = null, sensedAt = 0;
   function attention(dt, now) {
     const on = !askedStill() && !standing && !stage.on && !stage.mirroring;
     if (on && now - sensedAt > 0.05) { sensed = senses(); sensedAt = now; }
-    const g = notice(dt, sensed, on), R = uniforms.uRadius.value;
+    const h = heeding.step(dt, sensed, on && !sensed?.away);      // in somebody else's room the body is theirs
+    if (sensed) sensed.waiting = h.waiting;
+    const g = notice(dt, sensed, on), R = uniforms.uRadius.value, y = Math.max(-1, g.y - 0.5 * h.nod);
     rig.getWorldQuaternion(_turn).invert();
-    _way.set(g.x, g.y, g.z).applyQuaternion(_turn).normalize();
-    uniforms.uNotice.value.copy(_way).multiplyScalar(on || g.care > 0.002 ? 0.11 * R * g.care * Math.min(1, Math.hypot(g.x, g.y) * 1.6) : 0);
-    core.position.set(g.x, g.y, 0).multiplyScalar(0.42 * R * Math.min(1, g.care * 1.4)).add(offWorld).applyQuaternion(_turn);   // where the body is: it stayed in the middle of the glass when the body went elsewhere
+    uniforms.uHeed.value = h.heed; uniforms.uRingGo.value.fromArray(h.go); uniforms.uRingK.value.fromArray(h.k).multiplyScalar(R);
+    uniforms.uRingAt.value.set(0, h.below ? -1 : 0, h.below ? 0.3 : 1).applyQuaternion(_turn).normalize();      // from the box they type in, or from where they stand
+    _way.set(g.x, y, g.z).applyQuaternion(_turn).normalize();
+    uniforms.uNotice.value.copy(_way).multiplyScalar(on || g.care > 0.002 ? 0.11 * R * g.care * Math.min(1, Math.hypot(g.x, y) * 1.6) : 0);
+    core.position.set(g.x, y, 0).multiplyScalar(0.42 * R * Math.min(1, g.care * 1.4)).add(offWorld).applyQuaternion(_turn);   // where the body is: it stayed in the middle of the glass when the body went elsewhere
   }
 
   // FEWER LIGHTS, for a machine whose graphics chip cannot move them all (gfx.js, the last of Smooth's ladder; 25 December 2026).
@@ -3881,7 +3914,21 @@ export function createBody(container) {
   const BREATH = { radius: 0.035, amp: 0.012, val: 0.04 };
   const breathOff = { radius: 0, amp: 0, val: 0 }, breath = createBreath();
   let breathing = false;
+  // ~show 🌙~: what it holds up on a word (held-up.js), fetched the first time there is one
+  let hands = null, reaching = null; const _held = new THREE.Vector3();
+  function holdUp(what) {
+    if (stage.on || uniforms.uKeep.value < 0.5) return false;      // it is performing, or there is too little of it
+    if (hands) return hands.show(what);
+    reaching ||= import('./held-up.js').then((m) => { hands = m.createHeldUp({ THREE, u: uniforms, still: askedStill }); });
+    reaching.then(() => holdUp(what)).catch(() => { reaching = null; }); return true;
+  }
+  function stepHands(dt) {
+    if (!hands?.on && !uniforms.uHold.value) return; if (stage.on) hands.away();
+    rig.getWorldPosition(_held).add(offWorld).applyMatrix4(camera.matrixWorldInverse); const far = Math.max(0.5, -_held.z) / (win.dist || 1);
+    hands.step(Math.min(dt, 0.1), { x: _held.x, y: _held.y, z: _held.z, r: uniforms.uRadius.value + uniforms.uAmp.value, halfW: win.halfW * far, halfH: win.halfH * far });
+  }
   function beat(name, n) {
+    if (name === 'show') return holdUp(n);
     if (name === 'do') return !askedStill() && stage.move(n);   // one of its own (holo.mjs)
     const key = String(name || '').toLowerCase();
     const b = BEATS[key];
@@ -4053,7 +4100,7 @@ export function createBody(container) {
     // clock-driven phase by twenty seconds in one frame. The few readers that
     // want the REAL gap still get dt (the trail's fade, the pendulum's own clamp).
     const step = Math.min(dt, 0.1);
-    uniforms.uTime.value += step;
+    uniforms.uTime.value += step; stepHands(dt);
 
     // THE PACE IS WALL-CLOCK, NOT PER-FRAME. Every ease here was authored as a
     // per-frame constant at 60Hz, which means it ran at DOUBLE speed on a 120Hz
@@ -4207,7 +4254,7 @@ export function createBody(container) {
     if (core.visible) {
       const a = uniforms.uAudio.value;
       core.scale.setScalar((0.5 + a * 0.7) * (0.95 + 0.05 * Math.sin(uniforms.uTime.value * 1.6)) * (0.55 + 0.45 * coreNow) * (1 - 0.6 * uniforms.uShapeSoft.value));   // a form is seen by its motes: the core steps back inside one
-      coreMat.opacity = (0.7 + a * 0.3) * coreNow * (1 - 0.45 * uniforms.uShapeSoft.value);
+      coreMat.opacity = (0.7 + a * 0.3) * coreNow * (1 - 0.45 * uniforms.uShapeSoft.value) * (1 - (uniforms.uHold.value ? uniforms.uHoldIn.value : 0));
     }
 
     // THE HANDS TURN IT. Applied before updateTrackball so the velocity a
@@ -5226,6 +5273,8 @@ export function createBody(container) {
     // What only the page knows of who is there: () => ({ typing, thinking, away }) (senses, above).
     /** Somebody who was away is here again (quiet-life.mjs): its way of living reads it as back. */
     greet() { cameBack = performance.now(); },
+    /** What they did to the line they are writing: 'word', 'sentence', 'sent' or 'gone' (notice.mjs createHeed). Never the line. */
+    follow(kind) { heeding.tell(kind); },
     setAttend(fn) { attend = typeof fn === 'function' ? fn : () => null; },
     /** What can be heard here, for the flow to move to: () => ({ spec, hz }) or null (song.mjs). */
     setHears(fn) { hears = typeof fn === 'function' ? fn : () => null; },
