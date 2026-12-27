@@ -8,6 +8,11 @@ top, and move "(latest)" to it.*
 - **2026-12-26** (latest) — **Time passing over what is built** (`src/game/things/age.js`, `foot-art.js`, `things-art.js`; GAME.md "Time passing over what is built"). What people build in the game grows old by
   real days: silver wood, moss, rust, green copper, grass and small flowers at its foot, and snow that lies on roofs. It is looks only, so nothing made is lost to it. A new tool, a brush, makes fresh what they look
   at, and their AI can do the same or make a thing old at once. Undo now leaves the tool in the hand as it was. Not tried on a real phone. Test: `test/age.test.mjs`.
+- **2026-12-26** — **The quiet between words** (`src/quiet-life.mjs` `lateness`, `createRecall`; `src/held-up.js`, `src/body.js` `dream`, `drowse`; `test/quiet-life.test.mjs`). It had one rest for noon and for three in
+  the morning, and nothing that had been said left a mark on it. Now, late, it breathes slowly, its light is low and it stirs less than half as often, with a piece of its own for the night and one for early morning. And in a quiet
+  spell something from the conversation comes back to it for a few seconds, faint, inside its own lights: a bee, the sea, whatever its AI held up on a word. Each comes twice and no more, turn about with its own pieces, and goes at a
+  word or a touch. Which words have a picture is a short list in the page; after a line that carries something heavy, nothing comes back for the rest of that conversation. It is kept in the page, sent nowhere, and forgotten with the
+  conversation. No model is asked. None of it for less motion. A phone left alone still draws half as often.
 - **2026-12-26** — **Changing what stands** (`src/game/things/change.js`, `src/game/byhand.js`, `src/build.mjs`; GAME.md "Changing what stands"). Whatever has been built in the game, by hand or by
   your AI, can be moved, copied, stretched by a side, or made of something else, one piece or all of it, by looking at it and pressing. Undo takes back the last change, your AI's too. Asked, your AI does the same
   in one line without drawing the thing again. A thing called by its exact name is now the one that is changed, not a later one with a longer name. Not tried on a real phone. Test: `test/change.test.mjs`.
