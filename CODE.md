@@ -688,6 +688,12 @@ time over the edge.
   the person's settings for every folder are counted, never said.
 - A permission card's offers are one button each, and each gives itself alone (`pick`, 0.3.80).
   Before that, any of them gave them all: with an older engine the page shows one button that says so.
+- What a yes gives (0.3.81): a button says what it gives, for how long and where (`suggestionLabel`),
+  and an adapter gives no more than the card offered, whatever scope the page sends. A folder
+  remembers only the mode the person chose with the switch or began with, never one a card gave
+  "for this conversation"; the Allowed panel shows it and sets it back to asking. A thread begins no
+  more freely than the conversation it came from, and its card says how freely. A key does not
+  answer a card in its first half second (`justCome`).
 - Rules that keep it smooth: nothing blurs what is behind it, what moves moves by
   transform alone, the solids are drawn on one shared clock and rest when unseen,
   and less motion stills all of it: `motion.js askedStill`, `:root[data-still]`,

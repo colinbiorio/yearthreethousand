@@ -12,7 +12,7 @@ import { h, icon, clear, swap, timeAgo } from './dom.js';
 import { MODES, MODE_INFO } from './protocol.js';
 import { waitForVersion, setLiveModel, roomModel, roomEffort, roomUltracode } from '../own-brain.js';
 import { HANDS_ENGINE } from '../room-hands.js';
-import { createState, apply, activeSession, needsYou, openRequest, liveSessions, localItem, nowDoing, writingRate, harnessRate, asideTools, openCompare, closeCompare, compareOf, compareEnded, compareAnswers, stillAnswering, turnToRemember, askedHost, hostTail, helpersOf } from './state.js';
+import { createState, apply, activeSession, needsYou, openRequest, justCome, lessFree, liveSessions, localItem, nowDoing, writingRate, harnessRate, asideTools, openCompare, closeCompare, compareOf, compareEnded, compareAnswers, stillAnswering, turnToRemember, askedHost, hostTail, helpersOf } from './state.js';
 import { renderItem, updateItem, childrenOf, agentLine, todoList, taskName, taskStats, taskSummary, runningFor } from './render/items.js';
 import { guessHeight } from './render/sizes.js';
 import { updateRing, updateBars, updateCost, billingOf, usdText, fullWindows } from './render/meters.js';
@@ -1185,7 +1185,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       cmd, solids, tints: () => tints, folderName, toast, ago: timeAgo, least: versionAtLeast, version: () => hello?.version || '0', session: currentSession,
       body: (id) => deck.body(id), say: (id, t, n) => deck.say(id, t, n), up: isUp, settle: (el, t) => settle(el, t, { less: isLess() }),
       held: (sid) => S.sessions.get(sid), doing: (s) => (s.state === 'running' || s.waiting ? nowDoing(s) : ''), conversation: theConversation, recent: () => S.recent || [], confirm: confirmDialog,
-      openConversation, openThread, begin: beginThread, changed: () => { redrawOffers(); paintShelf(); }, reveal: revealTask,
+      openConversation, openThread, begin: beginThread, threadMode: (cwd) => MODE_INFO[threadMode(cwd)]?.long || '', changed: () => { redrawOffers(); paintShelf(); }, reveal: revealTask,
       mention: (path) => { const ta = dockUi?.ta; if (!ta) { toast('Open a conversation first.'); return; } setDraft((draft ? draft.replace(/\s*$/, ' ') : '') + '@' + path + ' '); ta.focus?.(); },
       toCoder: (l) => { if (dockUi?.ta) shellToCoder(l); else toast('Open a conversation first.'); },
       // (a skill's name begins the message: what was being written follows it. A line laid ready in the terminal is run by the person.)
@@ -1340,9 +1340,15 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function leavePast() { viewingSid = null; rebuildTranscript(); renderChrome(); renderDock(); }
   // A thread, begun by the person: a session of its own with its brief as the first line. The coder and its thinking are
   // the ones on screen; the folder's own mode.
+  // How freely a thread begins: as its folder is remembered, and never more freely than the conversation it is begun from.
+  const PROVIDER_PICKS = { claude: ['0.3.80', 'all'], gemini: ['0.3.81', 'first'] };
+  function threadMode(cwd) {
+    const of = (S.recent || []).find((f) => f.path === cwd)?.mode || 'ask';
+    return lessFree(of, currentSession()?.mode || of);
+  }
   async function beginThread({ cwd, thread, brief, open: look }) {
-    const from = currentSession(), provider = from?.provider || chosenProvider(), rec = (S.recent || []).find((f) => f.path === cwd);
-    const r = await cmd({ cmd: 'session.start', provider, cwd, mode: rec?.mode || from?.mode || 'ask', thread, ...(from?.model && from.provider === provider ? { model: from.model } : {}), ...(from?.effort && from.provider === provider ? { effort: from.effort } : {}) });
+    const from = currentSession(), provider = from?.provider || chosenProvider(), mode = threadMode(cwd);
+    const r = await cmd({ cmd: 'session.start', provider, cwd, mode, thread, ...(from?.model && from.provider === provider ? { model: from.model } : {}), ...(from?.effort && from.provider === provider ? { effort: from.effort } : {}) });
     if (!r?.ok) return { ok: false, error: r?.code === 'too-many' ? 'As many are running as can at once, and none of them is at rest. Stop one, then begin this.' : refusedWhy(r, 'It did not begin.', provider) };
     const sent = await cmd({ cmd: 'session.send', sid: r.sid, text: brief });
     if (S.sessions.get(r.sid)) S.sessions.get(r.sid).thread = r.sid;
@@ -2674,8 +2680,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     threadsAble: () => !!panels?.threads.able(),
     startThread: (it) => startOffered(it),
     openThread: (t) => openThread(t),
-    // (an engine before 0.3.80 gave Claude Code every offer on a card whichever was pressed: there they are one button)
-    picks: () => currentSession()?.provider !== 'claude' || versionAtLeast(hello?.version, '0.3.80'),
+    // (before 0.3.80 Claude Code was given every offer on a card whichever was pressed, and before 0.3.81 Gemini the first)
+    picks: () => {
+      const p = PROVIDER_PICKS[currentSession()?.provider];
+      return !p || versionAtLeast(hello?.version, p[0]) ? 'each' : p[1];
+    },
+    threadMode: (cwd) => MODE_INFO[threadMode(cwd || currentSession()?.cwd)]?.long || '',
     answerPermission: async (it, decision, scope, message, pick) => {
       const s = currentSession();
       if (!s || viewingSid) return;
@@ -4743,6 +4753,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       if (talkTo === 'orion' && companion()) return;
       const req = openRequest(s);
       // (never a push to GitHub: that card is answered by a click on its own button)
+      if (justCome(req)) return;
       if ((req?.kind === 'permission' && req.door !== 'push') || req?.kind === 'plan') ctx.answerPermission(req, 'allow', 'once');
       return;
     }
@@ -5266,6 +5277,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       if (panel.open && !panel.docked) { e.preventDefault(); closePanel(true); return; }
       if (e.target.classList?.contains('pm-note')) { declineWithNote(s, e); return; }
       if (away || (isComposer ? talkTo === 'orion' && !!companion() : !!e.target.closest?.('input, select, textarea, .gs.open, .cv-drawer'))) return;
+      if (justCome(req)) { e.preventDefault(); return; }
       if (req && req.kind !== 'question') { e.preventDefault(); ctx.answerPermission(req, 'deny', 'once'); return; }
       if (s.state === 'running' || s.state === 'waiting') { e.preventDefault(); interrupt(s); return; }
       // Esc Esc, the coder at rest and nothing typed: back to an earlier
@@ -5279,7 +5291,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }
     if ((e.metaKey || e.ctrlKey) && e.key === '.') { e.preventDefault(); interrupt(s); return; }
     // Enter in the composer is send() — which answers the card itself when empty.
-    if (e.key === 'Enter' && req && req.kind !== 'question' && req.door !== 'push' && !inField && !isComposer && !away && !e.shiftKey) {
+    if (e.key === 'Enter' && req && !justCome(req) && req.kind !== 'question' && req.door !== 'push' && !inField && !isComposer && !away && !e.shiftKey) {
       e.preventDefault();
       ctx.answerPermission(req, 'allow', 'once');
     }

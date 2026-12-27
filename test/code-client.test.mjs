@@ -673,7 +673,7 @@ await ok('a host a command asks to reach (y3kode 0.3.31): its card says what a y
     assert.equal(text(oe, 'button.btn-allow'), 'Allow⏎');
   }
   apply(S, { type: 'permission.resolved', sid, requestId: 'o0', decision: 'allow', scope: 'session' });
-  assert.equal(text(renderItem(S.sessions.get(sid).byKey.get('p:o0'), noCtx), 'span'), 'Allowed, and remembered: use the web', 'as it read before');
+  assert.equal(text(renderItem(S.sessions.get(sid).byKey.get('p:o0'), noCtx), 'span'), 'Allowed for this conversation: use the web', 'no longer said to be remembered');
   // a host that does not read as one is not shown as one: the card as it was, and what a yes lasts said all the same
   for (const [n, host] of ['exa mple.com', 'example.com/x', '<b>', 'a‮b.com', 'é.com', '[::1]', '', 7, null, undefined, ['example.com'], 'a'.repeat(256)].entries()) {
     const o = ask('x' + n, { input: { host } });
@@ -1510,6 +1510,9 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       press($('div.ck'), 'Enter'); press($('div.ck'), 'Tab', { shiftKey: true });
       await settle();
       assert.deepEqual(answers(), []);
+      press(room(), 'Enter'); press(room(), 'Escape'); await settle();
+      assert.deepEqual(answers(), [], 'nor is a key pressed as the card appears, meant for something else');
+      await new Promise((r) => setTimeout(r, 550));
       press(room(), 'Enter'); await settle();
       assert.deepEqual(answers(), ['pr1'], 'the same Enter outside it is the yes');
       cv._feed({ sid, type: 'permission.resolved', requestId: 'pr1', decision: 'allow' });
@@ -1875,8 +1878,9 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     await settle();
     assert.equal(asked('permission.answer').length, 1, 'an empty Enter, the send button or Escape there allowed nothing');
     assert.equal(asked('session.interrupt').length, 1);
-    // back to the coder, an empty Enter answers the card as before
+    // back to the coder, an empty Enter answers the card as before (once it has stood there long enough to be read)
     $('button.cv-who').click();
+    await new Promise((r) => setTimeout(r, 550));
     ta.dispatch('keydown', { key: 'Enter' });
     await settle();
     assert.deepEqual(asked('permission.answer').map((o) => [o.requestId, o.decision]).at(-1), ['r2', 'allow']);
@@ -1910,11 +1914,13 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     cv._feed({ sid, type: 'permission.resolved', requestId: 'out-0123456789ab', decision: 'allow' });
     cv._feed({ sid, type: 'permission.request', requestId: 'r2', callId: null, tool: 'Bash', kind: 'bash', title: 'ls', input: { command: 'ls' }, preview: { command: 'ls' }, risk: 'run' });
     tick();
+    await new Promise((r) => setTimeout(r, 550));   // (a key does not answer a card just come)
     press(document.body, 'Enter');
     await settle();
     cv._feed({ sid, type: 'permission.resolved', requestId: 'r2', decision: 'allow' });
     cv._feed({ sid, type: 'permission.request', requestId: 'r3', callId: null, tool: 'Bash', kind: 'bash', title: 'ls', input: { command: 'ls' }, preview: { command: 'ls' }, risk: 'run' });
     tick();
+    await new Promise((r) => setTimeout(r, 550));   // (a key does not answer a card just come)
     ta.dispatch('keydown', { key: 'Enter' });
     await settle();
     assert.deepEqual(asked('permission.answer').map((o) => o.requestId), ['out-0123456789ab', 'r2', 'r3']);

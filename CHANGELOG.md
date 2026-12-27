@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **A glider** (`src/game/things/wing.js`, `physics.js`, `things.js`, `view.js`, `src/build.mjs`; GAME.md "A glider"). A person asks their AI for a glider, takes it on their shoulders with the
+- **2026-12-27** (latest) — **A yes in y3kode gives what its button says, and no more** (y3kode 0.3.81; `src/code/allowed.js`, `code-view.js`, `panels.js`, `render/items.js`, `state.js`; `y3k-code/adapters/*.mjs`, `engine.mjs`; `test/allowed.test.mjs`, `test/code-providers.test.mjs`, `test/code-client.test.mjs`).
+  Every place where a yes is pressed was read against what is then given. Gemini was sent its first lasting offer whichever was pressed; the one pressed goes now, and with an older y3kode only the first is shown. "Switch to accept edits for this
+  session" also became the way every later conversation in that folder began, and nothing said so: a folder remembers only what was chosen with the switch, and the Allowed panel shows how a new conversation there begins, with "Ask first" to undo it.
+  Buttons say how long and where: this conversation, this folder, everybody with the repository, every folder. Codex's said "commands like this" for one same command, and "edits" for changes to the files on the card. A thread offered from a careful conversation could begin more
+  freely than it; it no longer can, and its card says how freely it will work. And Enter or Esc pressed as a card appears no longer answers it: half a second, for the keys alone.
+  Tried in Firefox with a real Claude. The other three coders were read and tested against stand-ins, not run. Not tried on a real phone or with a screen reader.
+- **2026-12-27** — **A glider** (`src/game/things/wing.js`, `physics.js`, `things.js`, `view.js`, `src/build.mjs`; GAME.md "A glider"). A person asks their AI for a glider, takes it on their shoulders with the
   board key, runs off a height with it and flies. It is held up by the air it meets, by how fast and at what angle: a long narrow wing goes further, one flown too slowly sinks, and where wind goes up a slope it rises.
   Left and right lean into a turn, ahead is faster, back slower. Flown in the running game over the island's palms (trunks are in its way, as they are in a body's). Not tried on a real phone. Test: `test/glider.test.mjs`.
 - **2026-12-27** — **Reviewing work in y3kode, and what it has been allowed** (y3kode 0.3.80; `src/code/remarks.js`, `allowed.js`, `code-view.js`, `deck.js`, `desk.css`, `render/diff.js`, `render/items.js`, `src/brain.js`; `y3k-code/allowed.mjs`, `adapters/claude.mjs`, `engine.mjs`, `protocol.mjs`; `test/remarks.test.mjs`, `test/allowed.test.mjs`).

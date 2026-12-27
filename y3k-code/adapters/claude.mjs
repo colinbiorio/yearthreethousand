@@ -1268,11 +1268,15 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     setState('waiting');
   }
 
+  // WHAT AN OFFER GIVES, AND FOR HOW LONG (0.3.81). It said "Always allow" of a rule that goes with the conversation, and the
+  // same words of one saved for this folder, for everybody who has the repository, or for every folder there is.
   function suggestionLabel(s) {
-    if (s.type === 'setMode') return `Switch to ${fromClaude(s.mode) || s.mode} for this session`;
-    if (s.type === 'addRules') return `Always allow ${(s.rules || []).map((x) => x.toolName + (x.ruleContent ? `(${x.ruleContent})` : '')).join(', ')}`;
-    if (s.type === 'addDirectories') return `Allow access to ${(s.directories || []).join(', ')}`;
-    return s.type;
+    const [kept, where] = { localSettings: [true, 'in this folder'], projectSettings: [true, 'here, for everybody with this repository'], userSettings: [true, 'in every folder'] }[s.destination] || [false, 'for this conversation'];
+    if (s.type === 'setMode') return `Switch to ${{ acceptEdits: 'accept edits' }[fromClaude(s.mode)] || fromClaude(s.mode) || s.mode} ${where}`;
+    const rules = (s.rules || []).map((x) => x.toolName + (x.ruleContent ? `(${x.ruleContent})` : '')).join(', ');
+    if (s.type === 'addRules') return `${{ deny: kept ? 'Never allow' : 'Refuse', ask: 'Ask each time about' }[s.behavior] || (kept ? 'Always allow' : 'Allow')} ${rules} ${where}`;
+    if (s.type === 'addDirectories') return `${kept ? 'Always allow' : 'Allow'} access to ${(s.directories || []).join(', ')} ${where}`;
+    return [s.type, rules || s.behavior || '', where].filter(Boolean).join(' ');
   }
 
   // --- lifecycle ---------------------------------------------------------------
@@ -1623,7 +1627,8 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     // host lasts the conversation whatever the button said (Claude Code's sandbox keeps it so), unless it is kode's
     // "always" with the rule Claude Code offered, which is saved as it always was
     const saved = !opts.hands && scope === 'always' && given.length > 0;
-    const kept = opts.hands && scope === 'always' ? 'session' : decision === 'allow' && p.lasts === 'session' && !saved ? 'session' : decision === 'allow' && p.rules?.length && !given.length ? 'once' : scope || 'once';
+    // (0.3.81: and an offer lasts as long as Claude Code keeps it, whatever the page called it)
+    const kept = opts.hands && scope === 'always' ? 'session' : given.length ? (/^(local|project|user)Settings$/.test(given[0].destination) ? 'always' : 'session') : decision === 'allow' && p.lasts === 'session' && !saved ? 'session' : decision === 'allow' && p.rules?.length && !given.length ? 'once' : scope || 'once';
     emit({ type: 'permission.resolved', requestId, decision: decision === 'allow' ? 'allow' : 'deny', scope: kept, by: 'user' });
     audit?.write('permission', { sid, tool: p.tool, decision, scope: kept, input: p.input });
     if (!pendingTheirs.size && state === 'waiting') setState('running');
