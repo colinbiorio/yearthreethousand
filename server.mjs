@@ -335,7 +335,7 @@ const COMMIT = (() => {
   if (process.env.RENDER_GIT_COMMIT) return process.env.RENDER_GIT_COMMIT;
   try { return execFileSync('git', ['rev-parse', 'HEAD'], { cwd: fileURLToPath(new URL('.', import.meta.url)), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() || null; } catch { return null; }
 })();
-const SINCE = new Date().toISOString();
+const SINCE = new Date().toISOString(); let OPENED = null;   // when it began, and when its door opened: how much of an update's gap is our own start
 const CODE_ROLLOUT = ['off', 'founder', 'all'].includes(process.env.CODE_ROLLOUT) ? process.env.CODE_ROLLOUT : 'all';
 const codeNoteCap = createNoteCap();
 const codeRememberCap = createNoteCap({ perDay: REMEMBER_PER_DAY });   // the coding history: a turn an entry, at most this many a day
@@ -2436,6 +2436,7 @@ const server = http.createServer(async (req, res) => {
     // THE STARS (src/universe.mjs): which have been reached; setting out for one, coming to it, turning back. Open like the ground is,
     // and it keeps nothing of who asks. A page says which star, never what is there.
     if (reqPath === '/api/universe' && req.method === 'GET') return json(200, universe.list());
+    if (reqPath.startsWith('/api/universe/grounds/') && req.method === 'GET') { const id = reqPath.slice(22); return /^[a-z0-9-]{1,40}$/.test(id) ? json(200, earthLight.grounds(id)) : json(404, { error: 'no such star' }); }
     if (reqPath.startsWith('/api/universe/') && req.method === 'POST') {
       const what = reqPath.slice(14), b = await readJsonBody(req, 512), id = String(b?.star || ''), ticket = String(b?.ticket || '').slice(0, 40);
       try {
@@ -2454,7 +2455,7 @@ const server = http.createServer(async (req, res) => {
         // …and how many first replies the site has for them (first-replies.mjs), said only where there are any
         ...(firstReplies.left(asNew(sessionUser(req))) ? { first: firstReplies.left(asNew(sessionUser(req))) } : {}),
         // which version is live, and since when (scripts/ship.mjs, src/ship.js)
-        commit: COMMIT, since: SINCE });
+        commit: COMMIT, since: SINCE, opened: OPENED });
     }
 
     // A LIFE, PUBLISHED (life-publish.mjs; Colin, 2026-10-24: "if it's
@@ -5583,7 +5584,9 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // second call on a 429 is refused again at once, and on a 529 it is more
       // load on a provider that just said it has too much.
       if (!out.ok) {
-        console.error(`[upstream] stream ${pid} ${out.status} ${hideKeys(out.detail || '')}`); sse('error', { error: 'unavailable', ...upstreamRefused(pid, out) }); return res.end();
+        console.error(`[upstream] stream ${pid} ${out.status} ${hideKeys(out.detail || '')}`);
+        // asked, and it broke off or gave no answer in time: that may have been paid for, so the page does not buy it again by itself (src/brain.js fail; a named refusal is not asked again either way)
+        sse('error', { error: 'unavailable', ...upstreamRefused(pid, out), ...(['stream', 'timeout'].includes(out.status) ? { begun: true } : {}) }); return res.end();
       }
 
       // `reached`: where it reached (tags.mjs readsIn), or the rescue's own if it speaks instead (but for a wait, below)
@@ -6030,7 +6033,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (answering.has(user.id)) return json(200, { available: false, why: 'busy' });
       answering.add(user.id);
       try {
-        const ask = godAsk(b.god, { host: user.username, say, why, place: line(b.place, 12), year: /^\d{1,4} (BC|AD)$/.test(b.year) ? b.year : '', at: gameWhen(), light: line(b.light, 40), done: rows(b.done, 24), seen: rows(b.seen, 6), sky: rows(b.sky, 9),
+        const ask = godAsk(b.god, { host: user.username, say, why, place: line(b.place, 12), year: /^\d{1,4} (BC|AD)$/.test(b.year) ? b.year : '', at: gameWhen(), light: line(b.light, 40), done: rows(b.done, 24), seen: rows(b.seen, 7), sky: rows(b.sky, 9),
           past: rows(b.past, PAST_MAX).map((p) => ({ you: line(p?.you, GOD_SAY_MAX), her: line(p?.her, 460) })).filter((p) => p.her), notes: rows(b.notes, NOTES_MAX).map((n) => line(n, 160)).filter(Boolean),
           letter: why === 'letter' ? { from: line(b.letter.from, 12), text: line(b.letter.text, LETTER_MAX), opened: b.letter.opened === true } : null, out: rows(b.out, 3).map((l) => ({ to: line(l?.to, 12), text: line(l?.text, LETTER_MAX), there: l?.there === true })), met: rows(b.met, 12), waiting: rows(b.waiting, 3),
           visits: b.visits, last: Number(b.last) || 0, still: b.still, companion: b.beside === true ? line(presences.presenceOfOwner(user.id)?.name, 40) : '' });
@@ -6303,6 +6306,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   safekeep.begin();
   // not before the founder's account exists (auth.mjs, founderReady)
   founderReady.then(() => server.listen(PORT, () => {
+    OPENED = new Date().toISOString();
     // Walk index.html's module graph now (about 0.1s, once), so the first
     // visitor after a deploy is not the one who waits for it.
     const shellFile = join(ROOT, 'index.html');

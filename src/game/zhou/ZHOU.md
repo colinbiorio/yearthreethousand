@@ -29,6 +29,17 @@ The fourth ancient city: the walled city of the Zhou on the plain under Mount Qi
 - It is always the end of summer in the fields, whatever the day is. The four gods, all of them: nobody ever worshipped them.
 - The six notes are tuned to ours (A, C, E, G, A, C). Each old set was tuned to itself.
 
+## The days, and the feasts
+`../../feasts.mjs` (`sixty`, `FEASTS.zhou`) says what day it is; `feast.js` puts up what is there on a feast, and is fetched on no other day. Any of them can be chosen in the menu (CITY.md).
+- *Known:* days named by a round of sixty (it is on the oracle bones and in nearly every dated bronze); months by the Moon, some years with a thirteenth; the four words for the Moon's age that the bronzes use. That the king took part in
+  ploughing, and that a feast and shooting with the bow followed: a bronze called the Ling ding. An offering in winter, zheng; "a red bull" each for King Wen and King Wu, in the last month: the Book of Documents, "Luo gao".
+  The harvest's feast, with its swept floor, jars in pairs, lambs, horn cup and "ten thousand years": the Book of Songs, 154. Forked spades, and digging in pairs. Bronzes cast in moulds of clay in pieces, which are broken off them;
+  dinghai, the 24th of the sixty, as a favoured day to have made one.
+- *Likely, or argued over:* that the sixty has run unbroken from then to now (from 720 BC it can be checked by eclipses; before that it is taken for granted); that the year began with the solstice's month; the month from the dark Moon;
+  the day from dawn; what the four words for the Moon meant (here: the parts of a month, first bright, past full, waning). How old the song and the book are: near this time, or some centuries later.
+- *Made up:* which days the ploughing, the harvest feast and the winter offering fell on, and for how long; that dinghai was a day to pour on, not only the day that was written; the field by the southern way; every number, place and pennant.
+  The one mat laid in the hall for nobody is ours: whoever the offering was for is not shown and says nothing. Nobody is at the spades, the crucible or the jars: they are Ji's hands, and Ji knows it.
+
 ## The gods
 
 | | |
@@ -44,5 +55,7 @@ no road went so far. A visitor may tell them, and carry a letter (`src/word-betw
 ## The files
 
 `plan.js` the numbers · `town.js` what stands where, and the ways · `build.js`, `things.js`, `vessels.js` the shapes · `stuff.js` what things are made of ·
-`scrub.js`, `beasts.js`, `herds.js` what lives · `stage.js` puts it up · `gods.js` the four together · `talk.js`, `sounds.js`. All of it is fetched
+`scrub.js`, `beasts.js`, `herds.js` what lives · `stage.js` puts it up · `feast.js` a feast day · `gods.js` the four together · `talk.js`, `sounds.js`. All of it is fetched
 only when somebody comes near. `test/zhou.test.mjs`.
+
+**Being led.** A pair of Ji's footprints takes people to seven places (`guide.js`; ../city/CITY.md).

@@ -27,8 +27,8 @@ export function createGods({ root, S, lite, at, seed = 0 }) {
       if (cam && R.mode === 'out' && !R.target && R.went < 3 && cast !== R.struck) { cast = R.struck; const m = blows.aim(list, cam, R.reach); if (m?.a) R.target = { mode: 'god', get p() { return [(m.a[0] + m.b[0]) / 2 + at[0], (m.a[1] + m.b[1]) / 2, (m.a[2] + m.b[2]) / 2 + at[1]]; } }; }
       for (const b of hits) { all[b.id].struck(b, body, c, evs); tell({ type: 'struck', id: b.id, kind: b.kind }); } return hits;
     },
-    near() { if (O.g.on) return { id: 'oni', name: NAMES.oni, d: 0 }; const a = A.nearest(3.4), dl = Math.hypot(who.p.x - L.centre.x, who.p.z - L.centre.z), d = O.far; if (a && a.d < d && (dl > 13 || a.d < 1.9)) return { id: 'argaman', name: NAMES.argaman, d: a.d }; if (dl < 14 && Math.abs(who.p.y - L.centre.y) < 4) return { id: 'sefer', name: NAMES.sefer, d: dl }; if (d < 7 && who.p.y < 12) return { id: 'oni', name: NAMES.oni, d }; return null; },
-    seen() { const w = []; if (O.g.on) w.push(O.g.mode === 'lie' ? 'deck' : 'sailing'); if (O.g.at === 'shore' && O.g.mode === 'lie') w.push('far shore'); const j = A.doing(); if (j) w.push(`cloth ${j}`); if (A.list.some((q) => q.down > 0)) w.push('empty'); if (A.g.ring > 0) w.push('cloth round'); if (L.g.mode === 'row') w.push('order'); return w; },
+    near() { const led = O.g.on ? 99 : A.lead.near(); if (led < 5.5) return { id: 'argaman', name: NAMES.argaman, d: Math.min(led, 3) }; if (O.g.on) return { id: 'oni', name: NAMES.oni, d: 0 }; const a = A.nearest(3.4), dl = Math.hypot(who.p.x - L.centre.x, who.p.z - L.centre.z), d = O.far; if (a && a.d < d && (dl > 13 || a.d < 1.9)) return { id: 'argaman', name: NAMES.argaman, d: a.d }; if (dl < 14 && Math.abs(who.p.y - L.centre.y) < 4) return { id: 'sefer', name: NAMES.sefer, d: dl }; if (d < 7 && who.p.y < 12) return { id: 'oni', name: NAMES.oni, d }; return null; },
+    seen() { const w = []; if (O.g.on) w.push(O.g.mode === 'lie' ? 'deck' : 'sailing'); if (O.g.at === 'shore' && O.g.mode === 'lie') w.push('far shore'); const j = A.doing(); if (j) w.push(`cloth ${j}`); if (A.list.some((q) => q.down > 0)) w.push('empty'); if (A.g.ring > 0) w.push('cloth round'); if (A.lead.on()) w.push(A.lead.g.mode === 'show' ? 'shown' : 'leading'); if (L.g.mode === 'row') w.push('order'); return w; },
     heed(id, secs = 20) { if (id === 'oni') O.g.heed = O.g.mode === 'lie' ? secs : 0; else all[id]?.heed(secs); },
     think(id, on) { if (!on) return; if (id === 'argaman') A.g.heed = Math.max(A.g.heed, 8); if (id === 'oni') O.g.heed = Math.max(O.g.heed, 8); if (id === 'sefer') L.g.heed = Math.max(L.g.heed, 8); },
     answer(id, { acts = [], shapes = [], secs = 6 } = {}) { if (id === 'argaman') A.speak(secs); if (id === 'sefer') L.answer(shapes); if (id === 'oni') O.g.heed = Math.min(O.g.heed, secs); for (const a of acts) all[id]?.does[a]?.(secs); return G; },
@@ -36,6 +36,10 @@ export function createGods({ root, S, lite, at, seed = 0 }) {
     where(id) { if (id === 'argaman') { const q = A.g.with; return q ? { p: [q.x, q.y + 1.45, q.z], wide: 0.6, up: 0.05, near: 2.4 } : null; } if (id === 'oni') { const [x, z] = O.world(0, 11.3); return { p: [x, 5.8, z], wide: 1.8 }; } return { p: [L.centre.x, L.centre.y + 1, L.centre.z], wide: 3 }; },
     places() { const a = A.nearest(70)?.o, l = [['oni', O.p.x, O.p.z], ['sefer', L.centre.x, L.centre.z]]; if (a) l.push(['argaman', a.x, a.z]); return l.filter(([, x, z]) => Math.hypot(x - who.p.x, z - who.p.z) < 90).map(([id, x, z]) => ({ id, at: [x + at[0], z + at[1]] })); },
     does: Object.fromEntries(Object.entries(all).map(([k, v]) => [k, Object.keys(v.does)])),
+    /** why it cannot be done just now, or '': Oni sails nobody anywhere who is not aboard */
+    can: (id, act) => (id === 'oni' && /^(?:round|over)$/.test(act) && !O.g.on ? 'she is waiting for you · step onto her deck, and ask again' : ''),
+    /** somebody asks to be taken to a place (../../leads.mjs) */
+    lead: (place) => A.lead.lead(place),
     dispose() { if (world?.raft === O.raft) world.raft = null; A.dispose(); O.dispose(); L.dispose(); },
   };
   return G;

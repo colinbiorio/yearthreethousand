@@ -210,7 +210,8 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
   function setLight(name) {
     const old = lightName; lightName = ISLAND_LIGHTS[name] ? name : 'pale'; L = under(ISLAND_LIGHTS[lightName], cover, rains); U.uStars.value = L.stars; key.color.setRGB(...L.sunCol); fill.color.setRGB(...L.sky); fill.groundColor.setRGB(...L.ground);
     if (old !== lightName) { U.uSun.value.set(...L.sun).normalize(); left = 1; heavens?.setLight(lightName); } const w = `${lightName}${Math.round(cover * 8)}`; if (w === wrapped) { dim(); return lightName; } wrapped = w; const l = left; left = 1; dim(); U.uVeil.value = 0;
-    const s = new THREE.Scene(), d = new THREE.Mesh(skyGeo, skyMat); d.frustumCulled = false; d.scale.setScalar(10); s.add(d); const dip = U.uDip.value; U.uDip.value = 0; const next = pmrem.fromScene(s, 0, 0.1, 100); U.uDip.value = dip; envRT?.dispose(); envRT = next; scene.environment = envRT.texture; U.uVeil.value = 1; left = l; dim(); return lightName;
+    // (the dome is all round the eye, so nothing is behind it: said so, or three.js puts a box of one colour there, whose program it makes and throws away again each time)
+    const s = new THREE.Scene(), d = new THREE.Mesh(skyGeo, skyMat); d.frustumCulled = false; d.scale.setScalar(10); s.add(d); s.background = {}; const dip = U.uDip.value; U.uDip.value = 0; const next = pmrem.fromScene(s, 0, 0.1, 100); U.uDip.value = dip; envRT?.dispose(); envRT = next; scene.environment = envRT.texture; U.uVeil.value = 1; left = l; dim(); return lightName;
   }
   setLight(light);
   let glowAt = null; const DAY9 = new THREE.Color(), SUN9 = new THREE.Color(); let bodyAt = [0, 0, 0], shaded = new WeakSet(), adoptN = 0;
