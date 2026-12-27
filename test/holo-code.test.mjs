@@ -100,5 +100,11 @@ await ok('the speakers are opened by a silent sound, muted, once, and only where
   const made = []; class Player { constructor(u) { made.push(this); this.u = u; } play() { return Promise.resolve(); } }
   assert.equal(readySound({ nav: {}, Player }), false); assert.equal(speakers(), null); assert.equal(readySound({ nav: { userAgentData: {} }, Player }), true); assert.equal(readySound({ nav: { userAgentData: {} }, Player }), false);
   assert.equal(made.length, 1); assert.equal(made[0].muted, true); assert.ok(speakers()); await speakers(); assert.equal(speakers(), null); assert.match(src('src/holo-sound.mjs'), /const w = !ctx && speakers\(\)/); });
+await ok('in Firefox on a computer it is silence and not a muted sound, it is asked for again if it was refused, and a phone is left alone', async () => {
+  const fresh = await import('../src/sound-ready.js?fox'), made = [], no = { on: true }; class Player { constructor(u) { made.push(this); this.u = u; } play() { return no.on ? Promise.reject(new Error('not yet')) : Promise.resolve(); } }
+  const on = (userAgent) => ({ nav: { userAgent }, Player }), mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:146.0) Gecko/20100101 Firefox/146.0';
+  assert.equal(fresh.readySound(on('Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0')), false); assert.equal(fresh.readySound(on('Mozilla/5.0 (Macintosh) Version/19.0 Safari/605.1.15')), false); assert.equal(made.length, 0);
+  assert.equal(fresh.readySound(on(mac)), true); await fresh.speakers(); no.on = false; assert.equal(fresh.readySound(on(mac)), true); await fresh.speakers(); assert.equal(fresh.readySound(on(mac)), false); assert.equal(made.length, 2); assert.ok(!made[0].muted && !made[1].muted);
+  const b = new Uint8Array(await (await fetch(made[1].u).catch(() => null))?.arrayBuffer?.() ?? []); assert.equal(b.length, 844); assert.ok(b.slice(44).every((x) => x === 128)); assert.match(src('src/main.js'), /'pointerdown', 'keydown', 'click', 'keyup'\]\) window\.addEventListener\(on, \(\) => readySound/); });
 await ok('the game does not stop to ask each program for its errors, unless somebody is looking for them', () => { assert.match(src('src/game/view.js'), /checkShaderErrors = proving\(\)/); });
 console.log(`\n${passed} checks passed.`); process.exit(0);
