@@ -342,11 +342,12 @@ export function mdStream({ fresh = null } = {}) {
   function update(raw, done) {
     const text = String(raw || '').includes('\r') ? String(raw).replace(/\r\n?/g, '\n') : String(raw || '');
     if (final && text === src) return;
-    const on = !!src && !final && text.startsWith(src) && !!fresh?.();
+    const src0 = src, on = !!src && !final && text.startsWith(src) && !!fresh?.();
     if (!text.startsWith(src) || final) reset();
     if (on && text.length > src.length) { const t = performance.now(); came = came.filter(([, x]) => t - x < COOLS); came.push([text.length - src.length, t]); if (came.length > 12) came.shift(); } else if (!on) came = [];
     src = text;
     if (done) {
+      if (!src0) root.classList?.add('whole');   // (it came in one piece: code-view.js enter lets it arrive line by line)
       const full = markdown(text);
       while (root.firstChild) root.removeChild(root.firstChild);
       while (full.firstChild) root.appendChild(full.firstChild);

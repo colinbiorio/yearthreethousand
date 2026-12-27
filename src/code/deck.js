@@ -54,10 +54,10 @@ export function keepDeck(st) {
 // Where a window `p` (`h` tall) stands to an edge it was let go of near: the glass's, or another window's, a gap away or in
 // line with it. Each way by itself, and only within `NEAR` of it. (Pure, for its test.)
 const NEAR = 14, GAP = 10;
-export function standTo(p, h, others, W, H) {
+export function standTo(p, h, others, box) {
   const best = (v, at) => { let b = v, far = NEAR + 0.01; for (const a of at) if (Math.abs(a - v) < far) { far = Math.abs(a - v); b = a; } return b; };
   const by = (a0, a1, b0, b1) => a0 < b1 + 40 && b0 < a1 + 40;   // (beside one another, or nearly)
-  const xs = [GAP, W - p.w - GAP], ys = [GAP, H - h - GAP];
+  const xs = [box.left + GAP, box.right - p.w - GAP], ys = [box.top + GAP, box.bottom - h - GAP];
   for (const o of others) {
     if (by(p.y, p.y + h, o.y, o.y + o.h)) xs.push(o.x + o.w + GAP, o.x - p.w - GAP, o.x, o.x + o.w - p.w);
     if (by(p.x, p.x + p.w, o.x, o.x + o.w)) ys.push(o.y + o.h + GAP, o.y - h - GAP, o.y, o.y + o.h - h);
@@ -306,16 +306,18 @@ export function createDeck({ root, main, kinds, wide = () => false, store = null
       },
     });
   }
-  // Let go of while it moves, it goes on as far as a thing on ice would, and no further than the glass; near an edge of the
-  // glass or of another window it stands to it. Where it will be is settled at once, and it slides there.
+  // Let go of while it moves, it goes on as far as a thing on ice would; it comes to rest whole inside the frame (what is
+  // under the frame's edge is behind the bar), unless it was carried more than half out, which is a hand putting it away;
+  // near an edge of the frame or of another window it stands to it. Where it will be is settled at once, and it slides there.
   function settleAt(m, p, trail, ev) {
-    const [t0, x0, y0] = trail[0] || [0, 0, 0], dt = (ev.timeStamp || 0) - t0, W = window.innerWidth || 1200, H = window.innerHeight || 800;
+    const [t0, x0, y0] = trail[0] || [0, 0, 0], dt = (ev.timeStamp || 0) - t0;
+    const r = rectOf(main), box = r.width > 200 && r.height > 200 ? { left: r.left, top: r.top, right: r.left + r.width, bottom: r.top + r.height } : { left: 0, top: 0, right: window.innerWidth || 1200, bottom: window.innerHeight || 800 };
     const x = p.x, y = p.y, h2 = p.fold ? 42 : p.h, idle = (ev.timeStamp || 0) - (trail.at(-2)?.[0] ?? 0) > 90;
     const way = (d) => (less() || idle || dt < 8 ? 0 : clamp((d / dt) * 170, -420, 420));
-    p.x += way(ev.clientX - x0); p.y += way(ev.clientY - y0);
-    if (p.x !== x) p.x = clamp(p.x, Math.min(x, 8), Math.max(x, W - p.w - 8));   // (thrown, it stays whole; carried past the edge, it stays where it was put)
-    if (p.y !== y) p.y = clamp(p.y, 8, Math.max(y, H - h2 - 8));
-    Object.assign(p, standTo(p, h2, Object.keys(kinds).filter((o) => o !== m.id && isOpen(o) && st.p[o].side === 'float').map((o) => ({ ...st.p[o], h: st.p[o].fold ? 42 : st.p[o].h })), W, H));
+    const whole = (v, size, a, b, thrown) => (size > b - a - 2 * GAP || (!thrown && (v + size / 2 < a || v + size / 2 > b)) ? v : clamp(v, a + GAP, b - size - GAP));
+    const vx = way(ev.clientX - x0), vy = way(ev.clientY - y0);
+    p.x = whole(x + vx, p.w, box.left, box.right, !!vx); p.y = whole(y + vy, h2, box.top, box.bottom, !!vy);
+    Object.assign(p, standTo(p, h2, Object.keys(kinds).filter((o) => o !== m.id && isOpen(o) && st.p[o].side === 'float').map((o) => ({ ...st.p[o], h: st.p[o].fold ? 42 : st.p[o].h })), box));
     lay();
     if (moves(m.el) && Math.hypot(p.x - x, p.y - y) > 1) m.el.animate([{ translate: `${x - p.x}px ${y - p.y}px` }, { translate: '0 0' }], { duration: 300 + Math.min(320, Math.hypot(p.x - x, p.y - y) * 1.4), easing: 'cubic-bezier(0.12, 0.8, 0.2, 1)' });
   }

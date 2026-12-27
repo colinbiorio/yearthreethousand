@@ -1184,7 +1184,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     for (const [id, title, g, , , what] of PANELS) {
       const b = h('button.dk-tab', { type: 'button', 'aria-label': `${title}: ${what}`, 'aria-pressed': 'false', dataset: { id } }, glyph(g), h('i.dk-lamp'), h('span.dk-tip', h('b', title), what));
       b.addEventListener('click', () => { if (id === 'context') togglePanel(); else toggleDrawer(id); });
-      shelf.append(b); tabs.set(id, b);
+      b.style?.setProperty?.('--i', String(tabs.size)); shelf.append(b); tabs.set(id, b);
     }
     const f = h('button.dk-tab.dk-find', { type: 'button', 'aria-label': 'Find anything' }, glyph('find'), h('span.dk-tip', h('b', 'Find'), 'anything, by a few letters · ⌘K'));
     f.addEventListener('click', () => find());
@@ -2730,6 +2730,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const off = (e) => { if (e && (e.target !== el || e.pseudoElement)) return; el.classList.remove('enter'); el.removeEventListener('animationend', off); };
     el.addEventListener('animationend', off);
     setTimeout(off, 1000);
+    // a reply that came whole (Claude Code sends some so, after a tool) had nothing to be lit as it was written: its
+    // paragraphs come in one after another (desk.css .poured)
+    const whole = isLess() ? null : el.querySelector?.('.md.whole');
+    if (whole) { whole.classList.add('poured'); setTimeout(() => whole.classList.remove('poured'), 1700); }
   }
 
   // One changed item, patched where it stands.

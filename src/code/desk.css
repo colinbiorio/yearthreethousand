@@ -120,6 +120,7 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 .dk-tab:hover .cv-g { opacity: 1; transform: perspective(90px) rotateY(24deg) rotateX(-9deg); }
 .dk-lamp { position: absolute; left: -1px; top: 50%; width: 3px; height: 0; border-radius: 3px; background: #dbe6fb; box-shadow: 0 0 9px rgba(160, 195, 255, 0.85); transition: height 0.26s cubic-bezier(0.2, 1.3, 0.4, 1), top 0.26s cubic-bezier(0.2, 1.3, 0.4, 1); }
 .dk-tab[aria-pressed="true"] .dk-lamp { height: 16px; top: calc(50% - 8px); }
+.dk-tab { animation: dk-in 0.42s cubic-bezier(0.18, 0.9, 0.24, 1) backwards; animation-delay: calc(var(--i, 15) * 24ms); }
 /* its neighbours lean in with the one under the pointer; opened, a glyph turns over once; and a last job in rings */
 .dk-tab:has(+ .dk-tab:hover), .dk-tab:hover + .dk-tab { transform: scale(1.045); }
 .dk-tab[aria-pressed="true"] .cv-g { animation: dk-turn 0.62s cubic-bezier(0.2, 0.9, 0.25, 1); }
@@ -139,6 +140,11 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 .nw { animation: nw-cool 0.52s linear both; }
 @keyframes nw-cool { from { color: color-mix(in srgb, var(--t1, #cfe4ff) 62%, #7fb6ff); } }
 
+.md.poured > * { animation: md-pour 0.62s cubic-bezier(0.18, 0.9, 0.24, 1) backwards; animation-delay: 0.62s; }
+.md.poured > :nth-child(1) { animation-delay: 0.04s; } .md.poured > :nth-child(2) { animation-delay: 0.12s; } .md.poured > :nth-child(3) { animation-delay: 0.2s; } .md.poured > :nth-child(4) { animation-delay: 0.28s; }
+.md.poured > :nth-child(5) { animation-delay: 0.36s; } .md.poured > :nth-child(6) { animation-delay: 0.44s; } .md.poured > :nth-child(7) { animation-delay: 0.52s; }
+@keyframes md-pour { from { opacity: 0; transform: translateY(9px); color: color-mix(in srgb, var(--t1, #cfe4ff) 62%, #7fb6ff); } }
+
 /* --- the orrery (orrery.js) --- */
 .or { position: relative; height: 148px; margin: 0 -14px -4px; flex: none; }
 .or-sky { display: block; width: 100%; height: 148px; }
@@ -148,7 +154,8 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 .or-say { text-align: center; text-wrap: balance; padding: 0 12px; }
 
 /* --- threads and jobs --- */
-.dk-solid { flex: none; display: block; }
+.dk-solid { flex: none; display: block; transition: scale 0.32s cubic-bezier(0.2, 1.5, 0.4, 1); }
+.th-row:hover .dk-solid, .pv-one:hover .dk-solid { scale: 1.16; }
 .th-top, .th-groups, .th-more { display: flex; flex-direction: column; gap: 2px; }
 .th-more { gap: 9px; }
 .th-row { position: relative; border-radius: 13px; transition: background 0.16s ease; content-visibility: auto; contain-intrinsic-size: auto 48px; }
@@ -290,5 +297,5 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 .dk-tab:focus-visible, .dk-btn:focus-visible, .th-open:focus-visible, .th-act:focus-visible, .th-new:focus-visible, .fl-row:focus-visible, .th-group:focus-visible { outline: 1.5px solid rgba(214, 224, 244, 0.85); outline-offset: -1.5px; }
 @media (max-width: 900px) { .fd-row.deep { flex-wrap: wrap; row-gap: 2px; } .fd-row.deep .fd-name { flex: 1 1 60%; } .fd-row.deep .fd-note { display: block; flex: 1 1 100%; padding-left: 26px; } }
 @media (hover: none) { .dk-btn, .th-acts, .tm-acts .cv-link { opacity: 1; } .th-acts { position: static; transform: none; pointer-events: auto; background: none; padding: 0; } .th-row { display: flex; align-items: center; } .th-open { min-width: 0; min-height: 48px; } .th-act, .dk-btn { width: 40px; height: 40px; } .fl-row { min-height: 40px; } .tm-in, .th-brief, .fd-in, .sd-in { font-size: 16px; } .sd-acts .th-act { min-height: 40px; padding: 8px 14px; } }
-:root[data-still="yes"] :is(.dk-panel, .dk-panel *, .dk-tab, .dk-tab *, .dk-tab.landed::before, .nw, .dk-tip, .fd-wrap, .fd, .dk-seat, .thr-mark::before, .tm-wait i, .sd-one, .pr-turn, .pr-bead) { animation: none !important; transition: none !important; }
-@media (prefers-reduced-motion: reduce) { :is(.dk-panel, .dk-panel *, .dk-tab, .dk-tab *, .dk-tab.landed::before, .nw, .dk-tip, .fd-wrap, .fd, .dk-seat, .thr-mark::before, .tm-wait i, .sd-one, .pr-turn, .pr-bead) { animation: none !important; transition: none !important; } }
+:root[data-still="yes"] :is(.dk-panel, .dk-panel *, .dk-tab, .dk-tab *, .dk-tab.landed::before, .nw, .md.poured > *, .dk-tip, .fd-wrap, .fd, .dk-seat, .thr-mark::before, .tm-wait i, .sd-one, .pr-turn, .pr-bead) { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { :is(.dk-panel, .dk-panel *, .dk-tab, .dk-tab *, .dk-tab.landed::before, .nw, .md.poured > *, .dk-tip, .fd-wrap, .fd, .dk-seat, .thr-mark::before, .tm-wait i, .sd-one, .pr-turn, .pr-bead) { animation: none !important; transition: none !important; } }
