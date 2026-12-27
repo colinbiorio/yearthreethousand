@@ -1921,7 +1921,7 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       wake: true,
       // whether the hands can look at a page here: a Chrome-family browser was found, and which
       look: looker.status(),
-      sessions: [...sessions.values()].filter(shown).map((s) => ({ sid: s.sid, provider: s.provider, cwd: s.cwd, title: s.title, ...(s.named ? { named: true } : {}), ...(s.hands ? { hands: true } : {}), mode: s.mode, state: s.adapter?.state || 'idle', started: s.started })),
+      sessions: [...sessions.values()].filter(shown).map((s) => ({ sid: s.sid, provider: s.provider, cwd: s.cwd, title: s.title, ...(s.named ? { named: true } : {}), ...(s.thread ? { thread: s.thread.tid } : {}), ...(s.hands ? { hands: true } : {}), mode: s.mode, state: s.adapter?.state || 'idle', started: s.started })),
     };
   }
 

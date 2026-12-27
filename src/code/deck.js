@@ -290,7 +290,7 @@ export function createDeck({ root, main, kinds, wide = () => false, store = null
   function setDesk(on) { st.desk = !!on; save(); fit(); }
   const onSize = () => fit();
   window.addEventListener('resize', onSize);
-  fit();
+  lay();   // (the room calls fit() once it can fill what stands open)
 
   return {
     open, close, toggle, isOpen, setFold, float, setDesk, fit, flush,

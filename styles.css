@@ -5232,6 +5232,9 @@ body.in-code .home-panel-head { display: none; }
 .cv-link:hover { color: #fff; }
 
 /* --- the transcript --- */
+/* (the conversation and its dock stand in the middle of the desk, src/code/desk.css) */
+.cv-desk { position: relative; flex: 1; min-height: 0; display: flex; }
+.cv-mid { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .cv-main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .cv-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.14) transparent; }
 .cv-scroll[hidden], .cv-home[hidden] { display: none; }
@@ -6235,7 +6238,9 @@ body { --cv-gap: clamp(180px, calc(var(--orb-px, 40vh) + 48px), 50vw); }
    room (below: THE CONVERSATION SCROLLS NATIVELY) */
 .code-root { right: 0; }
 .code-root, .cv-pane, .cv-main, .cv-list { pointer-events: none; }
+.cv-pane > .cv-desk.cv-desk, .cv-mid { pointer-events: none; }
 .code-root > :not(.cv-pane), .cv-pane > :not(.cv-main), .cv-main > *, .cv-list > * { pointer-events: auto; }
+.cv-mid > .cv-dock { pointer-events: auto; }
 /* THE CONVERSATION SCROLLS NATIVELY, WHEREVER THE HAND IS (Colin, 4 Dec 2026: "once you scroll up past like 10
    messages, it gets almost impossible to scroll the kode conversation. let's fix that once and for good"). The scroller
    (.cv-scroll) takes the pointer over the whole room, so every wheel and trackpad gesture scrolls on the compositor. It
@@ -7372,7 +7377,7 @@ body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game
    bar wraps (measured, 1440x900: the scroll's top at the bar's bottom, 179 px). It starts below the line's whole width,
    and what scrolls up dissolves before it reaches the line instead of being cut at it; at rest the first bubble is
    clear of the fade. */
-.cv-pane > .cv-main { margin-top: 3px; }
+.cv-pane > .cv-desk { margin-top: 3px; }
 .cv-scroll { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px); mask-image: linear-gradient(to bottom, transparent 0, #000 22px); }
 .cv-list { padding-top: 24px; }
 

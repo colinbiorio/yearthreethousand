@@ -1,0 +1,328 @@
+// WHAT STANDS IN THE DESK'S OWN PANELS (deck.js; 27 Dec 2026): the threads, the jobs of the conversation on screen, the
+// folder's files and a terminal in it. Each is { show(), hide(), draw() }: shown, it fills its body and keeps itself
+// true; hidden, it holds no timer. A panel draws again only when what it says has changed (`same`), into the elements it
+// has, so nothing under a hand or a caret is taken away.
+//
+// `d` (code-view.js): { cmd, body(id), say(id, title, note), up(id), session(), version(), least(have, want), toast,
+//   solids, folderName, ago, recent(), ... } and, for each panel, what only the room can do.
+
+import { h, icon, swap } from './dom.js';
+import { taskName, taskStats, todoList } from './render/items.js';
+import { highlight, langOf } from './render/highlight.js';
+import { copyText } from './render/markdown.js';
+
+export const THREADS_ENGINE = '0.3.71';
+const btn = (cls, title, kids, fn) => { const b = h('button.' + cls, { type: 'button', title }, kids); b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); }); return b; };
+const plain = (s, n) => String(s || '').replace(/[`*_#>]+/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+// the first few words of what is asked: a thread's name until it is given another
+export function titleOf(text, most = 56) {
+  const t = String(text || '').trim().split('\n')[0].replace(/\s+/g, ' ').trim();
+  if (t.length <= most) return t || 'A piece of work';
+  const cut = t.slice(0, most + 1), at = cut.lastIndexOf(' ');
+  return cut.slice(0, at > most * 0.5 ? at : most).replace(/[\s,.;:]+$/, '') + '…';
+}
+
+// ---- THREADS ----------------------------------------------------------------------------------------------------------
+// Which of four a thread stands under, and how its solid turns.
+export function groupOf(t, s) {
+  if (t.done) return 'done';
+  if (s && s.state !== 'ended' && s.waiting) return 'ask';
+  if (s && s.state === 'running') return 'run';
+  return 'rest';
+}
+const GROUPS = [['ask', 'Needs you'], ['run', 'Working'], ['rest', 'At rest'], ['done', 'Done']];
+export function createThreads(d) {
+  let list = [], asked = 0, timer = 0, was = '', form = null, folded = true, copyDefault = false;
+  const rows = new Map();   // tid → { el, solid, name, line, when, acts }
+  let top = null, more = null, groups = null;
+  const able = () => d.least(d.version(), THREADS_ENGINE);
+
+  async function read() {
+    clearTimeout(timer); timer = 0;
+    if (!able()) { draw(); return; }
+    const mine = ++asked;
+    const r = await d.cmd({ cmd: 'thread.list' }).catch(() => null);
+    if (mine !== asked || !r?.ok) return;
+    list = r.threads || [];
+    draw(); d.changed();
+  }
+  const soon = () => { if (!timer) timer = setTimeout(read, 160); };
+
+  function row(id, onOpen) {
+    let r = rows.get(id);
+    if (r) return r;
+    const solid = d.solids.solid(id, 'rest', 30), name = h('b.th-name'), line = h('span.th-line'), when = h('span.th-when'), acts = h('span.th-acts');
+    const open = h('button.th-open', { type: 'button' }, solid, h('span.th-what', name, line), when);
+    const el = h('div.th-row', open, acts);
+    r = { el, open, solid, name, line, when, acts, said: '' };
+    open.addEventListener('click', () => onOpen(r));
+    rows.set(id, r);
+    return r;
+  }
+  function fill(r, { title, line, when, state, on, tip, acts }) {
+    d.solids.set(r.solid, state);
+    r.el.className = 'th-row t-' + state + (on ? ' on' : '');
+    r.open.setAttribute('aria-current', String(!!on));
+    r.open.title = tip || '';
+    d.settle(r.name, title); d.settle(r.line, line);
+    if (r.when.textContent !== when) r.when.textContent = when;
+    const key = acts.map((a) => a[0]).join();
+    if (r.said !== key) { r.said = key; swap(r.acts, acts.map(([, title2, ic, fn]) => btn('th-act', title2, icon(ic), fn))); }
+  }
+  const doing = (s) => (s ? d.doing(s) : '');
+  function draw() {
+    if (!d.up('threads')) return;
+    const body = d.body('threads');
+    if (!top) {
+      top = h('div.th-top'); groups = h('div.th-groups'); more = h('div.th-more');
+      swap(body, top, groups, more);
+    }
+    // the conversation, first and always: the one with everything in it
+    const main = d.conversation();
+    const c = row('the-conversation', () => d.openConversation());
+    fill(c, { title: main?.title || 'The conversation', line: main ? doing(main) || (main.state === 'ended' ? 'at rest: say something and it goes on' : 'here whenever you are') : 'pick up where you left it',
+      when: main?.lastAt ? d.ago(main.lastAt) : '', state: main?.waiting ? 'ask' : main?.state === 'running' ? 'run' : 'rest', on: !!main && d.session()?.sid === main.sid, tip: 'Your one conversation with the coder', acts: [] });
+    if (c.el.parentNode !== top) top.prepend(c.el);
+    const live = list.map((t) => { const s = d.held(t.sid); return { t, s, g: groupOf(t, s) }; });
+    const sig = JSON.stringify([live.map((x) => [x.t.tid, x.g]), folded, able(), !!form]);
+    for (const x of live) {
+      const { t, s, g } = x, r = row(t.tid, () => d.openThread(threadNow(t.tid)));
+      const line = g === 'ask' ? 'waiting for your answer' : g === 'run' ? doing(s) || 'working' : plain(t.report, 160) || (t.lost ? 'its record is gone from this computer' : 'nothing said yet');
+      fill(r, { title: t.title, line, when: d.ago(Math.max(t.touched, s?.lastAt || 0)), state: g, on: d.session()?.sid === t.sid,
+        tip: [t.title, t.branch ? `${d.folderName(t.from || t.cwd)}, in a copy of its own on ${t.branch}` : t.cwd].join('\n'),
+        acts: [
+          ...(g === 'run' || g === 'ask' ? [['stop', 'Stop what it is doing', 'stop', () => d.cmd({ cmd: 'session.interrupt', sid: t.sid })]] : []),
+          ...(g === 'rest' ? [['done', 'It is done: put it away', 'check', () => mark(t, true)]] : []),
+          ...(g === 'done' ? [['back', 'Bring it back', 'back', () => mark(t, false)], ...(t.from ? [['drop', 'Delete its copy of the files. The branch and its commits stay', 'close', () => drop(t)]] : [])] : []),
+        ] });
+    }
+    d.say('threads', 'Threads', live.some((x) => x.g === 'ask') ? 'needs you' : live.filter((x) => x.g === 'run').length ? `${live.filter((x) => x.g === 'run').length} working` : '');
+    if (sig === was) return;
+    was = sig;
+    const parts = [];
+    for (const [g, title] of GROUPS) {
+      const of = live.filter((x) => x.g === g);
+      if (!of.length) continue;
+      if (g === 'done') {
+        const head = h('button.th-group.fold', { type: 'button', 'aria-expanded': String(!folded) }, icon('chevron'), `${title} · ${of.length}`);
+        head.addEventListener('click', () => { folded = !folded; draw(); d.body('threads').querySelector?.('.th-group.fold')?.focus(); });
+        parts.push(head);
+        if (folded) continue;
+      } else parts.push(h('div.th-group', title));
+      parts.push(...of.map((x) => rows.get(x.t.tid).el));
+    }
+    swap(groups, parts);
+    swap(more, !able() ? h('div.cv-small.muted', `Threads come with y3kode ${THREADS_ENGINE}: a piece of work with a fresh memory of its own, beside this conversation. Update y3kode to have them.`)
+      : form ? form.el : [btn('th-new', 'A piece of work with a fresh memory of its own', [icon('plus'), 'New thread'], () => begin()),
+        list.length ? null : h('div.cv-small.muted.th-why', 'One long conversation has to hold every job at once, and that is where a coder loses its way. Give a big piece of work a thread: it starts fresh with only what you tell it, and what it comes to is told back here.')]);
+  }
+  const threadNow = (tid) => list.find((t) => t.tid === tid);
+  async function mark(t, done) { const r = await d.cmd({ cmd: 'thread.set', sid: t.sid, done }); if (!r?.ok) d.toast(r?.error || 'could not change it'); read(); }
+  async function drop(t) {
+    if (!(await d.confirm({ title: 'Delete this copy of the files?', text: `The folder made for “${t.title}” is removed from this computer. Its branch, ${t.branch}, and everything committed on it stay. If anything in it is not committed, it is kept.`, ok: 'Delete the copy', cancel: 'Keep it' }))) return;
+    const r = await d.cmd({ cmd: 'thread.set', sid: t.sid, drop: true });
+    d.toast(r?.ok ? 'The copy is gone. Its branch stays.' : r?.error || 'could not remove it'); read();
+  }
+
+  // a new one: what the work is, in which folder, and whether in a copy of its own
+  function begin(text = '') {
+    if (!able()) return;
+    const s = d.session(), folders = d.recent();
+    const what = h('textarea.th-brief', { rows: 5, maxlength: 6000, placeholder: 'What is the work? It knows nothing else, so say what you want, where, and what done looks like.', 'aria-label': 'What the thread is for' });
+    what.value = text;
+    const here = s?.cwd && folders.some((f) => f.path === s.cwd) ? s.cwd : folders[0]?.path;
+    const where = h('select.th-where', { 'aria-label': 'Folder' }, folders.map((f) => h('option', { value: f.path, title: f.path }, f.name || d.folderName(f.path))));
+    if (here) where.value = here;
+    const copy = h('input', { type: 'checkbox' }); copy.checked = copyDefault;
+    const go = btn('btn.btn-allow.th-go', 'Begin (⌘ Enter)', 'Begin', () => run());
+    const no = btn('btn', 'Leave it', 'Cancel', () => { form = null; draw(); d.body('threads').querySelector?.('.th-new')?.focus(); });
+    const err = h('div.cv-note.err', { hidden: true });
+    async function run() {
+      const said = what.value.trim();
+      if (!said || go.disabled) { what.focus(); return; }
+      go.disabled = true; go.textContent = copy.checked ? 'Making its copy…' : 'Beginning…'; err.hidden = true; copyDefault = copy.checked;
+      const r = await start({ title: titleOf(said), brief: said, cwd: where.value || here, copy: copy.checked, open: true });
+      if (r.ok) { form = null; draw(); return; }
+      go.disabled = false; go.textContent = 'Begin'; err.textContent = r.error; err.hidden = false;
+    }
+    const el = h('div.th-form', what, folders.length > 1 ? h('label.th-field', icon('folder'), where) : null,
+      h('label.th-field.th-copy', copy, h('span', 'in a copy of its own', h('i', 'a new branch, so nothing here is written over'))), err, h('div.cv-acts', no, go));
+    what.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); run(); } else if (e.key === 'Escape') { e.stopPropagation(); no.click(); } });
+    form = { el }; draw(); what.focus();
+  }
+  async function start({ title, brief, cwd, copy = false, offer = null, open = false }) {
+    if (!able()) return { ok: false, error: `Threads come with y3kode ${THREADS_ENGINE}. Update y3kode to have them.` };
+    if (!cwd) return { ok: false, error: 'Choose a folder first.' };
+    const r = await d.begin({ cwd, thread: { title, copy, ...(offer ? { offer } : {}) }, brief, open });
+    read();
+    return r;
+  }
+  return { show() { was = ''; draw(); read(); }, hide() {}, draw, read, soon, begin, start, able,
+    get list() { return list; }, byOffer: (id) => list.find((t) => t.offer === id) || null, by: (sid) => list.find((t) => t.sid === sid) || null };
+}
+
+// ---- JOBS: what this conversation has in hand, and what runs beside it ----------------------------------------------------
+export function createJobs(d) {
+  let timer = 0, was = '', rows = new Map();
+  function draw() {
+    if (!d.up('jobs')) return;
+    clearTimeout(timer); timer = 0;
+    const s = d.session(), body = d.body('jobs'), now = Date.now();
+    const todos = s?.todos || [], all = s ? [...s.agents.values()] : [];
+    const run = all.filter((a) => a.status === 'running'), over = all.filter((a) => a.status !== 'running').slice(-8).reverse();
+    const done = todos.filter((t) => t.status === 'completed').length;
+    d.say('jobs', 'Jobs', run.length ? `${run.length} running` : todos.length ? `${done} of ${todos.length}` : '');
+    const sig = JSON.stringify([s?.sid, todos.map((t) => [t.text || t.content, t.status]), run.map((a) => a.taskId), over.map((a) => [a.taskId, a.status])]);
+    if (sig !== was) {
+      was = sig; rows = new Map();
+      const job = (a, live) => {
+        const state = live ? 'run' : a.status === 'completed' || a.status === 'done' || a.status === 'success' ? 'done' : 'off';
+        const line = h('span.th-line'), when = h('span.th-when');
+        const el = h('button.th-open.jb', { type: 'button', title: 'Show it in the conversation' }, d.solids.solid(a.taskId, state, 28), h('span.th-what', h('b.th-name', a.description || taskName(a)), line), when);
+        el.addEventListener('click', () => d.reveal(s, a));
+        rows.set(a.taskId, { a, line, when, live });
+        return h('div.th-row.t-' + state, el);
+      };
+      swap(body, !s ? h('div.muted.cv-small', 'What the coder has in hand is listed here once it begins.') : [
+        todos.length ? [h('div.jb-bar', { role: 'img', 'aria-label': `${done} of ${todos.length} done` }, todos.map((t) => h('i.' + (t.status === 'completed' ? 'done' : t.status === 'in_progress' ? 'on' : 'to')))),
+          todoList(todos.map((t) => ({ text: t.text || t.content, status: t.status })))] : null,
+        run.length ? [h('div.th-group', 'Running'), run.map((a) => job(a, true))] : null,
+        over.length ? [h('div.th-group', 'Finished'), over.map((a) => job(a, false))] : null,
+        !todos.length && !all.length ? h('div.muted.cv-small', 'Nothing in hand. Its steps, its helpers and what it leaves running are listed here as it works.') : null]);
+    }
+    for (const r of rows.values()) {
+      const line = r.live ? r.a.text || 'working' : plain(r.a.summary, 160) || r.a.status, when = taskStats(r.a, now);
+      if (r.line.textContent !== line) r.line.textContent = line;
+      if (r.when.textContent !== when) r.when.textContent = when;
+    }
+    if (run.length) timer = setTimeout(draw, 1000);
+  }
+  return { show() { was = ''; draw(); }, hide() { clearTimeout(timer); timer = 0; }, draw };
+}
+
+// ---- FILES: the folder, and a file of it to read --------------------------------------------------------------------------
+export function createFiles(d) {
+  let cwd = null, at = '', reading = null, q = '', asked = 0, wait = 0;
+  const kept = new Map(), openDirs = new Set();   // `${cwd}\n${path}` → its entries, for as long as the panel is this folder's
+  let tree = null, find = null;
+  const able = () => d.least(d.version(), THREADS_ENGINE);
+  async function entries(path) {
+    const k = cwd + '\n' + path;
+    if (kept.has(k)) return kept.get(k);
+    const r = await d.cmd({ cmd: 'workspace.tree', cwd, ...(path ? { path } : {}) });
+    if (r?.ok) kept.set(k, r);
+    return r;
+  }
+  function line(e, path, depth) {
+    const full = path ? path + '/' + e.name : e.name;
+    const el = h('button.fl-row', { type: 'button', title: e.shut ? 'It is likely to hold a key, so it is not shown here' : full, disabled: !!e.shut, style: { paddingLeft: 10 + depth * 14 + 'px' } }, icon(e.dir ? 'chevron' : 'file'), h('span', e.name));
+    const wrap = h('div.fl-node', el);
+    el.dataset.path = full;
+    if (e.dir) {
+      el.setAttribute('aria-expanded', String(openDirs.has(full)));
+      const kids = h('div.fl-kids');
+      const fill = async () => { const r = await entries(full); swap(kids, r?.ok ? [r.entries.map((x) => line(x, full, depth + 1)), r.more ? h('div.muted.cv-small', `and ${r.more} more`) : null, r.entries.length ? null : h('div.muted.cv-small', { style: { paddingLeft: 24 + depth * 14 + 'px' } }, 'empty')] : h('div.muted.cv-small', r?.error || 'could not be read')); };
+      wrap.append(kids);
+      if (openDirs.has(full)) fill();
+      el.addEventListener('click', () => { const on = !openDirs.has(full); if (on) openDirs.add(full); else openDirs.delete(full); el.setAttribute('aria-expanded', String(on)); if (on) fill(); else swap(kids); });
+    } else el.addEventListener('click', () => read(full));
+    return wrap;
+  }
+  async function drawTree() {
+    reading = null; at = '';
+    d.say('files', 'Files', d.folderName(cwd));
+    const mine = ++asked;
+    if (!find) {
+      find = h('input.cv-keyin.fl-find', { type: 'search', placeholder: 'find a file', 'aria-label': 'Find a file', autocomplete: 'off', spellcheck: false });
+      find.addEventListener('input', () => { q = find.value.trim(); clearTimeout(wait); wait = setTimeout(drawTree, 130); });
+      tree = h('div.fl-tree');
+    }
+    const again = btn('dk-btn', 'Read the folder again', icon('loop'), () => { kept.clear(); drawTree(); });
+    if (find.parentNode?.parentNode !== d.body('files')) swap(d.body('files'), h('div.fl-top', find, again), tree);
+    if (q || !able()) {
+      const r = await d.cmd({ cmd: 'workspace.files', cwd, q });
+      if (mine !== asked) return;
+      swap(tree, r?.ok ? (r.files || []).filter((f) => !f.endsWith('/')).map((f) => { const b = h('button.fl-row', { type: 'button', title: f }, icon('file'), h('span', f.split('/').pop()), h('i', f.split('/').slice(0, -1).join('/'))); b.addEventListener('click', () => (able() ? read(f) : d.mention(f))); return b; }) : h('div.muted.cv-small', r?.error || 'could not be read'),
+        r?.ok && !r.files?.length ? h('div.muted.cv-small', 'Nothing by that name.') : null, able() ? null : h('div.muted.cv-small', `With y3kode ${THREADS_ENGINE} the folder opens here and its files can be read. Now, a press writes one into your message.`));
+      return;
+    }
+    const r = await entries('');
+    if (mine !== asked) return;
+    swap(tree, r?.ok ? [r.entries.map((e) => line(e, '', 0)), r.more ? h('div.muted.cv-small', `and ${r.more} more`) : null] : h('div.muted.cv-small', r?.error || 'could not be read'));
+  }
+  async function read(path) {
+    if (!able()) { d.mention(path); return; }
+    if (!cwd) { cwd = d.session()?.cwd || null; if (!cwd) return; }
+    const mine = ++asked; reading = path;
+    const r = await d.cmd({ cmd: 'workspace.read', cwd, path });
+    if (mine !== asked) return;
+    const name = path.split('/').pop();
+    d.say('files', name, path.split('/').slice(0, -1).join('/') || d.folderName(cwd));
+    const back = btn('dk-btn', 'Back to the folder', icon('back'), () => drawTree().then(() => [...tree.querySelectorAll('.fl-row')].find((x) => x.dataset.path === path)?.focus()));
+    const ask = btn('btn.fl-ask', 'Write it into your message', 'mention', () => d.mention(path));
+    const n = r?.text ? r.text.split('\n').length - (r.text.endsWith('\n') ? 1 : 0) : 0;
+    const code = r?.ok && r.text != null ? h('div.fl-code', h('pre.fl-nums', { 'aria-hidden': 'true' }, Array.from({ length: n }, (_, i) => i + 1).join('\n')), h('pre.fl-text', { tabindex: '0', 'aria-label': name }, r.text.length < 120000 ? highlight(r.text, langOf(name)) : r.text)) : null;
+    swap(d.body('files'), h('div.fl-top', back, h('span.fl-path', { title: path }, path), code ? (() => { const c = btn('btn.fl-ask', 'Copy the file', 'copy', () => copyText(r.text, c)); return c; })() : null, ask),
+      code || h('div.muted.cv-small', r?.ok ? (r.binary ? `Not words: ${Math.round(r.size / 1024)} KB.` : 'Empty.') : r?.error || 'could not be read'), r?.cut ? h('div.muted.cv-small', 'Only its beginning is shown: it is a long file.') : null);
+  }
+  function draw() {
+    if (!d.up('files')) return;
+    const c = d.session()?.cwd || null;
+    if (c === cwd && (c == null) === (at === null)) return;
+    if (c !== cwd) { kept.clear(); openDirs.clear(); q = ''; if (find) find.value = ''; }
+    cwd = c;
+    if (!c) { at = null; d.say('files', 'Files', ''); swap(d.body('files'), h('div.muted.cv-small', 'The folder of the conversation on screen is shown here.')); return; }
+    drawTree();
+  }
+  // (what the coder wrote since: the folder is read again when a turn ends, if it is in sight)
+  function changed() { kept.clear(); if (d.up('files') && cwd && !reading && !q) drawTree(); }
+  return { show() { if (cwd === null) at = ''; const c = cwd; cwd = undefined; if (reading && c === (d.session()?.cwd || null)) { cwd = c; read(reading); } else draw(); }, hide() { clearTimeout(wait); }, draw, read: (p) => { cwd = d.session()?.cwd || cwd; read(p); }, changed };
+}
+
+// ---- A TERMINAL in the conversation's folder: a line, its answer ------------------------------------------------------------
+const TERM_KEPT = 60;
+export function createTerm(d) {
+  const lines = [];   // { id, cwd, command, output, code, ms, error, busy, el }
+  let input = null, list = null, at = -1, draft = '', where = null;
+  function paint(l) {
+    const say = l.busy ? h('div.tm-wait', h('i'), 'running… (your computer may ask you first)') : [l.output ? h('pre.tm-out', l.output) : null, l.error ? h('div.tm-err', l.error) : null];
+    const acts = l.busy ? null : h('span.tm-acts', h('span', [l.code ? `exit ${l.code}` : null, l.ms != null ? `${(l.ms / 1000).toFixed(1)}s` : null].filter(Boolean).join(' · ')), l.output ? btn('cv-link', 'Put the line and its answer into your message', 'to the coder', () => d.toCoder(l)) : null, btn('cv-link', 'Run it again', 'again', () => run(l.command)));
+    const el = h('div.tm-one' + (l.code || l.error ? '.bad' : ''), h('div.tm-cmd', h('b', '›'), h('span', l.command), acts), say);
+    if (l.el?.parentNode) l.el.replaceWith(el); else list.append(el);
+    l.el = el;
+  }
+  async function run(command) {
+    const c = String(command || '').trim(), cwd = d.session()?.cwd;
+    if (!c) return;
+    if (!cwd) { d.toast('Open a conversation first: a line runs in its folder.'); return; }
+    if (c === 'clear') { lines.length = 0; swap(list); input.value = ''; return; }
+    const l = { cwd, command: c, busy: true }; lines.push(l);
+    while (lines.length > TERM_KEPT) lines.shift().el?.remove();
+    input.value = ''; at = -1; draft = '';
+    paint(l); d.body('term').scrollTop = 1e7;
+    const r = await d.cmd({ cmd: 'shell.run', cwd, command: c }).catch(() => null);
+    Object.assign(l, { busy: false, output: r?.output || '', code: r?.code ?? null, ms: r?.ms ?? null, error: r?.ok ? r.error || null : r?.error || 'it could not be run' });
+    if (list.contains?.(l.el)) { paint(l); d.body('term').scrollTop = 1e7; }
+  }
+  function make() {
+    list = h('div.tm-list', { role: 'log', 'aria-label': 'What was run' });
+    input = h('input.tm-in', { type: 'text', autocomplete: 'off', spellcheck: false, autocapitalize: 'off', 'aria-label': 'A line for the folder’s shell', placeholder: 'git status' });
+    where = h('span.tm-where');
+    input.addEventListener('keydown', (e) => {
+      if (e.isComposing) return;
+      if (e.key === 'Enter') { e.preventDefault(); run(input.value); return; }
+      if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && lines.length) {
+        e.preventDefault();
+        const past = [...new Set(lines.map((l) => l.command).reverse())];
+        if (at < 0) draft = input.value;
+        at = Math.max(-1, Math.min(past.length - 1, at + (e.key === 'ArrowUp' ? 1 : -1)));
+        input.value = at < 0 ? draft : past[at];
+      }
+    });
+    const line = h('label.tm-line', where, h('b', '›'), input);
+    swap(d.body('term'), list, line);
+    d.body('term').addEventListener('click', (e) => { if (!e.target.closest?.('button, a') && !String(globalThis.getSelection?.() || '')) input.focus(); });
+  }
+  function draw() { if (!d.up('term')) return; const c = d.session()?.cwd; const w = c ? d.folderName(c) : ''; d.say('term', 'Terminal', w); if (where && where.textContent !== w) where.textContent = w; }
+  return { show() { if (!input) make(); draw(); }, hide() {}, draw, run };
+}
