@@ -295,10 +295,11 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
   }
   // a bag of warm air: lifted at its middle by what the air in it lacks, and carried by the wind it is in (hot-air.js)
   function floats(b, h) {
-    if (!AIR) return; b.parts.forEach((x, i) => { if (!x.bag) return; const o = b.at[i], r = x.d.n[3], W = aloft(P.wind, Math.max(0, o.p[1] - P.floor(o.p[0], o.p[2]))), F = add(carried(speedAt(b, o.p), W, r, AIR, b.m, h), [0, liftOf(r, x.over, AIR) * G, 0]); b.v = add(b.v, F, b.im * h); b.w = add(b.w, mv(b.W, cross(sub(o.p, b.p), F)), h); evenly(b, i, F, [0, 0, 0]); });
+    if (!AIR) return; const moored = b.lo < P.floor(b.p[0], b.p[2]) + 0.15 && !b.parts.some((x) => x.wick > 0) && b.parts.reduce((n, x) => n + (x.bag ? liftOf(x.d.n[3], x.over, AIR) : 0), 0) < b.m * 0.9;      // (on the ground and too cool to lift it is staked, as crews do: else the wind tips it before anyone is in it)
+    b.parts.forEach((x, i) => { if (!x.bag) return; const o = b.at[i], r = x.d.n[3], W = moored ? [0, 0, 0] : aloft(P.wind, Math.max(0, o.p[1] - P.floor(o.p[0], o.p[2]))), F = add(carried(speedAt(b, o.p), W, r, AIR, b.m, h), [0, liftOf(r, x.over, AIR) * G, 0]); b.v = add(b.v, F, b.im * h); b.w = add(b.w, mv(b.W, cross(sub(o.p, b.p), F)), h); evenly(b, i, F, [0, 0, 0]); });
     b.w = mul(b.w, 1 - Math.min(0.5, 0.6 * h));
   }
-  function warms(dt) { for (const b of P.bodies) { b.bags = b.parts.some((x) => x.bag); if (b.bags) b.parts.forEach((x, i) => { if (!x.bag) return; x.over = AIR ? warm(x.over, x.d.n[3], under(b, i) + wickOf(x, dt) + (b.burner || 0), AIR, dt) : 0; if (b.asleep && liftOf(x.d.n[3], x.over, AIR) > b.m * 0.9) wake(b); }); } }
+  function warms(dt) { for (const b of P.bodies) { b.bags = b.parts.some((x) => x.bag); if (b.bags) b.parts.forEach((x, i) => { if (!x.bag) return; x.over = AIR ? warm(x.over, x.d.n[3], under(b, i) + wickOf(x, dt) + (b.burner || 0), AIR, dt, b.vent || 0) : 0; if (b.asleep && liftOf(x.d.n[3], x.over, AIR) > b.m * 0.9) wake(b); }); } }
   function once(h) {
     blown += h;
     tied = []; flown.clear(); if (P.cords.length) { look(); for (const k of P.cords) if ((k.runs ? runs : ends)(k, find, k.thing === P.held ? P.hand : null)) { if (k.to === 'hand' && !k.kite) { if (k.d > k.l - 0.05 || !k.runs) wake(k.A); } else if (k.to === 'hand') { wake(k.A); flown.add(k.A); for (const x of k.A.parts) x.broad ??= broadOf(x); } else if (k.B && k.A.asleep !== k.B.asleep) { wake(k.A); wake(k.B); } tied.push(k); } }

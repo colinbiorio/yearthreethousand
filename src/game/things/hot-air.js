@@ -17,7 +17,7 @@ export const keeps = (r, over) => LOSS * 4 * Math.PI * r * r * over;
 export function under(b, i) { const o = b.at[i], r = b.parts[i].d.n[3]; let kw = 0; b.parts.forEach((x, k) => { if (!x.lit) return; const p = b.at[k].p, h = o.p[1] - p[1]; if (h > r * 0.5 && h < r * 3.5 && Math.hypot(p[0] - o.p[0], p[2] - o.p[2]) < r * 0.5) kw += poured(x); }); return kw; }
 /** a lantern carries its own wick, as large as keeps it well warm; `x.wick` is what is left of it, in seconds */
 export function wickOf(x, dt) { if (!(x.wick > 0)) return 0; x.wick -= dt; return keeps(x.d.n[3], 95) / CAUGHT; }
-/** warmer or cooler by a moment */
-export function warm(over, r, kw, air, dt) { const m = air * roomOf(r) * OUT / (OUT + over); return Math.max(0, Math.min(HOTTEST, over + (kw * CAUGHT - keeps(r, over)) / (m * CP) * dt)); }
+/** warmer or cooler by a moment; `vent`: its top is open, and warm air goes out by it */
+export function warm(over, r, kw, air, dt, vent = 0) { const m = air * roomOf(r) * OUT / (OUT + over); return Math.max(0, Math.min(HOTTEST, over + (kw * CAUGHT - keeps(r, over)) / (m * CP) * dt - vent * over * 0.03 * dt)); }
 /** the push of the wind on it (N along each way), never more than would bring it to the wind's own speed in this step */
 export function carried(v, wind, r, air, m, h) { const d = v.map((k, i) => wind[i] - k), s = Math.hypot(...d), k = Math.min(m / h * 0.5, 0.5 * air * DRAG * Math.PI * r * r * s); return d.map((e) => e * k); }
