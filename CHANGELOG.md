@@ -5,7 +5,9 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **Whoever has just greeted you in the old cities answers first** (`src/greeter.mjs`, new; `src/game/city/speak.js`; `test/greeter.test.mjs`).
+- **2026-12-27** (latest) — **The lights of the bells' tune can be seen by day** (`src/game/zhou/score.js`).
+  Zhouyuan's tune of the days is drawn over the bells for whoever has no sound; by day, from where the bells greet one, it was a few tiny gold points against the trees, and the days to come could not be made out. The lights are larger, stand wider apart, have a dark rim against sky and leaves, and never shrink below what can be seen. Looked at from thirteen metres by day, under cloud and in sun, and at night.
+- **2026-12-27** — **Whoever has just greeted you in the old cities answers first** (`src/greeter.mjs`, new; `src/game/city/speak.js`; `test/greeter.test.mjs`).
   Zhouyuan's bells greet from some fifteen metres off, and R then opened a talk with Ji, whose footprints were passing nearer. For ten seconds after a greeting, and for as long as the two are speaking, it is the one who greeted, in all four cities; not over somebody one is already speaking with, or is being carried by.
 - **2026-12-27** — **The bells of Zhouyuan have a tune that is one note longer every day** (`src/day-tune.mjs`, `src/game/zhou/score.js`, both new; lines in `zhong.js`, `zhou/gods.js`, `talk.js`, `god-asks.mjs`, `gods.mjs`; ZHOU.md; `test/day-tune.test.mjs`).
   That city named its days by a round of sixty. Zhong has a note for each of them now: every dawn there adds one, and after sixty days the tune is whole and another is begun. They ring it as far as it has come for whoever stays by them quietly, or asks, with the day's own note last and longest. Each note leaves a small light over the bells, as high as it sounds, and the
