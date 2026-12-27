@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **What was put in y3kode's message box is there after a reload** (`src/code/kept-files.js`, `src/ship.js` noteKode; `src/brain.js` forgetWait; `test/kept-files.test.mjs`).
+- **2026-12-27** (latest) — **The roads of the planets** (`src/game/space/roads.mjs`, `roads.js`; `heavens.js`, `view.js`, `city/night.js`, `src/there.mjs`; GAME.md "The roads of the planets"; `test/roads.test.mjs`).
+  A sky that had eclipses, meetings and meteors showed nothing of last night. By night, rest your eye on a planet and the road it has come appears among the stars, a bead for each night and one more tomorrow, with the loop it makes when it turns back; for the Moon,
+  a string of small moons, each lit as it was, and fainter where it will be. It says when the planet next turns. The places and dates are real, for that ground, 974 BC; the thread and beads are drawing. Worked out from the date, nothing kept.
+  Looked at on the island, in Karnak and at a phone's size. Not tried on a real phone or in a Firefox window.
+- **2026-12-27** — **What was put in y3kode's message box is there after a reload** (`src/code/kept-files.js`, `src/ship.js` noteKode; `src/brain.js` forgetWait; `test/kept-files.test.mjs`).
   The words came back, and the pictures and files beside them did not. Each is written in this browser's own database as it joins the message, locked with a key only the tab has, and taken out when it is sent or removed. It comes back for the same account within five minutes, in its order. A sign-out, or another account coming in, deletes them all. What a closed tab leaves cannot be read, and is swept once no open tab holds it, whether or not kode is opened. Past 60 MB of them in one message, the rest go with it as ever and are not kept.
   Tried in Firefox with a real Claude: a picture and a file, two reloads, sent. Not tried in Chrome or Safari, or on a real phone.
 - **2026-12-27** — **The pages and documents a coder makes, seen as themselves** (y3kode 0.3.84; `src/code/pages.js`; `y3k-code/threads.mjs` readPicture, `workspace.picture`; `test/pages.test.mjs`).

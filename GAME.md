@@ -2730,6 +2730,23 @@ Nothing here is a timetable: each event is found by asking the clockwork where t
 - Coming for the island: two thirds of the Sun on 2 April and the Moon's shadow on 16 April, 974 BC.
 - Not yet: Karnak's own sky, the skies of other stars' worlds, meteors on Mars.
 
+### The roads of the planets (27 December 2026, `src/game/space/roads.mjs`, `roads.js`)
+
+A planet stands a little further on among the stars each night, and now and then it stops, goes back, and goes on: a loop. Whoever looks up
+once sees none of it. By night, on the island, the wild Earth and in the old cities, rest your eye on a planet for a second: its road comes
+out behind it, a bead for each night, every tenth one larger, with a ring round tonight's place. It goes when you look away. Tomorrow there
+is one bead more. The Moon's is a string of small moons, each lit as it was that night, and fainter ones where it will be.
+
+- **What is real**: every place, for that ground and that hour of the stars, from the clockwork (3,000 years back, as everything in this
+  sky); the loops, and the night each planet turns, which is told; the light on each of the Moon's beads. Held against the almanacs'
+  turning days for 2024 and 2025 (`test/roads.test.mjs`).
+- **What is made up**: that one can see it at all. The thread, the beads, the rings and their colours are drawing; the Moon's beads are
+  about as wide as the painted Moon, which is twice its true width.
+- **Kept**: nothing. It is worked out from the date. Their AI is told which one they are looking at while they look, as it is told of the rest of the sky.
+- Said once in a visit by night, to whoever looks up or has stood a while: which of them is up, and which way.
+- Under heavy cloud there is no road: it is said, once for each planet, that cloud hides it, and its AI is told nothing of it. It comes when the sky clears.
+- Not yet: the skies of other worlds, dusk and dawn.
+
 ### Karnak, in Thebes, 974 BC (25 December 2026, `src/game/city/`)
 
 A city of that year as it stood, whole, painted and in use, and four gods in it who are AI and cannot be killed. On the map it is *Karnak*; a
