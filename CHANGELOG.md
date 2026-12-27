@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **The first flight, for somebody with no AI** (`src/game/view.js`, `src/game/space/space.js`, `src/game/input.js`; GAME.md "The whole universe by thumb"; `test/first-flight.test.mjs`).
+- **2026-12-27** (latest) — **Space opens without a stop** (`src/game/view.js`, `src/game/space/space.js`, `draw.js`; `src/game/space/README.md`; `test/space-ready.test.mjs`).
+  The first time a ship left the air, everything space is seen with was made in two frames, worst in Firefox, which makes each program while the picture waits: 0.4 to 1.0 s in the longer of the two. The sky, the ship as it is out there, the suit and their programs are
+  made now while the ship still climbs, a little in a frame. Measured in headless Firefox from the void, the longest frame of the climb is 0.22 s and the one that opens space 0.15. By the map space comes about half a second later, with "up to space…" said meanwhile, and the longest frame
+  went from 0.56 s to between 0.36 and 0.45 (in Chrome from 0.53 to 0.20). What is left is mostly the suit, made in one piece. Arriving at another star was looked at too: no such stop, only one small program made late, for the ring round a lit star, which is ready beforehand now.
+  Found on the way and mended: after flying home, space chosen on the map took the ship straight home again, and left it over the sea. It comes out beside that world now, on its lit side. Not tried in a Firefox window or on a real phone.
+- **2026-12-27** — **The first flight, for somebody with no AI** (`src/game/view.js`, `src/game/space/space.js`, `src/game/input.js`; GAME.md "The whole universe by thumb"; `test/first-flight.test.mjs`).
   Walked as a newcomer with a keyboard: ship, sky, Moon, ground, a star, home. Nothing said that the sky leads to space (holding space for half a minute climbed 350 m of 2,400), or how to land; a phone had a button for both.
   E does the next thing now, and the line at the foot says it first: up to space, land on the Moon, home. Asked for the ground, the ship goes all the way down: it was left hovering, on the Moon 85 m up, and who stepped off fell and could not get back in. The horizon
   is in sight when it comes to rest. Home ends on the beach. A ship out of reach says which key brings it. "No star has been lit yet" says where the stars are listed. The word about the five bodies waits till one is out of the ship. Not tried on a real phone.

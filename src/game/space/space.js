@@ -57,8 +57,27 @@ export function eyeBack(G, q) { const f = turned(q, [0, 0, -1]); return { yaw: M
 /** what was kept, or null */
 export function keptSpace(storage) { try { const k = JSON.parse(storage?.getItem?.(SPACE_KEY) || 'null'); return k && typeof k === 'object' ? k : null; } catch { return null; } }
 
-export function createSpace({ renderer, root, storage, arts, look = () => null, lite = false, kind = 'skiff', from = null, figure = null, say = () => {}, key = (x) => x, touch = false, onHome = () => {}, onGround = () => {}, onTurn = () => {}, onLed = null }) {
-  const sol = createSol(), kept = keptSpace(storage); let ms = when(); const up = from && worldAt(from.body)?.page ? worldAt(from.body) : null, by0 = up ? up.o.id : from?.body || 'earth';       // up: off the ground of another star's world
+/** what space is seen with: the sky, the light on the ship, what it mirrors, the ship itself. A generator: it stops between one costly
+ *  thing and the next, so that whoever is still flying in the air may be drawn a picture there */
+export function* fitting({ renderer, arts, look = () => null, lite = false, kind = 'skiff' }) {
+  const sol = createSol(), sky = createSky3({ renderer, lite }); yield; sol.update(when()); sky.near(sol.by.earth); yield;
+  // ---- the ship, in metres about its own middle, in the sunlight there
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 6000), hull = new THREE.Group(), sunL = new THREE.DirectionalLight(0xfff4e6, 3.4), shine = new THREE.DirectionalLight(0xffffff, 0), fill = new THREE.AmbientLight(0xbcc8ff, 0.05), glow = new THREE.PointLight(0xaab8ff, 0, 0, 0);
+  scene.add(hull, sunL, sunL.target, shine, shine.target, fill, glow);
+  const ice = createIce(scene, { lite }); yield;
+  const env = (() => {                                    // what bronze and glass have to mirror out here: a small hard sun, a wide soft light, the dark
+    const s = new THREE.Scene(), g = new THREE.SphereGeometry(10, 32, 16), m = new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 v; void main() { v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'varying vec3 v; void main() { vec3 d = normalize(v); float a = dot(d, normalize(vec3(0.4, 0.8, 0.45))); gl_FragColor = vec4(vec3(0.012, 0.016, 0.03) + vec3(1.0, 0.96, 0.9) * (6.0 * smoothstep(0.93, 0.97, a) + 0.35 * smoothstep(-0.1, 1.0, a)) + vec3(0.10, 0.17, 0.32) * smoothstep(0.1, -0.9, d.y), 1.0); }' });
+    s.add(new THREE.Mesh(g, m)); const p = new THREE.PMREMGenerator(renderer), t = p.fromScene(s, 0.02); p.dispose(); g.dispose(); m.dispose(); return t;
+  })();
+  scene.environment = env.texture; yield;
+  const l = look(kind), art = arts[kind]({ lite, look: l }); hull.add(art.group);
+  return { sol, sky, scene, camera, hull, sunL, shine, fill, glow, ice, env, art, kind, lite, look: JSON.stringify(l ?? null), dispose() { art.dispose(); env.dispose(); ice.dispose(); sky.dispose(); } };
+}
+function fitted(o) { const g = fitting(o); let r = g.next(); while (!r.done) r = g.next(); return r.value; }
+
+export function createSpace({ kit: K9 = null, renderer, root, storage, arts, look = () => null, lite = false, kind = 'skiff', from = null, figure = null, say = () => {}, key = (x) => x, touch = false, onHome = () => {}, onGround = () => {}, onTurn = () => {}, onLed = null }) {
+  const sol = K9?.sol || createSol(), kept = keptSpace(storage); let ms = when(); const up = from && worldAt(from.body)?.page ? worldAt(from.body) : null, by0 = up ? up.o.id : from?.body || 'earth';       // up: off the ground of another star's world
   let sys = up ? createSystem(star(up.star), up.page) : sol; sol.update(ms); sys.update(ms);
   // another star's worlds, where it was left: asked for again, and only the star until they come
   const back0 = !from && (isOne(kept?.star) || isOne(kept?.cross?.to)) && (kept.star !== 'sol' || kept.cross) ? { at: isOne(kept.star) ? kept.star : 'sol', cross: isOne(kept.cross?.to) ? kept.cross : null } : null;
@@ -66,31 +85,25 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   let F = null;
   if (from) { const G = from.lat === undefined ? G0() : groundWay(sys.turn(sys.by[by0]), from.lat, from.lon); F = createFlight({ near: by0, rel: G.up.map((x) => x * (sys.by[by0].r + OUT)), eye: eyeFrom(G, from.yaw, clamp(from.pitch, -0.05, 0.06)), kind }); F.v = turned(F.eye, [0, 0, -1]).map((x) => x * 6); F.thr = Math.min(4, from.thr || 0); }
   else F = back0 ? null : cleanFlight(kept?.flight, sys);
-  // asked for from the map, for the first time: beside the Earth, in the light, the Moon somewhere behind it
-  if (!F) { const s = unit(earth.at).map((x) => -x), n = unit(cross(s, [0, 1, 0])), w = unit(add(add(s, n, 0.75), [0, 1, 0], 0.18)); F = createFlight({ near: 'earth', rel: w.map((x) => x * earth.r * 2.6), eye: looking(w.map((x) => -x), [0, 1, 0]), kind }); }
+  // asked for from the map, for the first time or after it had gone down somewhere (its last breath of space would take it straight down again):
+  // beside that world, in the light; by the Earth the Moon is somewhere behind it
+  const low9 = !from && F && !F.journey && kept?.in === false && sys.by[F.near].solid && len(F.rel) - sys.by[F.near].r < 22 ? sys.by[F.near] : null;
+  if (!F || low9) { const b = low9 || earth, s = unit(b.at).map((x) => -x), n = unit(cross(s, [0, 1, 0])), w = unit(add(add(s, n, 0.75), [0, 1, 0], 0.18)); F = createFlight({ near: b.id, rel: w.map((x) => x * b.r * 2.6), eye: looking(w.map((x) => -x), [0, 1, 0]), kind }); }
   F.kind = cleanShip(kept && !from ? kept.flight?.kind || kind : kind);
   let onward = null;          // where on the Earth, once it is come to
   let target = sys.by[kept?.target] && !from && !back0 ? kept.target : null, armed = !from, guide = null, light = F.journey ? 1 : 0, sinceSave = 0, listAt = 0, fov = FOV, zoom = 0, clock = 0, aim = null, still = 0, sayLow = 0, coming = 0;
   // led: the place its AI takes them to (lead.mjs, ../../show.mjs): { id, say, fin }; kept, for the way may be long
+  const opened = performance.now();          // (what is laid over it as it opens goes by the clock on the wall: on a slow machine a frame counts for less)
   let quiet = 0, led = !from && !back0 ? showFrom(kept?.led) : null;
-  const sky = createSky3({ renderer, lite });
-
-  // ---- the ship, in metres about its own middle, in the sunlight there
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 6000), hull = new THREE.Group(), sunL = new THREE.DirectionalLight(0xfff4e6, 3.4), shine = new THREE.DirectionalLight(0xffffff, 0), fill = new THREE.AmbientLight(0xbcc8ff, 0.05), glow = new THREE.PointLight(0xaab8ff, 0, 0, 0);
-  scene.add(hull, sunL, sunL.target, shine, shine.target, fill, glow);
-  const ice = createIce(scene, { lite }), HOLD = { wp: [0, 0, 0], T: 1 }; let ringSay = -99;
+  // (all that is made once for it: here at once, or beside the page while a ship still climbs, ../view.js outfit)
+  const kit = K9 || fitted({ renderer, arts, look, lite, kind: F.kind }), { sky, scene, camera, hull, sunL, shine, fill, glow, ice, env } = kit; let made9 = kit.art; const HOLD = { wp: [0, 0, 0], T: 1 }; let ringSay = -99;
   // how full a planet's rings are, so far (km) from its middle
   const ringFull = (b) => (b.id === 'saturn' ? (r) => 1 - ringSample(r, HOLD).T : () => Math.min(0.8, b.look.ring[2] || 0.5));
-  const env = (() => {                                    // what bronze and glass have to mirror out here: a small hard sun, a wide soft light, the dark
-    const s = new THREE.Scene(), g = new THREE.SphereGeometry(10, 32, 16), m = new THREE.ShaderMaterial({ side: THREE.BackSide, vertexShader: 'varying vec3 v; void main() { v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: 'varying vec3 v; void main() { vec3 d = normalize(v); float a = dot(d, normalize(vec3(0.4, 0.8, 0.45))); gl_FragColor = vec4(vec3(0.012, 0.016, 0.03) + vec3(1.0, 0.96, 0.9) * (6.0 * smoothstep(0.93, 0.97, a) + 0.35 * smoothstep(-0.1, 1.0, a)) + vec3(0.10, 0.17, 0.32) * smoothstep(0.1, -0.9, d.y), 1.0); }' });
-    s.add(new THREE.Mesh(g, m)); const p = new THREE.PMREMGenerator(renderer), t = p.fromScene(s, 0.02); p.dispose(); g.dispose(); m.dispose(); return t;
-  })();
-  scene.environment = env.texture;
   let art = null, mats = [], envK = -1; const sh = { kind: F.kind, p: [0, 0, 0], v: [0, 0, 0], yaw: 0, spin: 0, bank: 0, tilt: 0, thrust: 0, t: 0, bob: 0, thr: 0, light: null, jet: [0, 0, -1], lift: 0, gear: 0 };
   function ship(kind) {
     if (art) { hull.remove(art.group); art.dispose(); }
-    F.kind = sh.kind = cleanShip(kind); art = arts[sh.kind]({ lite, look: look(sh.kind) }); hull.add(art.group); mats = []; envK = -1;
+    F.kind = sh.kind = cleanShip(kind); const m9 = made9; made9 = null; if (m9 && (kit.kind !== sh.kind || kit.look !== JSON.stringify(look(sh.kind) ?? null))) { hull.remove(m9.group); m9.dispose(); art = null; } else art = m9;
+    if (!art) { art = arts[sh.kind]({ lite, look: look(sh.kind) }); hull.add(art.group); } mats = []; envK = -1;
     art.group.traverse((o) => { for (const m of [].concat(o.material || [])) if (m.envMapIntensity !== undefined && !mats.some((x) => x.m === m)) mats.push({ m, k: m.envMapIntensity }); });
   }
   // a new look from the shipyard: put on at once (other fins: it is made again)
@@ -535,7 +548,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     }
     again = (d = 0) => { sky.draw(sys, p, camera, { dt: d, light, way: a ? a.way : light > 0.01 ? aheadOf(F.q) : null, t: clock, from: X ? place() : null, v: F.v }); renderer.clearDepth(); renderer.render(scene, camera); };
     hearing(); again(dt);
-    labels(w, h); veil.style.opacity = Math.max(coming ? Math.min(0.86, coming * 0.7) : 0, wait ? 0.25 : 0, 1 - clock / 1.6).toFixed(3); if (!list.hidden && clock > listAt && !document.activeElement?.matches?.('.space-find')) { listAt = clock + 5; const f = document.activeElement?.dataset?.to; draw(); if (f) list.querySelector(`[data-to="${f}"]`)?.focus({ preventScroll: true }); }
+    labels(w, h); veil.style.opacity = Math.max(coming ? Math.min(0.86, coming * 0.7) : 0, wait ? 0.25 : 0, 1 - (performance.now() - opened) / 1600).toFixed(3); if (!list.hidden && clock > listAt && !document.activeElement?.matches?.('.space-find')) { listAt = clock + 5; const f = document.activeElement?.dataset?.to; draw(); if (f) list.querySelector(`[data-to="${f}"]`)?.focus({ preventScroll: true }); }
     if ((sinceSave += dt) > 4) keep();
   }
   // while it is taken home the eye may still look about a little
