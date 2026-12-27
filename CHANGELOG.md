@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **One sees what others have lit** (`src/game/stars/shared.mjs`, `mark.js`; GAME.md "What others have lit"; `test/shared-sky.test.mjs`). The universe has been one and the same for everyone from the
+- **2026-12-27** (latest) — **Shorter arrivals on the Earth, nothing kept of a place that was left, and a message that waits for the site** (`src/game/view.js` `putAway`, `src/game/figures/bones.js`, `src/brain.js` `askSite`; `test/smooth.test.mjs`).
+  Lighting a new ground changed the kind of shadow for the whole renderer, so every shader of the place still on screen was made again, in one frame, just before that place was put away: arriving in the Alps froze Firefox for 5.4 s, and now for 1.7 s at most.
+  It is one kind from the start; no picture changes. Leaving the island left about 11 MB on the graphics card each time, and leaving any place about 1 MB more; both are given back, and a second visit holds no more than the first. And while the site is changed
+  for a newer one it is away for about 24 seconds: a message sent in them failed. Now it is asked again until the site is there, and the person sees it thinking. Only the streamed route does so: there the host's error means that no provider was asked, and on the plain one it may not. Not tried on a real phone.
+- **2026-12-27** — **One sees what others have lit** (`src/game/stars/shared.mjs`, `mark.js`; GAME.md "What others have lit"; `test/shared-sky.test.mjs`). The universe has been one and the same for everyone from the
   start, but the only sign of another traveller was a word in a list. Now every star somebody has reached has a thin ring of gold round it in the sky; a star lit while one flies, or since one was last here, is told of once; the list can show
   only the lit ones, with the day; and on the Moon, Mars and the worlds of other stars small lights show where somebody has stood, and a ring of light lies on the ground there. The server still says the day and never who, and nothing of this
   is told about the Earth. Not tried on a real phone.
