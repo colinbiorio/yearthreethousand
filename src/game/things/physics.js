@@ -8,8 +8,9 @@
 import { MATTER, wayOf, moved } from '../../build.mjs';
 import { along, bent, halves, lay, slimOf, swing } from './bend.js';
 import { burnt, TICK } from './fire.js';
+import { WICK, carried, isBag, liftOf, skinOf, under, warm, wickOf } from './hot-air.js';
 import { abeam, hold, sailOf, slips } from './sail.js';
-import { bears as strung, ends, lies, madeFast, fly, hold as holds, runs, taut, wound } from './rope.js';
+import { aloft, bears as strung, ends, lies, madeFast, fly, hold as holds, runs, taut, wound } from './rope.js';
 import { after, bite, engage, geared, mesh } from './gear.js';
 import { asked, hang, hingeOf, ready, turn } from './hinge.js';
 import { add, cross, dot, few, inv, len, mm, mul, mv, placed, qaxis, qmul, qnorm, quatM, solidOf, sub, tmv, touch, tr, unit } from './hull.js';
@@ -38,8 +39,8 @@ let uids = 1;
 // canvas is drawn no thinner than two fingers, and is a sailcloth a millimetre and a half thick: it weighs what that weighs
 const CLOTH = 0.0015, SILK = 0.00025, cloth = (d, s) => (d.of === 'canvas' && d.form === 'box' && s.thin <= 0.03 ? (d.silk ? SILK : CLOTH) / s.thin : 1);
 function pieceOf(d) {
-  const s = solidOf(d), M = MATTER[d.of], inner = d.hollow ? Math.max(0, 1 - 2 * d.hollow / s.thin) : 0, thinly = cloth(d, s), full = M.rho * s.v * thinly, m = full * (1 - inner ** 3);
-  const x = { uid: uids++, of: d.of, form: d.form, d, hull: s.hull, p: s.p, q: s.q, thin: s.thin, v: s.v, m, I: s.I.map((x) => x * M.rho * thinly * (1 - inner ** 5)), loose: !!d.loose, burnt: 0, heat: d.lit ? 1 : 0, lit: !!d.lit, tame: !!d.lit, wet: samples(s.hull, s.v * thinly) };
+  const s = solidOf(d), M = MATTER[d.of], inner = d.hollow ? Math.max(0, 1 - 2 * d.hollow / s.thin) : 0, thinly = cloth(d, s), full = M.rho * s.v * thinly, bag = isBag(d), m = bag ? skinOf(d.n[3]) : full * (1 - inner ** 3);
+  const x = { uid: uids++, of: d.of, form: d.form, d, hull: s.hull, p: s.p, q: s.q, thin: s.thin, v: s.v, m, I: s.I.map((x) => (bag ? x / s.v * m * 5 / 3 : x * M.rho * thinly * (1 - inner ** 5))), ...(bag ? { bag: true, over: 0, wick: d.lit && d.n[3] <= 1 ? WICK : 0 } : {}), loose: !!d.loose, burnt: 0, heat: d.lit && !bag ? 1 : 0, lit: !!d.lit && !bag, tame: !!d.lit && !bag, wet: samples(s.hull, s.v * thinly) };
   x.slim = slimOf(x); return x;
 }
 // eaten away by fire, or melted: `k` of its thickness is gone. It weighs less, bears less, and takes less room
@@ -78,6 +79,21 @@ export function footed(pieces, turns = [], most = 72) {
       const x = pieceOf(p), o = placed(x.hull, x.p, x.q); if (!list.some((y, i) => !l.includes(i) && touch(o, at[i], NEAR))) out.push(p);
     }
   }
+  return out;
+}
+/** a machine that hauls on cords pulls at its own frame. What of it stands on the ground by itself (a winch's two posts) is tied to the frame along the ground,
+ *  and the frame is given feet toward what hangs or lies out before it: else a drawbridge pulls down its gate */
+export function silled(pieces, turns = [], cords = [], most = 72) {
+  const pulls = (cords || []).filter((c) => c.via && c.a); if (!pulls.length) return pieces; const out = [...pieces];
+  const { list, joints } = assemble(pieces, turns), at = list.map((x) => placed(x.hull, x.p, x.q)), of = list.map((_, i) => i), root = (i) => { while (of[i] !== i) i = of[i]; return i; }; for (const j of joints) of[root(j.a)] = root(j.b);
+  const low = Math.min(...at.map((o) => o.lo)), sets = new Map(); list.forEach((_, i) => { if (pieces[i].turn || pieces[i].wheel || pieces[i].loose || list[i].hull.ball) return; const r = root(i); sets.has(r) ? sets.get(r).push(i) : sets.set(r, [i]); });
+  const wood = (i) => ['wood', 'cane', 'metal'].includes(MATTER[list[i].of].look), S = [...sets.values()].map((l) => { const feet = l.filter((i) => at[i].lo < low + 0.05 && wood(i)).map((i) => { const v = at[i].v.filter((q) => q[1] < at[i].lo + 0.06); return [0, 2].map((k) => v.reduce((n, q) => n + q[k], 0) / v.length); }); return { l, feet, H: Math.max(...l.map((i) => at[i].hi)) - low, m: l.reduce((n, i) => n + list[i].m, 0) }; }).filter((q) => q.feet.length && q.H > 0.5);
+  if (!S.length) return pieces; const main = S.reduce((a, b) => (b.m > a.m ? b : a)), w = Math.max(0.1, Math.min(0.2, main.H * 0.04)), r3 = (v) => Math.round(v * 1000) / 1000;
+  const lay = (a, b) => { const p = { of: 'oak', form: 'beam', n: [a[0], low + w / 2, a[1], b[0], low + w / 2, b[1], w, w].map(r3) }; if (out.length >= most || Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.15) return false; const x = pieceOf(p), o = placed(x.hull, x.p, x.q); if (list.some((_, i) => (pieces[i].turn || pieces[i].wheel || pieces[i].loose) && touch(o, at[i], 0.02))) return false; out.push(p); return true; };
+  for (const q of S) if (q !== main && Math.min(...q.feet.flatMap((a) => main.feet.map((b) => Math.hypot(a[0] - b[0], a[1] - b[1])))) < 4) for (const a of q.feet) for (const b of [...main.feet].sort((x, y) => Math.hypot(x[0] - a[0], x[1] - a[1]) - Math.hypot(y[0] - a[0], y[1] - a[1]))) if (lay(a, b)) break;
+  // the way it is pulled: from its feet to where the cords are made fast
+  const c = [0, 2].map((k) => pulls.reduce((n, p) => n + p.a[k], 0) / pulls.length), m = [0, 1].map((k) => main.feet.reduce((n, p) => n + p[k], 0) / main.feet.length), d = [c[0] - m[0], c[1] - m[1]], k = Math.abs(d[0]) > Math.abs(d[1]) ? 0 : 1, to = Math.sign(d[k]), edge = Math.max(...main.feet.map((p) => p[k] * to)), long = Math.min(main.H * 0.36, c[k] * to - edge); if (long < 0.4) return out;
+  const front = main.feet.filter((p) => p[k] * to > edge - 0.6).sort((a, b) => a[1 - k] - b[1 - k]); for (const p of new Set([front[0], front.at(-1)])) { const e = [...p]; e[k] = p[k] + to * long; lay(p, e); }
   return out;
 }
 export function assemble(pieces, turns = []) {
@@ -277,6 +293,12 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
       b.v = add(b.v, F, b.im * h); b.w = add(b.w, mv(b.W, cross(sub(o.p, b.p), F)), h);
     });
   }
+  // a bag of warm air: lifted at its middle by what the air in it lacks, and carried by the wind it is in (hot-air.js)
+  function floats(b, h) {
+    if (!AIR) return; b.parts.forEach((x, i) => { if (!x.bag) return; const o = b.at[i], r = x.d.n[3], W = aloft(P.wind, Math.max(0, o.p[1] - P.floor(o.p[0], o.p[2]))), F = add(carried(speedAt(b, o.p), W, r, AIR, b.m, h), [0, liftOf(r, x.over, AIR) * G, 0]); b.v = add(b.v, F, b.im * h); b.w = add(b.w, mv(b.W, cross(sub(o.p, b.p), F)), h); evenly(b, i, F, [0, 0, 0]); });
+    b.w = mul(b.w, 1 - Math.min(0.5, 0.6 * h));
+  }
+  function warms(dt) { for (const b of P.bodies) { b.bags = b.parts.some((x) => x.bag); if (b.bags) b.parts.forEach((x, i) => { if (!x.bag) return; x.over = AIR ? warm(x.over, x.d.n[3], under(b, i) + wickOf(x, dt) + (b.burner || 0), AIR, dt) : 0; if (b.asleep && liftOf(x.d.n[3], x.over, AIR) > b.m * 0.9) wake(b); }); } }
   function once(h) {
     blown += h;
     tied = []; flown.clear(); if (P.cords.length) { look(); for (const k of P.cords) if ((k.runs ? runs : ends)(k, find, k.thing === P.held ? P.hand : null)) { if (k.to === 'hand' && !k.kite) { if (k.d > k.l - 0.05 || !k.runs) wake(k.A); } else if (k.to === 'hand') { wake(k.A); flown.add(k.A); for (const x of k.A.parts) x.broad ??= broadOf(x); } else if (k.B && k.A.asleep !== k.B.asleep) { wake(k.A); wake(k.B); } tied.push(k); } }
@@ -286,7 +308,7 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
     for (const b of P.bodies) if (!b.asleep) {
       b.v[1] -= G * h; b.w = mul(b.w, 1 - 0.05 * h); b.parts.forEach((x, i) => evenly(b, i, [0, -x.m * G, 0], [0, 0, 0])); if (b.bears) for (const l of b.bears) if (l.i < b.parts.length) P.press(b, l.i, l.x, mul(l.F, h));          // the water it holds, the storm that leans on it (rain.js)
       if (P.sea !== null) water(b, h);
-      if (AIR) { const s = len(b.v), k = Math.min(0.5, 0.5 * AIR * b.face * s * h * b.im); if (s > 0.5) b.v = mul(b.v, 1 - k); }      // the air, on the side it shows
+      if (b.bags) floats(b, h); else if (AIR) { const s = len(b.v), k = Math.min(0.5, 0.5 * AIR * b.face * s * h * b.im); if (s > 0.5) b.v = mul(b.v, 1 - k); }      // the air, on the side it shows
     }
     const sails = P.sea === null ? null : new Set(hung.filter((k) => k.A.wetness > 0 && sailOf(k, broadOf)).map((k) => k.B)); if (sails?.size) for (const k of hung) if (sails.has(k.B) && k.sail) hold(k, P.helm, AIR ? P.wind : [0, 0, 0], h);
     if (AIR) for (const b of new Set([...hung.map((k) => k.B), ...P.bodies.filter((b) => b.wetness > 0), ...flown])) if (!b.asleep) { if (flown.has(b) && !b.wetness) { fly(b, P.wind, AIR, h, b.p[1] - P.floor(b.p[0], b.p[2]), blown); continue; } if (b.wetness === 0 && light(b)) sway(b, h); else blow(b, h, sails?.has(b)); }
@@ -438,7 +460,7 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
     again(b, at.map((i) => ({ ...b.parts[i], p: b.parts[i].p0 })), b.joints.filter((j) => to.has(j.a) && to.has(j.b)).map((j) => ({ ...j, a: to.get(j.a), b: to.get(j.b), c: j.c0 })), true);
   }
   function fires(dt) {
-    fireT += dt; if (fireT < TICK) return; fireT -= TICK; const o = burnt(P.bodies, P.near.splice(0), TICK, P.events, burns); P.fire = { kw: o.kw, lit: o.lit };
+    fireT += dt; if (fireT < TICK) return; fireT -= TICK; warms(TICK); const o = burnt(P.bodies, P.near.splice(0), TICK, P.events, burns); P.fire = { kw: o.kw, lit: o.lit };
     for (const b of o.less) thinner(b); const by = new Map(); for (const g of o.gone) { if (!by.has(g.b)) by.set(g.b, new Set()); by.get(g.b).add(g.i); P.events.push({ type: 'ash', at: [...g.b.at[g.i].p], of: [g.x.of, null], thing: g.b.thing }); } for (const [b, g] of by) without(b, g);
   }
   /** time passes; `each(h)` is asked before every step (a person's weight is put on there) */
