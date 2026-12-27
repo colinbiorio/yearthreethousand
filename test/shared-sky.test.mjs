@@ -1,6 +1,6 @@
 // What others have lit: seen by the next traveller, with the day and never who; and nothing of it about the Earth.
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createUniverse, LEAST } from '../src/universe.mjs';
@@ -27,5 +27,9 @@ await ok('where somebody has stood on a world is told, to the day; on the Earth 
 await ok('what comes back broken is let go of', () => {
   assert.equal(toldFrom({ lit: ['<b>', 7, 'sol', 'constructor'], days: 'x', near: [null, '__proto__'] }).lit.size, 0); assert.deepEqual(groundsFrom({ moon: [['a', 1, 2], [95, 0, 1], [1, 2]], '<i>': [[1, 2, 3]] }), { moon: [] }); assert.deepEqual(groundsFrom(null), {});
   assert.equal(readHeard('{'), null); assert.equal(readHeard(null), null); assert.deepEqual([...readHeard('["hr7001","<x>",3]')], ['hr7001']);
+});
+await ok('an old city, whose tell is for its gods, is never written out as a notice', () => {
+  const view = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8'), line = view.split('\n').find((l) => l.includes('V.tell(K.body.p)')); assert.ok(line, 'the ring is not told of');
+  const said = [], run = new Function('V', 'K', 'paused', 'say', line); for (const back of [{ at: 'way', gods: [] }, null, '', 'first lit']) run({ tell: () => back }, { body: { p: [0, 0, 0] } }, false, (t) => said.push(t)); assert.deepEqual(said, ['first lit']);
 });
 rmSync(dir, { recursive: true, force: true }); console.log(`shared sky: ${n} checks passed`); process.exit(0);

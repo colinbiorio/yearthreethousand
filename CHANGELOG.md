@@ -5,7 +5,9 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **One sees what others have lit** (`src/game/stars/shared.mjs`, `mark.js`; GAME.md "What others have lit"; `test/shared-sky.test.mjs`). The universe has been one and the same for everyone from the
+- **2026-12-27** (latest) — **No stray notice in the old cities** (`src/game/view.js`; `test/shared-sky.test.mjs`). The ring where a world was first lit asks the place one stands in for a line to show. The old cities answer the same name with
+  what their gods are told, which is no line, so "[object Object]" stood on the screen in Karnak. Only words are shown now.
+- **2026-12-27** — **One sees what others have lit** (`src/game/stars/shared.mjs`, `mark.js`; GAME.md "What others have lit"; `test/shared-sky.test.mjs`). The universe has been one and the same for everyone from the
   start, but the only sign of another traveller was a word in a list. Now every star somebody has reached has a thin ring of gold round it in the sky; a star lit while one flies, or since one was last here, is told of once; the list can show
   only the lit ones, with the day; and on the Moon, Mars and the worlds of other stars small lights show where somebody has stood, and a ring of light lies on the ground there. The server still says the day and never who, and nothing of this
   is told about the Earth. Not tried on a real phone.
