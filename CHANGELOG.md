@@ -5,10 +5,23 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **It listens** (`src/notice.mjs` `createHeed`, `whatWasTyped`; `test/listens.test.mjs`). It looked down while somebody typed, and the moment they stopped it looked about the room. Now, while they go
+- **2026-12-26** (latest) — **The quiet between words** (`src/quiet-life.mjs` `lateness`, `createRecall`; `src/held-up.js`, `src/body.js` `dream`, `drowse`; `test/quiet-life.test.mjs`). It had one rest for noon and for three in
+  the morning, and nothing that had been said left a mark on it. Now, late, it breathes slowly, its light is low and it stirs less than half as often, with a piece of its own for the night and one for early morning. And in a quiet
+  spell something from the conversation comes back to it for a few seconds, faint, inside its own lights: a bee, the sea, whatever its AI held up on a word. Each comes twice and no more, turn about with its own pieces, and goes at a
+  word or a touch. Which words have a picture is a short list in the page; after a line that carries something heavy, nothing comes back for the rest of that conversation. It is kept in the page, sent nowhere, and forgotten with the
+  conversation. No model is asked. None of it for less motion. A phone left alone still draws half as often.
+- **2026-12-26** — **It listens** (`src/notice.mjs` `createHeed`, `whatWasTyped`; `test/listens.test.mjs`). It looked down while somebody typed, and the moment they stopped it looked about the room. Now, while they go
   on, it holds still and comes a little nearer; each word they finish runs across its surface from where it came; it nods where a sentence ends. When they stop it looks up at them and waits five seconds, then lets go slowly. What
   they send goes across the whole of it. Out loud it does the same, from the loudness its surface already moved to. What is being typed is looked at in the box for where a word ends, and only "word", "sentence", "sent" or "gone"
   reaches the body: no model is asked and nothing is sent. None of it for less motion, in somebody else's room, or during a performance. Tried in a browser by typing; the voice only in the tests; no real phone.
+- **2026-12-26** — **With your own hands** (`src/game/byhand.js`, `src/game/things/hand.js`; GAME.md "With your own hands"). In the game things could be asked for,
+  and now they can be put up by hand too: choose a post, a beam, a wall, a floor, a slope or a block, look where it goes, press. What runs from here to there takes two presses and fits by
+  itself; what touches is joined; any piece can be taken up again. It is held still until you are done, and then it is the world's: it stands or it falls. One button asks your AI to go on
+  with it. On a phone the view aims and one round button builds. Tried at a phone's size, not on a real phone. Test: `test/hand.test.mjs`.
+- **2026-12-26** — **The cities remember you** (`src/game/city/marks.mjs`, `left.js`, `prints.js`; CITY.md "What is left of you there"; `test/marks.test.mjs`). In the four
+  ancient cities, what somebody did was forgotten when they left. Now each god leaves one small thing where they met, and another where a blow was struck, found on coming back: a loaf
+  put by, a stroke on a potsherd for every visit, a brick with their footprint in it, a cup gone green. A god they have been with before turns to them. All of it is kept on that person's own
+  device, seen by nobody else, not part of what a god's mind is told, and taken away by "forget me" or with the account. The things are fetched when there is one to show.
 - **2026-12-26** — **Its body talks with its hands** (`src/held-up.js`, `src/tone.mjs` `createOnTheWord`, `src/voice.js` `reached`; `test/hands.test.mjs`). In ordinary conversation its AI can write `~show 🌙~`
   beside a word, and some of the body's own lights leave it, come together next to it as that picture, in its colours, and go home a moment later: any emoji, or a number. On a
   phone, where there is no room beside it, it opens in the middle and shows it inside itself. A second one soon after is the first turning into it. It is

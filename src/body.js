@@ -3376,7 +3376,7 @@ export function createBody(container) {
   // body are read twenty times a second and eased every frame. Not while a film, a made thing or the mirror has the body,
   // and not for a person who asked for stillness.
   const notice = createNotice(), heeding = createHeed(), _way = new THREE.Vector3(), _turn = new THREE.Quaternion();
-  let sensed = null, sensedAt = 0;
+  let sensed = null, sensedAt = 0, drowsy = 0, drowsing = 0;
   function attention(dt, now) {
     const on = !askedStill() && !standing && !stage.on && !stage.mirroring;
     if (on && now - sensedAt > 0.05) { sensed = senses(); sensedAt = now; }
@@ -3384,7 +3384,8 @@ export function createBody(container) {
     if (sensed) sensed.waiting = h.waiting;
     const g = notice(dt, sensed, on), R = uniforms.uRadius.value, y = Math.max(-1, g.y - 0.5 * h.nod);
     rig.getWorldQuaternion(_turn).invert();
-    uniforms.uHeed.value = h.heed; uniforms.uRingGo.value.fromArray(h.go); uniforms.uRingK.value.fromArray(h.k).multiplyScalar(R);
+    drowsing += ((on ? drowsy : 0) - drowsing) * (1 - Math.exp(-dt / (drowsy ? 6 : 0.8))); if (drowsing < 0.001) drowsing = 0;      // it goes slowly to sleep, and wakes at once
+    uniforms.uHeed.value = Math.max(h.heed, drowsing * (0.62 + 0.38 * Math.sin(now * 0.57)));      // a breath of eleven seconds uniforms.uRingGo.value.fromArray(h.go); uniforms.uRingK.value.fromArray(h.k).multiplyScalar(R);
     uniforms.uRingAt.value.set(0, h.below ? -1 : 0, h.below ? 0.3 : 1).applyQuaternion(_turn).normalize();      // from the box they type in, or from where they stand
     _way.set(g.x, y, g.z).applyQuaternion(_turn).normalize();
     uniforms.uNotice.value.copy(_way).multiplyScalar(on || g.care > 0.002 ? 0.11 * R * g.care * Math.min(1, Math.hypot(g.x, y) * 1.6) : 0);
@@ -3916,11 +3917,11 @@ export function createBody(container) {
   let breathing = false;
   // ~show 🌙~: what it holds up on a word (held-up.js), fetched the first time there is one
   let hands = null, reaching = null; const _held = new THREE.Vector3();
-  function holdUp(what) {
+  function holdUp(what, dream) {
     if (stage.on || uniforms.uKeep.value < 0.5) return false;      // it is performing, or there is too little of it
-    if (hands) return hands.show(what);
+    if (hands) return hands.show(what, dream);
     reaching ||= import('./held-up.js').then((m) => { hands = m.createHeldUp({ THREE, u: uniforms, still: askedStill }); });
-    reaching.then(() => holdUp(what)).catch(() => { reaching = null; }); return true;
+    reaching.then(() => holdUp(what, dream)).catch(() => { reaching = null; }); return true;
   }
   function stepHands(dt) {
     if (!hands?.on && !uniforms.uHold.value) return; if (stage.on) hands.away();
@@ -4254,7 +4255,7 @@ export function createBody(container) {
     if (core.visible) {
       const a = uniforms.uAudio.value;
       core.scale.setScalar((0.5 + a * 0.7) * (0.95 + 0.05 * Math.sin(uniforms.uTime.value * 1.6)) * (0.55 + 0.45 * coreNow) * (1 - 0.6 * uniforms.uShapeSoft.value));   // a form is seen by its motes: the core steps back inside one
-      coreMat.opacity = (0.7 + a * 0.3) * coreNow * (1 - 0.45 * uniforms.uShapeSoft.value) * (1 - (uniforms.uHold.value ? uniforms.uHoldIn.value : 0));
+      coreMat.opacity = (0.7 + a * 0.3) * coreNow * (1 - 0.45 * uniforms.uShapeSoft.value) * (1 - (uniforms.uHold.value ? uniforms.uHoldIn.value : 0)) * (1 - 0.4 * drowsing);
     }
 
     // THE HANDS TURN IT. Applied before updateTrackball so the velocity a
@@ -5273,6 +5274,10 @@ export function createBody(container) {
     // What only the page knows of who is there: () => ({ typing, thinking, away }) (senses, above).
     /** Somebody who was away is here again (quiet-life.mjs): its way of living reads it as back. */
     greet() { cameBack = performance.now(); },
+    /** Something that was talked about, back for a moment, faint and inside it; and let go (quiet-life.mjs). */
+    dream: (what) => !askedStill() && holdUp(what, true), wake() { hands?.away(); },
+    /** How late it is, 0 to 1, while nobody is talking: it breathes slowly, and its light is low. */
+    drowse(v) { drowsy = Math.max(0, Math.min(1, +v || 0)); },
     /** What they did to the line they are writing: 'word', 'sentence', 'sent' or 'gone' (notice.mjs createHeed). Never the line. */
     follow(kind) { heeding.tell(kind); },
     setAttend(fn) { attend = typeof fn === 'function' ? fn : () => null; },
