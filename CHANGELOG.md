@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **What rises by warm air** (`src/game/things/hot-air.js`, `bag-art.js`, `physics.js`, `things.js`, `view.js`, `src/build.mjs`; GAME.md "What rises by warm air"). Its AI can build a paper
+- **2026-12-27** (latest) — **A glider** (`src/game/things/wing.js`, `physics.js`, `things.js`, `view.js`, `src/build.mjs`; GAME.md "A glider"). A person asks their AI for a glider, takes it on their shoulders with the
+  board key, runs off a height with it and flies. It is held up by the air it meets, by how fast and at what angle: a long narrow wing goes further, one flown too slowly sinks, and where wind goes up a slope it rises.
+  Left and right lean into a turn, ahead is faster, back slower. Not tried on a real phone. Test: `test/glider.test.mjs`.
+- **2026-12-27** — **What rises by warm air** (`src/game/things/hot-air.js`, `bag-art.js`, `physics.js`, `things.js`, `view.js`, `src/build.mjs`; GAME.md "What rises by warm air"). Its AI can build a paper
   lantern that is let go into the sky, and a hot air balloon a person rides over the island. Nothing is scripted: the flame warms the air in the bag, the skin loses the heat, and the bag is lifted by the weight of the
   air it no longer holds, so it takes a while to leave the ground, goes where the wind goes, sinks as it cools, and does nothing where there is no air. The board key takes the burner: ahead burns, back lets warm air
   out at the top. Also: a machine that hauls on cords (a drawbridge) is given a base by itself, since one a real mind drew pulled down its own gate. Not tried on a real phone. Test: `test/hot-air.test.mjs`.
