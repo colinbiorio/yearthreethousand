@@ -11,15 +11,17 @@ const FILES = {
   babylon: { world: async () => ({ ...await import('../babylon/plan.js'), ...await import('../babylon/town.js') }), stage: () => import('../babylon/stage.js'), gods: () => import('../babylon/gods.js'), talk: () => import('../babylon/talk.js'), sounds: () => import('../babylon/sounds.js'), wide: 2100 },          // BABYLON
   zhou: { world: async () => ({ ...await import('../zhou/plan.js'), ...await import('../zhou/town.js') }), stage: () => import('../zhou/stage.js'), gods: () => import('../zhou/gods.js'), talk: () => import('../zhou/talk.js'), sounds: () => import('../zhou/sounds.js'), feast: () => import('../zhou/feast.js'), wide: 1500 },          // ZHOU
 };
-// what somebody does with what is in their hand (../combat.js events)
+// what is said to somebody who is set down where the map sets people down
+const HERE = { tyre: 'Tyre, 974 BC · an island in the sea · the quay of its northern harbour', babylon: 'Babylon, 974 BC · its bricks are a god, and they are laying you a way over the river', zhou: 'Zhouyuan, 974 BC · the walled city of the Zhou, under Mount Qi · its southern gate is ahead' };
 const LINES = { tyre: 'Tyre, 974 BC · an island in the sea · its gods are about, and one of them is a ship', babylon: 'Babylon, 974 BC · mud brick by the Euphrates, in lean years · its gods are about, and one of them is the bricks', zhou: 'Zhouyuan, 974 BC · the walled city of the Zhou under Mount Qi · its gods are about, and one of them is a field' };
+// what somebody does with what is in their hand (../combat.js events)
 const HANDS = new Set(['cast', 'recall', 'whirl', 'dive', 'slam', 'guard', 'nock', 'loose', 'volley', 'toll', 'circle', 'lash', 'line', 'throw', 'flame', 'jet', 'bind', 'bind-miss']);
 const COME = 6500, GONE = 9000, WAIT = 2600;
 const own = (b) => (b.own ||= { x0: -b.hx, x1: b.hx, z0: -b.hz, z1: b.hz, y0: b.y0, y1: b.y1 }), out = (b, u, v) => { const c = Math.cos(b.yaw), s = Math.sin(b.yaw); return [b.x + u * c + v * s, b.z - u * s + v * c]; };
 
 /** E: a country lit (door.js), with a city in it → the same, its land and its world to be told of the city */
 export async function settled(E, { renderer, lite, page = null }) {
-  const T = E.ground.town; if (!T || E.settled) return E; E.settled = true; const F = FILES[T.id], { inBoxed, inRock, into, near, partOf } = await F.world(), WIDE = F.wide;
+  const T = E.ground.town; if (!T || E.settled) return E; E.settled = true; const F = FILES[T.id], { ARRIVE, inBoxed, inRock, into, near, partOf } = await F.world(), WIDE = F.wide;
   let stage = null, coming = null, land = null, gods = null, talk = null, heard = null, body = null, night = 0, shelfStuff = null, feast = null;          // FEASTS: ../city/feast-day.js
   let feastT = 0; const at = [T.x, T.z], leave = () => { feast?.dispose(); feast = null; talk?.dispose(); gods?.dispose(); stage?.dispose(); talk = gods = stage = heard = null; shelfStuff?.dispose(); shelfStuff = null; };
   const far = (p) => Math.hypot(p.x - T.x, p.z - T.z);
@@ -32,7 +34,7 @@ export async function settled(E, { renderer, lite, page = null }) {
   }
   function decorate(L, o) {
     leave(); land = L; const { update, dispose, live } = L;
-    L.city = { id: T.id, name: T.name, x: T.x, z: T.z, get stage() { return stage; }, get feast() { return feast?.on; }, get gods() { return gods; }, line: LINES[T.id], near: (p) => far({ x: p[0], z: p[2] }) < WIDE - 200 };
+    L.city = { id: T.id, name: T.name, x: T.x, z: T.z, get stage() { return stage; }, get feast() { return feast?.on; }, get gods() { return gods; }, line: (p) => (Math.hypot(p[0] - T.x - ARRIVE.x, p[2] - T.z - ARRIVE.z) < 12 ? HERE : LINES)[T.id], near: (p) => far({ x: p[0], z: p[2] }) < WIDE - 200 };
     // its gods, as ../city/stage.js gives Karnak's to the game: lived, struck, spoken to, told of
     L.live = (dt, t, b, w) => { live(dt, t, b, w); body = b; if (!gods) return; const e = gods.update(dt, t, b, night); talk?.step(dt, e, page.can?.() ?? true); heard?.step(dt, e, gods, b, page.yaw?.() ?? 0, night); };
     Object.defineProperty(L, 'gods', { get: () => gods, configurable: true }); Object.defineProperty(L, 'talk', { get: () => talk, configurable: true });
