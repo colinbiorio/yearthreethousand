@@ -5584,7 +5584,9 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       // second call on a 429 is refused again at once, and on a 529 it is more
       // load on a provider that just said it has too much.
       if (!out.ok) {
-        console.error(`[upstream] stream ${pid} ${out.status} ${hideKeys(out.detail || '')}`); sse('error', { error: 'unavailable', ...upstreamRefused(pid, out) }); return res.end();
+        console.error(`[upstream] stream ${pid} ${out.status} ${hideKeys(out.detail || '')}`);
+        // asked, and it broke off or gave no answer in time: that may have been paid for, so the page does not buy it again by itself (src/brain.js fail; a named refusal is not asked again either way)
+        sse('error', { error: 'unavailable', ...upstreamRefused(pid, out), ...(['stream', 'timeout'].includes(out.status) ? { begun: true } : {}) }); return res.end();
       }
 
       // `reached`: where it reached (tags.mjs readsIn), or the rescue's own if it speaks instead (but for a wait, below)
