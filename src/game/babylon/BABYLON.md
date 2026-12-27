@@ -36,3 +36,5 @@ nearly four hundred years on, or told of him.
 picture, so `test/babylon.test.mjs` walks them. `u` runs along the city's own east and `v` its south; `xz(u, v)` turns them into metres from the tower. `stuff.js` is what
 things are made of, `build.js` and `stage.js` draw, `things.js`, `scrub.js`, `herds.js` and `beasts.js` fill it. `gods.js` answers to the same calls as the other cities'.
 Everything is drawn by code.
+
+**Being led.** One person of Libittu's bricks takes people to five places (`guide.js`; ../city/CITY.md). To the other bank they go down to the water first, and lie over it (`libittu.js` `take`, `crossing`).

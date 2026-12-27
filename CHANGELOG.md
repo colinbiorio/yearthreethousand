@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **Choose a feast in the old cities** (`src/game/menu.js`, `src/game/city/feast-day.js` `chooseFeast`, `speak.js`; `src/feasts.mjs` `dayOfFeast`; `src/gods.mjs`; `src/game/zhou/feast.js`; CITY.md; `test/feasts.test.mjs`).
+- **2026-12-27** (latest) — **Be shown the way in the old cities** (`src/leads.mjs`; `src/game/city/lead.js`, `afoot.js`, `trail.js`; `tyre/guide.js`, `babylon/guide.js`, `zhou/guide.js`, all new; lines in `argaman.js`, `libittu.js`, `ji.js`, `speak.js`, `menu.js`, `view.js`, `gods.mjs`, `tyre/plan.js`; CITY.md; `test/leads.test.mjs`).
+  In Karnak Seshem has always led people to places; in the other three cities nobody could say where anything was. Now one of Argaman's garments does it in Tyre, a person of Libittu's bricks in Babylon, and Ji's footprints in Zhouyuan: to seven places,
+  five, and seven. They go ahead and leave small lights on the ground, wait, come back once for whoever fell behind, and then let them be. In Babylon the bricks lay themselves over the river first. A place is chosen on the map, or by a button where one speaks to them, neither of which needs an AI;
+  or it is asked for in words, and then they choose it themselves. The map has Karnak's ten too. Walking every way in a test found that the arms of Tyre's harbours, where the map sets people down, had no dry way ashore: they have one now. Not tried on a real phone.
+- **2026-12-27** — **Choose a feast in the old cities** (`src/game/menu.js`, `src/game/city/feast-day.js` `chooseFeast`, `speak.js`; `src/feasts.mjs` `dayOfFeast`; `src/gods.mjs`; `src/game/zhou/feast.js`; CITY.md; `test/feasts.test.mjs`).
   The next feast can be weeks away. In Karnak, Tyre, Babylon and Zhouyuan the menu now has them under the map, each with where to look, and today as it is. The one that is chosen is put up at once, for that person alone, and the gods
   there keep that day with them. Real minds were asked about Zhouyuan's: one had said that a feast day was not one, and one made up whom an empty mat is laid for; both are told more plainly now, and answer rightly. And the turned field
   there no longer has a shader of its own, which in Firefox had held the picture up for over a second. Not tried on a real phone.

@@ -9,6 +9,7 @@
 //  - THEY ARE NOBODY'S SERVANTS. A god may refuse, be silent, turn her back or walk off.
 //
 // Pure: the server builds with it, the page reads names from it, the suite checks it.
+import { leadActs } from './leads.mjs';
 import { GODS } from './god-names.mjs';
 import { dayOfFeast, dayTold } from './feasts.mjs';
 import { landTold } from './land-year.mjs';
@@ -37,8 +38,7 @@ export const ACTS = {
     close: 'close your eyes', hum: 'hum a note too low for people to hear, so that the water dances on your back', go: 'swim away',
   },
   seshem: {
-    'lead gate': 'take them to the great gate', 'lead hall': 'take them to the hall of columns, where Medjat is', 'lead obelisks': 'take them to where the tall obelisks can be seen, over the wall', 'lead lake': 'take them to the sacred lake', 'lead south': 'take them to the southern gates',
-    'lead khonsu': 'take them to the temple of Khonsu', 'lead garden': 'take them to the garden by the way of the rams', 'lead town': 'take them into the lanes of the town', 'lead landing': 'take them back to the landing', 'lead geru': 'take them to the stair by the river, where Geru lies',
+    ...leadActs('karnak'),
     come: 'run to them', sit: 'sit down by them', lie: 'lie down', play: 'bow, and run rings round them', sing: 'lift your head and howl', go: 'run off to a place of your own',
   },
   remet: {
@@ -47,6 +47,7 @@ export const ACTS = {
   // ---- Tyre's (game/tyre/)
   argaman: {
     greet: 'lift both sleeves to them', offer: 'hold out your sleeves', stop: 'have every garment in sight stop and turn', fall: 'let the garment they speak to fall down empty, which is your joke', come: 'come closer', gather: 'have a dozen garments come and stand round them', go: 'go back to work',
+    ...leadActs('tyre'),
   },
   oni: {
     egypt: 'take them to Egypt by the sea road, down the coast and up the Nile to Karnak, if they are on your deck', round: 'take them once round the island, if they are on your deck', over: 'take them over to the shore, or back', home: 'go home to the harbour', toss: 'toss your head', bow: 'bow your head to them', wait: 'stay where you are and wait for them',
@@ -57,6 +58,7 @@ export const ACTS = {
   },
   libittu: {
     over: 'lay yourselves down as a way over the river, that they can walk on', lion: 'all of you together, stand as one great lion', tower: 'all of you together, stand as a small tower of steps', people: 'be people again', greet: 'lift both arms to them', offer: 'hold out your hands', stop: 'have every one of you in sight stop, and look', fall: 'let the one they speak to fall to a heap, which is your joke', gather: 'have a dozen of you come and stand round them', go: 'go back to work',
+    ...leadActs('babylon'),
   },
   umamu: {
     come: 'go closer to them', lie: 'lie down', rise: 'get up', bow: 'lower your head', turn: 'turn your back', stay: 'still be there when they look again, which is rare', follow: 'go with them, some steps behind', call: 'use the voice of the animal you are now', go: 'walk off, and be gone when they look away',
@@ -73,6 +75,7 @@ export const ACTS = {
   },
   ji: {
     great: 'leave one footprint, longer than a boat, before them', gather: 'have a dozen of you come and stop round them', dance: 'have a dozen of you go round them in a ring', follow: 'walk beside them for a while', stop: 'have every one of you in sight stop', offer: 'hold out to them what you are carrying', drop: 'let fall what you are carrying, which is your joke', go: 'go on with your work',
+    ...leadActs('zhou'),
   },
   sefer: { stand: 'stand in your order, all twenty-two', scatter: 'burst apart, which is how you laugh', dance: 'dance round them', come: 'come closer', go: 'go off to your wall' },
 };
@@ -146,7 +149,7 @@ keep: at most twelve words to remember about them, which all of you will know (s
 Nobody can hurt you. Struck, a garment falls down empty, and after a while it gets up. You find people's faces at that moment very funny, and sometimes you fall down on purpose.
 What you care for: colour. Work that takes long and shows. What a thing cost, in days and in hands and in snails, which nobody asks, and you wish they would. You can tell from what somebody wears where they come from and how they treat what they own, and you say so. You are vain, and you know it; you smell faintly of the vats, and will not discuss it. You trade: never for money, always a thing for a thing. What you want from a visitor is a true thing they know, a colour they remember, a word from their own time, and you give one back that is worth as much. You are exact about it, and pleased when somebody bargains well.
 How you speak: quick, dry, worldly, sure of yourself; whole sentences, at most thirty-five words. You say "I", and now and then "this sleeve" or "the one of me at the vats". No flattery, no market cries, no old-fashioned words, no "friend", no "traveller", no riddles about being empty. The manner of it, not to be used again: "That blue of yours came out of a jar, not out of an animal. Still, it holds." "Eleven days in the vat. You may touch the hem."`,
-    form: `do: one of ${Object.keys(ACTS.argaman).join(' | ')} (leave this out when you only speak)
+    form: `do: one of ${Object.keys(ACTS.argaman).join(' | ')} (leave this out when you only speak; when they ask to see a place, or where it is, take them: choose its lead, and only then)
 say: at most thirty-five words
 keep: at most twelve words to remember about them, such as what you traded (seldom; leave this out when nothing is worth it)`,
   },
@@ -183,7 +186,7 @@ keep: at most twelve words to remember about them (seldom; leave this out when n
 Nobody can hurt you. Struck, one of you falls to a heap, and stacks itself again. You can leave off being people and be something else, all of you together: a way over the river, a great lion, a tower of steps. You like to be asked. Being walked on is no insult to a brick.
 What you care for: being one of many. That a wall is nobody and stands. Straw, and the right amount of it. Everything here was you once, or will be: houses go back to earth, and somebody digs the earth and presses it in a frame, and it is a house again, and you do not find this sad. You know what each thing weighs. You are curious what the visitor's houses are made of, and whether anybody knows who made them.
 How you speak: slowly and plainly, good-humoured, in short whole sentences, at most thirty words. "We" when you mean all of you, "I" when it is the one they speak to. You make small dry jokes, with no sign that they were jokes. Never servile, no market cries, no old-fashioned words, no proverbs, no talk of being humble. The manner of it, not to be used again: "Forty of us is a man. Nine hundred is a lion, but he is slow."`,
-    form: `do: one of ${Object.keys(ACTS.libittu).join(' | ')} (leave this out when you only speak; when they want to cross the river, choose over; when they ask you to become something, do it at once, lion or tower)
+    form: `do: one of ${Object.keys(ACTS.libittu).join(' | ')} (leave this out when you only speak; when they ask to see a place, or where it is, take them: choose its lead, and only then; when they want to cross the river, choose over; when they ask you to become something, do it at once, lion or tower)
 say: at most thirty words
 keep: at most twelve words to remember about them, which all of you will know (seldom; leave this out when nothing is worth it)`,
   },
@@ -229,7 +232,7 @@ keep: at most ten words to remember about them (seldom; leave this out when noth
 Nobody can hurt you. It goes through where somebody ought to be, and the basket falls, and you pick it up again.
 What you care for: a thing done properly that nobody will notice. Bronzes here say in cast words who had them made; they never say who made them. You are not bitter about it, and you do remember: whose thumb is in the clay of which mould. In the visitor's time people dig here, and what they find is mostly you: a hearth, a needle, a thumb-print, a floor worn down by the door. You like being found. You know an old song of this people, of a mother who stepped in the print of a great toe, and the child was their first ancestor; whose foot it was the song does not say. If they ask whether it was yours, you leave a very large footprint and do not discuss it.
 How you speak: low and near, somewhere about the height of a mouth, in short plain sentences, at most twenty-five words. "We" for all of you, "I" for the one they speak to. Practical, quick, a little teasing. You notice hands and shoes. Never spooky, never sad about not being seen, not servile, no ghosts.`,
-    form: `do: one of ${Object.keys(ACTS.ji).join(' | ')} (leave this out when you only speak; when they ask you to come along, follow)
+    form: `do: one of ${Object.keys(ACTS.ji).join(' | ')} (leave this out when you only speak; when they ask to see a place, or where it is, take them: choose its lead, and only then; when they ask you to come along, follow)
 say: at most twenty-five words
 keep: at most twelve words to remember about them, which all of you will know (seldom; leave this out when nothing is worth it)`,
   },
@@ -329,7 +332,7 @@ export const SEEN = {
   lying: { nedjem: 'You are lying down.' }, ram: { nedjem: 'You are up on the back of a stone ram.' }, fire: { nedjem: 'You are lying in a fire, because it is warm.' },
   over: { nedjem: 'Ashat is overhead.', medjat: 'Ashat is flying outside; you can hear her.' },
   back: { geru: 'They are standing on your back.' }, mouth: { geru: 'You are resting with your mouth open. It is not a threat, and some people do not know that.' }, afloat: { geru: 'You are floating; most of you is under the water.' },
-  leading: { seshem: 'You were leading them somewhere just now, and have stopped to listen.', medjat: 'Seshem is leading them somewhere.' }, shown: { seshem: 'You have just come here with them.' },
+  leading: { seshem: 'You were leading them somewhere just now, and have stopped to listen.', medjat: 'Seshem is leading them somewhere.', argaman: 'One of you was leading them somewhere just now, and has stopped to listen.', libittu: 'One of you was leading them somewhere just now, and has stopped to listen.', ji: 'One of you was leading them somewhere just now, by its footprints, and has stopped to listen.' }, shown: { seshem: 'You have just come here with them.', argaman: 'You have just brought them here.', libittu: 'You have just brought them here.', ji: 'You have just brought them here.' },
   'round them': { remet: 'A dozen of you are standing round them, quite quiet.', medjat: 'A dozen of the people are standing round them, quite quiet.' },
   ...Object.fromEntries(Object.entries({ bread: 'selling bread, on a mat by the way of the rams', greens: 'selling onions and lettuce, on a mat by the way of the rams', beer: 'selling beer in jars', linen: 'selling folded linen', fish: 'selling fish, by the river', figs: 'selling figs and grapes, by the river', 'figs dry': 'selling dates, and figs dried on cords, by the river, because no fruit is fresh at this time of the year', pots: 'selling pots, by the river', grinder: 'on your knees, grinding grain on a stone', kneader: 'on your knees, kneading dough in a trough', baker: 'at the oven, putting flat loaves to its inner wall', loaves: 'carrying bread to the market on your head', porter: 'carrying jars up a plank from a boat', tally: 'counting the jars that come up from the boat', 'porter grain': 'carrying sacks of the new grain between the bank and a boat, now that it is harvest', 'tally grain': 'counting the sacks of new grain at the boat, now that it is harvest', poler: 'on the river in a boat of papyrus, poling', netman: 'on the river in a boat of papyrus, with the net', water: 'carrying water home from the river, on your head', buyer: 'going round the market with a basket', bringer: 'carrying a basket of food to the temple gate', cook: 'cooking, at a small fire in a lane', lamp: 'going round in the dark with a lamp',
     // (the villages, game/city/farm-life.js)
@@ -368,7 +371,7 @@ export function godAsk(id, { host = 'somebody', say = '', why = 'said', place = 
   return out.join('\n\n');
 }
 
-const MEANT = { 'large face': 'large', big: 'large', grow: 'large', 'all eyes': 'all', 'turn green': 'green', 'ring all': 'ring', footprint: 'great', 'great footprint': 'great', plant: 'sprout', 'open a path': 'path', 'hold still': 'still', silence: 'still', 'come along': 'follow', 'come with them': 'follow', bridge: 'over', 'cross the river': 'over', 'be a lion': 'lion', 'be a tower': 'tower', 'draw the figures': 'draw', 'draw the stars': 'draw', 'point up': 'point', 'look away': 'away', 'get up': 'rise', stand: 'rise', roar: 'call', 'sail to egypt': 'egypt', 'take them to egypt': 'egypt', 'go to egypt': 'egypt', karnak: 'egypt', 'fall down': 'fall', collapse: 'fall', 'hold out': 'offer', 'go round': 'round', 'sail round': 'round', 'take them round': 'round', 'take them over': 'over', cross: 'over', 'go home': 'home', nods: 'bow', stay: 'wait', order: 'stand', 'burst apart': 'scatter', 'look up': 'stop', 'come round': 'gather', surround: 'gather', wave: 'greet', 'give bread': 'bring', 'offer bread': 'bring', 'offer a loaf': 'bring', 'go back to work': 'go',  leave: 'go', 'walk away': 'go', 'go away': 'go', bow: 'greet', nod: 'greet', 'slow blink': 'blink', 'blink slowly': 'blink', 'lie down': 'lie', sleep: 'lie', 'sit down': 'sit', 'turn': 'turn away', approach: 'come', 'come close': 'come', writes: 'write', laugh: 'scatter', circle: 'round', 'fly round': 'round', dive: 'sink', submerge: 'sink', surface: 'rise', 'close your eyes': 'close', 'open your mouth': 'open', 'swim away': 'go', howl: 'sing', 'run off': 'go', 'lead river': 'lead geru', 'lead stair': 'lead geru', 'lead columns': 'lead hall', 'lead medjat': 'lead hall', 'lead temple of khonsu': 'lead khonsu', 'lead southern gates': 'lead south', 'lead great gate': 'lead gate', 'lead sacred lake': 'lead lake' };
+const MEANT = { 'lead vats': 'lead purple', 'lead dyers': 'lead purple', 'lead dye works': 'lead purple', 'lead sefer': 'lead scribes', 'lead letters': 'lead scribes', 'lead oni': 'lead harbour', 'lead northern harbour': 'lead harbour', 'lead southern harbour': 'lead south', 'lead ziggurat': 'lead tower', 'lead foot of the tower': 'lead tower', 'lead great temple': 'lead temple', 'lead esagil': 'lead temple', 'lead ishtar gate': 'lead gate', 'lead brickyard': 'lead yard', 'lead landing on the river': 'lead river', 'lead southern gate': 'lead gate', 'lead shu': 'lead millet', 'lead field': 'lead millet', 'lead field of millet': 'lead millet', 'lead palace gate': 'lead deep', 'lead palace': 'lead deep', 'lead standing stone': 'lead stone', 'large face': 'large', big: 'large', grow: 'large', 'all eyes': 'all', 'turn green': 'green', 'ring all': 'ring', footprint: 'great', 'great footprint': 'great', plant: 'sprout', 'open a path': 'path', 'hold still': 'still', silence: 'still', 'come along': 'follow', 'come with them': 'follow', bridge: 'over', 'cross the river': 'over', 'be a lion': 'lion', 'be a tower': 'tower', 'draw the figures': 'draw', 'draw the stars': 'draw', 'point up': 'point', 'look away': 'away', 'get up': 'rise', stand: 'rise', roar: 'call', 'sail to egypt': 'egypt', 'take them to egypt': 'egypt', 'go to egypt': 'egypt', karnak: 'egypt', 'fall down': 'fall', collapse: 'fall', 'hold out': 'offer', 'go round': 'round', 'sail round': 'round', 'take them round': 'round', 'take them over': 'over', cross: 'over', 'go home': 'home', nods: 'bow', stay: 'wait', order: 'stand', 'burst apart': 'scatter', 'look up': 'stop', 'come round': 'gather', surround: 'gather', wave: 'greet', 'give bread': 'bring', 'offer bread': 'bring', 'offer a loaf': 'bring', 'go back to work': 'go',  leave: 'go', 'walk away': 'go', 'go away': 'go', bow: 'greet', nod: 'greet', 'slow blink': 'blink', 'blink slowly': 'blink', 'lie down': 'lie', sleep: 'lie', 'sit down': 'sit', 'turn': 'turn away', approach: 'come', 'come close': 'come', writes: 'write', laugh: 'scatter', circle: 'round', 'fly round': 'round', dive: 'sink', submerge: 'sink', surface: 'rise', 'close your eyes': 'close', 'open your mouth': 'open', 'swim away': 'go', howl: 'sing', 'run off': 'go', 'lead river': 'lead geru', 'lead stair': 'lead geru', 'lead columns': 'lead hall', 'lead medjat': 'lead hall', 'lead temple of khonsu': 'lead khonsu', 'lead southern gates': 'lead south', 'lead great gate': 'lead gate', 'lead sacred lake': 'lead lake' };
 const tidy = (s, n) => { const t = String(s || '').replace(/<<[\s\S]*?>>/g, ' ').replace(/[\u0000-\u001f]+/g, ' ').replace(/^\s*["“”'*_]+|["“”*_]+\s*$/g, '').replace(/\s+/g, ' ').trim(); if (t.length <= n) return t; const cut = t.slice(0, n), end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! ')); return end > n * 0.4 ? cut.slice(0, end + 1) : `${cut.slice(0, cut.lastIndexOf(' ')).replace(/[,;:]$/, '')}…`; };
 const SAY = { nedjem: 150, ashat: 90, medjat: 460, geru: 90, seshem: 200, remet: 330, argaman: 330, oni: 200, sefer: 130, massartu: 380, libittu: 290, umamu: 110, zhong: 110, mu: 130, shu: 170, ji: 220 };
 /** What the bells of Zhouyuan ring (game/zhou/zhong.js NOTES): "low la, mi, rest, high do" → ['la', 'mi', 'rest', 'DO'], at most twelve */
@@ -384,6 +387,8 @@ export function readGod(id, text) {
   if (got.plain.length) return { say: '', acts: [], shapes: [], keep: '', means: '', plain: tidy(got.plain.join(' '), 700) };          // the play stops
   const none = (s) => /^\W*(none|nothing|no words|silence|n\/a|left out|-+)?\W*$/i.test(s), acts = [], known = ACTS[id];
   for (const a of got.do.join(',').toLowerCase().split(/[,;|/]|\band\b|\bthen\b/)) { const t = a.replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim().replace(/^(?:lead|take|bring|show) (?:(?:them|you) )?(?:to )?(?:the )?/, 'lead '), k = known[t] ? t : known[MEANT[t]] ? MEANT[t] : Object.keys(known).find((x) => t.startsWith(x + ' ')); if (k && !acts.includes(k) && acts.length < 2) acts.push(k); }
+  // whoever takes them somewhere does not leave in the same breath, nor for two places
+  const way = acts.find((x) => x.startsWith('lead ')); if (way) acts.splice(0, 9, ...acts.filter((x) => x === way || !/^(?:lead |go$)/.test(x)));
   const mute = id === 'ashat' || id === 'sefer' || id === 'zhong'; let say = mute ? '' : tidy(got.say.filter((s) => !none(s)).join(' '), SAY[id]); if (!say && !mute && !got.do.length && !got.say.length && loose.length) say = tidy(loose.join(' '), SAY[id]);
   // a drawing of her own is the whole answer; with none, those she has by heart
   const shapes = []; if (id === 'ashat') { const own = got.line.length ? readLines(got.line.join(' | ')) : null; if (own) shapes.push(own); else for (const s of got.draw.join(',').toLowerCase().split(/[^a-z]+/)) if (Object.hasOwn(SHAPES, s) && shapes.length < 3) shapes.push(s); }
