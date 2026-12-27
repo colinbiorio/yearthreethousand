@@ -266,5 +266,5 @@ city's stuffs is about 25: the painted sheets are nearly nothing, the ground and
 ## Somebody who has never been there
 
 - The first thing people do is walk straight on. Where a city sets them down (`ARRIVE`) that has to be dry and lead somewhere: `test/leads.test.mjs` walks it.
-- With no AI connected a god says nothing, but can be asked for what its body does: `src/god-asks.mjs`, by each god's own `does`. `can(id, act)` of a city's gods says why not, when it cannot be done just there (no open ground for a lion; nobody aboard Oni). With an AI connected those buttons are not there: one asks in words, and the god chooses.
+- With no AI connected a god says nothing, but can be asked for what its body does: `src/god-asks.mjs`, by each god's own `does`. `can(id, act)` of a city's gods says why not, when it cannot be done just there (no open ground for a lion). Oni, asked from the quay, waits until they are aboard. With an AI connected those buttons are not there: one asks in words, and the god chooses.
 - For the first eight seconds the line of the city stands, and what its gods do is told after it. A little later it is said once who leads here.
