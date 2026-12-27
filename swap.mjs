@@ -6,8 +6,8 @@
 // (measured on the live site, 27 December 2026). Here the machine and the disk stay, and only the program changes.
 //
 // HOW. This small program holds the door (the port) and passes every connection to the site behind it. Twice a minute it
-// asks GitHub two things: what is main, and what is `live`, which is moved to a commit of main by .github/workflows/live.yml
-// when the whole suite has passed on it, and by nothing else. When the two are the same commit and it is not the one running:
+// asks GitHub two things: what is main, and what is `live`, which is to be moved to a commit of main by a job on GitHub when
+// the whole suite has passed on it, and by nothing else (the job is not here yet: SWAP.md). While there is no `live`, nothing changes. When the two are the same commit and it is not the one running:
 //   1. it is fetched into a folder of its own, beside the old one, off the data disk;
 //   2. it is TRIED on an empty folder, without a key or a secret: one that does not answer goes no further, and nobody notices;
 //   3. the old one is asked to stop, and it is waited for until it is gone. Whoever arrives now is held at the door;

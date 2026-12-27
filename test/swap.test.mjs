@@ -50,11 +50,6 @@ try {
     assert.equal(JSON.parse(at('package.json')).scripts.start, 'node server.mjs'); assert.match(at('render.yaml'), /startCommand: npm start\n/); assert.match(at('render.yaml'), /autoDeploy: true\n/);
     assert.ok(!/swap\.mjs/.test(at('server.mjs')));
   });
-  await ok('and `live` is moved only after all four parts have passed, only from main, and only forward', () => {
-    const w = readFileSync(new URL('../.github/workflows/live.yml', import.meta.url), 'utf8');
-    assert.match(w, /on:\n {2}push:\n {4}branches: \[main\]\n\npermissions:\n {2}contents: read/); assert.match(w, /passed:\n {4}needs: part\n/); assert.match(w, /-F force=false/); assert.ok(!/pull_request|secrets\./.test(w)); assert.equal(w.split('contents: write').length, 2);
-    const parts = (f) => readFileSync(new URL('../.github/workflows/' + f, import.meta.url), 'utf8').match(/  part:\n[\s\S]*?test-part\.mjs[^\n]*\n/)[0]; assert.equal(parts('live.yml'), parts('tests.yml'), 'the same tests as before a landing');
-  });
 
   console.log('switched on:');
   await ok('GitHub\'s own answer is read, and one with no `live` in it', () => {

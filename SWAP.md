@@ -5,8 +5,9 @@ starts it, and Render updates the site from `main` as it always has. Why it is b
 
 ## Switching it on
 
-First see that the branch `live` stands at the newest commit of `main` (`.github/workflows/live.yml` moves it there when
-every test has passed). Then, in Render, on the site's service, under Settings:
+First the job that tests each update on GitHub and marks it as good to go live. It is not here yet, because it may write to
+the repository (it moves the branch `live`), and nothing needs that while this is off. It waits on the branch
+`claude/swap-live`: merge that, and see that `live` stands at the newest commit of `main` a few minutes later. Then, in Render, on the site's service, under Settings:
 
 1. **Auto-Deploy**: Off.
 2. **Start Command**: `node swap.mjs`. Saving it makes one ordinary update, with the ordinary gap.
@@ -18,6 +19,8 @@ site changes by itself, within about half a minute of their passing.
 
 1. **Start Command**: `npm start`.
 2. **Auto-Deploy**: On, and then Manual Deploy → Deploy latest commit.
+
+The job on GitHub can stay, or be taken away with `.github/workflows/live.yml`.
 
 ## What to know while it is on
 
