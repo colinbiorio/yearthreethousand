@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **The cities remember you** (`src/game/city/marks.mjs`, `left.js`, `prints.js`; CITY.md "What is left of you there"; `test/marks.test.mjs`). In the four
+- **2026-12-26** (latest) — **A day in the old cities** (`src/game/city/day.mjs`, `src/game/tyre/hours.js`, `src/game/babylon/hours.js`, `src/game/zhou/ji.js`; CITY.md "The parts of a day"; `test/city-day.test.mjs`).
+  Karnak had its market by day and its fires at dusk; in Tyre, Babylon and Zhouyuan people did the same at every hour. Now Tyre's garments fold up their stalls at dusk and look at the sea, and at night hang themselves by
+  the sleeves on the dyers' frames; Babylon's people of brick sit round fires, and sleep as neat stacks; in Zhouyuan fewer footprints come at night, with lamps, and rope is twisted by the houses. The true season shows in
+  the work: no bricks are moulded in winter, most who carry from the ships mend sailcloth, and long grass is carried in for the roofs. A god who is spoken to is told what that one of them was doing.
+- **2026-12-26** — **The cities remember you** (`src/game/city/marks.mjs`, `left.js`, `prints.js`; CITY.md "What is left of you there"; `test/marks.test.mjs`). In the four
   ancient cities, what somebody did was forgotten when they left. Now each god leaves one small thing where they met, and another where a blow was struck, found on coming back: a loaf
   put by, a stroke on a potsherd for every visit, a brick with their footprint in it, a cup gone green. A god they have been with before turns to them. All of it is kept on that person's own
   device, seen by nobody else, not part of what a god's mind is told, and taken away by "forget me" or with the account. The things are fetched when there is one to show.

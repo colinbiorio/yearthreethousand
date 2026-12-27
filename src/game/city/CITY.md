@@ -204,3 +204,14 @@ Measured with a phone's screen at 1.6 Mb/s and 150 ms, a quarter of a laptop's s
 whole (it was 9, with bare walls and no rams), the gods after 7, all of it after 25 (4.4 MB; it was still coming after 45).
 
 Checked by `test/city.test.mjs` (the plan, the town, the ways, the blows, coming and going) and `test/gods.test.mjs` (their minds, and the site's side of it).
+
+## The parts of a day
+
+`day.mjs` holds what all four cities share: which part of the day it is (the game has three lights, so day, dusk and night, and no dawn), and the
+season, which is the true one of the game's own date. What each does with it is its own: Karnak in `remet-life.js`, Tyre in `../tyre/hours.js`, Babylon in
+`../babylon/hours.js`, Zhouyuan in `../zhou/ji.js`. When the light changes, whoever is near walks to what they do then, and the rest are there already.
+
+Known: in the song called "Seventh Month" (Shijing 154), sung of this same country, long grass is gathered by day in the cold months and rope is twisted at night, and the roofs
+are mended before the sowing. The third month in Babylon, about June, had a name that means the month of the brick mould; mud brick needs the sun to dry. Ships
+mostly kept to harbour in the winter in this sea, though never all of them. Imagined: everything about how clothes, bricks and footprints spend an
+evening. `test/city-day.test.mjs` walks through every hour, season and trade.
