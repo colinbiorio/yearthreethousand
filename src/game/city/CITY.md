@@ -225,4 +225,13 @@ cock and the full court, and somebody dressing before the east is bright. Only Z
 
 **The season in Karnak.** `remet-life.js` YEAR and SEASONS. Fresh figs and grapes are for summer and autumn; in winter and spring the stall has dates and figs dried on
 cords. In winter two people have a fire by day. In spring, the harvest, the porters carry sacks instead of jars (in the tomb of Paheri at El Kab the grain is hurried to the boats before
-the river rises). The river itself does not rise yet: the flood is the largest thing missing here.
+the river rises).
+
+
+**The flood.** `year.mjs`, `land.js` setRiver. The river goes by the game's date. *Known:* it began to rise in June, brought red-brown silt from July, stood over the fields into October
+and had gone from them when they sowed; towns stood out of it like islands and boats went over the plain (Herodotus II 97, five centuries later). *Made:* every height. No source we could
+read gives the level at the landing for these years (the marks on the quay begin about 943 BC); ours goes up and down by about five metres, and the true river did more. Under water the
+fields lie 1.6 m below the city's ground, as low land beside a mound does; the rest of the year they are drawn level with it, as they were before there was a flood here. The groves stand
+where they stood, in water, and there are no villages on mounds of their own yet. The green water that came before the red is left out. In the menu, in Karnak, a visitor may ask for another
+time of the year (`door.js` TIMES): the Sun, the stars, the fields, the fruit and the people go by it; a feast is still kept on its true day. Evening and night are now when the Sun is as low
+as at midwinter's, not at one fixed hour.

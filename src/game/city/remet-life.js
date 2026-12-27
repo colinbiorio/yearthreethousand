@@ -11,6 +11,7 @@
 // were doing and looks at you; and whoever goes on with it finds them standing all round, quite quiet, till it is over.
 //
 // No page, no three: the suite lives a day with them (test/city.test.mjs). The frame is plan.js's. The bodies are remet.js.
+import { RIVER } from './land.js';
 import { findWay, footing, nearestRoom, roomAt, straight } from './paths.js';
 
 const PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), wrap = (v) => v - 2 * PI * Math.round(v / (2 * PI)), ease = (dt, s) => 1 - Math.exp(-dt / s);
@@ -26,6 +27,9 @@ export const BAKERY = { quern: [-122.2, 16.6], trough: [-122.3, 13.6], ovens: [[
 export const HEARTHS = [{ at: [-181.4, 41.6] }, { at: [-153.6, 57.4], day: true }, { at: [-136.2, 13.6] }];
 /** The boat that is being emptied (stage.js stands it there): the plank from the bank to its deck, [a, y, c], and where the jars are put. */
 export const PLANK = [[-185.2, 0, -17.6], [-187.0, -0.16, -17.6], [-194.6, -2.62, -17.6]], PILE = [-182.4, -14.8];
+/** The ship at the landing rides on the river: how high her deck is, and the plank up or down to it. */
+export const boatAt = (level) => { const up = level + 4.2; PLANK[1][1] = -0.16 + up * 0.19; PLANK[2][1] = -2.62 + up; deck = -2.72 + up; };
+let deck = -2.72;
 export const SKIFF = { a: -211, c0: -58, c1: 64, pace: 0.62, home: [-190.6, 38] };
 const before = (s, d = 1.75) => ({ at: [s.at[0] + Math.sin(s.yaw) * d, s.at[1] + Math.cos(s.yaw) * d], yaw: wrap(s.yaw + PI) }), stall = (id) => STALLS.find((s) => s.id === id), sell = (id) => [{ at: stall(id).at, yaw: stall(id).yaw, pose: 'sell' }];
 const round = (h, k, of, r = 1.12) => { const a = (k / of) * 2 * PI + 0.5; return { at: [h.at[0] + Math.sin(a) * r, h.at[1] + Math.cos(a) * r], yaw: wrap(a + PI) }; }, at = (a, c, yaw, pose, more = {}) => ({ at: [a, c], yaw, pose, ...more });
@@ -45,8 +49,8 @@ export const FOLK = [
   { id: 'kneader', look: { woman: 1, hair: 'short', tone: 3, flour: 1 }, day: [at(...B.trough, E, 'knead')], dusk: [at(...B.trough, E, 'knead')], night: null },
   { id: 'baker', look: { hair: 'bound', tone: 2, flour: 1 }, day: [{ ...oven(0), pose: 'bake', secs: [22, 30] }, { ...oven(1), pose: 'bake', secs: [16, 24] }], dusk: [{ ...oven(0), pose: 'bake' }], night: [{ ...oven(1), pose: 'bake' }] },
   { id: 'loaves', look: { hair: 'short', tone: 0, tall: 0.9 }, day: [at(-113.4, 13.9, 0, 'stand', { secs: [5, 8] }), { ...before(stall('bread'), 1.35), pose: 'talk', secs: [6, 9], carry: 'basket' }], dusk: [{ ...round(H2, 2, 4), pose: 'warm' }], night: null },
-  { id: 'porter1', look: { hair: 'short', tone: 3, band: 0 }, day: [at(-183.7, -14.6, E, 'stand', { secs: [3, 5], carry: 'jar', via: UP }), at(-195.4, -17.6, W, 'stand', { secs: [4, 6], via: PLANK, y: -2.72 })], dusk: [at(-184.6, -10.6, W, 'sit')], night: null },
-  { id: 'porter2', look: { hair: 'bound', tone: 1 }, begin: 1, day: [at(-183.5, -15.4, E, 'stand', { secs: [3, 5], carry: 'jar', via: UP }), at(-195.6, -17.6, W, 'stand', { secs: [4, 6], via: PLANK, y: -2.72 })], dusk: [at(-184.7, -12.2, W, 'sit')], night: null },
+  { id: 'porter1', look: { hair: 'short', tone: 3, band: 0 }, day: [at(-183.7, -14.6, E, 'stand', { secs: [3, 5], carry: 'jar', via: UP }), at(-195.4, -17.6, W, 'stand', { secs: [4, 6], via: PLANK, deck: true })], dusk: [at(-184.6, -10.6, W, 'sit')], night: null },
+  { id: 'porter2', look: { hair: 'bound', tone: 1 }, begin: 1, day: [at(-183.5, -15.4, E, 'stand', { secs: [3, 5], carry: 'jar', via: UP }), at(-195.6, -17.6, W, 'stand', { secs: [4, 6], via: PLANK, deck: true })], dusk: [at(-184.7, -12.2, W, 'sit')], night: null },
   { id: 'tally', look: { hair: 'wig', long: 1, collar: 1, tone: 2, band: 1 }, day: [at(-181.2, -13.2, W, 'arms')], dusk: [at(-184.5, -13.6, W, 'arms')], night: null },
   { id: 'poler', look: { hair: 'short', tone: 1, beard: 0.6 }, day: [{ on: 1.55, yaw: PI, pose: 'pole' }], dusk: [{ on: 1.2, yaw: PI, pose: 'pole' }], night: null },
   { id: 'netman', look: { hair: 'bound', tone: 3 }, day: [{ on: -0.7, yaw: PI / 2, pose: 'haul' }], dusk: [{ on: -0.7, yaw: 0, pose: 'sit' }], night: null },
@@ -85,16 +89,16 @@ export function createRemetLife({ D, who, seen, tell = () => {}, rand, few = fal
   const face = (s, yaw, dt, most = 2.6) => { s.yaw = wrap(s.yaw + clamp(wrap(yaw - s.yaw), -most * dt, most * dt)); };
   const shopStop = (p) => { let s; do { s = STALLS[Math.floor(rand(STALLS.length))]; } while (s.id === p.last || list.some((q) => q !== p && q.last === s.id)); p.last = s.id; const b = before(s, 1.7), o = rand(-0.35, 0.35), side = [Math.cos(s.yaw) * o, -Math.sin(s.yaw) * o]; return { at: [b.at[0] + side[0], b.at[1] + side[1]], yaw: b.yaw, pose: rand() < 0.5 ? 'talk' : rand() < 0.5 ? 'arms' : 'stand', secs: [8, 19], carry: 'basket' }; };
   // stand somebody at a stop, as they would be had one looked a moment later
-  function lay(p, stop) { const s = S(p); p.way = []; p.going = false; s.v = 0; p.t = rand(...(stop.secs || [20, 60])); if (stop.on !== undefined) { ride(p, stop); } else { s.p.x = stop.at[0]; s.p.z = stop.at[1]; s.p.y = p.y = stop.y ?? footing(...stop.at, 0); s.yaw = stop.yaw; } s.pose = stop.pose; s.carry = 'none'; p.held = null; }
+  function lay(p, stop) { const s = S(p); p.way = []; p.going = false; s.v = 0; p.t = rand(...(stop.secs || [20, 60])); if (stop.on !== undefined) { ride(p, stop); } else { s.p.x = stop.at[0]; s.p.z = stop.at[1]; s.p.y = p.y = stop.deck ? deck : footing(...stop.at, 0); s.yaw = stop.yaw; } s.pose = stop.pose; s.carry = 'none'; p.held = null; }
   function ride(p, stop) { const k = g.skiff, s = S(p), f = [Math.sin(k.yaw), Math.cos(k.yaw)]; s.p.x = k.p[0] + f[0] * stop.on; s.p.z = k.p[2] + f[1] * stop.on; s.p.y = k.p[1] + 0.24; s.yaw = wrap(k.yaw + (stop.pose === 'pole' ? 0 : stop.yaw)); s.v = 0; }
   // the hour has changed: everybody is where that hour has them
   function hour(name) {
     g.part = name; for (const p of list) { const s = stopsFor(p.f, name, g.season); p.shops = !!p.f.shop && name === 'day' && !s; p.stops = p.shops ? [shopStop(p)] : s; p.at = p.stops ? (p.f.begin || 0) % p.stops.length : 0; p.hold = 0; p.mode = ''; p.body.group.visible = false; if (p.stops) lay(p, p.stops[p.at]); }
-    if (name === 'night') { g.skiff.p = [SKIFF.home[0], -4.1, SKIFF.home[1]]; g.skiff.yaw = 0.12; } else { g.skiff.p[0] = SKIFF.a; g.skiff.p[2] = clamp(who.p.z + 9, SKIFF.c0 + 3, SKIFF.c1 - 3); } g.hush = 0; g.ring = 0; g.with = null; tell({ type: 'people', of: 'hour', part: name });
+    if (name === 'night') { g.skiff.p = [SKIFF.home[0], RIVER.level + 0.1, SKIFF.home[1]]; g.skiff.yaw = 0.12; } else { g.skiff.p[0] = SKIFF.a; g.skiff.p[2] = clamp(who.p.z + 9, SKIFF.c0 + 3, SKIFF.c1 - 3); } g.hush = 0; g.ring = 0; g.with = null; tell({ type: 'people', of: 'hour', part: name });
   }
   function next(p) { if (p.shops) p.stops = [shopStop(p)]; else p.at = (p.at + 1) % p.stops.length; const stop = p.stops[p.at], s = S(p); if (stop.on !== undefined) return; const via = stop.via ? stop.via.map((q) => [q[0], q[2], q[1]]) : []; const from = via.length ? [via[via.length - 1][0], via[via.length - 1][1]] : [s.p.x, s.p.z];
     // (up a plank and down it by the plank; over the ground by whatever way there is)
-    if (stop.via === PLANK) p.way = [...(findWay([s.p.x, s.p.z], [via[0][0], via[0][1]]) || []).slice(0, -1), ...via, [...stop.at, stop.y]]; else if (stop.via) p.way = [...via, ...(findWay(from, stop.at) || [stop.at])]; else p.way = findWay(from, stop.at) || [stop.at]; if (!stop.via) p.way[p.way.length - 1] = stop.at; p.going = true; s.carry = stop.carry === 'jar' && stop.via ? 'shoulder' : stop.carry === 'lamp' ? 'lamp' : stop.carry ? 'head' : 'none'; p.held = stop.carry || null; }
+    if (stop.via === PLANK) p.way = [...(findWay([s.p.x, s.p.z], [via[0][0], via[0][1]]) || []).slice(0, -1), ...via, [...stop.at, deck]]; else if (stop.via) p.way = [...via, ...(findWay(from, stop.at) || [stop.at])]; else p.way = findWay(from, stop.at) || [stop.at]; if (!stop.via) p.way[p.way.length - 1] = stop.at; p.going = true; s.carry = stop.carry === 'jar' && stop.via ? 'shoulder' : stop.carry === 'lamp' ? 'lamp' : stop.carry ? 'head' : 'none'; p.held = stop.carry || null; }
   function walk(p, dt, top) {
     const s = S(p), q = p.way[0]; if (!q) return true; const d = Math.hypot(q[0] - s.p.x, q[1] - s.p.z), last = p.way.length === 1; if (d < (last ? 0.06 : 0.1)) { p.way.shift(); return !p.way.length; }
     // somebody is in the way: they wait a moment, then go round
@@ -114,7 +118,7 @@ export function createRemetLife({ D, who, seen, tell = () => {}, rand, few = fal
     update(dt, t, body, light = 'pale', season = 'summer') {
       clock = t; void clock; const name = PART[light] || 'day'; if (name !== g.part || season !== g.season) { g.season = season; hour(name); } g.heed = Math.max(0, g.heed - dt); g.hush = Math.max(0, g.hush - dt); g.ring = Math.max(0, g.ring - dt); g.calm += dt; if (g.calm > 30) g.hits = 0; if (g.heed <= 0 && g.hush <= 0) g.with = null;
       // the skiff goes up the river and comes down it
-      const k = g.skiff; if (name !== 'night') { if ((k.dir > 0 && k.p[2] > SKIFF.c1) || (k.dir < 0 && k.p[2] < SKIFF.c0)) k.dir *= -1; const still = g.hush > 0 ? 0 : 1; k.v = (k.v || 0) + (SKIFF.pace * (0.8 + 0.35 * Math.sin(t * 1.38)) * still - (k.v || 0)) * ease(dt, 0.9); k.yaw += clamp(wrap((k.dir > 0 ? 0 : PI) - k.yaw), -0.35 * dt, 0.35 * dt); k.p[0] += Math.sin(k.yaw) * k.v * dt; k.p[0] += (SKIFF.a - k.p[0]) * 0.02 * dt; k.p[2] += Math.cos(k.yaw) * k.v * dt; } k.p[1] = -4.12 + 0.025 * Math.sin(t * 1.1);
+      const k = g.skiff; if (name !== 'night') { if ((k.dir > 0 && k.p[2] > SKIFF.c1) || (k.dir < 0 && k.p[2] < SKIFF.c0)) k.dir *= -1; const still = g.hush > 0 ? 0 : 1; k.v = (k.v || 0) + (SKIFF.pace * (0.8 + 0.35 * Math.sin(t * 1.38)) * still - (k.v || 0)) * ease(dt, 0.9); k.yaw += clamp(wrap((k.dir > 0 ? 0 : PI) - k.yaw), -0.35 * dt, 0.35 * dt); k.p[0] += Math.sin(k.yaw) * k.v * dt; k.p[0] += (SKIFF.a - k.p[0]) * 0.02 * dt; k.p[2] += Math.cos(k.yaw) * k.v * dt; } k.p[1] = RIVER.level + 0.08 + 0.025 * Math.sin(t * 1.1);
       const speaks = g.with;
       for (const p of list) {
         const s = S(p); if (!here(p)) { p.body.group.visible = false; continue; } const d = far(p), stop = p.stops[p.at]; p.body.group.visible = d < 170; s.look = null; p.talks = Math.max(0, (p.talks || 0) - dt); s.say += ((p.talks > 0.4 ? 0.55 + 0.45 * Math.sin(t * 5.1) * Math.sin(t * 2.3) : 0) - s.say) * ease(dt, 0.08); if (p.hold > 0) p.hold -= dt;

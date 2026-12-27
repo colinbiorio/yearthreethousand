@@ -4,7 +4,7 @@
 // stand. Houses, trees, boats and fields are made, after what such places were (town.js); the hills' place and height are known.
 import * as THREE from 'three';
 import { RIVER, QUAY, PYLON, AXIS, LAKE, toCity } from './plan.js';
-import { ROWS, STRIPS, bend, ease, hash, hillTable, n2 } from './land.js';
+import { ROWS, STRIPS, bend, ease, hash, hillTable, n2, plainAt } from './land.js';
 import { lots, stores } from './town.js';
 import { kit } from './build.js';
 
@@ -95,14 +95,30 @@ export function hills() {
 }
 // the ground, both banks and their slopes to the water, with the lake's place left open, in the city's frame
 export function ground() {
+  if (RIVER.over) return flooded();
   const g = new THREE.BufferGeometry(), p = [], over = [], idx = [], w = ROWS.length;
   for (const [a, h] of STRIPS) for (const c of ROWS) { const k = bend(c); p.push(a + k, h - 0.03, c); over.push(k); }
   // (the river's bed is there only before the city: from a ship the water, miles off, fought with it for every dot of the picture)
   for (let i = 0; i < STRIPS.length - 1; i++) for (let j = 0; j < w - 1; j++) { if ((STRIPS[i][0] === LAKE.a1 && ROWS[j] === LAKE.c0) || (STRIPS[i][1] === RIVER.bed && STRIPS[i + 1][1] === RIVER.bed && (ROWS[j] < -300 || ROWS[j] >= 300))) continue; const a = i * w + j, b = a + 1, c = a + w, d = c + 1; idx.push(a, c, b, b, c, d); }
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aBend', new THREE.Float32BufferAttribute(over, 1)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
 }
+// the same when the river is over the fields: they lie under it, and the city's mound stands out of it, so its rows are close where the mound ends
+const run = (from, to, step) => Array.from({ length: Math.round((to - from) / step) + 1 }, (_, i) => from + i * step);
+function flooded() {
+  const g = new THREE.BufferGeometry(), p = [], over = [], idx = [], A = [...new Set([...STRIPS.map((s) => s[0]), 2950, 2700, -3700, -3950, ...run(376, 484, 6), ...run(-180, -120, 6)])].sort((x, y) => y - x), Z = [...new Set([...ROWS, ...run(-384, -276, 6), ...run(426, 540, 6)])].sort((x, y) => x - y), w = Z.length;
+  for (const a of A) for (const c of Z) { const k = bend(c); p.push(a + k, plainAt(a + k, c) - 0.03, c); over.push(k); }
+  for (let i = 0; i < A.length - 1; i++) for (let j = 0; j < w - 1; j++) { if ((A[i] <= LAKE.a1 && A[i + 1] >= LAKE.a0 && Z[j] >= LAKE.c0 && Z[j + 1] <= LAKE.c1) || (A[i] <= RIVER.shore - 9 && A[i + 1] >= RIVER.far + 14 && (Z[j] < -300 || Z[j] >= 300))) continue; const a = i * w + j, b = a + 1, c = a + w, d = c + 1; idx.push(a, c, b, b, c, d); }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aBend', new THREE.Float32BufferAttribute(over, 1)); g.setIndex(idx); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
+}
+/** Boats out over the fields, when there is water on them (Herodotus, II 97, five centuries later: they sail over the plain, and the towns stand like islands): [a, c, way, size]. */
+export const OUT = [[-742, 60, 0.5, 0.9], [-1010, -260, 1.9, 1.1], [-1420, 330, 2.7, 1], [560, -140, 1.2, 0.8], [690, 300, 0.2, 1], [130, 640, 1.5, 0.9], [-60, -520, 0.4, 0.85]];
 // the river's face, from bank to bank
 export function river() {
+  if (RIVER.over) {          // (from desert to desert, but for the lake, which has its own)
+    const g = new THREE.BufferGeometry(), A = [3100, LAKE.a1, LAKE.a0, -4100], w = ROWS.length, p = [], n = [], idx = []; for (const a of A) for (const c of ROWS) { p.push(a + bend(c), RIVER.level, c); n.push(0, 1, 0); }
+    for (let i = 0; i < A.length - 1; i++) for (let j = 0; j < w - 1; j++) { if (i === 1 && ROWS[j] === LAKE.c0) continue; const a = i * w + j, b = a + 1, c = a + w, d = c + 1; idx.push(a, c, b, b, c, d); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setIndex(idx); g.computeBoundingSphere(); return g;
+  }
   const g = new THREE.BufferGeometry(), p = [], n = [], idx = []; ROWS.forEach((c, i) => { const k = bend(c); p.push(RIVER.shore + 4 + k, RIVER.level, c, RIVER.far - 12 + k, RIVER.level, c); n.push(0, 1, 0, 0, 1, 0); if (i) { const a = i * 2 - 2; idx.push(a, a + 1, a + 2, a + 2, a + 1, a + 3); } });
   g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setIndex(idx); g.computeBoundingSphere(); return g;
 }

@@ -2,7 +2,7 @@
 // from wherever something touched it (`drop`); and Geru, who draws a wake after him, lies in small ripples when he is still, and makes
 // it dance when he hums (geru.js, geru-life.js). Only its slope is reckoned, never its shape: the plane it is drawn on stays flat.
 import * as THREE from 'three';
-import { AXIS } from './land.js';
+import { AXIS, RIVER } from './land.js';
 import { NOISE_GLSL } from './noise.js';
 
 const DROPS = 12, c0 = Math.cos(AXIS).toFixed(6), s0 = Math.sin(AXIS).toFixed(6);
@@ -17,7 +17,7 @@ export function createWater(time, dress = () => {}) {
   };
 }
 function waterMaterial(U, dress) {
-  const m = new THREE.MeshStandardMaterial({ color: 0x1a241a, roughness: 0.09, metalness: 0, envMapIntensity: 1 });
+  const m = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x1a241a).lerp(new THREE.Color(0x63533a), 0.9 * RIVER.silt), roughness: 0.09, metalness: 0, envMapIntensity: 1 });
   m.onBeforeCompile = (s) => {
     dress(s); Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCityAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCityAt = position;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
