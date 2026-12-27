@@ -31,8 +31,9 @@ test('they lay by daylight, and rest at night', () => {
 
 test('the page says what it is only when it is whole; Libittu knows, and is told to keep it', () => {
   const say = ABOUT.libittu.work; for (const [, name] of WORKS) assert.ok(!say({ whole: false, name, left: 4 }).includes(name)); assert.match(say({ whole: false, name: 'a lion', left: 1 }), /tomorrow/); assert.match(say({ whole: true, name: 'a lion', left: 2 }), /a lion/);
-  assert.match(workTold(from), /do not tell anybody/); const done = Array.from({ length: 30 }, (_, i) => from + i * DAY).find((t) => workAt(t).whole); assert.match(workTold(done), /It is whole now/); assert.equal(workTold(undefined), '');
-  const ask = { host: 'wren', why: 'said', say: 'what is that by the river?', at: from }; assert.match(godAsk('libittu', ask), /it is your riddle/); assert.doesNotMatch(godAsk('massartu', ask), /riddle/);
+  const days = Array.from({ length: 280 }, (_, i) => from + i * DAY); for (const t of days) { const w = workAt(t), noun = w.name.split(' ')[1], told = workTold(t); assert.equal(new RegExp(`\\b${noun}\\b`).test(told), w.whole, `${w.kind}: ${told}`); if (!w.whole) { assert.match(workTold(t, `is it ${w.name}?`), /guessed right/); assert.match(workTold(t, w.kind === 'horse' ? 'an ox?' : 'a horse?'), /guessed wrong/); } }
+  assert.equal(workTold(undefined), ''); const ask = (id, say = 'what is that by the river?', at = from) => godAsk(id, { host: 'wren', why: 'said', say, at });
+  assert.match(ask('libittu'), /is your riddle/); assert.match(ask('libittu', 'is it a lion?'), /guessed right/); assert.match(ask('massartu'), /does not say what it will be/); assert.doesNotMatch(ask('remet'), /building something of bricks/);
 });
 
 test('every animal comes out in bricks: four legs, a head that can turn, two eyes laid last', () => {
