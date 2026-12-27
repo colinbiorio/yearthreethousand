@@ -499,12 +499,13 @@ export const SERVING_ENGINE = '0.3.76', VIEWS = { phone: { w: 390, h: 844, said:
 const SERVING_MS = 9000;
 export function openApart(url, view, { win = globalThis, was = null } = {}) {
   const v = VIEWS[view] || VIEWS.desk;
-  let w = null; try { if (was && !was.closed) w = was; } catch { /* another's by now */ }
-  if (!w) {
-    try { w = win.open('about:blank', '_blank', `popup,width=${v.w},height=${v.h}`); } catch { return null; }
-    if (!w) return null;
-    try { w.opener = null; } catch { try { w.close(); } catch { /* gone */ } return null; }
-  }
+  // (pressed again: loaded afresh where it stands. Firefox lets no page send on a window it has let go of, though it may
+  // close it: there the old one is closed and a new one opened, in the same press.)
+  try { if (was && !was.closed) { was.location.replace(url); was.focus?.(); return was; } } catch { try { was.close(); } catch { /* another's by now */ } }
+  let w = null;
+  try { w = win.open('about:blank', '_blank', `popup,width=${v.w},height=${v.h}`); } catch { return null; }
+  if (!w) return null;
+  try { w.opener = null; } catch { try { w.close(); } catch { /* gone */ } return null; }
   try { w.location.replace(url); w.focus?.(); } catch { return null; }
   return w;
 }

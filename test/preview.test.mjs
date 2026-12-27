@@ -69,6 +69,10 @@ await ok('a window that will not be let go is not sent anywhere', () => {
   const w = { closed: false, close() { this.closed = true; }, location: { replace() { assert.fail('went'); } } }; Object.defineProperty(w, 'opener', { set() { throw new Error('no'); } });
   assert.equal(openApart('http://localhost:1/', 'phone', { win: { open: () => w } }), null); assert.equal(w.closed, true); assert.ok(VIEWS.phone && VIEWS.desk);
 });
+await ok('where a window let go of may not be sent on (Firefox), it is closed and a new one opened', () => {
+  const win = windows(), a = openApart('http://localhost:1/', 'phone', { win }); a.close = function () { this.closed = true; }; a.location = { replace() { throw new Error('denied'); } };
+  const b = openApart('http://localhost:1/', 'phone', { win, was: a }); assert.equal(a.closed, true); assert.notEqual(b, a); assert.deepEqual(b.went, ['http://localhost:1/']);
+});
 await ok('and the site still lets no program of this computer stand inside its page', () => {
   const frames = appShellCsp([]).split(';').find((x) => /frame-src/.test(x)); assert.doesNotMatch(frames, /localhost|127\.0\.0\.1/);
   assert.doesNotMatch(read('src/code/panels.js'), /h\('iframe/);
