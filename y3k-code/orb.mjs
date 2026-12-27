@@ -193,7 +193,7 @@ export const SHOW_TOOL_ID = `mcp__${ORB_SERVER}__show`;
 // A PIECE OF WORK, OFFERED AS A THREAD (0.3.71, threads.mjs): the coder of the conversation says what it would be, and its
 // person sees a card with Start on it. Nothing starts here: their press does it. Listed where the engine says so
 // (createOrb's `offers`): never to a thread's own coder, a second opinion, or the presence's hands.
-export const THREAD_MAX = { title: 120, brief: 6000 };
+export const THREAD_MAX = { title: 120, brief: 12000 };   // (0.3.72: a real one, written whole, ran to seven thousand, and was refused after minutes of writing)
 export const THREAD_TOOL = {
   name: 'thread',
   title: 'Offer a piece of work as a thread',

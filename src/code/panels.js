@@ -6,13 +6,14 @@
 // `d` (code-view.js): { cmd, body(id), say(id, title, note), up(id), session(), version(), least(have, want), toast,
 //   solids, folderName, ago, recent(), ... } and, for each panel, what only the room can do.
 
-import { h, icon, swap } from './dom.js';
+import { h, s as svg, icon, swap } from './dom.js';
 import { taskName, taskStats, todoList } from './render/items.js';
 import { highlight, langOf } from './render/highlight.js';
 import { copyText } from './render/markdown.js';
 import { holdsSecret } from './hide.js';
 
 export const THREADS_ENGINE = '0.3.71';
+export const PR_ENGINE = '0.3.72';
 const btn = (cls, title, kids, fn) => { const b = h('button.' + cls, { type: 'button', title }, kids); b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); }); return b; };
 const plain = (s, n) => String(s || '').replace(/[`*_#>]+/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 // the first few words of what is asked: a thread's name until it is given another
@@ -129,7 +130,7 @@ export function createThreads(d) {
   function begin(text = '') {
     if (!able()) return;
     const s = d.session(), folders = d.recent();
-    const what = h('textarea.th-brief', { rows: 5, maxlength: 6000, placeholder: 'What is the work? It knows nothing else, so say what you want, where, and what done looks like.', 'aria-label': 'What the thread is for' });
+    const what = h('textarea.th-brief', { rows: 5, maxlength: 12000, placeholder: 'What is the work? It knows nothing else, so say what you want, where, and what done looks like.', 'aria-label': 'What the thread is for' });
     what.value = text;
     const here = s?.cwd && folders.some((f) => f.path === s.cwd) ? s.cwd : folders[0]?.path;
     const where = h('select.th-where', { 'aria-label': 'Folder' }, folders.map((f) => h('option', { value: f.path, title: f.path }, f.name || d.folderName(f.path))));
@@ -391,4 +392,74 @@ export function createTerm(d) {
   }
   function draw() { if (!d.up('term')) return; const c = d.session()?.cwd; const w = c ? d.folderName(c) : ''; d.say('term', 'Terminal', w); if (where && where.textContent !== w) where.textContent = w; }
   return { show() { if (!input) make(); draw(); }, hide() {}, draw, run };
+}
+
+// ---- PULL REQUEST: the one of the branch in hand, and its checks (27 Dec 2026) --------------------------------------------
+// Each check is a bead on a ring that turns while any of them runs, and comes to rest when all have answered. Read by the
+// person's own `gh` on their computer (y3k-code/github.mjs): while the panel is open and the page is looked at, every
+// twelve seconds as checks run and every two minutes otherwise, and at the end of a turn. It reads and does nothing: to
+// have a check mended, the words are put in the box for the person to send.
+const PR_RUN_MS = 12000, PR_REST_MS = 120000;
+const CHECK_SAID = { fail: 'did not pass', run: 'running', pass: 'passed', skip: 'skipped' };
+const took = (ms) => (ms == null ? '' : ms < 60000 ? `${Math.max(1, Math.round(ms / 1000))}s` : `${Math.floor(ms / 60000)}m ${Math.round((ms % 60000) / 1000)}s`);
+export function sayChecks(n) {
+  const all = n.pass + n.fail + n.run + n.skip;
+  if (!all) return 'No checks';
+  if (n.fail) return `${n.fail} did not pass` + (n.run ? `, ${n.run} still running` : '');
+  if (n.run) return `${n.pass + n.skip} of ${all} done`;
+  return all === 1 ? 'Its check passed' : `All ${all} checks passed`;
+}
+export function mendWords(pr) {
+  const bad = pr.checks.filter((c) => c.state === 'fail').slice(0, 8);
+  return `${bad.length === 1 ? 'A check' : 'Some checks'} on pull request ${pr.number} did not pass:\n${bad.map((c) => `- ${c.group ? c.group + ' / ' : ''}${c.name}${c.url ? ` (${c.url})` : ''}`).join('\n')}\nFind out why and mend it.`;
+}
+function ringOf(pr) {
+  const on = pr.checks.slice(0, 40), R = 40, all = pr.count;
+  const beads = on.map((c, i) => { const a = (i / on.length) * Math.PI * 2 - Math.PI / 2; return svg('circle', { class: 'pr-bead ' + c.state, cx: (50 + R * Math.cos(a)).toFixed(2), cy: (50 + R * Math.sin(a)).toFixed(2), r: on.length > 24 ? 2.4 : 3.6 }); });
+  return svg('svg', { class: 'pr-ring' + (all.run ? ' run' : all.fail ? ' bad' : on.length ? ' good' : ''), viewBox: '0 0 100 100', role: 'img', 'aria-label': sayChecks(all) },
+    svg('circle', { class: 'pr-line', cx: 50, cy: 50, r: R }), svg('g', { class: 'pr-turn' }, beads), svg('text', { x: 50, y: 55, 'text-anchor': 'middle' }, '#' + pr.number));
+}
+export function createPr(d) {
+  let cwd = null, pr = null, said = null, timer = 0, asked = 0, was = '', ran = null;
+  const seen = () => globalThis.document?.visibilityState !== 'hidden';
+  const out = (url, cls, ...kids) => h('a.' + cls, { href: url, target: '_blank', rel: 'noopener noreferrer' }, kids);
+  function later() { clearTimeout(timer); timer = d.up('pr') && cwd ? setTimeout(() => (seen() ? look() : later()), pr?.count.run ? PR_RUN_MS : PR_REST_MS) : 0; }
+  async function look() {
+    const c = cwd, n = ++asked;
+    if (!c || !d.up('pr')) return;
+    const r = await d.cmd({ cmd: 'github.pr', cwd: c }).catch(() => null);
+    if (n !== asked || c !== cwd) return;
+    said = r?.ok ? null : { text: r?.error || 'GitHub did not answer.', code: r?.code, install: r?.install };
+    if (r?.ok) pr = r.pr || null;
+    // (what one waits for: said once, when the last of them has answered)
+    if (pr && ran === pr.number && !pr.count.run) d.toast(`Pull request ${pr.number}: ${sayChecks(pr.count).toLowerCase()}`);
+    ran = pr?.count.run ? pr.number : null;
+    paint(); later();
+  }
+  function paint() {
+    if (!d.up('pr')) return;
+    const sig = JSON.stringify([cwd, pr, said]); if (sig === was) return; was = sig;
+    const body = d.body('pr');
+    d.say('pr', 'Pull request', pr ? (pr.state === 'open' ? (pr.draft ? 'draft' : 'open') : pr.state) : '');
+    if (!cwd) { swap(body, h('div.muted.cv-small', 'Open a conversation, and the pull request of its branch is shown here.')); return; }
+    if (said) { swap(body, h('div.muted.cv-small', said.text), said.install ? out(said.install, 'cv-link', 'Get it') : null, h('div.pr-acts', btn('th-act', 'Ask again', 'Try again', () => look()))); return; }
+    if (!pr) { swap(body, h('div.muted.cv-small', asked ? 'This branch has no pull request yet. When it has one, its checks are shown here as they run.' : 'Looking…')); return; }
+    const facts = [pr.conflicts ? h('span.pr-bad', 'conflicts with ' + pr.base) : null, pr.review === 'approved' ? h('span.pr-ok', 'approved') : pr.review === 'changes_requested' ? h('span.pr-bad', 'changes asked for') : pr.review === 'review_required' ? h('span', 'needs a review') : null].filter(Boolean);
+    swap(body,
+      h('div.pr-top', ringOf(pr), h('div.pr-what', h('b.pr-title', pr.title), h('div.pr-branch', `${pr.branch} into ${pr.base}`),
+        h('div.pr-size', h('span.pr-ok', `+${pr.add}`), ' ', h('span.pr-bad', `−${pr.del}`), ` in ${pr.files} file${pr.files === 1 ? '' : 's'}`), facts.length ? h('div.pr-facts', facts) : null)),
+      h('div.pr-say' + (pr.count.fail ? '.bad' : pr.count.run ? '.run' : ''), { role: 'status' }, sayChecks(pr.count)),
+      h('div.pr-acts', pr.count.fail ? btn('th-act', 'Puts the words in the box for you to send', 'Ask the coder to mend it', () => d.ask(mendWords(pr))) : null, pr.url ? out(pr.url, 'th-act', 'Open on GitHub') : null),
+      h('div.pr-list', pr.checks.map((c) => { const kids = [h('i.pr-dot.' + c.state), h('span.pr-name', c.group ? h('span.muted', c.group + ' / ') : null, c.name), h('span.th-when', c.state === 'pass' && c.ms != null ? took(c.ms) : CHECK_SAID[c.state])]; return c.url ? out(c.url, 'pr-check', kids) : h('div.pr-check', kids); })),
+      pr.more ? h('div.muted.cv-small', `and ${pr.more} more on GitHub`) : null);
+  }
+  function draw() {
+    if (!d.up('pr')) return;
+    const c = d.session()?.cwd || null;
+    if (c !== cwd) { cwd = c; pr = null; said = null; ran = null; asked = 0; was = ''; paint(); if (c) look(); } else paint();
+  }
+  return {
+    show() { const c = cwd; was = ''; draw(); if (c && c === cwd) look(); }, hide() { clearTimeout(timer); timer = 0; asked++; }, draw,
+    changed() { if (d.up('pr') && cwd) look(); },   // (a turn has ended: it may have pushed)
+  };
 }

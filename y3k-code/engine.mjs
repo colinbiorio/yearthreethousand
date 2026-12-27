@@ -23,7 +23,7 @@ import * as claude from './adapters/claude.mjs';
 import * as codex from './adapters/codex.mjs';
 import * as acp from './adapters/acp.mjs';
 import * as opencode from './adapters/opencode.mjs';
-import { listRepos, clone as ghClone } from './github.mjs';
+import { listRepos, clone as ghClone, pullRequest } from './github.mjs';
 import { checkServer, publicList } from './mcp.mjs';
 import { createOrb, ORB_SERVER } from './orb.mjs';
 import { THINKERS, thinkWithClaude } from './brain.mjs';
@@ -1857,6 +1857,12 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       audit.write('github.clone', { repo });
       const r = await ghClone({ env, repo });
       return r.error ? { ok: false, ...r } : { ok: true, path: r.path };
+    },
+    'github.pr': async ({ cwd }) => {
+      const t = trusted(cwd);
+      if (t.error) return { ok: false, error: t.error };
+      const r = await pullRequest(t.real, { env });
+      return r.error ? { ok: false, ...r } : { ok: true, pr: r.pr };
     },
     'mcp.toggle': async ({ sid, name, enabled }) => { const { s, error } = live(sid); return error ? { ok: false, error } : s.adapter.mcpToggle(name, enabled); },
     'mcp.reconnect': async ({ sid, name }) => { const { s, error } = live(sid); return error ? { ok: false, error } : s.adapter.mcpReconnect(name); },

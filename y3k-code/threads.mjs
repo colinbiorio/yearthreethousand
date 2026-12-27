@@ -19,7 +19,7 @@ import { join, relative, sep, basename, resolve } from 'node:path';
 import { git } from './workspace.mjs';
 import { hide } from './hide.mjs';
 
-export const TITLE_MAX = 120, BRIEF_MAX = 6000, REPORT_MAX = 1400, TOLD_MOST = 6;
+export const TITLE_MAX = 120, BRIEF_MAX = 12000, REPORT_MAX = 1400, TOLD_MOST = 6;
 const flat = (s, n) => String(s ?? '').replace(/[\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 // (every angle bracket in what is not the engine's own is turned, so nothing said can close the frame it stands in)
 const turned = (s, n) => String(s ?? '').replace(/</g, '‹').replace(/>/g, '›').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').trim().slice(0, n);
