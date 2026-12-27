@@ -44,3 +44,8 @@ light, home again; from the map too. **Not built:** any ground but the island's,
 - **Other stars**: there light time would be years, so the crossing lasts as long as the making. A crossing given up keeps its world as
   a spare, and spares go to the nearest unlit stars first. Real planets where they are known (the NASA Exoplanet Archive answers).
 - The ships are the thread "Upgrade the five spaceships"'s: load them through `../ships/`, so the new ones drop in.
+
+**Got ready beforehand.** All that is made once for space (`fitting` in `space.js`: the sky, the lights, what metal mirrors, the ship) is a generator, so
+`outfit` in `../view.js` can make it over several frames while the ship still climbs, with the suit, and then make their programs ready one at a time
+(`../ready.js`). `createSpace` takes it as `kit`, or makes it on the spot if there is none. Whoever stays down for half a minute lets it go. A new thing
+drawn in space belongs in `fitting`, or its program will be made in the first frame that shows it.

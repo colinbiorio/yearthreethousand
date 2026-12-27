@@ -479,9 +479,9 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // where there is nothing to breathe (another world, or space with an open boat under them) a person wears a suit. Not while the
   // body sheet is open: there they see what they choose
   const airless = () => (!!K.space || !!K.toSpace || (K.place === 'earth' && !!K.earth?.body)) && !(root && chooser?.isOpen?.());
-  function dress() {
+  function dress(sewn = null) {          // (sewn: it has been made beforehand)
     let made = null; const sealed = airless(), home = K.figure.group.parent || K.void.scene;
-    try { made = createFigure({ kind: st.kind, look: st.looks[st.kind], lite: K.lite, sealed }); } catch (e) { console.error('[void] a body could not be made', e); toast('that body could not be made'); return false; }
+    try { made = sewn || createFigure({ kind: st.kind, look: st.looks[st.kind], lite: K.lite, sealed }); } catch (e) { console.error('[void] a body could not be made', e); toast('that body could not be made'); return false; }
     home.remove(K.figure.group); K.figure.dispose();
     K.figure = made; K.worn = worn(st, sealed); K.size = null; standT = 0;
     home.add(made.group); made.setEnv(LIGHTS[K.void.light].env);
@@ -1407,17 +1407,36 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
 
   // ---- SPACE (space/space.js): a ship that climbs out of the air flies on among the worlds; the place it left waits under it
   let leaving = null;
+  // GOT READY WHILE THE SHIP STILL CLIMBS (or, asked for from the map, while the place it leaves goes on): the sky, the ship as it is out there,
+  // the suit, and their programs, a little of it in a frame. All of it in space's first two frames held the page a second and a half in Firefox.
+  let fit = null, fitIdle = 0;
+  const breath = () => new Promise((r) => { const t = setTimeout(r, 120); requestAnimationFrame(() => { clearTimeout(t); r(); }); });
+  function unfit(f = fit) { if (fit === f) fit = null; if (!f) return; f.kit?.dispose(); f.body?.dispose(); f.kit = f.body = null; }
+  function outfit(kind) {
+    if (fit) return fit.done; const f = fit = { kit: null, body: null, worn: '' }, alive = () => !!root && fit === f; fitIdle = 0;
+    f.done = (async () => {
+      try {
+        const { fitting } = await toSpace(); if (!alive()) return; const g = fitting({ renderer: K.renderer, arts: SHIP_ARTS, look: (k) => looks[k], lite: K.lite, kind }); let r = g.next(); while (!r.done) { await breath(); r = g.next(); } f.kit = r.value; await breath();
+        const w = worn(st, true); if (alive() && K.worn !== w) { f.body = createFigure({ kind: st.kind, look: st.looks[st.kind], lite: K.lite, sealed: true }); f.worn = w; f.body.setEnv(LIGHTS[K.void.light].env); await breath(); }
+        if (alive()) await ready(K.renderer, f.kit.scene, f.kit.camera, { others: [(f.body || K.figure).group], alive }); if (alive()) await ready(K.renderer, f.kit.sky.scene, f.kit.sky.cam, { alive });
+      } catch (e) { console.warn('[space] not got ready beside', e); }          // (then it is made as it opens, as it used to be)
+      if (!alive()) unfit(f);
+    })(); return f.done;
+  }
   // where nothing is built (the city, the town, space) the message box does not offer it (main.js asks)
   const canBuild = () => document.body.classList.toggle('no-building', !!root && (!!K.space || K.place === 'city' || K.place === 'road' || K.place === 'town'));
   async function leaveAir(asked = false) {
     if (K.space || leaving) return; if (asked) lighting?.stop(); leaving = true; climbing = 0; settling = null;
     try {
-      const sh = K.aboard, from = sh && !asked ? { ...(K.place === 'earth' ? spotNow() : K.place === 'city' ? CITY_AT : {}), yaw: K.eye.yaw, pitch: K.eye.pitch, thr: Math.min(9, sh.thr || 0) } : null, make = await toSpace();          // CITY: up from where it stands
-      if (!root || K.space || (from && K.aboard !== sh)) return;
+      const sh = K.aboard, { createSpace: make } = await toSpace(); if (!K.space && asked) say('up to space…', 60);
+      { let k = sh?.kind || 'skiff'; if (!sh || asked) try { k = SHIP_KIND[JSON.parse(storage?.getItem?.(SPACE_KEY) || 'null')?.flight?.kind] ? JSON.parse(storage.getItem(SPACE_KEY)).flight.kind : k; } catch { /* the one they are in */ } await outfit(k); }
+      const from = sh && !asked ? { ...(K.place === 'earth' ? spotNow() : K.place === 'city' ? CITY_AT : {}), yaw: K.eye.yaw, pitch: K.eye.pitch, thr: Math.min(9, sh.thr || 0) } : null;          // CITY: up from where it stands
+      if (!root || K.space || (from && K.aboard !== sh)) { if (root && asked) say('', 0); return; }
+      const f = fit?.kit?.lite === K.lite ? fit : null; if (!f) unfit(); fit = null;
       listShips(false); listBuilds(false); listBots(false); listWeapons(false); planEnd();
-      K.toSpace = true; if (K.worn !== worn(st, airless())) dress(); K.toSpace = false;
+      K.toSpace = true; { const w = worn(st, airless()), b = f?.worn === w ? f.body : null; if (K.worn !== w) { dress(b); if (b) f.body = null; } } K.toSpace = false; f?.body?.dispose();
       K.void.scene.remove(K.figure.group); K.at.ground = [...K.body.p]; if (K.aboard && K.aboard.p[1] > CLIMB && K.place !== 'earth') K.aboard.p[1] = CLIMB * 0.7;
-      K.space = make({ renderer: K.renderer, root, storage, arts: SHIP_ARTS, look: (k) => looks[k], lite: K.lite, kind: sh?.kind || 'skiff', from, figure: K.figure, say, key: actKey, touch, onHome: (h) => { const S = K.space; backDown(h).catch((e) => console.error('[space] the way home', e)).finally(() => { if (root && S && K?.space === S && S.homing) S.back(); }); }, onGround: (h) => { let S = K.space; comeDown(h).catch((e) => console.error('[space] the way down', e)).finally(() => { if (root && S && K?.space === S && S.homing) { S.back(); say('back up over it', 4); } }); }, onTurn: () => lighting?.stop(), onLed: ledTo });
+      K.space = make({ kit: f?.kit || null, renderer: K.renderer, root, storage, arts: SHIP_ARTS, look: (k) => looks[k], lite: K.lite, kind: sh?.kind || 'skiff', from, figure: K.figure, say, key: actKey, touch, onHome: (h) => { const S = K.space; backDown(h).catch((e) => console.error('[space] the way home', e)).finally(() => { if (root && S && K?.space === S && S.homing) S.back(); }); }, onGround: (h) => { let S = K.space; comeDown(h).catch((e) => console.error('[space] the way down', e)).finally(() => { if (root && S && K?.space === S && S.homing) { S.back(); say('back up over it', 4); } }); }, onTurn: () => lighting?.stop(), onLed: ledTo });
       if (sh) { sh.thr = 0; sh.v = [0, 0, 0]; }
       root.classList.add('in-space'); canBuild(); if (!from) say('', 0); standing = ''; still = 0; showMode();
     } catch (e) { console.error('[space]', e); say('space could not be opened here', 5); if (K.aboard) K.aboard.p[1] = Math.min(K.aboard.p[1], (K.place === 'earth' ? AIR + (K.world.ground.lift || 0) : CLIMB) - 200); }
@@ -1601,8 +1620,10 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       const C = K.combat, down = C.player.down > 0;
       drift(dt);
       const T0 = K.world.things;
+      if (fit && !leaving && !K.aboard && (fitIdle += dt) > 30) unfit();          // (they stayed down)
       if (K.aboard) {
         // aboard: the ship flies under the hands, and the body sits in it
+        fitIdle = 0;
         if (throttleTo != null) { setThrottle(K.aboard, throttleTo); throttleTo = null; }
         if ((climbing || settling) && (takesOver(inp) || K.aboard.light)) { climbing = 0; settling = null; }
         if (climbing) { climbing += dt; eye.pitch += (CLIMBS.pitch - eye.pitch) * (1 - Math.exp(-1.6 * dt)); if ((K.aboard.thr || 0) < 9) setThrottle(K.aboard, Math.min(9, (K.aboard.thr || 0) + 4 * dt)); K.aboard.p[1] += climbBy(climbing) * dt; }
@@ -1612,6 +1633,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
         if (K.place === 'earth' && K.aboard.light) { K.aboard.light = null; K.aboard.thr = 9; const v = Math.hypot(...K.aboard.v); if (v > 400) K.aboard.v = K.aboard.v.map((x) => x * 288 / v); say('the light is for the space between worlds · climb out of the air first', 5); }          // EARTH
         outOfLight(K.aboard);
         carry(K.aboard, body);
+        if (!fit && !leaving && K.place !== 'town' && !K.aboard.light && (climbing || K.aboard.v[1] > 4 && K.aboard.p[1] - (K.world.ground?.lift || 0) > (K.place === 'earth' ? AIR * 0.6 : 600))) outfit(K.aboard.kind);
         if (K.aboard.p[1] - (K.world.ground?.lift || 0) > (K.place === 'earth' ? AIR : CLIMB) && !K.aboard.light && K.place !== 'town') leaveAir();          // SPACE
       } else advance(body, { ...(down ? IDLE : paddles && T0?.paddling() ? { ...inp, move: [0, 0], sprint: false, dash: false } : C.slow ? { ...inp, walk: true, sprint: false } : inp), yaw: eye.yaw, pitch: eye.pitch }, dt);
       if (!K.aboard) seaStep(dt, inp, now);          // SEA
@@ -2022,7 +2044,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   function close() {
     if (!root) return;
     sound.stop(); warming = null;
-    endSpace(true);                    // SPACE
+    endSpace(true); unfit();           // SPACE
     cancelAnimationFrame(raf); raf = 0;
     ro?.disconnect(); ro = null;
     wire?.release(); wire?.off(); wire = null;
