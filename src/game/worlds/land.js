@@ -7,7 +7,7 @@ import { createDust } from './dust.js';
 import { siteOf } from '../space/site.mjs';
 import { DROPS, createDrops } from '../rings.js';
 import { loadArrays, MEAN } from '../island/terrain.js';
-import { RINGS } from '../earth/lay.mjs';
+import { RINGS, waterRound } from '../earth/lay.mjs';
 import { NOISE, SKY_VERT, seaMaterial, tintFor } from '../earth/land.js';
 import { MOON_MAPS } from '../solar/moonmaps.js';
 import { GLOBE_MAPS } from '../solar/globemaps.js';
@@ -99,7 +99,7 @@ export function createWorldLand({ renderer, lite = false, light = 'pale', ground
     if (r.pos) {
       o.g.dispose(); o.g.setAttribute('position', new THREE.BufferAttribute(r.pos, 3)); o.g.setAttribute('normal', new THREE.BufferAttribute(r.nor, 4, true)); o.g.setAttribute('aCover', new THREE.BufferAttribute(r.cover, 4, true)); o.g.setAttribute('aHue', new THREE.BufferAttribute(r.hue, 4, true));
       const x = r.ci * r.S, z = r.cj * r.S, R = r.S * RINGS.n * 0.75; o.own.uMid.value.set(x, z); o.g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, (r.lo + r.hi) / 2 - R * R * BEND / 2, 0), R + (r.hi - r.lo) / 2 + R * R * BEND); o.land.position.set(x, 0, z); o.on = true;
-      if (o.sea) { o.sg.dispose(); o.sg.setAttribute('position', o.g.attributes.position); o.sg.boundingSphere = o.g.boundingSphere; o.sea.position.set(x, 0, z); }
+      if (o.sea) { o.sg.dispose(); o.sg.setAttribute('position', o.g.attributes.position); const [wy, wr] = waterRound(r.S, BEND); o.sg.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, wy, 0), wr); o.sea.position.set(x, 0, z); }
     }
     o.g.setIndex(new THREE.BufferAttribute(r.land, 1)); o.land.visible = o.on && r.land.length > 0; if (o.sea) { o.sg.setIndex(new THREE.BufferAttribute(r.sea, 1)); o.sea.visible = o.on && r.sea.length > 0; }
   }

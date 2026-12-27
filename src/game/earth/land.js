@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { DROPS, createDrops } from '../rings.js';
 import { ISLAND_LIGHTS } from '../island/island.js';
 import { loadArrays, MEAN } from '../island/terrain.js';
-import { RE, RINGS, countryAt, forestAt, warmth } from './lay.mjs';
+import { RE, RINGS, countryAt, forestAt, warmth, waterRound } from './lay.mjs';
 import { createTrees } from './trees.js';
 import { CLOUDS, cloudUniforms, createVeil, hazed, tintClouds } from '../weather-art.js';
 import { under } from '../weather.js';
@@ -164,7 +164,7 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
     if (r.pos) {
       const P = new THREE.BufferAttribute(r.pos, 3); o.g.dispose(); o.sg.dispose(); o.g.setAttribute('position', P); o.sg.setAttribute('position', P);
       o.g.setAttribute('normal', new THREE.BufferAttribute(r.nor, 4, true)); o.g.setAttribute('aCover', new THREE.BufferAttribute(r.cover, 4, true)); o.g.setAttribute('aHue', new THREE.BufferAttribute(r.hue, 4, true));
-      o.x = r.ci * r.S; o.z = r.cj * r.S; o.own.uMid.value.set(mod(o.x), mod(o.z)); o.own.uShift.value.set(o.x - mod(o.x), 0, o.z - mod(o.z)); const R = r.S * RINGS.n * 0.75; o.g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, (r.lo + r.hi) / 2 - R * R * BEND / 2, 0), R + (r.hi - r.lo) / 2 + R * R * BEND); o.sg.boundingSphere = o.g.boundingSphere;
+      o.x = r.ci * r.S; o.z = r.cj * r.S; o.own.uMid.value.set(mod(o.x), mod(o.z)); o.own.uShift.value.set(o.x - mod(o.x), 0, o.z - mod(o.z)); const R = r.S * RINGS.n * 0.75; o.g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, (r.lo + r.hi) / 2 - R * R * BEND / 2, 0), R + (r.hi - r.lo) / 2 + R * R * BEND); const [wy, wr] = waterRound(r.S, BEND); o.sg.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, wy, 0), wr);
       o.land.position.set(o.x, 0, o.z); o.sea.position.set(o.x, 0, o.z); o.on = true; o.hi = r.hi;
     }
     o.g.setIndex(new THREE.BufferAttribute(r.land, 1)); o.sg.setIndex(new THREE.BufferAttribute(r.sea, 1)); o.land.visible = o.on && r.land.length > 0; o.sea.visible = o.on && r.sea.length > 0;
