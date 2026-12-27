@@ -236,7 +236,8 @@ function threadCard(it, ctx) {
   });
   const said = h('details.thr-brief', h('summary', 'What it would be told'), h('p', i.brief));
   return h('div.it.pl.thr' + (t ? '.done' : ''), h('div.thr-top', h('span.thr-mark', { 'aria-hidden': 'true' }), h('div', h('div.thr-kind', t ? (t.done ? 'a thread, done' : 'a thread, begun') : 'offered as a thread of its own'), h('b.thr-title', title))),
-    where || i.copy === true ? h('div.muted.cv-small', [where, i.copy === true ? 'in a copy of its own, on a new branch' : ''].filter(Boolean).join(' · ')) : null, said, err, h('div.cv-acts', go));
+    // (and how much it may do on its own: what Start gives)
+    ((about) => (about.length ? h('div.muted.cv-small', about.join(' · ')) : null))([where, i.copy === true ? 'in a copy of its own, on a new branch' : '', t ? '' : ctx.threadMode?.(where) || ''].filter(Boolean)), said, err, h('div.cv-acts', go));
 }
 
 // A picture the coder showed (its `show` tool, y3k-code/show.mjs, y3kode 0.3.64). The engine keeps a copy of the
@@ -413,7 +414,7 @@ function permissionCard(it, ctx) {
   const verb = host ? `reach ${hostTail(host)}` : it.door === 'push' ? 'push to GitHub' : it.tkind === 'bash' ? 'run a command' : it.tkind === 'edit' ? `edit ${short(p.path || it.input?.file_path)}` : it.tkind === 'write' ? `${p.diff?.[0]?.created ? 'create' : 'write'} ${short(p.path || it.input?.file_path)}`
     : it.tkind === 'web' ? 'use the web' : it.tkind === 'mcp' ? `use ${it.tool.replace(/^mcp__/, '').replace(/__/, ' · ')}` : `use ${it.tool}`;
   if (it.resolved) {
-    const said = it.resolved === 'allow' ? (it.lasts === 'session' && it.scope === 'session' ? 'Allowed for this conversation' : it.scope && it.scope !== 'once' ? 'Allowed, and remembered' : 'Allowed') : it.resolved === 'deny' ? 'Declined' : 'No longer waiting';
+    const said = it.resolved === 'allow' ? (it.scope === 'session' ? 'Allowed for this conversation' : it.scope && it.scope !== 'once' ? 'Allowed, and remembered' : 'Allowed') : it.resolved === 'deny' ? 'Declined' : 'No longer waiting';
     return h('div.it.pm.done.pm-' + it.resolved, icon(it.resolved === 'allow' ? 'check' : 'close'), h('span', `${said}: ${verb}`));
   }
   // what would happen, first
@@ -437,9 +438,10 @@ function permissionCard(it, ctx) {
   const deny = h('button.btn.btn-deny', { type: 'button', title: 'Esc' }, 'Decline', h('kbd', 'esc'));
   deny.addEventListener('click', () => ctx.answerPermission(it, 'deny', 'once', note.value.trim()));
   note.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ctx.answerPermission(it, 'deny', 'once', note.value.trim()); } });
-  // (each offer is its own button and gives that one alone; ctx.picks: whether this y3kode can)
-  const offers = it.suggestions || [], apart = offers.length < 2 || !ctx.picks || ctx.picks();
-  const always = (apart ? offers : [{ label: `All of this: ${offers.map((o) => o.label).join(' · ')}`, scope: offers.some((o) => (o.scope || 'always') === 'always') ? 'always' : 'session' }]).map((sg, i) => {
+  // (each offer is its own button and gives that one alone. ctx.picks: what this y3kode does with several: 'each', 'all' of
+  // them whichever was pressed, or the 'first'; what stands here is what it would give)
+  const offers = it.suggestions || [], can = offers.length < 2 || !ctx.picks ? 'each' : ctx.picks(), apart = can !== 'all';
+  const always = (can === 'each' ? offers : can === 'first' ? offers.slice(0, 1) : [{ label: `All of this: ${offers.map((o) => o.label).join(' · ')}`, scope: offers.some((o) => (o.scope || 'always') === 'always') ? 'always' : 'session' }]).map((sg, i) => {
     const b = h('button.btn.btn-always', { type: 'button' }, sg.label);
     b.addEventListener('click', () => ctx.answerPermission(it, 'allow', sg.scope || 'always', undefined, apart ? i : undefined));
     return b;

@@ -577,7 +577,7 @@ export function apply(S, e, { replay = false } = {}) {
     }
 
     case 'permission.request': {
-      const it = item('permission', { requestId: e.requestId, callId: e.callId, tool: e.tool, tkind: e.kind, title: e.title, input: e.input, preview: e.preview || {}, suggestions: e.suggestions || [], risk: e.risk, reason: e.reason || null,
+      const it = item('permission', { cameAt: Date.now(), requestId: e.requestId, callId: e.callId, tool: e.tool, tkind: e.kind, title: e.title, input: e.input, preview: e.preview || {}, suggestions: e.suggestions || [], risk: e.risk, reason: e.reason || null,
         // (a host a command asks to reach, y3kode 0.3.31: a yes lasts the conversation, and every card says so: askedHost)
         lasts: e.lasts === 'session' ? 'session' : null,
         // (the outward door's card, y3kode 0.3.35: shown with where it goes, and answered by a click, never by Enter)
@@ -615,7 +615,7 @@ export function apply(S, e, { replay = false } = {}) {
       break;
     }
     case 'plan.proposed': {
-      const it = item('plan', { requestId: e.requestId, callId: e.callId, plan: e.plan || '', resolved: null });
+      const it = item('plan', { cameAt: Date.now(), requestId: e.requestId, callId: e.callId, plan: e.plan || '', resolved: null });
       s.byKey.set('p:' + e.requestId, it);
       s.items.push(it); s.waiting++; touch(it); out.meta = true;
       break;
@@ -837,6 +837,13 @@ export function askedHost(it) {
 }
 export const hostTail = (host, max = HOST_SHOWN) => (host.length <= max ? host : '…' + host.slice(-(max - 1)));
 
+// The less free of two modes: a thread begins as its folder does, and never more freely than the conversation it came from.
+const FREER = ['plan', 'ask', 'acceptEdits', 'auto'];
+export const lessFree = (a, b) => FREER[Math.max(0, Math.min(FREER.indexOf(a), FREER.indexOf(b)))];
+// A CARD JUST COME IS NOT ANSWERED BY A KEY (0.3.81's page, 27 Dec 2026): Enter or Esc pressed for the card before it, or at the
+// end of a line, would answer one nobody has read yet. The buttons answer at once. (The terminal's own rule: consent.mjs freshMs.)
+export const FRESH_MS = 500;
+export const justCome = (it, now = Date.now()) => !!it?.cameAt && now - it.cameAt < FRESH_MS;
 export function openRequest(s) {
   if (!s || !s.waiting) return null;
   let found = null;

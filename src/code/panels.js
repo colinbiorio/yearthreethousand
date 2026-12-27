@@ -149,7 +149,9 @@ export function createThreads(d) {
       if (r.ok) { form = null; draw(); return; }
       go.disabled = false; go.textContent = 'Begin'; err.textContent = r.error; err.hidden = false;
     }
-    const el = h('div.th-form', what, folders.length > 1 ? h('label.th-field', icon('folder'), where) : null,
+    const free = h('div.muted.cv-small.th-free'), sayFree = () => { free.textContent = d.threadMode?.(where.value || here) || ''; };   // (how much it may do on its own)
+    where.addEventListener('change', sayFree); sayFree();
+    const el = h('div.th-form', what, folders.length > 1 ? h('label.th-field', icon('folder'), where) : null, free,
       h('label.th-field.th-copy', copy, h('span', 'in a copy of its own', h('i', 'a new branch, so nothing here is written over'))), err, h('div.cv-acts', no, go));
     what.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); run(); } else if (e.key === 'Escape') { e.stopPropagation(); no.click(); } });
     form = { el }; draw(); el.scrollIntoView?.({ block: 'nearest' }); what.focus({ preventScroll: true });

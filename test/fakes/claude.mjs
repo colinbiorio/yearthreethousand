@@ -345,6 +345,9 @@ async function turn(text) {
   const answer = await new Promise((resolve) => { waiting = { id: req.request_id, resolve }; });
   log({ kind: 'permission-answer', pid: process.pid, answer });
   if (interrupted || mine !== turns) return;   // (stopped, and the next line perhaps begun already)
+  // (a setMode it was given is taken, and said, as 2.1.332 does)
+  const to = answer.behavior === 'allow' && (answer.updatedPermissions || []).find((x) => x.type === 'setMode')?.mode;
+  if (to) { mode = to; out({ type: 'system', subtype: 'status', status: null, permissionMode: mode, session_id: sessionId }); }
   if (answer.behavior === 'allow') {
     const inp = answer.updatedInput;
     const before = readFileSync(inp.file_path, 'utf8');
