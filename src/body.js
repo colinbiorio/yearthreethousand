@@ -1404,7 +1404,7 @@ void main(){
       vec2 hp = mix(hWas.xy, hNow.xy, hg) * uHoldAt.w; vec3 go = uHoldAt.xyz + vec3(hp.x * cos(uHoldTurn), hp.y, hp.x * sin(uHoldTurn)) - mv.xyz;
       vec3 hc = mix(vec3(floor(hWas.z / 65536.0), mod(floor(hWas.z / 256.0), 256.0), mod(hWas.z, 256.0)), vec3(floor(hNow.z / 65536.0), mod(floor(hNow.z / 256.0), 256.0), mod(hNow.z, 256.0)), hg) / 255.0;
       mv.xyz += go * hk + vec3(-go.y, go.x, 0.0) * (0.55 * hk * (1.0 - hk));
-      gl_PointSize = mix(gl_PointSize, 1.9 * (uPointK / -mv.z) * (0.85 + aRand * 0.3), hk);
+      gl_PointSize = mix(gl_PointSize, 1.9 * mix(hWas.w, hNow.w, hg) * (uPointK / -mv.z) * (0.85 + aRand * 0.3), hk);
       vGuide = mix(vGuide, vec4(hc, 1.0), hk); vGuideE = mix(vGuideE, vec2(1.1, 1.0), hk); vGuideE.y *= seen;
     } else if (uHoldIn > 0.0) {      // the rest of it opens round what is shown inside it
       vec2 out2 = mv.xy - uHoldAt.xy; float l = length(out2), room = 0.6 * uHoldAt.w, edge = 1.7 * room;
@@ -4738,7 +4738,8 @@ export function createBody(container) {
     // plume: S how wide it opens (the cone's slope, 0 at S 1 — a column — to 0.448), T how much it boils (0 none, and no fbm spent); the push is radial, so the peak is the boil's exact bound
     plume:     (a, b) => { const Sw = ((a || 4) - 1) * 0.056, Tb = (b | 0) * 0.03, w1 = 0.04 + Sw; return [Sw, Tb, 1 / Math.hypot(0.9, w1 + Tb * 1.3), 0]; },
     // clover: P petals, one digit through the table — k, and the period the parity rule gives it
-    made:      () => [standing ? standing.grain : 1, standing && camera.aspect < 0.9 ? Math.min(1.22, 1.04 / standing.wide) : 1.22, 0, 0],   // how large a mote is drawn, from how much skin there is to stand on; and how large the whole, but no wider than an upright screen, since a thing is seldom as full as a ball
+    // (UPRIGHT: a phone draws a thing a third as wide, with fewer lights, and each came out a speck: every form was faint there. 26 Dec 2026)
+    made:      () => [standing ? standing.grain * (camera.aspect < 0.9 ? 1.7 : 1) : 1, standing && camera.aspect < 0.9 ? Math.min(1.22, 1.04 / standing.wide) : 1.22, 0, 0],   // how large a mote is drawn, from how much skin there is to stand on; and how large the whole, but no wider than an upright screen, since a thing is seldom as full as a ball
     clover:    (a) => { const [N, D] = CLOVER[a || 5]; return [N / D, (N * D) % 2 ? Math.PI * D : 2 * Math.PI * D, 0, 0]; },
   };
   // (the swarm itself — `swarm` — is declared up beside onceTimer, ABOVE the

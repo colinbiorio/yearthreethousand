@@ -16,12 +16,27 @@ export function deedIn(s) {
 }
 
 /** all of them. o: { space: deedIn's answer or null, inSpace, still (space: nothing to rise or sink in), aboard, climbing, light, sky (there is a way up from here), near: a ship's kind, ours: the one left out of reach, flying,
- *  under: beneath the sea, swims: in water that can be gone down into; high: how far the ship is over what is under it, settling, under: 'the ground', 'the water' or 'the island' */
+ *  hand: what their hands would do with what is built here (handOf), under: beneath the sea, swims: in water that can be gone down into; high: how far the ship is over what is under it, settling, under: 'the ground', 'the water' or 'the island' */
 export const LOW = 40;
 export function thumbs(o) {
   if (o.inSpace) return { up: o.still ? '' : 'rise', down: o.still ? '' : 'sink', dash: false, off: null, deed: o.space || null };
   if (o.aboard) return { up: 'rise', down: 'sink', dash: false, ...inAir(o) };
-  return { up: o.under ? 'rise' : 'jump', down: o.under || o.flying ? 'sink' : o.swims ? 'dive' : '', dash: true, off: null, deed: o.near ? { id: 'board', text: `board the ${o.near}` } : o.ours ? { id: 'call', text: `call the ${o.ours}` } : null };
+  return { up: o.under ? 'rise' : 'jump', down: o.under || o.flying ? 'sink' : o.swims ? 'dive' : '', dash: true, off: null, deed: o.near ? { id: 'board', text: `board the ${o.near}` } : o.hand ? { id: 'board', text: o.hand } : o.ours ? { id: 'call', text: `call the ${o.ours}` } : null };
+}
+
+/** what the board key would do now with what is built (view.js boardOrLeave, in its order), in words short enough for a button, or ''. T: things.js; p, yaw: where they stand, and look */
+export function handOf(T, p, yaw) {
+  if (!T) return ''; const on = T.paddling();
+  if (T.afloat()) return on ? 'let go' : T.hasSail() ? 'take the helm' : 'take the paddle';
+  if (T.ballooning()) return on ? 'let go of the burner' : 'take the burner';
+  if (T.gliding()) return 'let go of the glider'; if (!T.swing() && !T.held() && !T.resting() && T.gliderNear(p)) return 'take the glider';
+  if (T.swing()) return on ? 'leave the swing' : 'sit on the swing';
+  if (T.line()) return 'let go of the line'; if (T.pulling()) return 'let go of the rope'; if (T.cranking()) return 'let go of it'; if (T.resting()) return 'get up';
+  const h = T.held(); if (h) return h.carry ? 'put it down' : 'let go';
+  const d = T.doorNear(p, yaw); if (d) return d.open ? 'shut the door' : 'open the door';
+  const seat = T.seatNear(p), r = !seat && !T.lightNear(p, yaw) && T.home.restNear(p, yaw); if (r) return r.how === 'lie' ? 'lie down' : 'sit down';
+  if (seat) return 'sit on the swing'; if (T.pinNear(p)) return 'pull the pin'; if (T.ropeNear(p)) return 'take the rope'; if (T.wheelNear(p)) return 'take the wheel';
+  return T.reach(p) ? 'take hold' : '';
 }
 
 // low, the way up is the wide one and stepping off the small one; high up, the way down is

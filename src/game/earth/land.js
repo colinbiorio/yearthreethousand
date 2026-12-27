@@ -13,6 +13,7 @@ import { under } from '../weather.js';
 import { SEA } from '../sea/glsl.js';
 import { when } from '../solar/clock.js';
 import { everOver } from './aurora.mjs';
+import { named, karst } from '../caves/hollow.mjs';
 import { within } from './patience.mjs';
 
 export const FAR_EARTH = 260000, RIM = new THREE.Color(0.075, 0.038, 0.016);          // (RIM: past the edge of an eclipse's shadow it is day still: a sunset all the way round)
@@ -85,6 +86,8 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
   U.uSunDir = U.uSun;
   // SEA: what is under the water is lit by what comes down through it (../sea/): its numbers, moved by sea/under.js once somebody is there
   const S = { uUnder: { value: 0 }, uSeaT: { value: 0 }, uClear: { value: 40 }, uSeaDay: { value: new THREE.Vector3(1, 1, 1) }, uSeaSun: { value: new THREE.Vector3(0, 1, 0) }, uWater: { value: new THREE.Color(0.01, 0.1, 0.15) }, uLamp: { value: new THREE.Vector4() } }, wild = !ground.dry && !ground.lift; let sea = null, seaAsked = false;
+  // CAVES: where the ground is open over one (../caves/cave.js), and how much brighter it is out there than where they stand
+  const none = new THREE.DataTexture(new Uint8Array([0, 0]), 1, 1, THREE.RGFormat); none.needsUpdate = true; geos.push(none); const H = { uHole: { value: none }, uHoleAt: { value: [new THREE.Vector3(), new THREE.Vector3()] }, uHoleY: { value: new THREE.Vector2() }, uOut: { value: 1 } }; let caves = null, cavesAsked = false, caveT = 0, day9 = 1; const hollowLand = wild && (named(ground.frame).length || karst(ground.frame.lat, ground.frame.lon) || [[-0.2, -0.3], [-0.2, 0.3], [0.2, -0.3], [0.2, 0.3]].some(([a, b]) => karst(ground.frame.lat + a, ground.frame.lon + b)));
   const skyGeo = new THREE.IcosahedronGeometry(1, 5), skyMat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, fog: false }); geos.push(skyGeo); mats.push(skyMat);
   const dome = new THREE.Mesh(skyGeo, skyMat); dome.frustumCulled = false; dome.renderOrder = -10; dome.scale.setScalar(1000); scene.add(dome);
   const veil = createVeil(skyGeo, U, { vert: SKY_VERT, toned: true, dip: 'uDip' }); mats.push(veil.material); dome.add(veil);          // (the clouds go before the stars and the Moon)
@@ -97,7 +100,7 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
   const mean = MEAN.map((m) => `vec3(${m.map((x) => x.toFixed(4)).join(', ')})`), FINE = [3.75, 2, 2.5, 1.5, 2, 2], WIDE = [30, 16, 20, 12, 16, 16];
   // (one for each ring, as each has numbers of its own; they share one program)
   const landMat = (own) => { const m = new THREE.MeshStandardMaterial({ roughness: 0.93, metalness: 0, envMapIntensity: 0.35 }); mats.push(m); m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, own, S);
+    Object.assign(s.uniforms, U, own, S, H);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute vec4 aCover; attribute vec4 aHue; uniform vec2 uMid; uniform vec3 uEye; varying vec3 vP; varying vec3 vN; varying vec4 vCover; varying vec3 vHue; varying float vFar; varying float vY;`)
       .replace('#include <begin_vertex>', `vec3 transformed = position; vP = vec3(position.x + uMid.x, position.y, position.z + uMid.y); vN = normalize(normal); vCover = aCover; vHue = aHue.rgb * aHue.rgb; vY = position.y;
@@ -105,14 +108,20 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vP; varying vec3 vN; varying vec4 vCover; varying vec3 vHue; varying float vFar; varying float vY; uniform mediump sampler2DArray uCol; uniform mediump sampler2DArray uSurf; uniform float uMaps, uWarm, uLift, uCut; ${SEA} vec3 eNor; float eRough; float eAo;
       ${NOISE} ${WATER}
+      // snow as the wind leaves it: long drifts, the carved ridges between them, and a fine ripple; each goes where it is too small to see
+      float drift(vec2 q, vec3 k) { float a = k.x > 0.0 ? en(q / vec2(19.0, 6.5)) * k.x : 0.0, b = 0.0, c = 0.0; if (k.y > 0.001) { b = 1.0 - abs(2.0 * en(q / vec2(3.6, 0.95) + 17.0) - 1.0); b *= b * k.y; } if (k.z > 0.0001) c = en(q / vec2(0.62, 0.19) + 41.0) * k.z; return a + b + c; }
       const vec3 EM[6] = vec3[6](${mean.slice(0, 6).join(', ')}); const float EF[6] = float[6](${FINE.map((x) => x.toFixed(2)).join(', ')}); const float EW[6] = float[6](${WIDE.map((x) => x.toFixed(2)).join(', ')});
       void eRead(int i, vec2 uv, vec2 gx, vec2 gy, float wide, out vec4 c, out vec4 s) { float a = EF[i], b = EW[i], l = float(i);
         if (wide < 0.999) { c = textureGrad(uCol, vec3(uv / a, l), gx / a, gy / a); s = textureGrad(uSurf, vec3(uv / a, l), gx / a, gy / a); }
         if (wide > 0.001) { vec4 c2 = textureGrad(uCol, vec3(uv / b, l), gx / b, gy / b), s2 = textureGrad(uSurf, vec3(uv / b, l), gx / b, gy / b); if (wide >= 0.999) { c = c2; s = s2; } else { c = mix(c, c2, wide); s = mix(s, s2, wide); } } }`)
       .replace('#include <color_fragment>', `
       vec3 N0 = normalize(vN); float steep = length(N0.xz) / max(N0.y, 0.05), high = vY - uLift; if (uCut > 0.5 && uLift < 1.0 && vY < 0.0) discard;
+      for (int k = 0; k < 2; k++) { vec3 o = uHoleAt[k]; if (o.z > 0.0) { vec2 u = (vP.xz + uShift.xz - o.xy) / o.z + 0.5; if (u.x > 0.01 && u.y > 0.01 && u.x < 0.99 && u.y < 0.99) { if (texture2D(uHole, vec2((u.x + float(k)) * 0.5, u.y)).r > 0.08) discard; } } }          // CAVES
+
       vec2 P = vP.xz; float n1 = en(P / 61.0), n2 = en(P / 9.0), n3 = en(P / 430.0), wide = smoothstep(26.0, 60.0, vFar), px = length(fwidth(P));
       float green = vCover.r, bare = vCover.g, wood = vCover.b, warm = uWarm - 0.0062 * high;
+      // snow lies where the year is cold enough for it to stay, not on what is too steep to hold it
+      float snow = smoothstep(-1.5, -5.5, warm + (n1 - 0.5) * 3.0 + (n3 - 0.5) * 3.0 + steep * 2.5) * (1.0 - smoothstep(0.75, 1.25, steep + (n2 - 0.5) * 0.3)); snow = max(snow, smoothstep(0.34, 0.6, min(vHue.r, vHue.b)) * (1.0 - smoothstep(0.9, 1.4, steep)) * step(warm, 6.0)); if (high <= 0.3) snow = 0.0;
       // which stuff: two at most are read, the one most there and the next
       float w[6]; float rock = smoothstep(0.62, 0.9, steep + (n1 - 0.5) * 0.3 + (n2 - 0.5) * 0.16), beach = (uLift < 1.0 ? 1.0 : 0.0) * (1.0 - smoothstep(2.2, 4.6, high + (n1 - 0.5) * 2.4)) * smoothstep(-8.0, 4.0, warm + 12.0), soil = 1.0 - rock;
       float cool = 1.0 - smoothstep(3.0, 11.0, warm);
@@ -122,7 +131,8 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
       int a = 0, b = 1; for (int i = 0; i < 6; i++) if (w[i] > w[a]) a = i; if (a == b) b = 0; for (int i = 0; i < 6; i++) if (i != a && w[i] > w[b]) b = i;
       vec4 ca, sa, cb, sb; vec3 dx = dFdx(vP), dy = dFdy(vP); bool side = N0.y < 0.72; vec2 uv = P, gx = dx.xz, gy = dy.xz; if (side) { bool ax = abs(N0.x) > abs(N0.z); uv = ax ? vP.zy : vP.xy; gx = ax ? dx.zy : dx.xy; gy = ax ? dy.zy : dy.xy; }
       float close = 0.0; vec3 alb; eNor = N0; eRough = 0.92; eAo = 1.0;
-      if (uMaps > 0.5 && vFar < 2600.0) {
+      if (uMaps > 0.5 && vFar < 2600.0 && snow < 0.985) {          // (nothing is read of what the snow covers)
+
         eRead(a, a == 3 || a == 4 ? uv : P, a == 3 || a == 4 ? gx : dx.xz, a == 3 || a == 4 ? gy : dy.xz, wide, ca, sa); cb = ca; sb = sa; float t = w[b] / (w[a] + w[b] + 1e-4);
         if (t > 0.04) { eRead(b, b == 3 || b == 4 ? uv : P, b == 3 || b == 4 ? gx : dx.xz, b == 3 || b == 4 ? gy : dy.xz, wide, cb, sb); t = smoothstep(-0.18, 0.18, t - 0.5 + (cb.a - ca.a) * 0.45); } else t = 0.0;
         vec4 c = mix(ca, cb, t), sf = mix(sa, sb, t); alb = c.rgb; vec3 m = mix(EM[a], EM[b], t); vec2 nn = (sf.xy * 2.0 - 1.0) * (1.0 - smoothstep(300.0, 1400.0, vFar)); eRough = clamp(sf.z, 0.6, 1.0); eAo = mix(1.0, sf.w, 0.8);
@@ -135,15 +145,15 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
       vec3 afar = vHue * (0.82 + 0.5 * en(P / 170.0)) * mix(1.0, 0.72, wood * 0.8); afar = mix(afar, mix(EM[3], afar, 0.45), rock); afar = mix(afar, vec3(0.42, 0.37, 0.28), beach * 0.7);
       alb = mix(afar, alb, close); alb *= mix(1.0, 0.86 + 0.28 * n1, 1.0 - wide * 0.4);
       if (high < 0.5 && uLift < 1.0) { float wet = 1.0 - smoothstep(-0.1, 0.5, high); alb *= mix(1.0, 0.55, wet * (1.0 - uUnder)); eRough = mix(eRough, 0.35, wet * step(0.0, high)); }
-      // snow lies where the year is cold enough for it to stay, not on what is too steep to hold it
-      float snow = smoothstep(-1.5, -5.5, warm + (n1 - 0.5) * 3.0 + (n3 - 0.5) * 3.0 + steep * 2.5) * (1.0 - smoothstep(0.75, 1.25, steep + (n2 - 0.5) * 0.3)); snow = max(snow, smoothstep(0.34, 0.6, min(vHue.r, vHue.b)) * (1.0 - smoothstep(0.9, 1.4, steep)) * step(warm, 6.0));
-      if (high > 0.3) { alb = mix(alb, vec3(0.80, 0.84, 0.90), snow); eNor = normalize(mix(eNor, N0, snow * 0.75)); eRough = mix(eRough, 0.75, snow); eAo = mix(eAo, 1.0, snow); }
+      { if (snow > 0.02) { float e = 0.05 + px, bend = en(P / 23.0); vec2 q = vec2(dot(P, vec2(0.83, 0.56)), dot(P, vec2(-0.56, 0.83)) + 2.4 * bend); vec3 k = vec3(0.85, 0.17, 0.014) * vec3(1.0 - smoothstep(1.0, 4.0, px), smoothstep(0.3, 0.75, n2) * (1.0 - smoothstep(0.12, 0.6, px)), 1.0 - smoothstep(0.02, 0.1, px));
+          float d0 = drift(q, k), dA = (drift(q + vec2(e, 0.0), k) - d0) / e, dB = (drift(q + vec2(0.0, e), k) - d0) / e, dX = 0.83 * dA - 0.56 * dB, dZ = 0.56 * dA + 0.83 * dB, low = d0 / 1.03, crust = smoothstep(0.55, 0.75, en(P / 7.0 + 31.0)) * (1.0 - wide); vec3 sn = normalize(N0 - vec3(dX, 0.0, dZ) * 1.5);
+          alb = mix(alb, mix(vec3(0.60, 0.68, 0.80), vec3(0.79, 0.82, 0.86), smoothstep(0.25, 0.75, low)) * (0.95 + 0.05 * n2), snow); eNor = normalize(mix(eNor, sn, snow * 0.9)); eRough = mix(eRough, mix(0.8, 0.5, crust), snow); eAo = mix(eAo, 0.72 + 0.28 * smoothstep(0.2, 0.7, low), snow); } }
       diffuseColor.rgb = alb;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = eRough;').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(eNor, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= eAo; reflectedLight.indirectSpecular *= eAo;')
       .replace('#include <opaque_fragment>', `if (vCover.a > 0.5) { vec3 view = normalize(vec3(uEyeW - vec3(vP.x, vY, vP.z) - uShift)); outgoingLight = waterCol(view, vP.xz, px, 6.0, vec3(0.05), 0.35); }
       if (uUnder > 0.5) { vec3 at = vec3(vP.x, vY, vP.z) + uShift; float g = en(vP.xz / 1.7) * 0.6 + en(vP.xz / 0.5) * 0.4; vec3 bed = mix(diffuseColor.rgb, vec3(0.42, 0.38, 0.29) * (0.72 + 0.4 * g), (1.0 - rock) * smoothstep(1.0, 4.0, -vY)); bed = mix(bed, vec3(0.20, 0.17, 0.14) * (0.6 + 0.8 * g), smoothstep(120.0, 900.0, -vY) * 0.7); vec3 bn = normalize(eNor + vec3(en(vP.xz * vec2(2.1, 0.7)) - 0.5, 0.0, en(vP.zx * vec2(1.1, 2.3)) - 0.5) * 0.35 * (1.0 - rock)); outgoingLight = seaFar(seaLit(at, bn, bed), at, uEyeW); }
-      #include <opaque_fragment>`).replace('#include <fog_fragment>', 'if (uUnder < 0.5) {\n#include <fog_fragment>\n}').replace('void main() {', 'uniform vec3 uEyeW, uShift;\nvoid main() {');
+      #include <opaque_fragment>`).replace('#include <fog_fragment>', 'if (uUnder < 0.5) {\n#include <fog_fragment>\n}').replace('#include <opaque_fragment>', 'outgoingLight *= uOut;\n#include <opaque_fragment>').replace('void main() {', 'uniform vec3 uEyeW, uShift, uHoleAt[2]; uniform sampler2D uHole; uniform float uOut;\nvoid main() {');
   }; return m; };
   const PER = () => ({ uMid: { value: new THREE.Vector2() }, uCut: { value: 0 }, uEyeW: { value: new THREE.Vector3() }, uShift: { value: new THREE.Vector3() } });
   const seaMat = (own) => { const m = seaMaterial({ ...U, ...own }, BEND); mats.push(m); return m; };
@@ -184,7 +194,7 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
   // the northern lights, and the southern (aurora.js): fetched on a dark night in a country that can see them
   let lights = null, lightsAsked = false, toPole = null; const canSee = !ground.dry && !ground.lift && everOver(ground.frame.lat, ground.frame.lon);
   function shine(dt) {
-    if (!canSee) return; const dark = (lightName === 'night' ? 1 : lightName === 'dusk' ? 0.2 : 0) * (1 - 0.95 * cover);
+    if (!canSee) return; const dark = (lightName === 'night' ? 1 : lightName === 'dusk' || lightName === 'dawn' ? 0.2 : 0) * (1 - 0.95 * cover);
     if (!lights) { if (dark > 0.05 && !lightsAsked) { lightsAsked = true; import('./aurora.js').then((m) => { if (dead) return; const q = ground.frame.from(bodyAt[0], bodyAt[2]); toPole = m.poleWay(ground.frame, q[0], q[1]); lights = m.createAurora({ scene, lite }); }).catch((e) => { lightsAsked = false; console.error('[earth] the northern lights could not be hung', e); }); } return; }
     const q = ground.frame.from(bodyAt[0], bodyAt[2]); lights.step({ dt, lat: q[0], lon: q[1], pole: toPole, dark: S.uUnder.value ? 0 : dark, ms: when() });
   }
@@ -203,7 +213,7 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
     const s = new THREE.Scene(), d = new THREE.Mesh(skyGeo, skyMat); d.frustumCulled = false; d.scale.setScalar(10); s.add(d); const dip = U.uDip.value; U.uDip.value = 0; const next = pmrem.fromScene(s, 0, 0.1, 100); U.uDip.value = dip; envRT?.dispose(); envRT = next; scene.environment = envRT.texture; U.uVeil.value = 1; left = l; dim(); return lightName;
   }
   setLight(light);
-  let bodyAt = [0, 0, 0], shaded = new WeakSet(), adoptN = 0;
+  let glowAt = null; const DAY9 = new THREE.Color(), SUN9 = new THREE.Color(); let bodyAt = [0, 0, 0], shaded = new WeakSet(), adoptN = 0;
   const adopt = () => scene.traverse((o) => { if (o.isMesh && !shaded.has(o)) { shaded.add(o); if (o !== dome && o !== veil && !o.userData.earth && !rings.some((r) => r.land === o || r.sea === o) && [].concat(o.material).every((m) => m && !m.transparent && m.type !== 'ShaderMaterial')) { o.castShadow = true; o.receiveShadow = true; } } });
   return {
     scene, drops, place, ground, trees, setLight, get light() { return lightName; }, get key() { return key; }, air: null,
@@ -212,7 +222,7 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
     setWeather(w, dt) { const k = Math.max(0, Math.min(1, (thin - 0.72) / 0.13)), c = w.cloud * k, r = w.rain * k; U.uCloudT.value += dt * (0.4 + w.speed * 0.12); U.uFlash.value = w.flash * k; if (Math.abs(c - cover) > 0.012 || Math.abs(r - rains) > 1.5 || (!r && rains)) { cover = c; rains = r; setLight(lightName); } if (w.flash > 0) { dim(); fill.intensity *= 1 + 2 * w.flash * k; } },
     drop() {}, rebase() {}, resize() {}, renderMirror() {}, setScale() {},
     /** what the country is where one stands: { is, up } (there.mjs COUNTRY) */
-    country(p) { const h = ground.height(p[0], p[2]), up = h - ground.lift, [lat, lon] = ground.frame.from(p[0], p[2]), warm = warmth(lat, up), c = countryAt(tint, lat, lon, up, [0, 0, 0]), sea = !ground.dry && up < 0; return { up, warm, is: sea ? (up > -4 ? 'shore' : 'sea') : !ground.dry && up < 3 ? 'shore' : warm < -5 ? 'snow' : forestAt(p[0], p[2], c.wood, warm, Math.max(5, up), Math.hypot(...ground.slope(p[0], p[2], 2))) > 0.4 ? 'wood' : c.green > 0.3 ? 'grass' : 'bare' }; },
+    country(p) { const h = ground.height(p[0], p[2]), up = h - ground.lift, [lat, lon] = ground.frame.from(p[0], p[2]), warm = warmth(lat, up), c = countryAt(tint, lat, lon, up, [0, 0, 0]), sea = !ground.dry && up < 0; return { up, warm, ...(caves?.near && caves.near.off < 150 ? { cave: { id: caves.near.name ? caves.near.id : '', kind: caves.near.kind, in: caves.near.inside } } : {}), is: sea ? (up > -4 ? 'shore' : 'sea') : !ground.dry && up < 3 ? 'shore' : warm < -5 ? 'snow' : forestAt(p[0], p[2], c.wood, warm, Math.max(5, up), Math.hypot(...ground.slope(p[0], p[2], 2))) > 0.4 ? 'wood' : c.green > 0.3 ? 'grass' : 'bare' }; },
     /** the ground worked out for an eye not here yet; has: is ring k drawn, or as near one as that height asks for */
     look(p, high) { worker?.postMessage({ x: p.x, z: p.z, high }); }, has: (k) => rings.some((r) => r.on && r.k <= k),
     /** under the sea (../sea/under.js): what is near there, or null */
@@ -228,12 +238,14 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
       U.uEye.value.copy(p); for (const r of rings) r.own.uEyeW.value.copy(p); dome.position.copy(p); hang(dt, camera, renderer.domElement.height); shine(dt);
       const b = bodyAt, tx = key.shadow.camera.right * 2 / key.shadow.mapSize.x, X = Math.round(b[0] / tx) * tx, Z = Math.round(b[2] / tx) * tx; key.target.position.set(X, b[1], Z); key.position.copy(U.uSun.value).multiplyScalar(450).add(key.target.position); key.castShadow = high < 260;
       trees.frame(camera, t); if (adoptN++ % 20 === 0) adopt();
+      if (caves && !wet) { const k = caves.frame({ camera, t, day: DAY9.copy(U.uZenith.value).lerp(U.uHorizon.value, 0.5).multiplyScalar(0.9).add(SUN9.copy(U.uSunCol.value).multiplyScalar(0.25 * U.uDay.value)), body: bodyAt, glow: glowAt }); if (k < 0.995 || day9 < 0.995) { dim(); const l = Math.max(0.03, k); key.intensity *= k * k; fill.intensity = fill.intensity * l + 0.42 * (1 - k); scene.environmentIntensity *= l; H.uOut.value = 1 / Math.max(l, 0.06); } else H.uOut.value = 1; day9 = k; }
       if (wet) { dim(); const lit = sea ? sea.frame({ camera, dt, t, day: Math.max(0.05, U.uDay.value), sun: U.uSun.value, body: bodyAt, px: renderer.getPixelRatio() }) : 0, l = sea ? sea.light[1] / Math.max(0.05, U.uDay.value) : 1; scene.fog.density = 0; key.intensity *= l; fill.intensity = fill.intensity * l + 0.5 * lit; scene.environmentIntensity = Math.min(1, l + 0.12 * lit); }
     },
-    live(dt, t, body, world) { bodyAt = body.p;
+    live(dt, t, body, world, glow = null) { bodyAt = body.p; glowAt = glow;
+      if (hollowLand && !cavesAsked && t > caveT) { caveT = t + 1; cavesAsked = true; import('../caves/cave.js').then((m) => { if (dead) return; if (!m.wanted(ground.frame, bodyAt, 700).length) { cavesAsked = false; return; } caves = m.createCaves({ scene, ground, lite, U, hole: { ...H, none } }); }).catch((e) => { console.error('[caves] they could not be opened', e); setTimeout(() => { cavesAsked = false; }, 5000); }); } caves?.live(body.p, performance.now());
       if (wild && !seaAsked && body.p[1] < 60 && ground.height(body.p[0], body.p[2]) < -1) { seaAsked = true; import('../sea/under.js').then((m) => { if (dead) return; sea = m.createUnder({ scene, ground, lite, S, U }); sea.on = S.uUnder.value > 0.5; }).catch((e) => { console.error('[sea] it could not be opened', e); setTimeout(() => { seaAsked = false; }, 5000); }); } trees.live(body.p, Math.max(0, body.p[1] - ground.height(body.p[0], body.p[2])), world?.ships); },
     get heavens() { return heavens; },
-    get lights() { return lights; },
-    dispose() { dead = true; sea?.dispose(); lights?.dispose(); heavens?.dispose(); worker?.terminate(); trees.dispose(); envRT?.dispose(); pmrem.dispose(); key.shadow.map?.dispose(); key.dispose(); for (const r of rings) { r.g.dispose(); r.sg.dispose(); } for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); [renderer.shadowMap.enabled, renderer.shadowMap.type] = wasShadow; },
+    get lights() { return lights; }, get caves() { return caves; },
+    dispose() { dead = true; caves?.dispose(); sea?.dispose(); lights?.dispose(); heavens?.dispose(); worker?.terminate(); trees.dispose(); envRT?.dispose(); pmrem.dispose(); key.shadow.map?.dispose(); key.dispose(); for (const r of rings) { r.g.dispose(); r.sg.dispose(); } for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); [renderer.shadowMap.enabled, renderer.shadowMap.type] = wasShadow; },
   };
 }

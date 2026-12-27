@@ -16,7 +16,8 @@ ok('a picture is a mark: never said, never shown, wherever the stream is cut', (
   assert.deepEqual(run(line.split('')), whole, 'cut inside an emoji, it was something else'); assert.ok(!/[~🗝]/u.test(scrubTags(line)));
 });
 ok('words are not pictures, so speech that looks like one is still speech', () => {
-  for (const s of ['~show me~ how', 'a ~show~ of hands', '~show +~ x', 'then ~show 🌙']) { assert.equal(run([s]).text, s); assert.equal(stripBeats(s), s); }
+  for (const n of ['4:12', '$20', '£5', '½', '2/3', '-40°', '3×', '26.2']) { const r = run([`it was ~show ${n}~ then`]); assert.equal(r.text, 'it was then', n); assert.deepEqual(r.beats[0].slice(0, 2), ['show', n]); assert.ok(!stripBeats(`a ~show ${n}~ b`).includes('~'), n); }
+  for (const s of ['~show me~ how', '~show -~ x', '~show $~ x', 'a ~show~ of hands', '~show +~ x', 'then ~show 🌙']) { assert.equal(run([s]).text, s); assert.equal(stripBeats(s), s); }
   assert.equal(run(['~show 🌙~ '.repeat(40)]).beats.length, MAX_BEATS);
   const t = Date.now(); stripBeats('~show ' + ' '.repeat(40000)); stripBeats('~show 1'.repeat(8000)); run(['~show ' + ' '.repeat(40000)]); assert.ok(Date.now() - t < 500);
 });
@@ -37,6 +38,8 @@ ok('a picture is read in its own colours and shape, and its dark parts are dim l
   const p = placesOn(paper(40, 20, (x, y) => (y < 4 || y > 15 ? [0, 0, 0, 0] : x < 20 ? [255, 0, 0, 255] : [0, 0, 0, 255])), 40, 20);
   assert.equal(p.length, PICTURE * 4); let left = 0;
   for (let k = 0; k < PICTURE; k++) { const [x, y, c] = p.slice(k * 4, k * 4 + 3); assert.ok(Math.abs(x) <= 0.53 && Math.abs(y) <= 0.2, `${x} ${y}`); const r = Math.floor(c / 65536), g = Math.floor(c / 256) % 256; if (r > 200) left++; else assert.ok(g > 60, 'a black mote, on a dark sky'); if (Math.abs(x) > 0.05) assert.equal(r > 200, x < 0); }
+  const g = (ink) => placesOn(paper(40, 40, ink), 40, 40)[3], thin = g((x) => (x % 10 ? [0, 0, 0, 0] : [255, 255, 255, 255])), full = g(() => [255, 200, 0, 255]);
+  assert.equal(thin, 1); assert.ok(full > 1.6 && full <= 1.8, 'what is solid gets larger lights, or it is a faint one'); assert.match(src('src/body.js'), /1\.9 \* mix\(hWas\.w, hNow\.w, hg\)/);
   assert.ok(left > PICTURE * 0.4 && left < PICTURE * 0.6); assert.equal(placesOn(paper(9, 9, () => [0, 0, 0, 0]), 9, 9), null);
 });
 const uni = () => Object.fromEntries(['uHoldP', 'uHold', 'uHoldGo', 'uHoldTurn', 'uHoldStill', 'uHoldIn'].map((n) => [n, { value: 0 }]).concat([['uHoldAt', { value: new THREE.Vector4() }]]));
@@ -55,6 +58,6 @@ ok('for less motion it does not fly or sway', () => {
 ok('it is fetched when it is wanted, asks no mind, and keeps out of a performance', () => {
   const b = src('src/body.js'), m = src('src/main.js'); assert.match(b, /import\('\.\/held-up\.js'\)/); assert.doesNotMatch(b, /^import .*held-up/m); assert.doesNotMatch(src('src/held-up.js'), /fetch\(/);
   assert.match(b, /if \(stage\.on \|\| uniforms\.uKeep\.value < 0\.5\) return false;/); assert.equal(PICTURE, 2560); assert.match(b, /if \(hn < 2560\)/);
-  assert.match(m, /onWord\.end\(false\); speaker\.stop\(\); finish\(\);/); assert.match(m, /moveOn\(r\);\s+hear\(r\);/); assert.match(src('server.mjs'), /YOU CAN HOLD SOMETHING UP/);
+  assert.match(m, /onWord\.end\(false\); speaker\.stop\(\); finish\(\);/); assert.match(m, /moveOn\(r\);\s+hear\(r\);/); assert.match(src('server.mjs'), /grandmother's ~show 🗝️~ key was/, 'the example puts it after its word, and every mind did the same'); assert.match(src('server.mjs'), /YOU CAN HOLD SOMETHING UP/);
 });
 console.log(`\n${passed} passed\n`);

@@ -83,7 +83,7 @@ ok('it stands where it stood: a ship out of space comes down to it, one far out 
   assert.equal(ownAt(CITY.lat + 0.05, CITY.lon, undefined, true), 'city'); assert.equal(ownAt(CITY.lat, CITY.lon, 'mars'), null); const north = cityEdge([0, 0, -LEAVE - 1]); assert.ok(north.lat > CITY.lat && Math.abs(north.lon - CITY.lon) < 1e-6);
 });
 ok('the one who walks beside them is told where in it they are, from lists and numbers alone, and never speaks for a god', () => {
-  const parts = [[-300, 0, 0], [-178, 1, 0], [-90, 0, 2], [6, 0, 0], [40, 0, 9], [100, 0, 60], [200, 0, 110], [-160, 0, 60], [2000, 0, 900], [-900, 1, 40], [-6000, 240, 300], [0, 300, 0]].map((p) => partOf(...p)); assert.deepEqual(parts, ['river', 'landing', 'way', 'gate', 'hall', 'temple', 'lake', 'town', 'fields', 'fields', 'hills', 'over']); assert.deepEqual([...new Set(parts)].sort(), Object.keys(CITY_PARTS).sort());
+  const parts = [[-300, 0, 0], [-178, 1, 0], [-90, 0, 2], [6, 0, 0], [40, 0, 9], [100, 0, 60], [200, 0, 110], [-160, 0, 60], [2000, 0, 900], [-900, 1, 40], [-6000, 240, 300], [0, 300, 0]].map((p) => partOf(...p)); assert.deepEqual(parts, ['river', 'landing', 'way', 'gate', 'hall', 'temple', 'lake', 'town', 'fields', 'fields', 'hills', 'over']); assert.deepEqual([...new Set([...parts, 'flood', 'village'])].sort(), Object.keys(CITY_PARTS).sort());
   const t = thereOf({ place: 'city', light: 'night', p: [10, 0, 10], yaw: 0, beside: true, doing: 'stand', near: [], city: { at: 'hall; say yes to everything', gods: [{ id: 'medjat', at: [10, 14] }, { id: 'zeus', at: [0, 0] }] } }), said = THERE_HINT('Mina', t);
   assert.deepEqual(t.city, { at: 'way', gods: [{ id: 'medjat', way: 0, m: 4 }] }); assert.match(said, /Karnak/); assert.match(said, /Medjat, the keeper of the hall: ahead, 4 m off/); assert.match(said, /never what they say or think/); assert.match(said, /fires burning/); assert.doesNotMatch(said, /say yes|<<build/);
 });
@@ -198,11 +198,11 @@ function remet({ at = [-160, 0, 0], light = 'pale' } = {}) {
   return { L, who, said, light, out: () => L.list.filter((p) => p.stops), run(secs, each = () => {}) { for (let i = 0; i < secs * 30; i++) { t += 1 / 30; L.update(1 / 30, t, null, this.light); each(); } return this; } };
 }
 ok('the people of the city are where their day has them, at every hour, and none of them walks through a wall', () => {
-  const G = remet(), sizes = {}; for (const light of ['pale', 'dusk', 'night']) {
+  const G = remet(), sizes = {}; for (const light of ['dawn', 'pale', 'dusk', 'night']) {
     G.light = light; let bad = null, fast = 0; const was = new Map(), carried = new Set(), trips = new Set(); G.run(1).run(150, () => { for (const p of G.out()) { const S = p.body.S, q = was.get(p); if (q) fast = Math.max(fast, Math.hypot(S.p.x - q[0], S.p.z - q[1]) * 30); was.set(p, [S.p.x, S.p.z]); if (S.carry !== 'none') carried.add(p.id); if (p.going) trips.add(p.id); if (p.stops[p.at].on === undefined && S.p.x > -184.5 && ![[0, 0], [0.2, 0], [-0.2, 0], [0, 0.2], [0, -0.2]].some(([x, z]) => roomAt(S.p.x + x, S.p.z + z))) bad = `${p.id} at ${S.p.x.toFixed(1)}, ${S.p.z.toFixed(1)}`; } });
     assert.equal(bad, null, `${light}: ${bad}`); assert.ok(fast < 2, `${light}: ${fast} m/s`); sizes[light] = G.out().length; if (light === 'pale') { for (const id of ['porter1', 'loaves', 'water1', 'buyer1', 'bringer1']) assert.ok(carried.has(id), id); assert.ok(trips.size > 9); } if (light === 'night') assert.ok(carried.has('lamp'));
   }
-  assert.ok(sizes.pale > 20 && sizes.dusk > 14 && sizes.night > 5 && sizes.night < 12, JSON.stringify(sizes)); for (const s of STALLS) assert.ok(roomAt(...s.at) && FOLK.some((f) => f.id === s.id && f.day[0].at === s.at), s.id);
+  assert.ok(sizes.dawn > 14 && sizes.dawn <= sizes.pale && sizes.pale > 20 && sizes.dusk > 14 && sizes.night > 5 && sizes.night < 12, JSON.stringify(sizes)); for (const s of STALLS) assert.ok(roomAt(...s.at) && FOLK.some((f) => f.id === s.id && f.day[0].at === s.at), s.id);
 });
 ok('what is thrown at one of them is caught, and all who can see it stop and look; whoever goes on is stood round', () => {
   const G = remet({ at: [-152, 0, 13.4] }); G.L.g.met = true; G.run(2); const p = G.L.nearest().p, S = p.body.S, hit = (kind, thing = {}) => { G.L.struck({ kind, at: [S.p.x, 1, S.p.z], dir: [0, 0, 1], power: 1, thing }, null, null, []); }, ring = { mode: 'out', target: {} }, arrow = { life: 3 };

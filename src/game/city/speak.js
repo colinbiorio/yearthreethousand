@@ -9,7 +9,9 @@
 import { canLive, keyFields, noBrain, reloaded, whyLine } from '../../brain.js';
 import { GOD_IDS, GOD_SAY_MAX, NOTES_MAX, PAST_MAX, godName } from '../../gods.mjs';
 import { when, yearWords } from '../solar/clock.js';
-import { HALL, LAKE, PYLON, toWorld } from './plan.js';
+import { timeOfYear } from './door.js';
+import { hamletAt } from './land.js';
+import { HALL, LAKE, PYLON, RIVER, toWorld } from './plan.js';
 import { LETTERS, TOWN, homeOfGod, writes } from '../../word-between.mjs';
 import { createPost, handing } from './post.mjs';
 import { drawn } from './letter-pictures.js';
@@ -57,12 +59,14 @@ const DID = {
   seshem: { ...Object.fromEntries(Object.entries(TO).map(([k, v]) => [`lead ${k}`, `he will take you ${v}`])), come: 'he comes to you', sit: 'he sits down by you', lie: 'he lies down', play: 'he wants to play', sing: 'he lifts his head and howls', go: 'he goes off' },
 };
 const HE = new Set(['geru', 'seshem']), MANY = new Set(['remet', 'argaman', 'sefer', 'libittu', 'zhong', 'ji']), IT = new Set(['umamu', 'mu', 'shu']), many = (id) => MANY.has(id), they = (id) => (many(id) ? 'they' : IT.has(id) ? 'it' : HE.has(id) ? 'he' : 'she'), them = (id) => (many(id) ? 'them' : IT.has(id) ? 'it' : HE.has(id) ? 'him' : 'her'), own = (id) => (many(id) ? 'their' : IT.has(id) ? 'its' : HE.has(id) ? 'his' : 'her');
-const LIGHT = { pale: 'early in the afternoon', dusk: 'just after sunset', night: 'at night, under the stars' };
+// the flood, told to Karnak's gods while the fields are under water (year.mjs)
+const riverSeen = () => [...(timeOfYear() === 'today' ? [] : [`time ${timeOfYear()}`]), ...(RIVER.over ? ['river over'] : [])];          // (land-year.mjs, gods.mjs SEEN)
+const LIGHT = { dawn: 'at dawn, with the sun coming up', pale: 'early in the afternoon', dusk: 'just after sunset', night: 'at night, under the stars' };
 
 /** Where somebody stands, in the words the gods know (gods.mjs PLACE_IDS). */
 export function placeOf(a, y, c) {
   if (y > 16) return 'air'; if (a > HALL.a0 && a < HALL.a1 + 1 && Math.abs(c) < HALL.c + 1) return 'hall'; if (a >= PYLON.a0 && a <= PYLON.a1 && Math.abs(c) < 5) return 'gate';
-  if (a < -640) return 'west'; if (a > LAKE.a0 - 8 && a < LAKE.a1 + 8 && c > LAKE.c0 - 8 && c < LAKE.c1 + 8) return 'lake'; if (a < -186) return 'river'; if (a < -158) return 'landing'; if (a < 0 && Math.abs(c) < 16 && a <= -40) return 'way'; if (a < 0 && a > -40 && Math.abs(c) < 40) return 'court'; return 'beyond';
+  if (hamletAt(a, c, 6) >= 0) return 'village'; if (a < -640) return 'west'; if (a > LAKE.a0 - 8 && a < LAKE.a1 + 8 && c > LAKE.c0 - 8 && c < LAKE.c1 + 8) return 'lake'; if (a < -186) return 'river'; if (a < -158) return 'landing'; if (a < 0 && Math.abs(c) < 16 && a <= -40) return 'way'; if (a < 0 && a > -40 && Math.abs(c) < 40) return 'court'; return 'beyond';
 }
 
 const blank = () => ({ visits: 0, last: 0, notes: [], past: [] });
@@ -145,7 +149,7 @@ export function createTalk({ root, gods, say = () => {}, key = () => 'R', touch 
   async function speak(id, text, why = 'said', letter = null) {
     if (busy || gone) return; if (why === 'said' && !letter) { const l = post.waiting(id)[0]; if (l && handing(text, godName(l.from))) { why = 'letter'; letter = l; } } busy = id; const been = meet(id), k = kept[id], G = gods, w = G.who; if (text) { mine.textContent = text; mine.hidden = false; }
     G.heed(id, 60); G.think(id, true); saidEl.hidden = true; if (why === 'said' || why === 'letter') put(id, '', { picture: letter?.from || '', about: letter ? `you hand over ${LETTERS[letter.from].short}` : { nedjem: 'she is thinking, or she is not', ashat: 'a thousand of her turn toward you', medjat: 'she is thinking', geru: 'he is quiet', seshem: 'he has his ears up', remet: 'their hands go on with the work', ...city?.thinking }[id], secs: 90 });
-    const body = { god: id, say: text, why, place: part(w.p.x, w.p.y, w.p.z), year: yearWords(when()), light: LIGHT[light()] || '', done: Object.entries(done).flatMap(([g, d]) => Object.entries(d).map(([kind, n]) => ({ god: g, kind, n }))), past: k.past, notes: k.notes, visits: k.visits, last: k.past.length ? been : 0, still: w.still, seen: [...came(), ...G.seen()], sky: light() === 'night' || city?.always ? sky() : [], beside: !!beside(), ...(letter ? { letter: { from: letter.from, text: letter.text, opened: letter.opened } } : {}), out: post.out(id), waiting: post.waiting(id).filter((l) => l !== letter).map((l) => l.from), met: GOD_IDS.filter((x) => homeOfGod(x) !== homeOfGod(id) && kept[x].past.length) };
+    const body = { god: id, say: text, why, place: part(w.p.x, w.p.y, w.p.z), year: yearWords(when()), light: LIGHT[light()] || '', done: Object.entries(done).flatMap(([g, d]) => Object.entries(d).map(([kind, n]) => ({ god: g, kind, n }))), past: k.past, notes: k.notes, visits: k.visits, last: k.past.length ? been : 0, still: w.still, seen: [...(city ? [] : riverSeen()), ...came(), ...G.seen()], sky: light() === 'night' || city?.always ? sky() : [], beside: !!beside(), ...(letter ? { letter: { from: letter.from, text: letter.text, opened: letter.opened } } : {}), out: post.out(id), waiting: post.waiting(id).filter((l) => l !== letter).map((l) => l.from), met: GOD_IDS.filter((x) => homeOfGod(x) !== homeOfGod(id) && kept[x].past.length) };
     let r = null; try { r = ask ? await ask(body) : await fetch('/api/god', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...keyFields(), ...body }) }).then((x) => x.json()); } catch { r = { why: 'offline' }; }
     busy = null; mine.hidden = true; G.think(id, false); if (gone || reloaded(r)) return;
     if (!r?.available || !r.answer) { if (why !== 'said' && why !== 'letter') { saidEl.hidden = true; return; } put(id, '', { about: r?.why === 'busy' ? `${many(id) ? 'they are' : `${they(id)} is`} still answering you` : r?.why === 'none' ? noBrain(`To speak with ${godName(id)}`) : whyLine(r?.why, r?.provider) || `${they(id)} did not answer just now · you can try again`, secs: 9 }); return; }

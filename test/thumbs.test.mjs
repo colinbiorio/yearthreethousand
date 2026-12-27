@@ -1,7 +1,7 @@
 // the buttons under the thumb (src/game/thumbs.mjs): there is always the next thing to press, and it says what it is
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { climbBy, deedIn, settleAt, settleTime, takesOver, thumbs, CLIMBS, LOW } from '../src/game/thumbs.mjs';
+import { climbBy, deedIn, handOf, settleAt, settleTime, takesOver, thumbs, CLIMBS, LOW } from '../src/game/thumbs.mjs';
 let n = 0; const ok = (name, f) => { f(); n++; console.log('ok', name); };
 const S = (o) => deedIn({ by: 'the Moon', high: Infinity, stand: 100, target: '', ...o })?.id || '';
 ok('among the worlds: go, stop, land, home, and nothing where there is nothing to do', () => {
@@ -21,6 +21,21 @@ ok('in a ship: the way up when it is low, the way down when it is high, and it c
 ok('on foot: jump and dash as they were, and the ship that stands near', () => {
   const T = thumbs({}); assert.deepEqual([T.up, T.down, T.dash, T.deed], ['jump', '', true, null]); assert.equal(thumbs({ flying: true }).down, 'sink'); assert.equal(thumbs({ near: 'ark' }).deed.text, 'board the ark'); assert.equal(thumbs({ ours: 'ark' }).deed.id, 'call');
   assert.equal(thumbs({ inSpace: true, still: true }).up, '');
+});
+// a stand-in for things.js: nothing is near, but what a case names
+const near = (o = {}) => ({ home: { restNear: () => o.rest || null }, ...Object.fromEntries(['paddling', 'afloat', 'hasSail', 'ballooning', 'gliding', 'gliderNear', 'swing', 'line', 'pulling', 'cranking', 'resting', 'held', 'doorNear', 'seatNear', 'lightNear', 'pinNear', 'ropeNear', 'wheelNear', 'reach'].map((k) => [k, () => o[k] || null])) });
+ok('on a phone the wide button says what the hand can do with what is built, and the same button undoes it', () => {
+  const H = (o) => handOf(near(o), [0, 0, 0], 0); assert.equal(H({}), ''); assert.equal(handOf(null), '');
+  for (const [o, take, leave] of [[{ ballooning: true }, 'take the burner', 'let go of the burner'], [{ afloat: true }, 'take the paddle', 'let go'], [{ afloat: true, hasSail: true }, 'take the helm', 'let go'], [{ swing: true }, 'sit on the swing', 'leave the swing']]) assert.deepEqual([H(o), H({ ...o, paddling: true })], [take, leave]);
+  assert.deepEqual([H({ doorNear: { open: false } }), H({ doorNear: { open: true } }), H({ rest: { how: 'lie' } }), H({ rest: { how: 'sit' } }), H({ resting: true })], ['open the door', 'shut the door', 'lie down', 'sit down', 'get up']);
+  assert.deepEqual([H({ held: { carry: true }, doorNear: { open: false } }), H({ reach: true }), H({ reach: true, ropeNear: true }), H({ wheelNear: true, reach: true }), H({ pinNear: true, wheelNear: true })], ['put it down', 'take hold', 'take the rope', 'take the wheel', 'pull the pin']);
+  assert.deepEqual([H({ gliderNear: true }), H({ gliderNear: true, reach: true }), H({ gliding: true, paddling: true }), H({ gliderNear: true, held: { carry: true } }), H({ gliderNear: true, resting: true })], ['take the glider', 'take the glider', 'let go of the glider', 'put it down', 'get up']);
+  assert.deepEqual(thumbs({ hand: 'open the door', ours: 'ark' }).deed, { id: 'board', text: 'open the door' }); assert.equal(thumbs({ hand: 'open the door', near: 'ark' }).deed.text, 'board the ark'); assert.notEqual(thumbs({ aboard: true, sky: true, high: 0, hand: 'x' }).deed.text, 'x');
+});
+ok('every name the wide button reads is a real one, and it is asked in the order the board key goes by', () => {
+  const things = readFileSync(new URL('../src/game/things/things.js', import.meta.url), 'utf8'), view = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8');
+  for (const k of Object.keys(near())) assert.match(things, new RegExp(`\\bT\\.${k}\\b|\\b${k}\\b`)); const b = view.slice(view.indexOf('function boardOrLeave')), at = ['T?.afloat()', 'T?.ballooning()', 'T?.gliding()', 'T?.takeGlider(', 'if (!s && T?.swing())', 'T?.line()', 'T?.pulling()', 'T?.cranking()', 'T.resting()', 'T.held()?.carry', 'T.useDoor', 'T.rest(p', 'T.sitDown', 'T.pullPin', 'T.takeRope', 'T.takeWheel', 'T.grab'].map((w) => b.indexOf(w));
+  assert.ok(at.every((v, i) => v > 0 && (!i || v > at[i - 1])), String(at)); assert.doesNotMatch(view, /board, under ships/);
 });
 ok('down by itself: over the place first, never through a hill, and it comes to rest there', () => {
   const from = [0, 2400, 0], to = [7000, 3, 500], hill = (x) => (x > 2500 && x < 4500 ? 875 : 0); let was = from, most = 0; const T = settleTime(from, to); assert.ok(T > 5 && T <= 16);

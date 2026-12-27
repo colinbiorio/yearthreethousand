@@ -44,8 +44,9 @@ export function createThings({ most = 2400, trunks = null, wind = [0, 0, 0], sit
     if (T.list.length >= MOST) return { did: 'full' }; if (!P.room(d.pieces.length)) return { did: 'heavy' };
     d.pieces = strays(hung(straighten(d.pieces, d.turns, d.cords), d), d.turns); rig(d); const kite = silk(d); const drawn = d.pieces; if (d.on !== 'water' && !kite && !byHand && !d.pieces.some((p) => p.bag || p.wing)) d.pieces = footed(silled(d.pieces, d.turns, d.cords), d.turns); let { list, joints, hinges } = assemble(d.pieces, d.turns); const { lo, hi } = size(list), mid = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2], hw = (hi[0] - lo[0]) / 2, hd = (hi[2] - lo[2]) / 2;
     const f = [Math.sin(yaw), Math.cos(yaw)], away = 1.6 + hd;
-    // the ground under all of it, seen from where it would stand
-    const under = (x, z, turn) => { const c = Math.cos(turn), s = Math.sin(turn); let top = -Infinity; low = Infinity; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const a = i / 2 * hw, b = j / 2 * hd; const y = floor(x + c * a + s * b, z - s * a + c * b); top = Math.max(top, y); low = Math.min(low, y); } return top; }; let low = 0;
+    // the ground under all of it, seen from where it would stand (under a balloon, only under what hangs from it: its bag is in the air)
+    const bag = d.pieces.some((p) => p.bag), foot = bag && list.some((x) => !x.bag) ? size(list.filter((x) => !x.bag)) : { lo, hi }, fw = (foot.hi[0] - foot.lo[0]) / 2, fd = (foot.hi[2] - foot.lo[2]) / 2;
+    const under = (x, z, turn) => { const c = Math.cos(turn), s = Math.sin(turn); let top = -Infinity; low = Infinity; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const a = i / 2 * fw, b = j / 2 * fd; const y = floor(x + c * a + s * b, z - s * a + c * b); top = Math.max(top, y); low = Math.min(low, y); } return top; }; let low = 0;
     // what stands there already, looked down on from a little above the waist: a cup asked for at a table goes on the table. Only where all
     // of it would be held, and level: a tower is not put on a raft, nor a table on a table
     const onto = (x, z, turn) => { const c = Math.cos(turn), s = Math.sin(turn), from = Math.max(p[1], under(x, z, turn)) + 1.15; let top = -Infinity, low = Infinity; const by = P.bodies.filter((b) => Math.hypot(b.p[0] - x, b.p[2] - z) < b.r + Math.hypot(hw, hd)); if (!by.some((b) => Math.hypot(hw, hd) < b.r * 0.6)) return top;
@@ -90,7 +91,7 @@ export function createThings({ most = 2400, trunks = null, wind = [0, 0, 0], sit
         up = best.bs;
         // on ground that is not level its legs are cut to reach it, and set a little into it
         const { x, y, z, turn } = best, q = qaxis([0, 1, 0], turn), ground = (p) => { const w = add([x, y, z], turned(q, sub(p, mid))); return floor(w[0], w[2]) - w[1]; };
-        if (best.steep > 0.03 && y - best.g < 0.01 && !d.pieces.some((p) => p.wheel)) { const pieces = d.pieces.map((p, i) => legged(p, list[i], lo[1], ground)); const steps = d.on === 'water' ? [] : doorsteps(pieces, d.turns, mid, ground, MAX_PIECES - pieces.length); if (steps.length || pieces.some((p, i) => p !== d.pieces[i])) { pieces.push(...steps); d.pieces = pieces; ({ list, joints, hinges } = assemble(pieces, d.turns)); of = groups(list, joints); t.kg = Math.round(list.reduce((n, b) => n + b.m, 0)); up = at(x, y, z, turn); } }
+        if (best.steep > 0.03 && y - best.g < 0.01 && !bag && !d.pieces.some((p) => p.wheel)) { const pieces = d.pieces.map((p, i) => legged(p, list[i], lo[1], ground)); const steps = d.on === 'water' ? [] : doorsteps(pieces, d.turns, mid, ground, MAX_PIECES - pieces.length); if (steps.length || pieces.some((p, i) => p !== d.pieces[i])) { pieces.push(...steps); d.pieces = pieces; ({ list, joints, hinges } = assemble(pieces, d.turns)); of = groups(list, joints); t.kg = Math.round(list.reduce((n, b) => n + b.m, 0)); up = at(x, y, z, turn); } }
       }
       if (!up) return { did: 'full' };
     }

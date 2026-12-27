@@ -2,7 +2,9 @@
 // (remet.js), what they hold is put in their hands (remet-things.js), and the light of the small fires falls on them.
 import * as THREE from 'three';
 import { createRemet, FAR, TONES, CLOTHS, SASHES } from './remet.js';
-import { createRemetLife, HEARTHS, BAKERY } from './remet-life.js';
+import { createRemetLife, HEARTHS, BAKERY, YEAR } from './remet-life.js';
+import { seasonOf } from './day.mjs';
+import { when } from '../solar/clock.js';
 import { createThings } from './remet-things.js';
 import { adopt } from './light.js';
 import { FIRES, byFire } from './hearth.js';
@@ -25,14 +27,14 @@ function shadesOf(n) {
 export async function createTown({ root, figure, flames, again, warm = async () => {}, lite = false, who, eye, seen, tell, rand }) {
   const D = createRemet({ figure, lite }), pick = (list, v, s) => (typeof v === 'number' ? list[v % list.length] : list[Math.floor(Math.abs(s * 7.3)) % list.length]), time = { value: 0 }, things = createThings({ root, time, flames, again, lite, stuffOf: (m) => { byFire(m); adopt(m); } });
   const L = createRemetLife({ D: { add: (l) => { const s = l.seed || 0, b = D.add({ ...l, tone: pick(TONES, l.tone, s), linen: pick(CLOTHS, null, s), sash: pick(SASHES, null, s + 1.3) }); byFire(b.mat); adopt(b.mat); return b; } }, who, seen, tell, rand, few: lite });
-  const pool = pools(N), shade = shadesOf(L.list.length), tools = new THREE.Group(); let t0 = 0, tick = 0; const q = new THREE.Quaternion(), UP = V(0, 1, 0), Zed = V(0, 0, 1), a = V(), b = V(), M = new THREE.Matrix4(), hour = { S3: [0.6, 0.7, 0.9], K3: [2, 2, 1.6], x: 1, dir: [0.5, 0.5, 0.5] };
+  const pool = pools(N), shade = shadesOf(L.list.length), tools = new THREE.Group(); let t0 = 0, tick = 0, season = 'summer'; const q = new THREE.Quaternion(), UP = V(0, 1, 0), Zed = V(0, 0, 1), a = V(), b = V(), M = new THREE.Matrix4(), hour = { S3: [0.6, 0.7, 0.9], K3: [2, 2, 1.6], x: 1, dir: [0.5, 0.5, 0.5] };
   const flame = flames(time, things.glow, [[0, 0, 0, 0.11]]); flame.userData.city = true; flame.frustumCulled = false; flame.visible = false; tools.add(flame); await warm(D.group); root.add(D.group, pool, shade, tools);
   // what each holds: made when it is first wanted, and kept
   function give(p) {
     const s = p.body.S, B = p.body, P = B.rig.P, id = B.rig.id, T = (p.tools ||= {}), on = {}, tool = (n) => { let o = T[n]; if (!o) { o = T[n] = things.make(n); B.group.add(o); } o.visible = true; on[n] = 1; return o; }, hand = (n) => P[id['grip' + n]] || P[id['hand' + n]], between = (o, up, down) => { o.position.copy(up); o.quaternion.copy(q.setFromUnitVectors(UP, a.copy(up).sub(down).normalize())); };
     const top = (p.top ||= B.hi.geometry.boundingBox ? B.hi.geometry.boundingBox.max.y : (B.hi.geometry.computeBoundingBox(), B.hi.geometry.boundingBox.max.y));
-    if (s.carry === 'head') { const o = tool(p.held === 'jar' ? 'jar' : p.f.id === 'loaves' ? 'basket' : p.f.shop ? 'figs' : 'basket'); B.rig.carried('head', a.set(0, top - 0.012, -0.012), b); o.position.copy(b); o.quaternion.identity(); }
-    else if (s.carry === 'shoulder') { const o = tool('jar'); B.rig.carried('chest', a.set(0.20, 1.50, -0.03), b); o.position.copy(b); o.rotation.set(-1.15, 0, -0.25); }
+    if (s.carry === 'head') { const o = tool(p.held === 'jar' ? 'jar' : p.f.id === 'loaves' ? 'basket' : p.f.shop ? (YEAR[L.g.season].fruit === 'dry' ? 'dates' : 'figs') : 'basket'); B.rig.carried('head', a.set(0, top - 0.012, -0.012), b); o.position.copy(b); o.quaternion.identity(); }
+    else if (s.carry === 'shoulder') { const sack = /^porter/.test(p.f.id) && YEAR[L.g.season].cargo === 'grain', o = tool(sack ? 'sack' : 'jar'); B.rig.carried('chest', a.set(0.20, 1.50, -0.03), b); o.position.copy(b); o.rotation.set(sack ? 0 : -1.15, 0, sack ? -0.12 : -0.25); }
     else if (s.carry === 'lamp') { const o = tool('lamp'); o.position.copy(hand('R')); o.position.y += 0.035; o.position.z += 0.03; }
     if (s.v < 0.1) {
       if (s.pose === 'pole') between(tool('pole'), hand('L'), b.copy(hand('R'))); else if (s.pose === 'haul') { const o = tool('rope'), h = hand('L'); o.position.copy(h); b.set(0.1, -0.45, 2.6).sub(h); o.scale.set(1, 1, b.length()); o.quaternion.copy(q.setFromUnitVectors(Zed, b.normalize())); }
@@ -43,11 +45,11 @@ export async function createTown({ root, figure, flames, again, warm = async () 
   }
   return {
     D, L, things,
-    /** `now`: { light: 'pale'|'dusk'|'night', S3, K3, x, dir } the light as the stage has it. */
+    /** `now`: { light: 'dawn'|'pale'|'dusk'|'night', S3, K3, x, dir } the light as the stage has it. */
     update(dt, t, body, now) {
-      time.value = t; Object.assign(hour, now); L.update(dt, t, body, hour.light); const g = L.g; things.show(g.part); tick++;
+      time.value = t; Object.assign(hour, now); if (tick % 600 === 0) season = seasonOf(when()); L.update(dt, t, body, hour.light, season); const g = L.g; things.show(g.part, season); tick++;
       const x = hour.x, fl = (k) => 0.9 + 0.1 * Math.sin(t * 8.1 + k * 2) * Math.sin(t * 3.7 + k), F = FIRES.uCookFires.value, dark = g.part !== 'day', set = (i, p, y, w) => F[i].set(p[0], y, p[1], w * x * fl(i)); things.glow.value = 14000 * x; FIRES.uCookOn.value = 1;
-      set(0, HEARTHS[0].at, 0.5, dark ? HEARTH : 0); set(1, HEARTHS[1].at, 0.45, dark ? HEARTH : HEARTH * 0.5); set(2, HEARTHS[2].at, 0.5, dark ? HEARTH : 0); set(3, [BAKERY.ovens[0][0], BAKERY.ovens[0][1] - 0.72], 0.4, dark ? OVEN : 0); set(4, [BAKERY.ovens[1][0], BAKERY.ovens[1][1] - 0.72], 0.4, dark ? OVEN : 0); F[5].w = 0;
+      set(0, HEARTHS[0].at, 0.5, dark ? HEARTH : 0); set(1, HEARTHS[1].at, 0.45, dark ? HEARTH : HEARTH * 0.5); set(2, HEARTHS[2].at, 0.5, dark ? HEARTH : season === 'winter' ? HEARTH * 0.5 : 0); set(3, [BAKERY.ovens[0][0], BAKERY.ovens[0][1] - 0.72], 0.4, dark ? OVEN : 0); set(4, [BAKERY.ovens[1][0], BAKERY.ovens[1][1] - 0.72], 0.4, dark ? OVEN : 0); F[5].w = 0;
       const k = 0.5 / Math.PI; things.lit.value.setRGB(...[0, 1, 2].map((i) => k * (hour.S3[i] + 0.55 * hour.K3[i]) + (g.part === 'night' ? [1.5, 0.8, 0.35][i] * x * 1.6 : 0)));
       { const s = g.skiff; things.skiff.position.set(...s.p); things.skiff.rotation.set(0.012 * Math.sin(t * 0.9), s.yaw, 0.03 * Math.sin(t * 1.3)); }
       flame.visible = false; let n = 0; const sun = hour.dir[1], ang = Math.atan2(hour.dir[0], hour.dir[2]), long = Math.min(3.4, 1.7 / Math.max(0.2, sun));

@@ -30,6 +30,9 @@ export const SHOWS = {
   kelp: { name: 'a forest of giant kelp off California', on: 'earth', lat: 36.615, lon: -121.8948, to: 90, high: 12, dive: 6, pitch: 0.05, is: 'brown weed as tall as trees, from the sea floor up to the light, swaying with the swell' },
   smokers: { name: 'the hot springs of the East Pacific Rise', on: 'earth', lat: 9.8402, lon: -104.2902, to: 45, high: 12, dive: 2540, pitch: -0.1, is: 'two and a half kilometres down in the dark, chimneys that smoke black, and red worms taller than some people' },
   lights: { name: 'the northern lights over Iceland', on: 'earth', lat: 64.13, lon: -17.0, to: 0, high: 500, night: true, pitch: 0.3, is: 'curtains of green light a hundred kilometres up, over a country nobody has found yet; where the ring of them stood 3,000 years ago is only roughly known' },
+  // caves (caves/hollow.mjs: the ship comes down before the mouth, `cave`, and they walk in)
+  glowworms: { name: 'the glow-worm caves of Waitomo', on: 'earth', lat: -38.2608, lon: 175.1036, to: 0, high: 7, cave: 'waitomo', pitch: -0.05, is: 'a cave in New Zealand whose roof is covered with small blue living lights; the ship sets down at its mouth, and they step off and walk in' },
+  cenote: { name: 'the cenote of X\'kekén in Yucatán', on: 'earth', lat: 20.6607, lon: -88.2427, to: 0, high: 7, cave: 'xkeken', pitch: -0.05, is: 'still blue water in a hall under the forest, and one shaft of daylight where the roof fell in; they step off at the mouth and walk down' },
   // the Earth and the Moon, from outside
   earthrise: { name: 'the Earth over the edge of the Moon', by: 'moon', rise: 'earth', high: 60, above: 6, is: 'the grey ground of the Moon below, and the Earth small and whole over it, as the first who went there saw it' },
   // worlds
