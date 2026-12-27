@@ -662,7 +662,7 @@ await ok('code-view.js: kode\'s listeners live with the room, take what dropTarg
   assert.match(take, /for \(const f of files\) addAny\(f\);/, 'a drop does not go where a pasted file goes');
   assert.match(view, /function addAny\(file\) \{\n\s+const seq = \+\+picked;\n\s+if \(\/\^image\\\/\/\.test\(file\.type \|\| ''\)\) return addImage\(file, seq\);/, 'a picture is not a picture any more');
   // (each takes its number as it is picked and joins before any picked after it, 25 Dec 2026: the order is seen now)
-  assert.match(view, /const at = attachments\.findIndex\(\(b\) => b\.seq > seq\);\n\s+attachments\.splice\(at < 0 \? attachments\.length : at, 0, \{ \.\.\.a, seq \}\);/, 'several picked at once join as each finishes reading again');
+  assert.match(view, /const at = attachments\.findIndex\(\(b\) => b\.seq > seq\);\n\s+attachments\.splice\(at < 0 \? attachments\.length : at, 0, \{ \.\.\.a, seq, kept: a\.kept \|\| kept\.put\(\{ \.\.\.a, seq \}\) \}\);/, 'several picked at once join as each finishes reading again');
   assert.ok(!/attachments\.push\(/.test(view), 'something joins the message past the order it was picked in');
   assert.ok(!/\bfetch\(|\/api\/|link\.talk|link\.sendBack/.test(take), 'a dropped picture goes somewhere besides the composer');
   assert.match(view, /const r = await cmd\(\{ cmd: 'session\.send', sid: s\.sid, text: said \|\| '\(image\)', handoff, attachments: pics\.length \? pics\.map\(\(a\) => \(\{ type: 'image', mediaType: a\.mediaType, data: a\.data \}\)\) : undefined \}\);/);

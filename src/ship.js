@@ -72,9 +72,10 @@ const tabStore = () => { try { return sessionStorage; } catch { return null; } }
 // signOut and reloadPage, settings.js's account deleted): from then on this page writes none.
 let left = false;
 export const accountLeft = (yes = true) => { left = yes; };
-export function noteKode(who, draft, { store = tabStore(), now = Date.now() } = {}) {
+export const hasLeft = () => left;
+export function noteKode(who, draft, { store = tabStore(), now = Date.now(), kept = null } = {}) {   // (kept: the pictures and files beside the words, code/kept-files.js)
   if (!who || left) return;
-  try { store.setItem(KODE_WAS, JSON.stringify({ who, at: now, draft: String(draft || '').slice(0, 200_000) })); } catch { /* a private window, or no room: it opens at home */ }
+  try { store.setItem(KODE_WAS, JSON.stringify({ who, at: now, draft: String(draft || '').slice(0, 200_000), ...(kept ? { kept } : {}) })); } catch { /* a private window, or no room: it opens at home */ }
 }
 // Its few minutes over, or the account signed out, the words do not stay behind in the tab (27 Dec 2026).
 export function forgetKode({ store = tabStore(), now = null } = {}) {

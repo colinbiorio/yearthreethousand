@@ -91,6 +91,8 @@ import { createChips } from './chips.js';
 import { createHistory } from './history.js';
 import { takePairingFromHash, pendingPairing, hasDesktopBridge, savedPairing, openApproval } from './code/transport.js';
 setTimeout(() => forgetKode({ now: Date.now() }), WAS_MS + 1000);   // (words kept over a reload that nobody came back for)
+// …and the pictures and files beside them, that a closed tab left: looked for only where there is such a database
+setTimeout(async () => { try { if ((await indexedDB.databases()).some((d) => d.name === 'y3k-kode-box')) (await import('./code/kept-files.js')).sweepKept(); } catch { /* nothing is kept */ } }, WAS_MS + 2000);
 
 // The conversation ring's newest line, and a word with airden before yours goes
 // in (src/airden.js): it shows its sentence whole first, so your words never

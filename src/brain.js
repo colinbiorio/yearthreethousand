@@ -151,8 +151,8 @@ export function forgetAccount() {
 }
 // The wait its presence set in this tab (src/wait.mjs WAIT_KEY): it goes with the account here, and in every other tab as
 // that one hears whose this browser is now (watchOwner).
-// And what kode kept over a reload (ship.js KODE_WAS), and remarks not sent yet (code/remarks.js).
-function forgetWait() { try { sessionStorage.removeItem('y3k.wait'); sessionStorage.removeItem('y3k.kode.was'); sessionStorage.removeItem('y3k.kode.remarks'); } catch { /* no storage */ } }
+// And what kode kept over a reload (ship.js KODE_WAS; the pictures and files beside it, code/kept-files.js DB), and remarks not sent yet (code/remarks.js).
+function forgetWait() { try { sessionStorage.removeItem('y3k.wait'); sessionStorage.removeItem('y3k.kode.was'); sessionStorage.removeItem('y3k.kode.remarks'); } catch { /* no storage */ } try { globalThis.indexedDB?.deleteDatabase('y3k-kode-box'); } catch { /* none */ } }
 // A SIGN-OUT COUNTS ONLY ON THE SITE'S YES ({ ok: true }, auth.mjs). With no answer the session may still stand, and
 // what this browser keeps would be forgotten for someone who is still signed in here. So it goes once the site has
 // said yes; false says that nothing was forgotten.
