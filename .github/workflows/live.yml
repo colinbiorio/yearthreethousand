@@ -1,0 +1,47 @@
+# WHAT OF MAIN HAS PASSED EVERYTHING. The whole suite on each new main, and when all four parts have passed, the branch
+# `live` is moved to that commit: forward only, by this and by nothing else. Nothing reads `live` while swap.mjs is
+# switched off (SWAP.md), and Render follows main as ever. It holds no secret, and only a push to main starts it.
+# The parts are those of tests.yml: a change to one is a change to both.
+name: live
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: live
+  cancel-in-progress: true
+
+jobs:
+  part:
+    name: part ${{ matrix.part }} of 4
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - run: node scripts/test-part.mjs ${{ matrix.part }} 4
+
+  passed:
+    needs: part
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/heads/live" -f sha="$GITHUB_SHA" -F force=false --silent ||
+          gh api -X POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref=refs/heads/live -f sha="$GITHUB_SHA" --silent

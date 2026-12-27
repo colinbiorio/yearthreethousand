@@ -5,12 +5,15 @@ starts it, and Render updates the site from `main` as it always has. Why it is b
 
 ## Switching it on
 
-First the job that tests each update on GitHub and marks it as good to go live. It is not here yet, because it may write to
-the repository (it moves the branch `live`), and nothing needs that while this is off. It waits on the branch
-`claude/swap-live`: merge that, and see that `live` stands at the newest commit of `main` a few minutes later. Then, in Render, on the site's service, under Settings:
+First see that the branch `live` stands at the newest commit of `main`. A job on GitHub (`.github/workflows/live.yml`) tests
+each new `main` and moves `live` there when everything has passed, a few minutes after a merge. Then, in Render, on the
+site's service, under Settings:
 
 1. **Auto-Deploy**: Off.
 2. **Start Command**: `node swap.mjs`. Saving it makes one ordinary update, with the ordinary gap.
+
+If Render says the service is managed by a Blueprint, `render.yaml` would put both settings back at its next sync: change them
+there instead (`autoDeploy: false`, `startCommand: node swap.mjs`), and the first check in `test/swap.test.mjs` with them.
 
 The log then says `[swap] the door is open`. From here on an update is: merge to `main`, wait for the tests, and the
 site changes by itself, within about half a minute of their passing.
