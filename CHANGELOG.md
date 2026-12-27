@@ -5,7 +5,9 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **No pause when a god first comes near** (`src/game/city/stage.js` `warm`, `lightOn`, `gods.js`, `remet-town.js`; `src/game/sky.js` `dress`; `src/game/earth/land.js`; `test/city-smooth.test.mjs`).
+- **2026-12-27** (latest) — **The sky is wrapped without a stop in the void and on the island** (`src/game/void.js`, `src/game/island/island.js`; `test/smooth.test.mjs`). Each time the light or the clouds changed there, three.js made and threw away a shader for a backdrop that
+  the sky's own dome hides, and the page was held for 4 to 100 ms. It is left out: the result is the same to the last bit (read back and compared), in under 4 ms. The Earth had the same mend first (`src/game/earth/land.js`). And `/api/health` says when the server's door opened (`opened`), beside when it began.
+- **2026-12-27** — **No pause when a god first comes near** (`src/game/city/stage.js` `warm`, `lightOn`, `gods.js`, `remet-town.js`; `src/game/sky.js` `dress`; `src/game/earth/land.js`; `test/city-smooth.test.mjs`).
   The gods and people of Karnak had their shaders made ready before they were stood up, but before the air and the city's light had been put on them: so those were thrown away, and each was made again in the picture it was
   first seen in, which held it up to 110 ms. They are dressed first now, and the few things round them that were not made ready at all (pools of firelight, shadows, tools, footprints) are too. Traced by day and by night: none is
   made late any more. And on the Earth, each time the clouds changed by a step, the sky was wrapped anew round what stands in it with a box behind it that nobody can see, whose shader was made and thrown away each time: up to
