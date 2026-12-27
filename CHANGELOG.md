@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **The travel page is Orion's Belt** (`src/travel.js`, `portal.js`, `index.html`; `test/travel.test.mjs`).
+- **2026-12-27** (latest) — **What was half written at home is there when you come back** (`src/ship.js` noteSaid, takeSaid; `main.js`, `brain.js`; `test/kept-words.test.mjs`).
+  The travel page leaves by the same tab, and a message half written to the presence was gone on the way Back, as after any reload. It is kept as y3kode's is: in this tab alone, for the same account, for an hour. A sign-out, a deleted account or another account coming in deletes it, and a page whose account has left writes none. A picture beside the words is not kept.
+  And a page the Back button brings back whole asks whose the browser is now: it slept through a sign-out in another tab.
+- **2026-12-27** — **The travel page is Orion's Belt** (`src/travel.js`, `portal.js`, `index.html`; `test/travel.test.mjs`).
   Three cards in a row, one of them cut off and a name broken in two, are a sky now: the belt's three stars where they truly stand, brightest of all, over a dim Milky Way. Left to right they are airden, univispira and yearthreethousand. A name shows when you come near its star.
   The pointer is a tiny black hole. Each pixel looks where a point mass would send its ray, so stars bend round it and circle it, and one right behind it becomes a ring. A press on a star flies into it, and there it asks before you leave; it goes in the same tab now, and Back brings you back. The star you are in returns you to your page.
   On a phone a finger is the black hole, and the card at the star says the name. For less motion there is no flight; without WebGL the sky is still. The room underneath is not painted while the sky covers it.
