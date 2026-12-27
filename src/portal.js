@@ -1,10 +1,15 @@
 // THE PORTAL — a way through to 4irden, which is the other world Colin keeps.
 //
 // NOW A WAY TO ALL THREE (Colin, 18 Nov 2026: "i want a screen that let's you
-// travel between all three that is available from each!"): the tree opens
-// travel.js, the screen of the three places (airden, yearthreethousand,
-// univispira), the same screen on each of them. Below is how a click used to
-// go straight to 4irden; the screen goes there by a link now, in a new tab.
+// travel between all three that is available from each!"): the mark opens
+// travel.js, the screen of the three places (airden, univispira,
+// yearthreethousand), the same screen on each of them. Below is how a click
+// used to go straight to 4irden; the screen asks first now, and goes there by
+// a link.
+//
+// THE MARK IS ORION'S BELT, poured in unimat (27 Dec 2026, Colin's ask: one
+// icon for travel on all three sites, each in its own style). Until then it was
+// the tree below, which was airden's alone.
 //
 // A simple tree in unimat at the top bar's left end (Colin, 2026-10-20: "let's
 // change the airden glyph from the portal to just a simple tree in unimat").
@@ -47,7 +52,7 @@ export function createPortal() {
     window.open(HOME, 'airden-portal',
       `popup=yes,width=${w},height=${h},left=${left},top=${top},noopener,noreferrer`);
   };
-  // the tree opens the three places; with ?airden=localhost (a local 4irden, for working on both) it still goes straight there
+  // the belt opens the three places; with ?airden=localhost (a local 4irden, for working on both) it still goes straight there
   const open = () => (HOME === DEFAULT_HOME ? openTravel() : go());
   el.addEventListener('click', open);
   return { destroy() { el.removeEventListener('click', open); } };

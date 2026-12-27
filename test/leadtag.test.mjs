@@ -878,7 +878,7 @@ ok('a dropped file cannot navigate the page away from a half-written gift', () =
 // tree in unimat": no far side at all, so no frame, no picture, no link kept.
 console.log('\nthe portal:');
 
-ok('the portal is a tree in metal with no far side: no frame, no picture, no share link', () => {
+ok('the portal is a mark in metal with no far side: no frame, no picture, no share link', () => {
   const src = read('src/portal.js');
   assert.ok(!/createElement\('(iframe|img)'\)/.test(src) && !/portal-view|LINK_KEY|localStorage/.test(src),
     'a far side is back in the portal: a frame re-opens a third-party context, a kept link a capability to hold');
@@ -886,7 +886,7 @@ ok('the portal is a tree in metal with no far side: no frame, no picture, no sha
   const at = html.indexOf('<button id="portal"');
   const portal = html.slice(at, html.indexOf('</button>', at));
   assert.ok(!/<iframe|<img/.test(portal), 'the portal frames or pictures something again');
-  assert.ok(/id="portal-mark" class="portal-mark mercury"/.test(portal) && /<svg viewBox="0 0 24 24"/.test(portal), 'the tree is not a drawing to pour in unimat');
+  assert.ok(/id="portal-mark" class="portal-mark mercury"/.test(portal) && /<svg viewBox="0 0 24 24"/.test(portal), 'the mark is not a drawing to pour in unimat');
   assert.ok(!/portal-link|portalLink/.test(read('src/settings.js')), 'Settings still offers a link for a portal with no far side');
 });
 

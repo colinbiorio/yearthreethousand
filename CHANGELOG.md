@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **The site changes without being away: switched on** (`render.yaml`, `SWAP.md`, `swap.mjs`, `test/swap.test.mjs`). Since 4:58 PM Eastern Render starts `swap.mjs`, and updates nothing by itself. `render.yaml` says the same, because Render sets the service by it.
+- **2026-12-27** (latest) — **The travel page is Orion's Belt** (`src/travel.js`, `portal.js`, `index.html`; `test/travel.test.mjs`).
+  Three cards in a row, one of them cut off and a name broken in two, are a sky now: the belt's three stars where they truly stand, brightest of all, over a dim Milky Way. Left to right they are airden, univispira and yearthreethousand. A name shows when you come near its star.
+  The pointer is a tiny black hole. Each pixel looks where a point mass would send its ray, so stars bend round it and circle it, and one right behind it becomes a ring. A press on a star flies into it, and there it asks before you leave; it goes in the same tab now, and Back brings you back. The star you are in returns you to your page.
+  On a phone a finger is the black hole, and the card at the star says the name. For less motion there is no flight; without WebGL the sky is still. The room underneath is not painted while the sky covers it.
+  The mark on the top bar was a tree, airden's own; it is the belt, in metal here, in ink on airden and as an engraving on univispira, and the same file is on all three. The link to univispira is http until that site has a certificate: https there is a warning page today.
+  Looked at in Firefox without a window (the page itself 20 pictures a second there, the sky over it 55 to 59) and Chrome, at a desktop's size and a phone's. Not tried on a real phone, in Safari, or in a real Firefox window.
+- **2026-12-27** — **The site changes without being away: switched on** (`render.yaml`, `SWAP.md`, `swap.mjs`, `test/swap.test.mjs`). Since 4:58 PM Eastern Render starts `swap.mjs`, and updates nothing by itself. `render.yaml` says the same, because Render sets the service by it.
   A merge to main now goes live once the whole suite has passed on it, some four or five minutes later. Switching it on was one ordinary update, 25 seconds away.
 - **2026-12-27** — **A job on GitHub marks what is good to go live** (`.github/workflows/live.yml`; `SWAP.md`, `test/swap.test.mjs`). It runs the whole suite on each new main, and when all four parts have passed it moves the branch `live` to that commit, forward only.
   It may write to the repository in that one step, holds no secret, and only a push to main starts it. `swap.mjs` reads the branch once it is switched on in Render; until then nothing does, and updates go as they did.
