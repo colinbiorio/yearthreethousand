@@ -17,7 +17,7 @@ export const SEAZ = 9;
 export function blanksOf(h, z) { if (z < 10) return null; let n = 0; for (let k = 0; k < h.length; k++) if (h[k] === 0) n++; if (n < 24) return null; const o = new Uint8Array(h.length), wild = n > h.length * 0.2; for (let k = 0; k < h.length; k++) o[k] = h[k] === 0 || (wild && h[k] < -40) ? 1 : 0; return o; }
 const inflate = async (u) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
 
-export function createEarthGround({ lat, lon, get = (key) => fetch(`/api/earth/${key}`), open = inflate, onCome = () => {} }) {
+export function createEarthGround({ lat, lon, get = (key) => fetch(`/api/earth/${key}`, { signal: AbortSignal.timeout(15000) }), open = inflate, onCome = () => {} }) {
   const F = frameOf(lat, lon), deep = depthOf(0, lat), dry = dryAt(lat, lon), town = cityBy(F), lift = dry ? LIFT : town?.lift || 0, squares = new Map(), asked = new Map(), ll = [0, 0]; let failed = 0, version = 0;
   const id = (z, x, y) => z * 1e10 + x * 1e5 + y;
   // a square, or null (it is asked for, and onCome says when it is there)

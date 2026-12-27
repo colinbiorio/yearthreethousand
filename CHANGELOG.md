@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **Time passing over what is built** (`src/game/things/age.js`, `foot-art.js`, `things-art.js`; GAME.md "Time passing over what is built"). What people build in the game grows old by
+- **2026-12-26** (latest) — **Nobody is left waiting for a ground that never comes** (`src/game/earth/patience.mjs`, `door.js`, `view.js` `placeTo`, `space/space.js`; `test/patience.test.mjs`).
+  Coming down somewhere on the Earth waited on two things on the side, the note that somebody had come and the picture of the Earth, and if either went unanswered they stood in the void
+  for good with the ground ready. The note is now waited for a moment only, everything else has its time, and a ground that does not come puts the ship back up over it. While it is being lit
+  they can turn back (S, or the wide button on a phone) or choose another place on the map, which did nothing until then. A page older than the site is told to open again.
+- **2026-12-26** — **Time passing over what is built** (`src/game/things/age.js`, `foot-art.js`, `things-art.js`; GAME.md "Time passing over what is built"). What people build in the game grows old by
   real days: silver wood, moss, rust, green copper, grass and small flowers at its foot, and snow that lies on roofs. It is looks only, so nothing made is lost to it. A new tool, a brush, makes fresh what they look
   at, and their AI can do the same or make a thing old at once. Undo now leaves the tool in the hand as it was. Not tried on a real phone. Test: `test/age.test.mjs`.
 - **2026-12-26** — **A day in the old cities** (`src/game/city/day.mjs`, `src/game/tyre/hours.js`, `src/game/babylon/hours.js`, `src/game/zhou/ji.js`; CITY.md "The parts of a day"; `test/city-day.test.mjs`).
