@@ -25,7 +25,7 @@ export const COMMANDS = [
   'workspace.open', 'workspace.recent', 'workspace.forget', 'workspace.files', 'workspace.tree', 'workspace.read', 'workspace.search', 'workspace.memory', 'thread.list', 'thread.set', 'git.status', 'git.diff',
   'github.pr', 'github.repos', 'github.clone', 'session.start', 'session.send', 'session.interrupt', 'session.stopTask', 'session.side', 'session.sideStop',
   'session.stop', 'session.setMode', 'keep.set', 'wake.status', 'wake.set', 'wake.arm', 'wake.cancel', 'compact.set', 'awake.set', 'helpers.set', 'burn.set', 'burn.status', 'agents.list', 'session.setModel', 'session.setEffort', 'session.setFast', 'session.setUltracode', 'session.contextUsage',
-  'session.limits', 'session.list', 'session.load', 'session.resume', 'session.fork', 'session.rename', 'files.put', 'session.rewind',
+  'session.limits', 'session.list', 'session.search', 'session.load', 'session.resume', 'session.fork', 'session.rename', 'files.put', 'session.rewind',
   'session.toolOutput', 'shell.run', 'permission.answer', 'question.answer', 'mcp.list', 'mcp.add',
   'mcp.remove', 'mcp.toggle', 'mcp.reconnect', 'cloud.check', 'cloud.bring',
   'audit.tail', 'orb.done', 'self.claim', 'self.give', 'self.done', 'brain.complete', 'brain.partial', 'hours.set', 'hours.off', 'hours.status', 'computer.status', 'computer.look', 'computer.act', 'computer.stop',

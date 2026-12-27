@@ -1244,7 +1244,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // the presence's hands.
   function theConversation() {
     const aside = (x) => [...S.compares.values()].some((c) => c.asides.includes(x.sid));
-    const all = S.order.map((sid) => S.sessions.get(sid)).filter((x) => x && !x.thread && !x.hands && !/^Compare: /.test(String(x.title || '')) && !aside(x));
+    const all = S.order.map((sid) => S.sessions.get(sid)).filter((x) => x && !x.thread && !x.hands && !x.past && !/^Compare: /.test(String(x.title || '')) && !aside(x));
     return all.filter((x) => x.state !== 'ended' && !x.closing).at(-1) || all.at(-1) || null;
   }
   async function openConversation() {
@@ -1264,6 +1264,24 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     showSession(t.sid);
     if (!deck?.desk) deck?.close('threads');
   }
+  // WHAT WAS SAID BEFORE, WHERE IT WAS SAID (⌘K; 27 Dec 2026). In the conversation on screen if it is there (a continued
+  // one has the earlier ones above it); else the one it was said in, read-only, with the way back and "Continue it".
+  const saidIn = (s, x) => s?.items.find((it) => (x.mine ? it.kind === 'user' && String(it.text || '').includes(x.find) : it.kind === 'assistant' && (it.blocks || []).some((b) => b.kind === 'text' && String(b.text || '').includes(x.find))) && (!x.t || !it.at || Math.abs(it.at - x.t) < 600000));
+  async function openPast(x) {
+    const here = currentSession(); let it = saidIn(here, x), s = here;
+    if (!it) {
+      const had = S.sessions.has(x.sid) && have.has(x.sid);
+      if (!had) await loadInto(x.sid);
+      s = S.sessions.get(x.sid);
+      if (!s) { toast('Its record could not be read from this computer.'); return; }
+      if (!had) s.past = true;   // (looked at, and never taken for THE conversation)
+      viewingSid = s.state === 'ended' ? x.sid : null; if (!viewingSid) S.active = x.sid;
+      it = saidIn(s, x);
+    }
+    rebuildTranscript(it?.uid); renderChrome(); renderDock();
+    const el = it && els.get(it.uid); if (el) { el.classList.add('cv-found'); setTimeout(() => el.classList.remove('cv-found'), 2600); } else if (!it) toast('The conversation is here; that line is no longer in it.');
+  }
+  function leavePast() { viewingSid = null; rebuildTranscript(); renderChrome(); renderDock(); }
   // A thread, begun by the person: a session of its own with its brief as the first line. The coder and its thinking are
   // the ones on screen; the folder's own mode.
   async function beginThread({ cwd, thread, brief, open: look }) {
@@ -1305,6 +1323,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const deep = s?.cwd && versionAtLeast(hello?.version, '0.3.73') && panels.threads.able();
     finder = openFinder({ root, items, onClose: () => { finder = null; },
       inside: deep ? async (q) => { const r = await cmd({ cmd: 'workspace.search', cwd: s.cwd, q }); return r?.ok ? r : null; } : null, open: (path, line) => { deck.open('files'); panels.files.read(path, line); },
+      past: versionAtLeast(hello?.version, '0.3.75') ? async (q, before) => { const r = await cmd({ cmd: 'session.search', q, ...(before ? { before } : {}) }); return r?.ok ? r : null; } : null, reopen: openPast, ago: (t) => (t ? timeAgo(t) : ''),
       files: s?.cwd ? async (q) => ((await cmd({ cmd: 'workspace.files', cwd: s.cwd, q }))?.files || []).filter((f) => !f.endsWith('/')).map((f) => ({ group: 'Files', label: f, icon: 'file', run: () => { if (panels.threads.able()) { deck.open('files'); panels.files.read(f); } else { setDraft((draft ? draft.replace(/\s*$/, ' ') : '') + '@' + f + ' '); dockUi?.ta?.focus(); } } })) : null });
   }
   const plainNote = (t) => String(t || '').replace(/\s+/g, ' ').slice(0, 80);
@@ -1735,7 +1754,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       banners.push(h('div.cv-note.cv-update', `y3kode ${hello?.version || ''} is answering, and ${offer.version} is out. `, go, ' · ', later));
     }
     if (viewingSid && s?.hands) banners.push(handsNote(s, true));
-    else if (viewingSid && s) banners.push(h('div.cv-note', 'A past session, read-only. ', resumeButton(s)));
+    else if (viewingSid && s) banners.push(h('div.cv-note', 'An earlier conversation, to read. ', (() => { const b = h('button.cv-link', { type: 'button' }, 'Back'); b.addEventListener('click', leavePast); return b; })(), ' ', resumeButton(s)));
     // the presence's hands at work here from its room (handsFromRoom): said, with a look one press away
     const hw = viewingSid ? null : handsAtWork();
     if (hw) banners.push(handsNote(hw, false));
@@ -2790,20 +2809,20 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // session started or continued. The same session already on screen is left
   // as it is — a reconnect (sleep and wake, a dropped stream) used to redraw
   // everything and yank a reader who had scrolled up back to the bottom.
-  function rebuildTranscript() {
+  function rebuildTranscript(to = null) {
     if (!ui) return;
     const s = currentSession();
     if (s) linkPrior(s);
     // (a past session continued under the same sid is drawn again: it was
     // drawn read-only, without the buttons a live one has)
-    if (s && s === shown && viewingSid === shownAs) { s.unread = false; renderDock(); return; }
+    if (to == null && s && s === shown && viewingSid === shownAs) { s.unread = false; renderDock(); return; }
     // THE READER KEEPS THEIR PLACE (4 Dec 2026). A redraw of the conversation already on screen (mend after an event
     // that threw, the earlier part of a continued conversation arriving from its file, a reconnect) cleared it, drew
     // the newest 30 and pinned the view to the bottom: a reader up the page was thrown back down to the newest line,
     // and the climb began again. Now the first item in view and where it stood are kept, the conversation is drawn
     // down from just above it at once, and the view is put back where it was.
     const same = !!s && shownSid === s.sid && shownAs === viewingSid;
-    const place = same && !atBottom ? readPlace() : null;
+    const place = to != null ? { uid: to, offset: 96 } : same && !atBottom ? readPlace() : null;
     if (same) noteHeights();
     rebuildGen++;
     prepending = false;
@@ -2821,9 +2840,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!s) { renderHome(); workClock(); return; }
     s.unread = false;
     const items = s.items;
-    const from = Math.max(0, items.length - MAX_DOM_ITEMS);
-    let sync = Math.max(from, items.length - SYNC_ITEMS);
     const at = place ? items.findIndex((x) => x.uid === place.uid) : -1;
+    const from = Math.max(0, Math.min(items.length - MAX_DOM_ITEMS, to != null && at >= 0 ? at - 8 : Infinity));   // (`to`: a line found, however far up)
+    let sync = Math.max(from, items.length - SYNC_ITEMS);
     if (at >= 0) sync = Math.max(from, Math.min(sync, at - 8));
     for (let i = sync; i < items.length; i++) {
       const el = draw(items[i]);

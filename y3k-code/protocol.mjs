@@ -141,6 +141,7 @@ export const COMMANDS = {
   'session.contextUsage': { sid: S(64) },
   'session.limits': { sid: S(64) },
   'session.list': { cwd: S(4096, false) },
+  'session.search': { q: S(200), before: N() },   // (0.3.75: what was said in any of the account's own conversations; `before`: where the answer before had come to)
   'session.load': { sid: S(64) },
   'session.resume': { provider: S(40), cwd: S(4096), providerSessionId: S(200, false), sid: S(64, false), fork: B(), self: O(), hands: B() },
   'session.fork': { sid: S(64) },
