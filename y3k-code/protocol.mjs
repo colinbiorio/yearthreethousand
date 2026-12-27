@@ -40,7 +40,7 @@ export const EVENTS = [
   // rapid (Claude Code's fast mode) and ultracode, as the coder reports them (0.3.25)
   'fast.changed', 'ultracode.changed',
   // the folder
-  'files.changed', 'git.status', 'compact',
+  'files.changed', 'git.status', 'compact', 'compact.started',
   // the coder moving the orb (orb.mjs): the page moves it and answers orb.done
   'orb.move',
   // its own memory, for the one who codes (orb.mjs, 0.3.26): the page keeps or recalls and answers self.done; a line

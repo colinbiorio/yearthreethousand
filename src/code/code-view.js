@@ -1234,8 +1234,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // the presence's hands.
   function theConversation() {
     const aside = (x) => [...S.compares.values()].some((c) => c.asides.includes(x.sid));
-    const all = S.order.map((sid) => S.sessions.get(sid)).filter((x) => x && !x.thread && !x.hands && !x.closing && !/^Compare: /.test(String(x.title || '')) && !aside(x));
-    return all.filter((x) => x.state !== 'ended').at(-1) || all.at(-1) || null;
+    const all = S.order.map((sid) => S.sessions.get(sid)).filter((x) => x && !x.thread && !x.hands && !/^Compare: /.test(String(x.title || '')) && !aside(x));
+    return all.filter((x) => x.state !== 'ended' && !x.closing).at(-1) || all.at(-1) || null;
   }
   async function openConversation() {
     const s = theConversation();
@@ -2970,13 +2970,20 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // way back down, had rejoined within 120px and pinned the view again).
   function follow() {
     atBottom = true;
-    let lastTop = 0;
-    const sc = ui.scroll;
+    let lastTop = 0, lastH = 0, lastC = 0, handAt = 0;
+    const sc = ui.scroll, hand = () => { handAt = Date.now(); };
+    for (const t of ['wheel', 'touchmove', 'pointerdown', 'keydown']) sc.addEventListener(t, hand, { passive: true });
     sc.addEventListener('wheel', (e) => { if (e.deltaY < 0) wentUp(); }, { passive: true });
     sc.addEventListener('scroll', () => {
       const gap = sc.scrollHeight - sc.scrollTop - sc.clientHeight, d = sc.scrollTop - lastTop;
       lastTop = sc.scrollTop;
       const handUp = Date.now() - wentUpAt < 1200;
+      // (27 Dec 2026, seen with a real coder at work: the transcript drawn afresh, or the desk laid out round it, moved
+      // the view up with nobody's hand on it, and that was taken for a reader who had gone up: the view stood at the
+      // top while the work went on below. A step up that comes with a change of size and no hand is the layout's.)
+      const sized = sc.scrollHeight !== lastH || sc.clientHeight !== lastC;
+      lastH = sc.scrollHeight; lastC = sc.clientHeight;
+      if (d < -0.5 && atBottom && sized && !handUp && Date.now() - handAt > 1500) { if (gap >= 2) pin(); return; }
       if (d < -0.5) atBottom = !handUp && gap < 2;   // up: off it (a layout's own shrink, with no hand, may stay on)
       else if (d > 0.5) atBottom = gap < (handUp ? 4 : 48);
     }, { passive: true });

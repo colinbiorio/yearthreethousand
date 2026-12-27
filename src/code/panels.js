@@ -80,7 +80,7 @@ export function createThreads(d) {
     // the conversation, first and always: the one with everything in it
     const main = d.conversation();
     const c = row('the-conversation', () => d.openConversation());
-    fill(c, { title: main?.title || 'The conversation', line: main ? doing(main) || (main.state === 'ended' ? 'at rest: say something and it goes on' : 'here whenever you are') : 'pick up where you left it',
+    fill(c, { title: main?.title || 'The conversation', line: main ? doing(main) || (main.state === 'ended' ? 'at rest: say something and it goes on' : main.state === 'running' ? 'working' : 'here whenever you are') : 'pick up where you left it',
       when: main?.lastAt ? d.ago(main.lastAt) : '', state: main?.waiting ? 'ask' : main?.state === 'running' ? 'run' : 'rest', on: !!main && d.session()?.sid === main.sid, tip: 'Your one conversation with the coder', acts: [] });
     if (c.el.parentNode !== top) top.prepend(c.el);
     const live = list.map((t) => { const s = d.held(t.sid); return { t, s, g: groupOf(t, s) }; });

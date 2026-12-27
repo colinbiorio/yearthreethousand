@@ -640,7 +640,8 @@ export function updateItem(it, el, ctx) {
 
 export function renderItem(it, ctx) {
   switch (it.kind) {
-    case 'user': return userItem(it, ctx);
+    // (the room's own ask, code-view.js COMPACT_FOCUS: nobody typed it, so it is not drawn as their words)
+    case 'user': return /^\/compact Keep what matters to continuing/.test(it.text || '') ? h('div.it.sys', icon('compact'), 'Making room, and keeping what matters.') : userItem(it, ctx);
     case 'assistant': return assistant(it, ctx);
     case 'orion': return h('div.it.or.or-' + it.who,
       h('div.or-who', h('span.or-dot'), it.who === 'you' ? `you → ${it.name || ctx.companionName}` : (it.name || ctx.companionName), h('span.muted', ' · the coder does not see this')),

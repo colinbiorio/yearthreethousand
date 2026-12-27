@@ -563,7 +563,9 @@ export const keepHook = (run) => (run?.command ? [{ matcher: 'auto', hooks: [{ t
 // exact detail, so that is where a coder went, with scripts of its own, tens of thousands of tokens at a time. What a
 // SessionStart hook prints after a compaction (`compact`: automatic, or asked for) is given to the model beside that
 // summary, and this names the shorter way. Not for the hands, who do not have the tool.
-export const LOOK_BACK = `For an exact thing from before this summary (a number, an error, a command, what someone said), use the ${EARLIER_TOOL_ID} tool: a few words that stood together there bring back short passages in about a second, and a passage's mark opens it whole. It holds the same conversation as the transcript file the summary names. Reading that file yourself takes many times more of your room; keep it for what the tool does not find. Look before you guess, and before you run something again only to learn what it said.`;
+export const LOOK_BACK = `For an exact thing from before this summary (a number, an error, a command, what someone said), use the ${EARLIER_TOOL_ID} tool: a few words that stood together there bring back short passages in about a second, and a passage's mark opens it whole. It holds the same conversation as the transcript file the summary names. Reading that file yourself takes many times more of your room; keep it for what the tool does not find. Look before you guess, and before you run something again only to learn what it said.
+
+If this is the conversation and not a thread: your memory was just made smaller because the work here outgrew it. Where more than one separate piece of work is left, finish the one in hand and offer each of the others with the thread tool, its whole brief written out while you still know it.`;
 export const LOOK_HOOK_FILE = 'compact-look.mjs';
 export const LOOK_HOOK_SOURCE = `// y3kode: where to look for what a summary lost (written by the engine; gone with the session).\nprocess.stdout.write(${JSON.stringify(LOOK_BACK)});\n`;
 export const lookHook = (run) => (run?.command ? [{ matcher: 'compact', hooks: [{ type: 'command', command: run.command, args: run.args || [], timeout: KEEP_HOOK_TIMEOUT_S }] }] : null);
@@ -904,6 +906,8 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
         if (state === 'idle' && toldWhileIdle) { toldWhileIdle = false; turnNo++; emit({ type: 'turn.started', turnId: turnNo, by: 'task' }); setState('running'); }
         return;
       case 'status':
+        // (0.3.72) making room takes a minute, and nothing on the stream moved meanwhile: it is said as it begins
+        if (e.status === 'compacting') emit({ type: 'compact.started' });
         if (e.permissionMode) { const m = fromClaude(e.permissionMode) || mode; if (m !== mode) { mode = m; emit({ type: 'mode.changed', mode }); } }
         return;
       // Claude Code's own notices on the stream: "Fast mode disabled · Out of
@@ -918,6 +922,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       }
       case 'compact_boundary':
         emit({ type: 'compact', trigger: e.compact_metadata?.trigger || null, preTokens: e.compact_metadata?.pre_tokens || null });
+        roomSaid = 0; contextUsage();
         return;
       case 'api_retry':
         if (AUTH_FAIL.test(String(e.error || ''))) { signedOut(); return; }   // retrying will not sign anyone in
@@ -972,6 +977,10 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     const key = parentCallId || '';
     const id = streaming.get(key);
     if (ev.type === 'message_start') {
+      // (0.3.72) A line sent as a turn was ending is a turn of its own, and Claude Code begins it by itself: the end of
+      // the turn before it had been said, so the room showed a coder at rest, with no way to stop it, while it worked.
+      // What the main agent begins to say while it is thought to be idle is a turn under way.
+      if (!parentCallId && state === 'idle' && !owed && !ended) { turnNo++; emit({ type: 'turn.started', turnId: turnNo, by: 'queue' }); setState('running'); }
       const mid = ev.message?.id || `m-${Date.now()}`;
       streaming.set(key, mid);
       emit({ type: 'message.start', id: mid, model: ev.message?.model || model, parentCallId });
@@ -1010,6 +1019,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     }
     const parentCallId = e.parent_tool_use_id || null;
     if (!parentCallId && isSessionId(e.uuid) && msg.model !== '<synthetic>') lastMain = e.uuid;
+    if (!parentCallId && msg.model !== '<synthetic>') stepUsage(msg.usage);
     const bo = blockOrder.get(msg.id) || { starts: [], next: 0, count: 0 };
     blockOrder.set(msg.id, bo);
     for (const b of msg.content || []) {
@@ -1522,10 +1532,24 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     return { ok: true };
   }
 
+  // HOW FULL ITS MEMORY IS, WHILE IT WORKS (0.3.72). It was asked at the end of a turn, and a turn can last an hour and
+  // make room several times: the meter said "after the first reply" all through one. Now the first step of a
+  // conversation asks, and after that each step's own count is said when it has moved by a fiftieth of the room.
+  let roomLimit = 0, roomSaid = 0, roomAsked = false;
+  function stepUsage(u) {
+    const used = (u?.input_tokens | 0) + (u?.cache_read_input_tokens | 0) + (u?.cache_creation_input_tokens | 0) + (u?.output_tokens | 0);
+    if (!used) return;
+    if (!roomLimit) { if (!roomAsked) { roomAsked = true; contextUsage(); } return; }
+    if (Math.abs(used - roomSaid) < roomLimit / 50) return;
+    roomSaid = used;
+    emit({ type: 'usage.context', used, limit: roomLimit, percent: Math.min(100, Math.round((100 * used) / roomLimit)), source: 'step' });
+  }
   async function contextUsage() {
     const r = await control({ subtype: 'get_context_usage' });
     if (r.ok && r.response) {
       const c = r.response;
+      if (c.maxTokens > 0) roomLimit = c.maxTokens;
+      if (c.totalTokens > 0) roomSaid = c.totalTokens;
       // (`threshold`, 0.3.28: where Claude Code makes room by itself, a little before the room is full; the page asks
       // first, between turns, with what to keep said)
       emit({ type: 'usage.context', used: c.totalTokens ?? null, limit: c.maxTokens ?? null, percent: c.percentage ?? null, breakdown: (c.categories || []).map((x) => ({ name: x.name, tokens: x.tokens, kind: x.kind })),
