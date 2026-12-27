@@ -1183,10 +1183,11 @@ export const MAX_BEATS = 12;
 // The movements every presence begins with (holo-moves.mjs) are marks without the `do` too: models write ~sigh~.
 export const FIRST_MOVE_NAMES = ['gasp', 'nod', 'shake', 'laugh', 'sigh', 'bow', 'jump', 'wave', 'lean', 'scatter', 'glimmer', 'heartbeat', 'wonder'];
 // ~show 🌙~ holds a picture up (held-up.js): an emoji or two, or a number, and nothing else, so that "~show me~" is still speech.
-const PICTURED = '[\\p{Extended_Pictographic}\\p{Regional_Indicator}\\p{Emoji_Modifier}\\u200d\\ufe0f\\u20e3\\u{e0020}-\\u{e007f}0-9:.,%°+]';
+// (Money, halves and fractions since 27 Dec 2026: "~show $20~" was read out as it stands.)
+const PICTURED = '[\\p{Extended_Pictographic}\\p{Regional_Indicator}\\p{Emoji_Modifier}\\u200d\\ufe0f\\u20e3\\u{e0020}-\\u{e007f}0-9:.,%°+$£€¥/×½¼¾-]';
 const SHOW_RE = new RegExp(`^~\\s*show\\s+(${PICTURED}{1,16})\\s*~`, 'iu'), SHOW_ALL = new RegExp(`~\\s*show\\s+(${PICTURED}{1,16})\\s*~`, 'giu');
 const SHOW_PARTIAL = new RegExp(`^~\\s*show(?:\\s+(?:${PICTURED}|\\p{Cs}){0,16})?\\s*$`, 'iu');      // (Cs: half of an emoji, when the stream was cut inside it)
-export const isPicture = (s) => /[\p{Extended_Pictographic}\p{Regional_Indicator}0-9]/u.test(String(s || ''));
+export const isPicture = (s) => /[\p{Extended_Pictographic}\p{Regional_Indicator}0-9½¼¾]/u.test(String(s || ''));
 const BEAT_RE = /^~\s*(?:do\s+([a-z]{2,14})|([a-z]+)(?:\s+(\d))?)\s*~/i;
 // What a tilde could still GROW into if more text arrives. Checked only where a
 // complete mark was NOT found, which is the whole trick: tested against the end

@@ -16,7 +16,8 @@ ok('a picture is a mark: never said, never shown, wherever the stream is cut', (
   assert.deepEqual(run(line.split('')), whole, 'cut inside an emoji, it was something else'); assert.ok(!/[~🗝]/u.test(scrubTags(line)));
 });
 ok('words are not pictures, so speech that looks like one is still speech', () => {
-  for (const s of ['~show me~ how', 'a ~show~ of hands', '~show +~ x', 'then ~show 🌙']) { assert.equal(run([s]).text, s); assert.equal(stripBeats(s), s); }
+  for (const n of ['4:12', '$20', '£5', '½', '2/3', '-40°', '3×', '26.2']) { const r = run([`it was ~show ${n}~ then`]); assert.equal(r.text, 'it was then', n); assert.deepEqual(r.beats[0].slice(0, 2), ['show', n]); assert.ok(!stripBeats(`a ~show ${n}~ b`).includes('~'), n); }
+  for (const s of ['~show me~ how', '~show -~ x', '~show $~ x', 'a ~show~ of hands', '~show +~ x', 'then ~show 🌙']) { assert.equal(run([s]).text, s); assert.equal(stripBeats(s), s); }
   assert.equal(run(['~show 🌙~ '.repeat(40)]).beats.length, MAX_BEATS);
   const t = Date.now(); stripBeats('~show ' + ' '.repeat(40000)); stripBeats('~show 1'.repeat(8000)); run(['~show ' + ' '.repeat(40000)]); assert.ok(Date.now() - t < 500);
 });
@@ -55,6 +56,6 @@ ok('for less motion it does not fly or sway', () => {
 ok('it is fetched when it is wanted, asks no mind, and keeps out of a performance', () => {
   const b = src('src/body.js'), m = src('src/main.js'); assert.match(b, /import\('\.\/held-up\.js'\)/); assert.doesNotMatch(b, /^import .*held-up/m); assert.doesNotMatch(src('src/held-up.js'), /fetch\(/);
   assert.match(b, /if \(stage\.on \|\| uniforms\.uKeep\.value < 0\.5\) return false;/); assert.equal(PICTURE, 2560); assert.match(b, /if \(hn < 2560\)/);
-  assert.match(m, /onWord\.end\(false\); speaker\.stop\(\); finish\(\);/); assert.match(m, /moveOn\(r\);\s+hear\(r\);/); assert.match(src('server.mjs'), /YOU CAN HOLD SOMETHING UP/);
+  assert.match(m, /onWord\.end\(false\); speaker\.stop\(\); finish\(\);/); assert.match(m, /moveOn\(r\);\s+hear\(r\);/); assert.match(src('server.mjs'), /grandmother's ~show 🗝️~ key was/, 'the example puts it after its word, and every mind did the same'); assert.match(src('server.mjs'), /YOU CAN HOLD SOMETHING UP/);
 });
 console.log(`\n${passed} passed\n`);
