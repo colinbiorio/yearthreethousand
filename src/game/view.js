@@ -1798,7 +1798,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     for (const b of K.combat.bots) { if (shades.length >= 4) break; if (b.mode === 'fight') shades.push({ x: b.p[0], z: b.p[2], y: b.p[1], k: 0.55 }); }
     if (K.place === 'town') for (const a of K.town?.folk.here || []) if (shades.length < 4 && a.p) shades.push({ x: a.p[0], z: a.p[2], y: 0, k: 0.8 });
     V.update(K.clock, camera, shades);
-    { const l = (K.skyWatch ||= createSkyWatch()).step(skyAt(), performance.now() > sayUntil && !menu.isOpen()); if (l) say(l, 9); }          // SKY: what is happening overhead
+    { const l = (K.skyWatch ||= createSkyWatch()).step(skyAt(), performance.now() > sayUntil && !menu.isOpen()); if (l) say(l, 9); const T = K.void?.heavens?.told; if (T?.say && !menu.isOpen()) { say(T.say, 13); T.say = ''; } }          // SKY: what is happening overhead, and the road of the planet they look at
     K.sky?.light(V.scene, V.air ? V.air.state.night : LIGHTS[V.light].stars);          // SHOW
     if (unmade) { unmade = false; warm(); }          // (after the place's own update: it has just lit what has come into it)
     if (warming) return;                              // the picture that is there stays, and the page goes on
@@ -2078,7 +2078,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       ...(K.place === 'earth' ? { spot: { ...spotNow(), ...K.void.country(p) } } : {}),          // EARTH
       ...(K.place === 'city' || K.void.city ? { city: K.void.tell(p) } : {}),          // CITY; TYRE
       ...(weatherHere()?.word() ? { weather: weatherHere().word(), roofed: roofed(p) } : {}),
-      sky: K.skyWatch?.news() || [],          // SKY
+      sky: [K.void?.heavens?.roads?.news, ...(K.skyWatch?.news() || [])].filter(Boolean),          // SKY
       lamp: K.place !== 'town' && K.journey ? K.journey.tell() : null,
       built: K.world.things?.tell(p).slice(0, 5) || [], plans: K.world.things?.plans(p) || [], living: K.world.living?.tell(p).slice(0, 5) || [], ...(K.world.things ? { stands: K.world.things.list.length, ...(shoreOf(p) || {}) } : {}),
     };

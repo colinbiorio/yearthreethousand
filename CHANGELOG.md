@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **Space opens without a stop** (`src/game/view.js`, `src/game/space/space.js`, `draw.js`; `src/game/space/README.md`; `test/space-ready.test.mjs`).
+- **2026-12-27** (latest) — **The roads of the planets** (`src/game/space/roads.mjs`, `roads.js`; `heavens.js`, `view.js`, `city/night.js`, `src/there.mjs`; GAME.md "The roads of the planets"; `test/roads.test.mjs`).
+  A sky that had eclipses, meetings and meteors showed nothing of last night. By night, rest your eye on a planet and the road it has come appears among the stars, a bead for each night and one more tomorrow, with the loop it makes when it turns back; for the Moon,
+  a string of small moons, each lit as it was, and fainter where it will be. It says when the planet next turns. The places and dates are real, for that ground, 974 BC; the thread and beads are drawing. Worked out from the date, nothing kept.
+  Looked at on the island, in Karnak and at a phone's size. Not tried on a real phone or in a Firefox window.
+- **2026-12-27** — **Space opens without a stop** (`src/game/view.js`, `src/game/space/space.js`, `draw.js`; `src/game/space/README.md`; `test/space-ready.test.mjs`).
   The first time a ship left the air, everything space is seen with was made in two frames, worst in Firefox, which makes each program while the picture waits: 0.4 to 1.0 s in the longer of the two. The sky, the ship as it is out there, the suit and their programs are
   made now while the ship still climbs, a little in a frame. Measured in headless Firefox from the void, the longest frame of the climb is 0.22 s and the one that opens space 0.15. By the map space comes about half a second later, with "up to space…" said meanwhile, and the longest frame
   went from 0.56 s to between 0.36 and 0.45 (in Chrome from 0.53 to 0.20). What is left is mostly the suit, made in one piece. Arriving at another star was looked at too: no such stop, only one small program made late, for the ring round a lit star, which is ready beforehand now.
