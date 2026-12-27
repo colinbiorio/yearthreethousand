@@ -1,9 +1,9 @@
 # The site changed without being away
 
-`swap.mjs` keeps the machine and its disk, and changes only the program running on it. **It is switched off**: nothing
-starts it, and Render updates the site from `main` as it always has. Why it is built, and how it works, is at the top of the file.
+`swap.mjs` keeps the machine and its disk, and changes only the program running on it. **It is on** since
+27 December 2026: Render starts it, and it takes the updates. Why it is built, and how it works, is at the top of the file.
 
-## Switching it on
+## Switching it on (as it was done)
 
 First see that the branch `live` stands at the newest commit of `main`. A job on GitHub (`.github/workflows/live.yml`) tests
 each new `main` and moves `live` there when everything has passed, a few minutes after a merge. Then, in Render, on the
@@ -12,8 +12,9 @@ site's service, under Settings:
 1. **Auto-Deploy**: Off.
 2. **Start Command**: `node swap.mjs`. Saving it makes one ordinary update, with the ordinary gap.
 
-If Render says the service is managed by a Blueprint, `render.yaml` would put both settings back at its next sync: change them
-there instead (`autoDeploy: false`, `startCommand: node swap.mjs`), and the first check in `test/swap.test.mjs` with them.
+The service is managed by a Blueprint, so `render.yaml` must say the same two things (`autoDeploy: false`,
+`startCommand: node swap.mjs`), or its next sync puts the old ones back. The first check in `test/swap.test.mjs` holds it to that.
+Saving did not start an update by itself: Manual Deploy → Deploy latest commit did.
 
 The log then says `[swap] the door is open`. From here on an update is: merge to `main`, wait for the tests, and the
 site changes by itself, within about half a minute of their passing.
@@ -21,7 +22,8 @@ site changes by itself, within about half a minute of their passing.
 ## Switching it off
 
 1. **Start Command**: `npm start`.
-2. **Auto-Deploy**: On, and then Manual Deploy → Deploy latest commit.
+2. **Auto-Deploy**: On Commit, and then Manual Deploy → Deploy latest commit.
+3. The same two in `render.yaml` (`startCommand: npm start`, `autoDeploy: true`), and the first check in `test/swap.test.mjs`.
 
 The job on GitHub can stay, or be taken away with `.github/workflows/live.yml`.
 

@@ -270,7 +270,7 @@ Every wait of the script is said before it starts or has a time limit; its heade
 leaves behind. Work in a clone outside iCloud: in a Desktop or Documents folder on
 a nearly full disk, git can wait for files macOS has moved off the Mac.
 
-[`SWAP.md`](SWAP.md): a way to update without the half minute away, built and switched off.
+[`SWAP.md`](SWAP.md): how the site is updated without being away.
 
 ### Test
 
