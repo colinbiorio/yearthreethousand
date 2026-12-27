@@ -468,9 +468,10 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     try { v = K.place === 'island' ? createIsland({ renderer: K.renderer, lite: true, light: st.light, ground: K.island.ground, shape: SHAPE, sky: SKY }) : K.place === 'earth' ? K.earth.again({ renderer: K.renderer, lite: true, light: st.light }) : createVoid({ renderer: K.renderer, lite: true, light: st.light }); made = createFigure({ kind: st.kind, look: st.looks[st.kind], lite: true }); } catch (e) { console.error('[void] the plain picture could not be made', e); v?.dispose(); return; }
     K.figure.dispose(); K.fight.dispose(); K.void.dispose();
     for (const art of K.arts.values()) art.dispose();
-    K.arts.clear(); dropGround();
+    K.arts.clear(); dropGround(true);
     for (const art of K.shipArts.values()) art.dispose();
     K.shipArts.clear();
+    hands?.move(v.scene);          // (what somebody is building stays in their hands: it is the same place, drawn plainer)
     v.scene.add(made.group, K.hearth); made.setEnv(LIGHTS[v.light].env);
     K.void = v; K.figure = made; K.lite = true; K.worn = worn(st); K.size = null; standT = 0;
     K.fight = createFightArt(v.scene, { lite: true }); K.fight.setDrop((x, z, a) => K.void.drop(x, z, a));
@@ -536,8 +537,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   async function handsOn() {
     listBuilds(false); planEnd(); if (hands) return; if (K.place === 'city' || K.place === 'road') { say('nothing is built here: the city stands as it stood', 3); return; } if (K.aboard) { say('step off the ship to build'); return; }
     const V = K.void, turn = ++handsT, mod = await import('./byhand.js').catch(() => null); if (turn !== handsT || !root || !K || K.void !== V || hands || K.aboard) return; if (!mod) { say('that did not come through · try once more', 4); return; }
-    const T = thingsHere(), G = K.world.ground; if (!T) { say('nothing can be built here', 3); return; }
-    hands = mod.createByHand({ scene: V.scene, camera: K.camera, eye: () => [K.body.p[0], K.body.p[1] + 0.7, K.body.p[2]], yaw: () => K.eye.yaw, floor: G ? (x, z) => G.height(x, z) : () => 0, sea: T.physics.sea, T: () => K?.world.things, el: $('.game-plan'), touch: () => touch, key: (id) => keyLabel(input.bindings.keys[id][0] || input.bindings.keys[id][1]) || '', esc, say, sound: (n, loud) => sound.play(n, null, loud), kept: () => { still = 0; keepThings(); seatHint(); }, who: () => 'your AI', thumb: (w) => { const b = $('#game-t-put'); if (!b) return; b.hidden = !w; if (w) b.textContent = w; root.classList.toggle('by-thumb', !!w); }, ask: heart ? askIt : null });
+    const T = thingsHere(); if (!T) { say('nothing can be built here', 3); return; }
+    hands = mod.createByHand({ scene: V.scene, camera: K.camera, eye: () => [K.body.p[0], K.body.p[1] + 0.7, K.body.p[2]], yaw: () => K.eye.yaw, floor: (x, z) => (K.world.ground ? K.world.ground.height(x, z) : 0), sea: T.physics.sea, T: () => K?.world.things, el: $('.game-plan'), touch: () => touch, key: (id) => keyLabel(input.bindings.keys[id][0] || input.bindings.keys[id][1]) || '', esc, say, sound: (n, loud) => sound.play(n, null, loud), kept: () => { still = 0; keepThings(); seatHint(); }, who: () => 'your AI', thumb: (w) => { const b = $('#game-t-put'); if (!b) return; b.hidden = !w; if (w) b.textContent = w; root.classList.toggle('by-thumb', !!w); }, ask: heart ? askIt : null });
     say('', 0); hands.step(0); seatHint();
   }
   // what is asked for them goes where they would have typed it, and what they had begun to type stays theirs
@@ -594,7 +595,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   }
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // the platforms and the blueprint live in the scene: they go with it
-  function dropGround() { for (const a of (K.plinths || new Map()).values()) a.dispose(); K.plinths?.clear(); K.blue?.dispose(); K.blue = null; planEnd(); handsOff(); }
+  function dropGround(plainer = false) { for (const a of (K.plinths || new Map()).values()) a.dispose(); K.plinths?.clear(); K.blue?.dispose(); K.blue = null; planEnd(); if (!plainer) handsOff(); }
   // the bar's build list: the five, those not made yet greyed; near a building, the first line takes it down
   // the key that does a list's item at once (input.js SHORT), shown on its button where there are keys
   const capOf = (id) => { const c = !touch && input?.bindings.keys[id]?.find(Boolean); return c ? `<kbd class="game-cap">${keyLabel(c)}</kbd>` : ''; };

@@ -51,6 +51,6 @@ ok('a tree in the way is said, and nothing is left standing somewhere else', () 
 });
 ok('the page: chosen from the build list, fetched only then, let go when they leave; and its AI is asked only on a press', () => {
   const v = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8'), h = readFileSync(new URL('../src/game/byhand.js', import.meta.url), 'utf8');
-  assert.ok(v.includes('data-build="hands"')); assert.ok(v.includes("import('./byhand.js')")); assert.ok(!/^import[^\n]*byhand/m.test(v)); assert.ok(/function dropGround[^\n]*handsOff\(\)/.test(v)); assert.equal(h.match(/view\.ask\?\.\(/g).length, 1); assert.ok(/function finish\(\)[^\n]*view\.ask/.test(h));
+  assert.ok(v.includes('data-build="hands"')); assert.ok(v.includes("import('./byhand.js')")); assert.ok(!/^import[^\n]*byhand/m.test(v)); assert.ok(/function dropGround[^\n]*handsOff\(\)/.test(v)); assert.ok(v.includes('dropGround(true)') && v.includes('hands?.move(v.scene)'), 'a slow page remakes the scene plainer: what is half built is not let go'); assert.equal(h.match(/view\.ask\?\.\(/g).length, 1); assert.ok(/function finish\(\)[^\n]*view\.ask/.test(h));
 });
 console.log(`hand: ${passed} passed`);

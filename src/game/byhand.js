@@ -29,6 +29,8 @@ export function createByHand(view) {
     else { o.hull.faces.forEach((f, i) => { for (let k = 1; k + 1 < f.i.length; k++) for (const q of [f.i[0], f.i[k], f.i[k + 1]]) { p.push(...o.v[q]); n.push(...o.n[i]); } }); mesh.geometry.dispose(); mesh.geometry = new THREE.BufferGeometry(); mesh.geometry.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); mesh.geometry.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); setLines(rim, edges(o)); }
     mat.uniforms.uCol.value.setRGB(...TINTS[tint]); mat.uniforms.uCentre.value.set(F.o[0], F.o[2]); mat.uniforms.uYaw.value = F.yaw; mat.uniforms.uBase.value = F.o[1]; mesh.visible = rim.visible = true;
   }
+  /** the same place, drawn plainer (view.js plain): what is seen of this goes with it */
+  function move(scene) { for (const m of [mesh, rim, dot, taken]) { view.scene.remove(m); scene.add(m); } view.scene = scene; }
   const two = () => !S.own && SHAPES[S.shape].two;
   // where the eye rests: from beside their head on, so that nothing behind them is meant
   function sight() {
@@ -75,5 +77,5 @@ export function createByHand(view) {
     if (focus) el.querySelector(`[data-hand="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
   }
   function act(a) { if (a === 'press') press(); else if (a === 'turn') turn(); else if (a === 'take') take(); else if (a === 'finish') finish(); else if (a === 'of') { S.of = STUFF[(STUFF.indexOf(S.of) + 1) % STUFF.length]; if (S.own) S.own = { ...S.own, of: S.of }; } else if (a === 'size') S.size = (S.size + 1) % 3; else if (a.startsWith('shape:')) choose(a.slice(6)); key = ''; }
-  return { step, act, done, held: () => ids, mine: () => mine, /** what its AI has made of it since is held as well */ also: (t) => { ids.add(t.id); hold(T(), ids); }, read: () => ({ shape: S.shape, size: S.size, of: S.of, turn: S.turn, own: S.own, from: S.a && S.a.p, at: S.at?.p, piece: S.piece, on: S.on.map((t) => t.name), hit: S.hit && { t: S.hit.t?.name || null, i: S.hit.i, m: S.hit.m }, mine, held: [...ids], line }), LIST };
+  return { step, act, done, move, held: () => ids, mine: () => mine, /** what its AI has made of it since is held as well */ also: (t) => { ids.add(t.id); hold(T(), ids); }, read: () => ({ shape: S.shape, size: S.size, of: S.of, turn: S.turn, own: S.own, from: S.a && S.a.p, at: S.at?.p, piece: S.piece, on: S.on.map((t) => t.name), hit: S.hit && { t: S.hit.t?.name || null, i: S.hit.i, m: S.hit.m }, mine, held: [...ids], line }), LIST };
 }
