@@ -2599,6 +2599,12 @@ true land and heights, no city, road or field of today, in the same year as the 
   palms, thorn trees, ferns and grass, each tree in its own place for everyone. A landed ship stands in a clearing.
 - **Snow** lies in drifts and carved ridges, as the wind leaves it (`land.js` `drift`): looks only, the foot stands on the ground under it. Where the
   survey is torn, down the meridian of nought through Antarctica, `ground.js` `sewn` lays it level; flat ice (`frozen`) is never a lake.
+- **Caves** (`../caves/`): ten that are real and were there in 974 BC (`hollow.mjs` CAVES), and in the limestone countries one here and there that is ours (`wildAt`, by the Earth's own squares, the same for
+  everyone). Where they are is true, and what they are made in; how the passages go is made here. No lava tube is on the list that is younger than the year (Kazumura and Surtshellir are). A cave is a way of points, each with
+  a width and a height; from them every place has a floor and a roof (`field`), and the wall is where they meet. The hill is cut open where its own face lies between the two, so a mouth is where the way comes out and nobody
+  places it. `world.js solve` stands on the cave's floor under its roof; whatever fails, somebody inside stays where they last stood and is never lifted through the rock. `cave.js` (fetched within 700 m of one, worked out a
+  few ms a frame) draws it with its own light: the day that comes in at the mouth and by fallen roofs, and the light of their AI. One floor to a place: a passage cannot cross over another. **Not yet**: a ship does not go in,
+  what is built in there would stand on the hill above, and there is no diving in the pools.
 - **Places made by hand keep their ground**: a line in `door.js` OWN, and a ship that comes near goes there instead.
 - **Not yet**: rivers are only as wide as the surveys show them, a lake is walked on, there are no animals and no weather.
 

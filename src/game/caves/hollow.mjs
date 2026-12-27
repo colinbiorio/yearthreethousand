@@ -10,13 +10,13 @@ const ss = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (
 
 /** stone: limestone, dripstone in it. lava: a tube a flow ran out of. glow: limestone with glow-worms on its roof. pool: a sinkhole with clear water under it */
 export const CAVES = [
-  { id: 'mammoth', name: 'Mammoth Cave', lat: 37.1872, lon: -86.1037, kind: 'stone', big: 1.35, warm: 13, dry: true },
-  { id: 'skocjan', name: 'the caves of Škocjan', lat: 45.6660, lon: 13.9930, kind: 'stone', big: 1.6, warm: 12, wet: true },
+  { id: 'mammoth', name: 'Mammoth Cave', lat: 37.1872, lon: -86.1037, kind: 'stone', big: 1.35, warm: 13, dry: true, bats: 60 },
+  { id: 'skocjan', name: 'the caves of Škocjan', lat: 45.6660, lon: 13.9930, kind: 'stone', big: 1.6, warm: 12, wet: true, bats: 40 },
   { id: 'postojna', name: 'Postojna Cave', lat: 45.7827, lon: 14.2037, kind: 'stone', big: 1.2, warm: 10 },
   { id: 'reed-flute', name: 'Reed Flute Cave', lat: 25.3055, lon: 110.2707, kind: 'stone', big: 1.25, warm: 20 },
-  { id: 'deer', name: 'Deer Cave', lat: 4.0240, lon: 114.8250, kind: 'stone', big: 2.1, warm: 24, bats: true },
+  { id: 'deer', name: 'Deer Cave', lat: 4.0240, lon: 114.8250, kind: 'stone', big: 2.1, warm: 24, bats: 260 },
   { id: 'waitomo', name: 'the glow-worm caves of Waitomo', lat: -38.2608, lon: 175.1036, kind: 'glow', big: 0.95, warm: 13, wet: true },
-  { id: 'xkeken', name: 'the cenote of X\'kekén', lat: 20.6607, lon: -88.2427, kind: 'pool', big: 1.4, warm: 25, wet: true },
+  { id: 'xkeken', name: 'the cenote of X\'kekén', lat: 20.6607, lon: -88.2427, kind: 'pool', big: 1.4, warm: 25, wet: true, bats: 20 },
   { id: 'raufarholshellir', name: 'the lava tube of Raufarhólshellir', lat: 63.9403, lon: -21.3972, kind: 'lava', big: 1.1, warm: 3 },
   { id: 'manjanggul', name: 'the lava tube of Manjanggul', lat: 33.5283, lon: 126.7715, kind: 'lava', big: 1.4, warm: 13 },
   { id: 'verdes', name: 'the lava tube of Los Verdes', lat: 29.1606, lon: -13.4381, kind: 'lava', big: 1.1, warm: 19 },
@@ -33,7 +33,7 @@ export function wildAt(F, x, z) {
   const [lat, lon] = F.from(x, z, [0, 0]); if (!karst(lat, lon)) return null;
   const di = CELL / 111195, i = Math.floor(lat / di), dj = di / Math.cos((i + 0.5) * di * Math.PI / 180), j = Math.floor(lon / dj), r = hash(i, j); if (r > 0.6) return null;
   const la = (i + 0.2 + 0.6 * hash(i + 7, j - 3)) * di, lo = (j + 0.2 + 0.6 * hash(i - 9, j + 5)) * dj; if (CAVES.some((c) => Math.hypot((c.lat - la) * 111, (c.lon - lo) * 111 * Math.cos(la * Math.PI / 180)) < 2)) return null;
-  return { id: `w${i},${j}`, name: '', lat: la, lon: lo, kind: 'stone', big: 0.8 + 0.7 * hash(i + 1, j + 1), warm: 13, wet: r < 0.25, at: F.to(la, lo) };
+  return { id: `w${i},${j}`, name: '', lat: la, lon: lo, kind: 'stone', big: 0.8 + 0.7 * hash(i + 1, j + 1), warm: 0, bats: Math.round(50 * hash(i - 4, j + 2)), wet: r < 0.25, at: F.to(la, lo) };
 }
 
 /** where on the ground it opens: a slope to go into near where it is, or, on flat land, down through the ground */
@@ -45,10 +45,14 @@ export function mouthOf(G, [x0, z0], reach = 160) {
   return best;
 }
 
+/** what a cave's own numbers are made from: r() is the next of them */
+const dice = (id) => { let seed = 1; for (const ch of id) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) >>> 0; let q = 0; return () => hash(seed & 0xffff, ++q * 7 + (seed >>> 16)); };
+/** its mouth, and which way one goes in */
+export function doorOf(G, c) { const m = mouthOf(G, c.at); return m && { ...m, yaw: m.m > 0.06 ? m.yaw : dice(c.id)() * TAU }; }
+
 /** a cave, worked out in the ground it is in: its way, and the floor and roof of every place. ground: { height, slope } */
 export function dig(G, c) {
-  const m = mouthOf(G, c.at); if (!m) return null; let seed = 1; for (const ch of c.id) seed = (Math.imul(seed, 31) + ch.charCodeAt(0)) >>> 0;
-  let q = 0; const r = () => hash(seed & 0xffff, ++q * 7 + (seed >>> 16)), B = c.big, lava = c.kind === 'lava', way = [], yaw0 = m.m > 0.06 ? m.yaw : r() * TAU;
+  const m = doorOf(G, c); if (!m) return null; const r = dice(c.id); r(); const B = c.big, lava = c.kind === 'lava', way = [], yaw0 = m.yaw;
   const put = (x, z, y, w, h, o = {}) => { way.push({ x, z, y, w, h, ...o }); return way.length - 1; }, legs = [];
   // down from the open: a little before the mouth to under the hill
   let yaw = yaw0, x = m.x - Math.sin(yaw) * 7, z = m.z - Math.cos(yaw) * 7, w = 3.6 * B, h = 4.2 * B, y = G.height(x, z) - 0.15, last = put(x, z, y, w, h); const go = (d, dy, W, H, o) => { x += Math.sin(yaw) * d; z += Math.cos(yaw) * d; y += dy; const n = put(x, z, y, W, H, o); legs.push([last, n]); last = n; return n; };
@@ -76,8 +80,9 @@ export function dig(G, c) {
     const wob = lava ? 0.05 : 0.2, e = 1 + wob * (noise(px / 3.1 + 9, pz / 3.1 - 4) + 0.5 * noise(px / 1.2 - 7, pz / 1.2 + 2) - 0.75) * 2;
     for (const k of l) {
       const A = way[legs[k][0]], C = way[legs[k][1]], dx = C.x - A.x, dz = C.z - A.z, L = dx * dx + dz * dz, v = clamp01(((px - A.x) * dx + (pz - A.z) * dz) / L), g = v * v * (3 - 2 * v), d = Math.hypot(px - A.x - dx * v, pz - A.z - dz * v), W = (A.w + (C.w - A.w) * g) * e, H = A.h + (C.h - A.h) * g, u = d / W; if (u > 1.35 && d - W > 1.3) continue;
-      const y1 = A.y + (C.y - A.y) * v, dip = (A.dip || 0) * (1 - g) + (C.dip || 0) * g, arch = Math.sqrt(Math.max(0, 1 - u * u)), fl = y1 + 0.3 * H * u ** (lava ? 4 : 3.4) - dip * Math.max(0, 1 - u * u * 1.25), ro = u < 1 ? y1 + 0.3 * H + 0.7 * H * arch ** (lava ? 0.8 : 0.9) : y1 + 0.3 * H - (u - 1) * H;
-      if (ro > fl) { hit = true; F = Math.min(F, fl); T = Math.max(T, ro); } if (ro - fl > gap) { gap = ro - fl; f = fl; t = ro; s = k + v; }
+      const y1 = A.y + (C.y - A.y) * v, dip = (A.dip || 0) * (1 - g) + (C.dip || 0) * g, arch = Math.sqrt(Math.max(0, 1 - u * u)), fl = y1 + 0.3 * H * u ** (lava ? 4 : 3.4) + 0.12 * H * ss(0.62, 0.98, u) -  dip * Math.max(0, 1 - u * u * 1.25), ro = u < 1 ? y1 + 0.3 * H + 0.7 * H * arch ** (lava ? 0.8 : 0.9) : y1 + 0.3 * H - (u - 1) * H;
+      if (ro > fl) { hit = true; F = Math.min(F, fl); T = Math.max(T, ro); }
+      if (ro - fl > gap) { gap = ro - fl; f = fl; t = ro; s = k + v; }
     }
     if (gap === -Infinity) return null; if (hit) { f = F; t = T; }
     // the rock's own unevenness, none where floor and roof meet

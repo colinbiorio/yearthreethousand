@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **Snow has a shape, and the ice of Antarctica is whole** (`src/game/earth/land.js` `drift`, `ground.js` `sewn`, `frozen`; `test/undersea.test.mjs`). High snow in the day's light was so evenly
+- **2026-12-27** (latest) — **Caves** (`src/game/caves/`; GAME.md "Caves"; `test/caves.test.mjs`). The wild Earth is hollow in places now: ten real caves that already stood in 974 BC, from Mammoth Cave to Waitomo, and others in the
+  limestone countries, can be walked down into from the hillside. Dripstone, pools, lava tubes, bats, glow-worms on Waitomo's roof, and a shaft of daylight over the blue water of a cenote. It is dark in there but for the light of
+  their AI, who can take them to two of these. The places are real and how the passages go is ours; its AI is told so. Nobody inside is ever lifted up through the rock. Not tried on a real phone.
+- **2026-12-26** — **Snow has a shape, and the ice of Antarctica is whole** (`src/game/earth/land.js` `drift`, `ground.js` `sewn`, `frozen`; `test/undersea.test.mjs`). High snow in the day's light was so evenly
   white that somebody set down on it could take it for nothing at all. It now lies as wind leaves it: long drifts, carved ridges, a fine ripple by the feet, blue in the hollows. Down the meridian of nought through
   Antarctica the survey is torn, and a strip a hundred metres wide fell eight kilometres into the ice: it is laid level. And the flat shelves of ice there were drawn as open lakes; they are snow.
 - **2026-12-27** — **It holds a picture up on the word, not after it** (`server.mjs` "YOU CAN HOLD SOMETHING UP", `src/tags.mjs` `PICTURED`; `test/hands.test.mjs`). The first talks with a real Claude choosing its own
