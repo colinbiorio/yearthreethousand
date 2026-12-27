@@ -215,7 +215,7 @@ ok('MESH remaps dir at the top of BOTH shaders, before anything reads it, from t
   assert.equal((body.match(/if \(uMesh > 0\.001\)/g) || []).length, 2, 'the line layer would connect to where nodes used to be');
   for (const start of [body.indexOf('void main(){'), body.indexOf('void main(){', body.indexOf('const LINE_VERT'))]) {
     // presence before order, every time: an indexOf of -1 is "before" everything
-    const head = body.slice(start, start + 4000);
+    const head = body.slice(start, start + 5000);
     const remap = head.indexOf('if (uMesh > 0.001)'), noise = head.indexOf('fbm('), form = head.indexOf('shapeForm(');
     assert.ok(remap > -1, 'no mesh remap in a shader');
     assert.ok(noise > -1 && form > -1, 'could not find the noise and the form calls in this shader');

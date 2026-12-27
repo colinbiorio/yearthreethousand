@@ -46,6 +46,7 @@ import { pourModelMark, thinkModelMark, liquid } from './mercury-mount.js';
 import { createIntro } from './intro.js';
 import { createPortal } from './portal.js';
 import { mindEnding } from './minds-end.mjs';
+import { createOnTheWord, wordsIn } from './tone.mjs';
 import { scrubTags, beatSplitter, colorOf, parseKommand, colorAnchors } from './tags.mjs';
 import { CHAT_IMAGE_MAX, MB } from './media-rules.mjs';
 import { shrinkPicture } from './picture.js';
@@ -58,6 +59,7 @@ import { createWaits, waitLine, waitNote, WAIT_SEEN_MS } from './wait.mjs';
 import { createWaitChip } from './wait-chip.js';
 import { createHoloPlayer } from './holo-player.js';
 import { askedStill } from './motion.js';
+import { whatWasTyped } from './notice.mjs';
 import { createQuietLife } from './quiet-life.mjs';
 import { asksForSky, createHoloFlow } from './holo-flow.js';
 import { createBegins, saysStop } from './begin.mjs';
@@ -1329,6 +1331,7 @@ const aloud = () => Date.now() < aloudUntil;
 // at work, or back and not yet told: the room does not go live meanwhile, and they are not used on the air
 const handsAtWork = () => !!roomHands?.working || handsBack.length > 0 || handsTelling;
 let unsaid = '';           // what was left of a reply they cut in on, until the next turn is over (cutin.mjs)
+let handsNow = null;      // what its body has still to do on its words (tone.mjs createOnTheWord)
 let replySpeaker = null;   // the reply speaking now, so leaving the room can cut it off
 let typedOver = null;      // all of the reply is on the page and it is only being read aloud: a line typed now ends the reading (sendChat)
 // Continuous voice conversation state (see the chat controls below).
@@ -2330,12 +2333,13 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
 
   let finished = false;
   let watchdog = 0;
-  const over = () => { speaker.stop(); finish(); };
+  const over = () => { onWord.end(false); speaker.stop(); finish(); };
   const finish = () => {
     if (holding && !moved()) { clearTimeout(watchdog); watchdog = setTimeout(finish, 2000); return; }   // waiting for them to finish, not stuck
     if (finished) return; // idempotent — late/double end callbacks are harmless
     finished = true;
     clearTimeout(watchdog);
+    onWord.end(!stale() && (speaker.reached() === null || !speaker.left()));      // what was marked and not yet done
     if (replySpeaker === speaker) replySpeaker = null;
     if (typedOver === over) typedOver = null;
     // the voice has stopped either way, so its pulse goes with it
@@ -2420,6 +2424,10 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
   // precisely the information a beat is made of. It rides the stream instead,
   // and the body moves on the word it was written beside.
   const beats = beatSplitter();
+  // …ON THE WORD, AS IT IS SAID (26 December 2026; tone.mjs): the text of a mark comes well before the voice does
+  let written = '';
+  handsNow?.end(false); const onWord = handsNow = createOnTheWord({ reached: () => speaker.reached(), play: (b) => { if (!stale()) body.beat(b.beat, b.n); } });
+  const moveOn = (r) => { for (const b of r.beats) onWord.add(b, wordsIn(scrubTags(written + r.text.slice(0, b.at)))); written += r.text; };
   const feed = (t) => {
     if (!t) return;
     captionText += t; if (!holding) showCaption(scrubTags(captionText), 'y3k');
@@ -2480,7 +2488,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
         gotStream = true;
         speedReadout.text(t);
         const r = beats.push(t);
-        for (const b of r.beats) body.beat(b.beat, b.n);
+        moveOn(r);
         hear(r);
       },
     });
@@ -2535,7 +2543,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
 
   // Release whatever the splitter was holding behind a possible mark — a
   // dangling '~fla' at the end of a reply was never a beat, so it is speech.
-  if (gotStream) { const r = beats.end(); for (const b of r.beats) body.beat(b.beat, b.n); hear(r); }
+  if (gotStream) { const r = beats.end(); moveOn(r); hear(r); }
   if (gotStream) flush(true);              // speak the trailing partial sentence
   else if (speech && !byCard) pushSpeak(speech);   // non-stream / local-brain fallback: speak the whole reply
   allIn = true;
@@ -3184,8 +3192,9 @@ const begins = createBegins({
 setWatched({ seen: holos.seen, heardOf: holos.heardOf, said: (t) => { if (flow.on && saysStop(t)) flow.now.stop(); else flow.said(t); }, begins: () => (social.inGame() && !social.canSky() ? null : begins.state()) });                           // how its hologram was watched goes with their next line, once (holo-player.js seen)
 holos.refresh();
 // What its way of living can feel that only this page knows (body.js senses). In someone else's room the body is theirs.
-let typedAt = 0;
-chatInput.addEventListener('input', () => { typedAt = performance.now(); });
+let typedAt = 0, typedWas = '';      // how it listens to what is being typed (notice.mjs createHeed): only 'word', 'sentence' or 'gone' leaves here, and only for the body
+chatInput.addEventListener('beforeinput', () => { typedWas = chatInput.value; });
+chatInput.addEventListener('input', () => { typedAt = performance.now(); const did = whatWasTyped(typedWas, chatInput.value); if (did === 'gone') typedAt = 0; if (did) body.follow(did); });
 body.setAttend(() => ({ typing: performance.now() - typedAt < 900, thinking: busy && !currentSpeak && !holos.playing ? 1 : 0, away: viewing(), ...(meetWanted ? meeting(perceive.snapshot().head, performance.now()) : null) }));
 try { if (localStorage.getItem('y3k.meet') === '1' && remembered('face')) setMeet(true); } catch { /* private mode */ }
 // What the flow moves to (song.mjs): music they are playing or sharing here, or else the microphone while they have it open.
@@ -3409,7 +3418,7 @@ function sendChat() {
   chatInput.value = '';
   clearChatImage();
   collapseTyping();
-  if (text) showCaption(text, 'you');
+  if (text) { showCaption(text, 'you'); body.follow('sent'); }
   // anyone listening (the chessboard's table talk) hears both sides of the chat
   if (text) window.dispatchEvent(new CustomEvent('y3k:chat', { detail: { role: 'you', text } }));
   // held until the current turn settles; and one that is only being read aloud settles now (it waited up to 37 seconds)

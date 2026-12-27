@@ -125,6 +125,12 @@ city, whether it is a feast, and when the next will be. On a feast day the city 
   world's clock, so everybody sees it in the same place), its size, and how it rests at night; every bouquet, streamer and lamp. In Babylon nobody is led along the street:
   whether anybody was that year is not known. The boat stays shut, and nothing in it speaks. Its bearers are Remet.
 
+**What is left of you there** (`marks.mjs`, `left.js`, `prints.js`; all four cities). Each god has two things to leave, one where somebody met them (spoke with them, or stayed by them six
+seconds) and one where a blow was struck; `MARKS` names them and has the words said on finding them. `speak.js` tells `left.js` what happened; it waits until they stand still on dry ground clear
+of other marks, and puts what cannot lie there (they were aboard, or in the water) by the letters' bench. A new one is not seen to appear: it is drawn once they are 14 m away, or come again.
+A visit counts once in half an hour, a blow each time. It is in `y3k.gods.marks` on that person's device, **goes with no ask** (the terms do not speak of it: do not add it to one without
+changing them), leaves with the account, and "forget me" takes that god's two. No text in another language is on any of them but two letters of Sefer's: taw, whose name means a mark, and shin, a tooth.
+
 **Word between the cities** (`../../word-between.mjs`, `post.mjs`, `letter-pictures.js`, `shelf.js`). Each god has heard something of those of the other two cities, and is
 told that it is hearsay. Ten of the twelve can write (Ashat and Sefer have no words, and are only written to): a `send:` line in an answer becomes a letter that the visitor carries,
 three at most, on what that god writes on. It is handed over with a button in the field, or by saying so. Whoever it is for is told who wrote it, what it says and whether it

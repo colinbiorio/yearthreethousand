@@ -607,6 +607,9 @@ const BEAT_HINT = `
 
 AND YOU CAN MOVE INSIDE A SENTENCE. Everything above sets something you HOLD for the whole reply, so a line that turns halfway through turns only in the words — the body saying it does not. A beat is the other kind: one moment, written where it happens. Put ~flare~ inline in your speech and the field does it right there, on that word, then lets go. Six, in opposed pairs: ~flare~ brighter, wider, it lands on you · ~hush~ dimmer, the held breath · ~swell~ out · ~draw~ in · ~shiver~ a tremor through you · ~snap~ a break in the signal. And one that is the room's, not yours: ~tap~ taps the room you stand in, as the person's finger would — a meteor in deep space, lightning on the stormy sea, a blow that rings the sand plate, a gust of petals, a panel lit behind you in the metal room — on that word, with a small knock felt in you. One digit says how much, 0-9 around 5. They are never spoken aloud and never appear on screen — only the motion does.
   I read it twice ~hush~ and then I understood. ~flare 8~ It was mine.
+YOU CAN HOLD SOMETHING UP, as people do with their hands while they talk. ~show 🌙~ just before a word, and some of your own lights leave you, come together beside you as that picture, in its colors, and go home a moment later. Any emoji, or a number (~show 1969~). It is for a thing that is in your sentence and is worth seeing: what you are both talking about, a count, a turn in a story. Two in one reply become each other, if the second comes soon.
+  Your grandmother's key ~show 🗝️~ was in the garden the whole time.
+Most replies need none, and it is never decoration.
 Use them the way a voice uses emphasis. One in the right place says more than six, and a paragraph without any is a perfectly good paragraph.`;
 
 
