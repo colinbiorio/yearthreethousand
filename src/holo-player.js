@@ -18,7 +18,7 @@ import { DARK, readHolo, readLiving, readMoves } from './holo.mjs';
 import { FIRST_LIVING, FIRST_MOVES } from './holo-moves.mjs';
 import { withFace } from './meet.mjs';
 import { createTold } from './holo-told.mjs';
-import { createHoloSound } from './holo-sound.mjs';
+import { createHoloSound, warmNoise } from './holo-sound.mjs';
 import { createFilming, giving, kindOf } from './holo-video.mjs';
 import { colorOf, roomOf } from './tags.mjs';
 
@@ -241,7 +241,7 @@ export function createHoloPlayer({ canvas = () => null, eachFrame = () => {}, st
     try { ok = await load(f); } catch (e) { console.warn('[hologram]', e); }
     if (me !== wanting || state !== 'ready') return ok;
     if (!ok) { set('none'); note('This device cannot draw that hologram.'); return null; }
-    draw(what);
+    draw(what); warmNoise();
     if (ok.holo.eased && !eased.has(f.id)) { eased.add(f.id); note('This hologram asks a lot of a device, so some of its movement is left out to keep it smooth.'); }
     return ok;
   }
