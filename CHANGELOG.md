@@ -5,7 +5,9 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **Caves** (`src/game/caves/`; GAME.md "Caves"; `test/caves.test.mjs`). The wild Earth is hollow in places now: ten real caves that already stood in 974 BC, from Mammoth Cave to Waitomo, and others in the
+- **2026-12-27** (latest) — **What it holds up is as bright as it is big** (`src/held-up.js` `placesOn`, `src/body.js`; `test/hands.test.mjs`). A real Claude's own pictures, looked at in a browser at a phone's size: "$20" read at a glance and a bee
+  hardly did. Every picture has the same number of lights, and a bee has about three times as much to cover as a number. Now each picture says how large its lights are, from how much of it there is; thin things are as they were.
+- **2026-12-27** — **Caves** (`src/game/caves/`; GAME.md "Caves"; `test/caves.test.mjs`). The wild Earth is hollow in places now: ten real caves that already stood in 974 BC, from Mammoth Cave to Waitomo, and others in the
   limestone countries, can be walked down into from the hillside. Dripstone, pools, lava tubes, bats, glow-worms on Waitomo's roof, and a shaft of daylight over the blue water of a cenote. It is dark in there but for the light of
   their AI, who can take them to two of these. The places are real and how the passages go is ours; its AI is told so. Nobody inside is ever lifted up through the rock. Not tried on a real phone.
 - **2026-12-27** — **The Nile floods** (`src/game/city/year.mjs`, `land.js` `setRiver`, `around.js`, `stage.js`, `door.js` `TIMES`; CITY.md "The flood"; `test/city-flood.test.mjs`). At Karnak the river goes by the date:
