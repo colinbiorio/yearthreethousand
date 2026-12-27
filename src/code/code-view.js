@@ -48,6 +48,7 @@ import { openFinder } from './finder.js';
 import { foldersOf, createThreads, createJobs, createFiles, createTerm, createPr, createMemory, createSide, createPreview, createKit, titleOf } from './panels.js';
 import { createAllowed } from './allowed.js';
 import { createPages, kindOf, placeOf } from './pages.js';
+import { createKeptFiles } from './kept-files.js';
 const LIST_SAID = { add: 'Added', edit: 'Changed', move: 'Moved', done: 'Done', remove: 'Let go of', undo: 'Put back' };
 import { hasFiles, dropTarget, dropState, fitsAsIs, KODE_B64_MAX, INLINE_IMAGES, INLINE_MAX, MANY_ENGINE, KODE_SIDE, splitPictures } from '../kode-drop.js';
 import { shrinkPicture, pictureSize } from '../picture.js';
@@ -979,6 +980,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // (back from a reload: what was being written is there again. ship.js, WHERE THE PAGE WAS)
     const was = kodeWas(getAccount?.()?.id, { take: true });
     if (was?.draft && !draft) draft = was.draft;
+    if (was?.kept) backInBox(was.kept); else kept.sweep();
     globalThis.addEventListener?.('pagehide', goingAway);
     root = h('div.code-root', { role: 'region', 'aria-label': 'y3kode' });
     ui = {
@@ -1069,7 +1071,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     window.Y3K?.body?.reframe?.();
   }
 
-  const goingAway = () => { if (root) noteKode(getAccount?.()?.id, draft); };
+  const goingAway = () => { if (root) noteKode(getAccount?.()?.id, draft, { kept: kept.note() }); };
   function close() {
     clearTimeout(agentsTimer); agentsTimer = 0;   // the agent panel refreshes only while open
     if (burnPoll) { clearInterval(burnPoll); burnPoll = null; }   // the burn strip polls only while the room is open
@@ -3178,6 +3180,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // words, the person sends them). The thread lives as long as the page.
   let plan = { items: [], draft: '', waiting: false, rev: 0, open: null, el: null, timer: 0 };
   let attachments = [];
+  const kept = createKeptFiles();   // (each is there again after a reload: kept-files.js)
   let attachVer = 0;            // bumped whenever attachments change
   let dockUi = null;
   // THE ROOM IN UNIMAT (render/unimat.js; Colin, 29 Nov 2026: "let's give them all a unimat upgrade"). Every host
@@ -4159,10 +4162,18 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   let picked = 0;
   function attach(a, seq) {
     const at = attachments.findIndex((b) => b.seq > seq);
-    attachments.splice(at < 0 ? attachments.length : at, 0, { ...a, seq });
+    attachments.splice(at < 0 ? attachments.length : at, 0, { ...a, seq, kept: a.kept || kept.put({ ...a, seq }) });
     attachVer++;
     renderDock();
     redrawHome();
+  }
+  // …and those of before a reload, in their order, ahead of any put in since
+  async function backInBox(note) {
+    const who = getAccount?.()?.id, back = await kept.take(note);
+    if (!back.length || getAccount?.()?.id !== who) { for (const a of back) kept.drop(a.kept); kept.sweep(); return; }
+    back.sort((a, b) => a.seq - b.seq);   // (a file is read sooner than a picture picked before it, and was written sooner)
+    back.forEach((a, i) => attach({ ...a, ...(a.kind === 'image' ? { url: `data:${a.mediaType};base64,${a.data}` } : {}) }, i - back.length));   // (below any number a pick of this page takes)
+    kept.sweep();
   }
   async function addImage(file, seq) {
     // (a picture dragged from a Firefox page into Chrome can come as a file of no bytes: Mozilla's bug 1812611)
@@ -4212,7 +4223,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // the pictures and files going with the next message, each removable until it is sent
   const attachChips = () => h('div.cv-attach', attachments.map((a, i) => h('span.cv-att' + (a.kind === 'file' ? '.file' : ''),
     a.kind === 'file' ? [icon('clip'), h('span.cv-attname', { title: `${a.name} · ${sizeText(a.size)}` }, a.name)] : h('img', { src: a.url, alt: '' }),
-    h('button', { type: 'button', title: 'Remove', onclick: () => { attachments.splice(i, 1); attachVer++; renderDock(); redrawHome(); } }, icon('close')))));
+    h('button', { type: 'button', title: 'Remove', onclick: () => { kept.drop(attachments[i]?.kept); attachments.splice(i, 1); attachVer++; renderDock(); redrawHome(); } }, icon('close')))));
   // A file the person attached, as words for the coder: where y3kode saved it (an engine with
   // files.put), or, on an older engine, the text itself when it is text. → { text } or { error }
   const textOf = (b64) => {
@@ -4845,6 +4856,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!r.ok) { toast(r.error || 'not sent'); return; }
     setDraft('');
     recall.i = -1;
+    for (const a of attachments) kept.drop(a.kept);
     attachments = [];
     attachVer++;
     renderDock();

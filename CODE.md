@@ -682,6 +682,8 @@ time over the edge.
   panel lets a remark be written under any of them. They go to the coder as one message, on the
   person's press, through the same `send` as any other (so a key in one is still held). A remark
   holds its lines' words and is found again by them; it stays in the tab for the one account.
+- Pictures and files in the message box survive a reload (`kept-files.js`): one row each in this browser's database, locked;
+  the key goes into the tab's own note (`ship.js` noteKode) as the page goes, and nowhere else. Never write one unlocked.
 - The Pages panel (`pages.js`, 0.3.84) shows a page, a document, a drawing or a picture made in the conversation. A page
   goes into a `sandbox=""` frame by `srcdoc`, never to an address, with `LOCK` as its first element, after `shutIn` has
   taken out what acts or points outward. Give the frame no leave and add no source to `LOCK` or to `frame-src`: a page

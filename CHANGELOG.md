@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **The pages and documents a coder makes, seen as themselves** (y3kode 0.3.84; `src/code/pages.js`; `y3k-code/threads.mjs` readPicture, `workspace.picture`; `test/pages.test.mjs`).
+- **2026-12-27** (latest) — **What was put in y3kode's message box is there after a reload** (`src/code/kept-files.js`, `src/ship.js` noteKode; `test/kept-files.test.mjs`).
+  The words came back, and the pictures and files beside them did not. Each is written in this browser's own database as it joins the message, locked with a key only the tab has, and taken out when it is sent or removed. It comes back for the same account within five minutes, in its order. What a closed tab leaves cannot be read, and is swept when kode is next opened. Past 60 MB of them in one message, the rest go with it as ever and are not kept.
+  Tried in Firefox with a real Claude: a picture and a file, two reloads, sent. Not tried in Chrome or Safari, or on a real phone.
+- **2026-12-27** — **The pages and documents a coder makes, seen as themselves** (y3kode 0.3.84; `src/code/pages.js`; `y3k-code/threads.mjs` readPicture, `workspace.picture`; `test/pages.test.mjs`).
   The Pages panel lists what was made in the conversation on screen, newest first: a page, a document in Markdown, a drawing, a picture. It is drawn as it will look, as wide as a desk or a phone, and again when it changes. "See it" is on the card of an edit and in the Files panel.
   A page is code nobody has read yet, so it is shown shut in: a frame with no leave to do anything, a policy of its own that lets nothing in from anywhere, and a copy with what acts or points outward taken out. The site's own frame rule is as it was. Its stylesheets and pictures are read from its folder and written in. A page that needs its scripts is served and opened from Preview.
   Tried in Firefox with a page that asked for seventeen things outside itself: nothing was asked of the network. Not tried in Chrome or Safari, on a real phone, on Windows or with a screen reader.
