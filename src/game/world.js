@@ -147,6 +147,8 @@ export function createWorld() {
       if (w.ground) {
         // the island's ground: held off what is too steep to walk up (only where the feet are on it), stood on, or swum over
         const G = w.ground; let cave = null; if (G.hollows?.length && !s.under) for (const c of G.hollows) { const [x, z] = [s.p[0], s.p[2]]; if (x > c.box[0] && z > c.box[1] && x < c.box[2] && z < c.box[3] && (cave = c.solve(s.p, BODY.tall, BODY.rad))) break; }          // CAVES: its floor and its roof, not the hill's face
+        if (cave) { const k = s.cave9 ||= [0, 0, 0, 0]; k[0] = s.p[0]; k[1] = cave[0]; k[2] = s.p[2]; k[3] = cave[1]; }
+        else if (s.inCave && s.p[1] < G.height(s.p[0], s.p[2]) - 1.5) { const k = s.cave9; if (Math.hypot(s.p[0] - k[0], s.p[2] - k[2]) < 3) { s.p[0] = k[0]; s.p[2] = k[2]; cave = [k[1], k[3]]; } }          // (never up through the rock: back to where they last stood)
         s.inCave = !!cave; if (cave) { floor = cave[0]; ceiling = cave[1]; s.depth = 0; s.swim = false; } else {
         const at = s.p[1] < G.height(s.p[0], s.p[2]) + 0.6 ? G.step(s.was || s.p, s.p) : s.p;
         s.p[0] = at[0]; s.p[2] = at[2];

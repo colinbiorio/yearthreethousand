@@ -62,12 +62,12 @@ export function dig(G, c) {
     const to = under(d, H), i = go(d, Math.max(-d * 0.3, Math.min(d * 0.05, to < 0 ? to : (r() - 0.62) * d * 0.22)), W, H, { hall }); if (hall) { halls.push(i); go(W * 0.95, 0, 3 * B ** 0.6, 3.6 * B ** 0.6); }
   }
   // a hall's water, and where the ground has fallen in over one
-  const pools = []; halls.forEach((i, k) => { const p = way[i]; if (c.wet ? k < 3 : !c.dry && k === 1) { p.dip = 1.5 + 0.8 * r(); pools.push({ x: p.x, z: p.z, y: p.y - 0.12, r: p.w * 1.05 }); } });
+  const pools = []; halls.forEach((i, k) => { const p = way[i]; if (c.wet ? k < 3 : !c.dry && k === 1) { p.dip = 1.0 + 0.4 * r(); pools.push({ x: p.x, z: p.z, y: p.y - 0.12, r: p.w * 1.05 }); } });
   if (c.kind === 'pool' && halls.length) way[halls[0]].sky = 3.2;
   if (lava) { const i = foot + Math.round((n - 2) * 0.55); if (G.height(way[i].x, way[i].z) - way[i].y - way[i].h < 11) way[i].sky = 2; }
   // the legs by squares of 8 m, so that a place asks only for those by it
   const by = new Map(), S = 8, box = [Infinity, Infinity, -Infinity, -Infinity];
-  legs.forEach(([a, b], k) => { const A = way[a], C = way[b], R = Math.max(A.w, C.w) * 1.3 + 1; const x0 = Math.min(A.x, C.x) - R, x1 = Math.max(A.x, C.x) + R, z0 = Math.min(A.z, C.z) - R, z1 = Math.max(A.z, C.z) + R; box[0] = Math.min(box[0], x0); box[1] = Math.min(box[1], z0); box[2] = Math.max(box[2], x1); box[3] = Math.max(box[3], z1);
+  legs.forEach(([a, b], k) => { const A = way[a], C = way[b], R = Math.max(A.w, C.w) * 1.7 + 1.5; const x0 = Math.min(A.x, C.x) - R, x1 = Math.max(A.x, C.x) + R, z0 = Math.min(A.z, C.z) - R, z1 = Math.max(A.z, C.z) + R; box[0] = Math.min(box[0], x0); box[1] = Math.min(box[1], z0); box[2] = Math.max(box[2], x1); box[3] = Math.max(box[3], z1);
     for (let i = Math.floor(x0 / S); i <= Math.floor(x1 / S); i++) for (let j = Math.floor(z0 / S); j <= Math.floor(z1 / S); j++) { const id = i * 65536 + j; if (!by.has(id)) by.set(id, []); by.get(id).push(k); } });
   const out = [0, 0, 0];
   /** [floor, roof, how far along the way (0 at the mouth)] ; null far from it. Past its walls the roof lies under the floor */
@@ -75,8 +75,8 @@ export function dig(G, c) {
     const l = by.get(Math.floor(px / S) * 65536 + Math.floor(pz / S)); if (!l) return null; let f = 0, t = 0, gap = -Infinity, s = 0, F = Infinity, T = -Infinity, hit = false;
     const wob = lava ? 0.05 : 0.2, e = 1 + wob * (noise(px / 3.1 + 9, pz / 3.1 - 4) + 0.5 * noise(px / 1.2 - 7, pz / 1.2 + 2) - 0.75) * 2;
     for (const k of l) {
-      const A = way[legs[k][0]], C = way[legs[k][1]], dx = C.x - A.x, dz = C.z - A.z, L = dx * dx + dz * dz, v = clamp01(((px - A.x) * dx + (pz - A.z) * dz) / L), g = v * v * (3 - 2 * v), d = Math.hypot(px - A.x - dx * v, pz - A.z - dz * v), W = (A.w + (C.w - A.w) * g) * e, H = A.h + (C.h - A.h) * g, u = d / W; if (u > 1.35) continue;
-      const y1 = A.y + (C.y - A.y) * v, dip = (A.dip || 0) * (1 - g) + (C.dip || 0) * g, arch = Math.sqrt(Math.max(0, 1 - u * u)), fl = y1 + 0.3 * H * u ** (lava ? 7 : 3.4) - dip * Math.max(0, 1 - u * u * 1.25), ro = u < 1 ? y1 + 0.3 * H + 0.7 * H * arch ** (lava ? 0.8 : 0.9) : y1 + 0.3 * H - (u - 1) * H;
+      const A = way[legs[k][0]], C = way[legs[k][1]], dx = C.x - A.x, dz = C.z - A.z, L = dx * dx + dz * dz, v = clamp01(((px - A.x) * dx + (pz - A.z) * dz) / L), g = v * v * (3 - 2 * v), d = Math.hypot(px - A.x - dx * v, pz - A.z - dz * v), W = (A.w + (C.w - A.w) * g) * e, H = A.h + (C.h - A.h) * g, u = d / W; if (u > 1.35 && d - W > 1.3) continue;
+      const y1 = A.y + (C.y - A.y) * v, dip = (A.dip || 0) * (1 - g) + (C.dip || 0) * g, arch = Math.sqrt(Math.max(0, 1 - u * u)), fl = y1 + 0.3 * H * u ** (lava ? 4 : 3.4) - dip * Math.max(0, 1 - u * u * 1.25), ro = u < 1 ? y1 + 0.3 * H + 0.7 * H * arch ** (lava ? 0.8 : 0.9) : y1 + 0.3 * H - (u - 1) * H;
       if (ro > fl) { hit = true; F = Math.min(F, fl); T = Math.max(T, ro); } if (ro - fl > gap) { gap = ro - fl; f = fl; t = ro; s = k + v; }
     }
     if (gap === -Infinity) return null; if (hit) { f = F; t = T; }
