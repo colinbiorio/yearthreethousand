@@ -1819,7 +1819,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (K.worn !== worn(st, airless())) dress();                   // chosen somewhere else since it was last here
 
     menu = createMenu({ input, storage, getMode: () => K.body.mode, setMode: (m) => modeTo(m, false), getLight: () => st.light, setLight: lightTo,
-      getTime: () => (K.place === 'city' && !TRUE_SKY ? { all: Object.keys(TIMES), now: timeOfYear() } : null), setTime: yearTo,          // CITY
+      getTime: () => (K.place === 'city' && !TRUE_SKY ? { all: Object.keys(TIMES), now: timeOfYear() } : null), setTime: yearTo, onFeast: (l) => { say(l, 8); still = 0; },          // CITY; FEASTS
       getSpot: () => (K.place === 'earth' && !K.space ? spotNow() : st.spot), getPlace: () => (K.space ? 'space' : K.void.city?.near(K.body.p) ? K.void.city.id : K.place), setPlace: (p) => { if (p === 'space') leaveAir(true); else if (p === 'tyre' || p === 'babylon' || p === 'zhou') import('./earth/cities.mjs').then((c) => placeTo('earth', true, c.wayTo(p))); else placeTo(p); }, hasTown: () => townThere(cmd), getSound: () => worldHeard(), setSound: (v) => { setHeard(v); sound.on = v; still = 0; }, getBeside: heart ? () => st.beside : null, setBeside: (on) => { st.beside = on; save(); still = 0; }, getLit: () => st.lit.length, setLit: () => { sendAway(K.combat, K.guards || []); K.guards = null; K.called = false; K.journey?.again(); st.lit = []; save(); still = 0; }, where: () => (K.place === 'island' ? { p: [...K.body.p], yaw: K.body.yaw } : null),
       onClose: () => { menuShut = performance.now(); input.clear(); standing = ''; } });
     chooser = createChooser({ get: () => ({ kind: st.kind, look: st.looks[st.kind] }), set: wear, turn: (by) => { turned += by; },

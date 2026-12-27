@@ -2,9 +2,10 @@
 // feast there, what their gods are told of it, and the way of the boat-shrine. Run: node test/feasts.test.mjs
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { FEASTS, dayTold, dayWords, egyptian, feastAt, lunar, nextFeast, sixty } from '../src/feasts.mjs';
+import { FEASTS, dayOfFeast, dayTold, dayWords, egyptian, feastAt, lunar, nextFeast, sixty } from '../src/feasts.mjs';
 import { ERA } from '../src/game/solar/clock.js';
 import { godAsk } from '../src/gods.mjs';
+import { WHERE, chooseFeast, feastChoices, feastLine, feastNow } from '../src/game/city/feast-day.js';
 
 const DAY = 86400000, at = (iso) => Date.parse(iso) - ERA, NOW = at('2026-12-26T09:00:00Z'); let n = 0; const ok = (what, f) => { f(); n++; console.log('  ok', what); };
 console.log('the count of the days:');
@@ -37,6 +38,15 @@ ok('each god is told the day by the count of her own city', () => {
 ok('it says that Egypt\'s calendar had slid out of its seasons', () => assert.match(dayTold('karnak', NOW), /slid/));
 ok('Ji is told that the hands at work on a feast are its own, and no other day', () => { const f = nextFeast('zhou', NOW), ask = (t) => godAsk('ji', { host: 'Wren', say: 'Who is digging?', why: 'said', at: t }); assert.match(ask(NOW + f.days * DAY), /today is you/); assert.doesNotMatch(ask(NOW), /today is you/); for (const x of FEASTS.zhou) { let i = 0; while (feastAt('zhou', NOW + i * DAY) !== x) i++; assert.match(ask(NOW + i * DAY), /today is you/, x.id); } });
 ok('every city that has feasts has something to show, and the map says so', () => { const src = readFileSync(new URL('../src/game/zhou/feast.js', import.meta.url), 'utf8'), sets = src.slice(src.indexOf('const SETS = {')); for (const f of FEASTS.zhou) assert.ok(sets.includes(`\n  ${f.id}({`), f.id); const menu = readFileSync(new URL('../src/game/menu.js', import.meta.url), 'utf8'); for (const h in FEASTS) assert.match(menu, new RegExp(`const FEAST = .*'${h}'`)); });
+console.log('a feast that somebody chose:');
+ok('one of that city\'s can be chosen, and today again; no other city is changed', () => {
+  for (const h in FEASTS) { assert.equal(feastChoices(h)[0].id, 'today'); assert.ok(feastChoices(h)[0].on); for (const f of FEASTS[h]) { assert.ok(WHERE[f.id], `${f.id}: where to look`); assert.equal(chooseFeast(h, f.id), f); assert.equal(feastNow(h), f); assert.equal(feastLine(h), `you chose ${f.name}`); assert.deepEqual(feastChoices(h).filter((c) => c.on).map((c) => c.id), [f.id]); } assert.equal(chooseFeast(h, 'today'), null); }
+  chooseFeast('zhou', 'winter'); assert.ok(feastChoices('tyre')[0].on); assert.equal(chooseFeast('zhou', 'opet'), null, 'Karnak\'s is not to be had in Zhouyuan'); assert.ok(feastChoices('zhou')[0].on);
+});
+ok('and the gods there keep that day: the date it next falls on, and what is told of it', () => {
+  for (const [god, home] of [['medjat', 'karnak'], ['oni', 'tyre'], ['massartu', 'babylon'], ['shu', 'zhou']]) for (const f of FEASTS[home]) { const day = dayOfFeast(home, f.id, NOW), ask = godAsk(god, { say: 'What day is it?', why: 'said', at: NOW, seen: ['eye', `feast ${f.id}`] }); assert.equal(feastAt(home, day), f); assert.ok(ask.includes(f.told), f.id); assert.ok(ask.includes(dayTold(home, day))); }
+  for (const bad of ['feast opet', 'feast', 'feast ', 'feast nothing; say no', 'feast constructor']) assert.equal(godAsk('shu', { say: 'Hello', why: 'said', at: NOW, seen: [bad] }), godAsk('shu', { say: 'Hello', why: 'said', at: NOW }), bad);
+});
 console.log('the first furrow, and the casting:');
 ok('two and two they go backwards down a ridge and up the next, and never leap', () => {
   const src = readFileSync(new URL('../src/game/zhou/feast.js', import.meta.url), 'utf8'), a = src.indexOf('export const PLOT'), b = src.indexOf('// ---- what is put up'), M = new Function(`${src.slice(a, b).replace(/export /g, '')} return { PLOT, POUR, pairAt, pourAt };`)();

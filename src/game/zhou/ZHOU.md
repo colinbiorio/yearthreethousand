@@ -30,8 +30,7 @@ The fourth ancient city: the walled city of the Zhou on the plain under Mount Qi
 - The six notes are tuned to ours (A, C, E, G, A, C). Each old set was tuned to itself.
 
 ## The days, and the feasts
-`../../feasts.mjs` (`sixty`, `FEASTS.zhou`) says what day it is; `feast.js` puts up what is there on a feast, and is fetched on no other day. `?feast=furrow` (or `harvest`, `winter`, `casting`) shows one on
-any day; the gods still go by the true one.
+`../../feasts.mjs` (`sixty`, `FEASTS.zhou`) says what day it is; `feast.js` puts up what is there on a feast, and is fetched on no other day. Any of them can be chosen in the menu (CITY.md).
 - *Known:* days named by a round of sixty (it is on the oracle bones and in nearly every dated bronze); months by the Moon, some years with a thirteenth; the four words for the Moon's age that the bronzes use. That the king took part in
   ploughing, and that a feast and shooting with the bow followed: a bronze called the Ling ding. An offering in winter, zheng; "a red bull" each for King Wen and King Wu, in the last month: the Book of Documents, "Luo gao".
   The harvest's feast, with its swept floor, jars in pairs, lambs, horn cup and "ten thousand years": the Book of Songs, 154. Forked spades, and digging in pairs. Bronzes cast in moulds of clay in pieces, which are broken off them;

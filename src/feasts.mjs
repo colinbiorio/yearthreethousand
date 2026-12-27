@@ -65,14 +65,17 @@ export const FEASTS = {
   zhou: [
     { id: 'furrow', name: 'the first furrow', great: true, told: 'It is the days of the first furrow. A bronze of about this time says that the king ploughed a field with many others, that they feasted, and that afterwards there was shooting with the bow. The ground is turned with forked spades, two people side by side. Which days it was done on is not known.', on: (ms) => since(ms, 315, (n) => n % 12 === 11, 5) },
     { id: 'harvest', name: 'the feast after the harvest', great: true, told: 'It is the feast after the harvest, as an old song of this country tells it: the threshing floor is swept, ale is set out in pairs of jars, lambs are killed, and people go up to the lord\'s hall, raise a cup of horn and wish him ten thousand years.', on: (ms) => since(ms, 197, (n) => n % 10 === 3, 3) },
-    { id: 'winter', name: 'the winter offering', great: true, told: 'It is the winter offering to the ancestors, called zheng, in the last month of the year. Meat and millet are set out hot in the bronzes, in a hall. An old book tells of one at which a king gave a red bull each to his father and his grandfather.', on(ms) { for (let k = 0; k < 3; k++) { const s = sixty(ms - k * DAY); if (s.month === 12 && s.n % 10 === 3 && s.day > 10 && s.day <= 20) return true; } return false; } },
-    { id: 'casting', name: 'the day dinghai', told: 'It is dinghai, the twenty-fourth day of the sixty, a good day: many bronzes have it cast in them as the day they were made. At the foundry they are pouring.', on: (ms) => sixty(ms).n === 23 },
+    { id: 'winter', name: 'the winter offering', great: true, told: 'It is the winter offering to the ancestors, called zheng, in the last month of the year. Meat and millet are set out hot in the bronzes, and in the hall one mat is laid for them, on which nobody is seen. An old book tells of one at which a king gave a red bull each to his father and his grandfather.', on(ms) { for (let k = 0; k < 3; k++) { const s = sixty(ms - k * DAY); if (s.month === 12 && s.n % 10 === 3 && s.day > 10 && s.day <= 20) return true; } return false; } },
+    { id: 'casting', name: 'the day dinghai', told: 'It is dinghai, the twenty-fourth day of the sixty, a good day: many bronzes have it cast in them as the day they were made. At the foundry they are pouring: a ding is for meat, a gui for grain.', on: (ms) => sixty(ms).n === 23 },
   ],
 };
 /** the feast of this instant in a city, or null */
 export const feastAt = (home, ms) => (FEASTS[home] || []).find((f) => f.on(ms)) || null;
 /** the next one that is not on now: { feast, days }, within a year */
 export function nextFeast(home, ms, great = false) { const now = feastAt(home, ms); let left = !now; for (let d = 1; d < 400; d++) { const f = feastAt(home, ms + d * DAY); if (!f || f.id !== now?.id) left = true; if (f && (left || f.id !== now?.id) && (!great || f.great)) return { feast: f, days: d }; } return null; }
+
+/** the instant, `ms` or a day later on, at which this feast is kept: the day somebody asked to be shown. A feast that is not that city's: null */
+export function dayOfFeast(home, id, ms) { if (!Number.isFinite(ms) || !FEASTS[home]?.some((f) => f.id === id)) return null; for (let d = 0; d < 800; d++) if (feastAt(home, ms + d * DAY)?.id === id) return ms + d * DAY; return null; }
 
 /** the day, as it is called there */
 export function dayWords(home, ms) {
@@ -84,5 +87,5 @@ const SLID = { karnak: (ms) => { const e = egyptian(ms), named = Math.floor((e.m
 /** what a god is told of the day: the date, the feast if there is one, and when the next will be */
 export function dayTold(home, ms) {
   if (!FEASTS[home] || !Number.isFinite(ms)) return ''; const f = feastAt(home, ms), n = nextFeast(home, ms), g = nextFeast(home, ms, true), soon = (x) => `${x.feast.name}, in ${x.days === 1 ? 'one day' : `${x.days} days`}`;
-  return `By the count of this city it is ${dayWords(home, ms)}.${SLID[home](ms)} ${f ? f.told : 'It is an ordinary day.'}${n ? ` The next feast after today is ${soon(n)}.${g && g.feast.id !== n.feast.id ? ` The next great one is ${soon(g)}.` : ''}` : ''}`;
+  return `By the count of this city it is ${dayWords(home, ms)}.${SLID[home](ms)} ${f ? `Today is a feast here. ${f.told}` : 'It is an ordinary day.'}${n ? ` The next feast after today is ${soon(n)}.${g && g.feast.id !== n.feast.id ? ` The next great one is ${soon(g)}.` : ''}` : ''}`;
 }
