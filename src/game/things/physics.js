@@ -295,7 +295,7 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
   }
   // a bag of warm air: lifted at its middle by what the air in it lacks, and carried by the wind it is in (hot-air.js)
   function floats(b, h) {
-    if (!AIR) return; const moored = b.lo < P.floor(b.p[0], b.p[2]) + 0.15 && !b.parts.some((x) => x.wick > 0) && b.parts.reduce((n, x) => n + (x.bag ? liftOf(x.d.n[3], x.over, AIR) : 0), 0) < b.m * 0.9;      // (on the ground and too cool to lift it is staked, as crews do: else the wind tips it before anyone is in it)
+    if (!AIR) return; const moored = b.lo < P.floor(b.p[0], b.p[2]) + 0.15 && b.parts.reduce((n, x) => n + (x.bag ? liftOf(x.d.n[3], x.over, AIR) : 0), 0) < b.m * 0.9;      // (on the ground and too cool to lift it is staked, as crews do, and a lantern is held in two hands: else the wind tips it before it can go)
     b.parts.forEach((x, i) => { if (!x.bag) return; const o = b.at[i], r = x.d.n[3], W = moored ? [0, 0, 0] : aloft(P.wind, Math.max(0, o.p[1] - P.floor(o.p[0], o.p[2]))), F = add(carried(speedAt(b, o.p), W, r, AIR, b.m, h), [0, liftOf(r, x.over, AIR) * G, 0]); b.v = add(b.v, F, b.im * h); b.w = add(b.w, mv(b.W, cross(sub(o.p, b.p), F)), h); evenly(b, i, F, [0, 0, 0]); });
     // (upright: the warmest air is at its top, and what hangs under its mouth is what weighs)
     b.w = add(mul(b.w, 1 - Math.min(0.5, 1.2 * h)), cross(mv(b.R, [0, 1, 0]), [0, 1, 0]), 3 * h * Math.min(1, Math.max(0, ...b.parts.map((x) => x.over || 0)) / 40));

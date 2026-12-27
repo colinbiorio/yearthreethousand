@@ -458,7 +458,7 @@ the ball it is drawn as.
   weigh nothing here, since a piece can be drawn no thinner than two centimetres and would be too heavy.
 - **A balloon** has its burner (3 MW, as real ones have) without its being drawn. The board key takes it in the basket: ahead burns, back opens the top.
   A bag of radius 7 lifts some 380 kg at 80 degrees over the air about it.
-- **Simpler than life**: on the ground and too cool to lift, it stands staked, for the wind would tip it before anyone was in it; and it is turned
+- **Simpler than life**: on the ground and too cool to lift, a balloon stands staked and a lantern is held, for the wind would tip them before they could go; and it is turned
   upright as it flies, where a real one hangs so by its weight. The air is no thinner higher up.
 
 `bag-art.js` draws it: cloth in gores, seen into from below, lit by its flame. `T.how` says "aloft", and its AI is told so.
