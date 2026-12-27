@@ -1112,6 +1112,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     renderBar(s);
     renderCompareStrip();
     renderBanners(s);
+    if (deck) { deskDirty = true; frame(); }   // (another conversation on screen, or another folder: the panels are about that one now)
   }
 
   // --- the desk (deck.js, panels.js, solids.js, finder.js; 27 Dec 2026) ------------------------------------------------
@@ -1593,7 +1594,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   const NAME_MAX = 80;
   function nameChip(s) {
     const b = h('button.cv-chip.cv-name' + (s.named ? '' : '.unnamed'), { type: 'button', title: s.named ? 'Rename this conversation' : 'Name this conversation', disabled: !!viewingSid },
-      icon('pencil'), h('span', s.named && s.title ? s.title : 'name it'));
+      icon('pencil'), h('span', (s.named || s.thread) && s.title ? s.title : 'name it'));
     b.addEventListener('click', () => editName(s));
     return b;
   }

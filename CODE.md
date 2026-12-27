@@ -638,7 +638,7 @@ side, and the orb sits in a well at the top of the right one. A shelf of glyphs
 opens and closes them; what each is lives in `code-view.js` `PANELS`. A panel is
 one element for as long as the room is open, so what is half written in it is
 kept when it is shut. Taken by its head it is a window: moved, sized, folded,
-put back (arrow keys move it, Escape puts it down). What stands where is kept on
+put back (Enter on its head takes it out or puts it back, arrow keys move it). What stands where is kept on
 the device (`y3k-code:deck`). One press (the desk glyph in the bar) gives the
 orb the whole room back, and there, as on a narrow screen, panels open one at a
 time over the edge.
