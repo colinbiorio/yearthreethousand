@@ -503,7 +503,7 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     /** Take the stage with a loaded film, from its beginning or from a moment in it. */
     show(kept, from = 0, tick = null) {
       // The page goes dark round it and everything is new at once, so the first seconds are the hardest there are. In Firefox they alone made the
-      // site draw the whole performance at thirty pictures a second (gfx.js; three runs of six, 27 December 2026). It is judged by what comes after them.
+      // site draw the whole performance at thirty pictures a second (gfx.js; four runs of six, 27 December 2026). It is judged by what comes after them.
       if (!film) { const go = globalThis.window?.Y3K?.gfx?.hold?.('a performance begins'); if (go) setTimeout(go, 5000); }
       if (film && film !== kept) film.free();
       film = kept; later = null; T = from; hold = false; lag = { k: -1, s: 0 }; slack = 0; playing = true; leaving = false; onTick = tick;
