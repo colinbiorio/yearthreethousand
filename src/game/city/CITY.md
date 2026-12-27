@@ -207,7 +207,7 @@ Checked by `test/city.test.mjs` (the plan, the town, the ways, the blows, coming
 
 ## The parts of a day
 
-`day.mjs` holds what all four cities share: which part of the day it is (the game has three lights, so day, dusk and night, and no dawn), and the
+`day.mjs` holds what all four cities share: which part of the day it is (the game has four lights: dawn, day, dusk and night), and the
 season, which is the true one of the game's own date. What each does with it is its own: Karnak in `remet-life.js`, Tyre in `../tyre/hours.js`, Babylon in
 `../babylon/hours.js`, Zhouyuan in `../zhou/ji.js`. When the light changes, whoever is near walks to what they do then, and the rest are there already.
 
@@ -215,3 +215,14 @@ Known: in the song called "Seventh Month" (Shijing 154), sung of this same count
 are mended before the sowing. The third month in Babylon, about June, had a name that means the month of the brick mould; mud brick needs the sun to dry. Ships
 mostly kept to harbour in the winter in this sea, though never all of them. Imagined: everything about how clothes, bricks and footprints spend an
 evening. `test/city-day.test.mjs` walks through every hour, season and trade.
+
+**Dawn.** In Karnak it is reckoned, not painted: it begins two or three minutes before the Sun is up (`stage.js` BEFORE), on whatever day it is, and runs for fifty.
+The temple's axis is laid to where the Sun comes up at midwinter, so in the days round the solstice it rises behind the gap in the great gate. The light of a low eastern Sun off the
+stone was never reckoned beforehand (there is a file for the afternoon and one for the evening), so at dawn a plain share of it stands in (`light.js` PLAIN): enough, for so weak a Sun.
+In the other three cities the Sun is painted low in the south-east, where it is in winter. Known: the first rite in the temple was at first light; what came up just before the sun was
+written down in Babylon (from later texts); by night and early in the morning the air goes out from the land, which helps a ship out; a song from Qi, some centuries later, has the
+cock and the full court, and somebody dressing before the east is bright. Only Zhouyuan has a cock: hens were not yet common in the other three. Imagined: who stands where.
+
+**The season in Karnak.** `remet-life.js` YEAR and SEASONS. Fresh figs and grapes are for summer and autumn; in winter and spring the stall has dates and figs dried on
+cords. In winter two people have a fire by day. In spring, the harvest, the porters carry sacks instead of jars (in the tomb of Paheri at El Kab the grain is hurried to the boats before
+the river rises). The river itself does not rise yet: the flood is the largest thing missing here.

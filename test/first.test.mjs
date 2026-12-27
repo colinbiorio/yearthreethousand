@@ -55,8 +55,8 @@ await ok('skip goes to the card for a mind; leaving goes nowhere; a mind that co
 });
 await ok('a name refused leaves the step where it is; what is a name and what is not', async () => {
   const r = rig({ keeps: false }); r.m.begin(); r.m.became(); r.m.became(); r.pass(LOOK_MS); assert.ok(r.m.typed('Nova')); await tick(); assert.equal(r.m.step, 'name'); assert.equal(r.s.timers.length, 0);
-  assert.equal(nameFrom('your name is Little Bear'), 'Little Bear'); assert.equal(nameFrom('Little Bear'), 'Little Bear');
-  for (const t of ['', 'a whale', 'the moon', 'what is this?', 'hello', '/name Nova', 'one two three four', 'no thanks']) assert.equal(nameFrom(t), null, t);
+  assert.equal(nameFrom('your name is Little Bear'), 'Little Bear'); assert.equal(nameFrom('Little Bear'), 'Little Bear'); assert.equal(nameFrom('Hope'), 'Hope'); assert.equal(nameFrom('Showa Star'), 'Showa Star');
+  for (const t of ['', 'a whale', 'the moon', 'what is this?', 'hello', '/name Nova', 'one two three four', 'no thanks', 'hold my hand', 'show me stars', 'two hands', 'dance with me']) assert.equal(nameFrom(t), null, t);
 });
 await ok('the page: an account sees it once, only with nothing to think with; the player puts the film away when it ends', () => {
   const m = read('src/main.js');
