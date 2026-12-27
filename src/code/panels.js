@@ -11,6 +11,7 @@ import { taskName, taskStats, taskTook, todoList } from './render/items.js';
 import { highlight, langOf } from './render/highlight.js';
 import { copyText, markdown } from './render/markdown.js';
 import { holdsSecret } from './hide.js';
+import { createOrrery } from './orrery.js';
 
 export const THREADS_ENGINE = '0.3.71';
 export const PR_ENGINE = '0.3.73';
@@ -179,7 +180,15 @@ export function jobEnded(a) {
   return [head, came === plain(a.description, 160) ? '' : came].filter(Boolean).join(' · ') || 'Done';
 }
 export function createJobs(d) {
-  let timer = 0, was = '', rows = new Map();
+  let timer = 0, was = '', rows = new Map(), sky = null, skyOf = null;   // sky: the same jobs as a small system of worlds (orrery.js)
+  function worlds(s, todos, run, over) {
+    if (!d.solids.stage) return null;
+    sky ||= createOrrery({ solids: d.solids, tints: d.tints, press: (id) => { const x = d.session(), a = x?.agents.get(id); if (a) d.reveal(x, a); } });
+    sky.say({ fresh: skyOf !== (s?.sid || ''), on: s?.state === 'running', run: run.map((a) => ({ id: a.taskId, name: plain(a.description || taskName(a), 60) })),
+      ended: new Map(over.map((a) => [a.taskId, ENDED_WELL.has(a.status) ? 'done' : 'off'])), todo: todos.map((t) => (t.status === 'completed' ? 'done' : t.status === 'in_progress' ? 'on' : 'to')) });
+    skyOf = s?.sid || '';
+    return sky.el;
+  }
   const stopping = new Set();   // the jobs a stop is out for: asked once each
   const canStop = (s) => !!s && (s.provider || 'claude') === 'claude' && d.least(d.version(), JOBS_STOP_ENGINE);
   async function stop(s, a, b) {
@@ -201,7 +210,7 @@ export function createJobs(d) {
     for (const id of stopping) if (!run.some((a) => a.taskId === id)) stopping.delete(id);
     d.say('jobs', 'Jobs', run.length ? `${run.length} running` : todos.length ? `${done} of ${todos.length}` : '');
     const able = canStop(s);
-    const sig = JSON.stringify([s?.sid, able, todos.map((t) => [t.text || t.content, t.status]), run.map((a) => a.taskId), over.map((a) => [a.taskId, a.status])]);
+    const sig = JSON.stringify([s?.sid, s?.state === 'running', able, todos.map((t) => [t.text || t.content, t.status]), run.map((a) => a.taskId), over.map((a) => [a.taskId, a.status])]);
     if (sig !== was) {
       was = sig; rows = new Map();
       const job = (a, live) => {
@@ -214,12 +223,13 @@ export function createJobs(d) {
         if (halt) { halt.setAttribute('aria-label', `Stop this job: ${plain(name, 80)}`); halt.disabled = stopping.has(a.taskId); }
         return h('div.th-row.t-' + state, el, halt ? h('span.th-acts', halt) : null);
       };
-      swap(body, !s ? h('div.muted.cv-small', 'What the coder has in hand is listed here once it begins.') : [
+      const above = worlds(s, todos, run, over);
+      swap(body, above, !s ? h('div.muted.cv-small.or-say', 'What the coder has in hand is listed here once it begins.') : [
         todos.length ? [h('div.jb-bar', { role: 'img', 'aria-label': `${done} of ${todos.length} done` }, todos.map((t) => h('i.' + (t.status === 'completed' ? 'done' : t.status === 'in_progress' ? 'on' : 'to')))),
           todoList(todos.map((t) => ({ text: t.text || t.content, status: t.status })))] : null,
         run.length ? [h('div.th-group', 'Running'), run.map((a) => job(a, true))] : null,
         over.length ? [h('div.th-group', 'Finished'), over.map((a) => job(a, false))] : null,
-        !todos.length && !all.length ? h('div.muted.cv-small', 'Nothing in hand. Its steps, its helpers and what it leaves running are listed here as it works.') : null]);
+        !todos.length && !all.length ? h('div.muted.cv-small.or-say', 'Nothing in hand. Its steps, its helpers and what it leaves running are listed here as it works.') : null]);
     }
     for (const r of rows.values()) {
       // (one that is over: how long it took is in its line, so the row's end keeps only its tool uses and tokens)
