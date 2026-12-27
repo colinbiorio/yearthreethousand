@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **A Skills panel in y3kode, and the desk tried in Firefox** (y3kode 0.3.77; `y3k-code/adapters/claude.mjs`, `engine.mjs`; `src/code/panels.js`, `code-view.js`, `desk.css`; `test/kit.test.mjs`, `test/preview.test.mjs`).
+- **2026-12-27** (latest) — **The site changed without being away, built and switched off** (`swap.mjs`, `SWAP.md`; `test/swap.test.mjs`). An update takes the site away for about 36 seconds, 27 of them before the new server has begun, because Render moves the disk from one machine to another.
+  `swap.mjs` keeps the machine and changes only the program on it: it holds the door, tries a new version on an empty folder, stops the old one, waits for it to be gone, and starts the new one on the data; if that does not answer the old one comes back. It takes only the commit that is main and has passed the whole suite,
+  which a job on GitHub is to mark by moving the branch `live` (it is not here yet). Nothing starts it: updates go exactly as they did. SWAP.md says how it is switched on and off. Not tried on Render itself.
+- **2026-12-27** — **A Skills panel in y3kode, and the desk tried in Firefox** (y3kode 0.3.77; `y3k-code/adapters/claude.mjs`, `engine.mjs`; `src/code/panels.js`, `code-view.js`, `desk.css`; `test/kit.test.mjs`, `test/preview.test.mjs`).
   The Skills panel shows, in Claude Code's own words, how it speaks (as it comes, Concise, Explanatory and the rest, and styles of the person's own), its plugins, and every skill it has. A style is chosen by a press, takes effect from its next
   step, and is kept for the folder as Claude Code itself keeps it; Claude Code says yes to any name, so only one it listed is sent, and what is in effect is read back. A skill pressed goes into the message box. A plugin is code that runs on the
   computer, so the page turns none on or off: it lays the line in the Terminal panel for the person to run. In a real Firefox: a panel being dragged ran at 22 to 28 frames a second, because its wide shadow was drawn anew for every frame as it
