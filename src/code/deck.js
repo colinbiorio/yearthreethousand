@@ -12,6 +12,12 @@
 // its own state. Nothing here is drawn on a frame of the conversation's: a hand on a panel moves its transform alone,
 // and a size is written once a frame while the hand is down.
 
+// WINDOWS THAT ARE GOOD TO TOUCH (the same day): a panel comes out of its own glyph on the shelf and goes back into it;
+// the others slide to where they now stand; a window let go of while it moves goes on a little way, and stands to the
+// edges of the glass and of the other windows when it comes near them; the light the orb throws lies on each panel from
+// where the orb is, and a small light goes with the pointer. All of it by transform and opacity, and none of it under
+// less motion.
+
 import { h, icon } from './dom.js';
 import { settle } from './settle.js';
 
@@ -45,9 +51,24 @@ export function keepDeck(st) {
   return JSON.stringify({ v: 1, desk: st.desk ? 1 : 0, l: Math.round(st.left), r: Math.round(st.right), p });
 }
 
+// Where a window `p` (`h` tall) stands to an edge it was let go of near: the glass's, or another window's, a gap away or in
+// line with it. Each way by itself, and only within `NEAR` of it. (Pure, for its test.)
+const NEAR = 14, GAP = 10;
+export function standTo(p, h, others, W, H) {
+  const best = (v, at) => { let b = v, far = NEAR + 0.01; for (const a of at) if (Math.abs(a - v) < far) { far = Math.abs(a - v); b = a; } return b; };
+  const by = (a0, a1, b0, b1) => a0 < b1 + 40 && b0 < a1 + 40;   // (beside one another, or nearly)
+  const xs = [GAP, W - p.w - GAP], ys = [GAP, H - h - GAP];
+  for (const o of others) {
+    if (by(p.y, p.y + h, o.y, o.y + o.h)) xs.push(o.x + o.w + GAP, o.x - p.w - GAP, o.x, o.x + o.w - p.w);
+    if (by(p.x, p.x + p.w, o.x, o.x + o.w)) ys.push(o.y + o.h + GAP, o.y - h - GAP, o.y, o.y + o.h - h);
+  }
+  return { x: best(p.x, xs), y: best(p.y, ys) };
+}
+
 // `kinds`: { id: { title, side, first, at, w, h, show(body), hide(), full } }; `wide()`: whether there is room for a desk;
-// `store`: { get, set } of the one line kept; `onChange(id)`: something opened, shut or moved.
-export function createDeck({ root, main, kinds, wide = () => false, store = null, onChange = () => {}, onWell = () => {}, less = () => false }) {
+// `store`: { get, set } of the one line kept; `onChange(id)`: something opened, shut or moved;
+// `from(id)`: where on the glass its glyph is (a rect), to come out of and go back into.
+export function createDeck({ root, main, kinds, wide = () => false, store = null, onChange = () => {}, onWell = () => {}, less = () => false, from = () => null }) {
   const st = readDeck(store?.get?.(), kinds);
   const cols = { left: h('div.dk-col.left', { hidden: true }), right: h('div.dk-col.right', { hidden: true }) };
   const well = h('div.dk-well', { 'aria-hidden': 'true' });
@@ -134,9 +155,54 @@ export function createDeck({ root, main, kinds, wide = () => false, store = null
       col.classList.toggle('bare', !ids.length);
     }
     if (desk) for (const id of Object.keys(kinds)) if (st.p[id].open && st.p[id].side === 'float') { place(id); const el = made.get(id).el; if (el.parentNode !== layer) layer.appendChild(el); }
-    for (const [id, m] of made) m.el.hidden = !isOpen(id);
+    for (const [id, m] of made) m.el.hidden = !isOpen(id) && !m.going;
     well.hidden = !desk;
+    light();
     onWell(desk ? well : null);
+  }
+
+  // ---- how it moves -------------------------------------------------------------------------------------------------
+  const EASE = 'cubic-bezier(0.18, 0.9, 0.22, 1)';
+  const moves = (el) => !less() && typeof el?.animate === 'function' && document.visibilityState !== 'hidden';
+  const rectOf = (el) => el.getBoundingClientRect?.() || { left: 0, top: 0, width: 0, height: 0 };
+  // Do `fn`, and let every panel that then stands somewhere else slide there from where it was.
+  function moved(fn, but = null) {
+    const were = new Map();
+    if (desk && !less()) for (const [id, m] of made) if (id !== but && isOpen(id) && moves(m.el)) were.set(m, rectOf(m.el));
+    fn();
+    for (const [m, r] of were) {
+      if (m.el.hidden) continue;
+      const n = rectOf(m.el), dx = r.left - n.left, dy = r.top - n.top;
+      if (Math.abs(dx) + Math.abs(dy) > 2) m.el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: 360, easing: EASE });
+    }
+  }
+  // out of its glyph, or back into it: from there, small, to where it stands
+  function byGlyph(m, r) {
+    const g = from(m.id), k = 0.12;
+    if (!g || !g.width || !r.width) return [{ opacity: 0, translate: '0 14px', scale: '0.96' }, { opacity: 1, translate: '0 0', scale: '1' }];
+    // (a window turns about its head and a docked panel about its middle: desk.css transform-origin)
+    const oy = m.el.classList.contains('floating') ? 20 : r.height / 2;
+    const dx = g.left + g.width / 2 - (r.left + r.width / 2), dy = g.top + g.height / 2 - (r.top + oy);
+    return [{ opacity: 0, translate: `${dx}px ${dy}px`, scale: String(k) }, { opacity: 1, offset: 0.45 }, { opacity: 1, translate: '0 0', scale: '1' }];
+  }
+  function leave(m) {
+    if (!desk || !moves(m.el)) return;
+    const r = rectOf(m.el), c = m.el.classList.contains('floating') ? null : rectOf(m.el.parentNode);
+    if (!r.width) return;
+    m.going?.();
+    const s = m.el.style;
+    if (c) { s.position = 'absolute'; s.left = r.left - c.left + 'px'; s.top = r.top - c.top + 'px'; s.width = r.width + 'px'; s.height = r.height + 'px'; }
+    s.pointerEvents = 'none'; m.el.inert = true;
+    const a = m.el.animate(byGlyph(m, r).reverse().map((f) => ('offset' in f ? { ...f, offset: 0.55 } : f)), { duration: 240, easing: 'cubic-bezier(0.5, 0, 0.8, 0.4)', fill: 'forwards' });
+    const done = () => { if (m.going !== done) return; m.going = null; a.cancel(); if (c) s.position = s.left = s.top = s.width = s.height = ''; s.pointerEvents = ''; m.el.inert = false; m.el.hidden = !isOpen(m.id); };
+    m.going = done;
+    a.onfinish = done;
+  }
+  // the orb's light on each panel comes from where the orb is
+  function light() {
+    if (!desk) return;
+    const w = rectOf(well), x = w.left + w.width / 2, y = w.top + w.height / 2;
+    for (const [id, m] of made) if (isOpen(id)) { const r = rectOf(m.el); m.el.style.setProperty?.('--lx', Math.round(x - r.left) + 'px'); m.el.style.setProperty?.('--ly', Math.round(y - r.top) + 'px'); }
   }
 
   // ---- open and shut ------------------------------------------------------------------------------------------------
@@ -144,11 +210,13 @@ export function createDeck({ root, main, kinds, wide = () => false, store = null
   function open(id, { focus = false } = {}) {
     if (!kinds[id]) return;
     const was = isOpen(id);
+    made.get(id)?.going?.();
     if (desk) { st.p[id].open = true; if (st.p[id].fold) st.p[id].fold = false; save(); } else { const o = over; over = id; if (o && o !== id) { kinds[o].hide?.(); onChange(o); } }
-    lay();
+    moved(lay, id);
     const m = make(id);
     if (!was) {
-      m.el.classList.remove('in'); void m.el.offsetWidth; m.el.classList.add('in');
+      if (desk && moves(m.el)) m.el.animate(byGlyph(m, rectOf(m.el)), { duration: 420, easing: EASE });
+      else { m.el.classList.remove('in'); void m.el.offsetWidth; m.el.classList.add('in'); }
       raise(m);
       settle(m.title, m.title.dataset.said || kinds[id].title, { less: less(), force: true });
     }
@@ -158,13 +226,13 @@ export function createDeck({ root, main, kinds, wide = () => false, store = null
   }
   function close(id, byHand = false) {
     if (!isOpen(id)) return;
-    if (desk) { st.p[id].open = false; save(); } else over = null;
-    lay();
+    const m = make(id);
+    moved(() => { leave(m); if (desk) { st.p[id].open = false; save(); } else over = null; lay(); }, id);
     kinds[id].hide?.();
     onChange(id, byHand);
   }
   const toggle = (id, o) => (isOpen(id) ? close(id) : open(id, o));
-  function setFold(id, on) { if (!desk) return; st.p[id].fold = !!on; save(); lay(); onChange(id); }
+  function setFold(id, on) { if (!desk) return; st.p[id].fold = !!on; save(); moved(lay); onChange(id); }
   function float(id) {
     const p = st.p[id], m = make(id);
     if (!desk) return;
@@ -173,7 +241,7 @@ export function createDeck({ root, main, kinds, wide = () => false, store = null
       const r = m.el.getBoundingClientRect?.() || { left: 200, top: 120, width: 380, height: 420 };
       p.home = p.side; p.side = 'float'; p.x = r.left + (p.home === 'right' ? -60 : 60); p.y = r.top + 24; p.w = Math.max(FLOAT_MIN_W, r.width); p.h = clamp(r.height, 260, 560);
     }
-    lay(); raise(m); save(); onChange(id);
+    moved(lay); raise(m); save(); onChange(id);
   }
 
   // ---- a hand on it --------------------------------------------------------------------------------------------------
@@ -207,21 +275,22 @@ export function createDeck({ root, main, kinds, wide = () => false, store = null
   function grab(m, e) {
     if (!desk || e.button || e.target.closest?.('button, input, select, a')) return;
     const p = st.p[m.id], x0 = e.clientX, y0 = e.clientY;
-    let from = null, side = null, tilt = 0, px = x0;
+    let at0 = null, side = null, tilt = 0, px = x0; const trail = [];
     drag(e, {
       move: (ev) => {
-        if (!from) {
+        if (!at0) {
           if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 7) return;
           if (p.side !== 'float') { const r = m.el.getBoundingClientRect(); p.home = p.side; p.side = 'float'; p.w = clamp(r.width, FLOAT_MIN_W, 460); p.h = p.fold ? p.h : clamp(r.height, 220, 520); p.x = r.left + Math.max(0, x0 - r.left - p.w + 40); p.y = r.top; lay(); }
-          from = { x: p.x, y: p.y }; raise(m); m.el.classList.add('held');
+          at0 = { x: p.x, y: p.y }; raise(m); m.el.classList.add('held');
         }
-        p.x = from.x + ev.clientX - x0; p.y = Math.max(4, from.y + ev.clientY - y0);
+        p.x = at0.x + ev.clientX - x0; p.y = Math.max(4, at0.y + ev.clientY - y0);
+        trail.push([ev.timeStamp || 0, ev.clientX, ev.clientY]); if (trail.length > 6) trail.shift();
         tilt = less() ? 0 : tilt * 0.8 + clamp((ev.clientX - px) * 0.05, -2.4, 2.4) * 0.2; px = ev.clientX;
         side = near(ev.clientX); showSeat(side, ev.clientY, m.id);
         seatAt(m, tilt);
       },
       end: (ev) => {
-        if (!from) return;
+        if (!at0) return;
         m.el.classList.remove('held');
         if (side && ev.type === 'pointerup') {
           const b = before(side, ev.clientY, m.id);
@@ -231,16 +300,31 @@ export function createDeck({ root, main, kinds, wide = () => false, store = null
           ids.forEach((id, i) => { st.p[id].at = i; });
         }
         seat.hidden = true; seat.remove();
-        lay(); save(); onChange(m.id);
+        if (p.side === 'float' && ev.type === 'pointerup') settleAt(m, p, trail, ev);
+        else moved(lay);
+        save(); onChange(m.id);
       },
     });
+  }
+  // Let go of while it moves, it goes on as far as a thing on ice would, and no further than the glass; near an edge of the
+  // glass or of another window it stands to it. Where it will be is settled at once, and it slides there.
+  function settleAt(m, p, trail, ev) {
+    const [t0, x0, y0] = trail[0] || [0, 0, 0], dt = (ev.timeStamp || 0) - t0, W = window.innerWidth || 1200, H = window.innerHeight || 800;
+    const x = p.x, y = p.y, h2 = p.fold ? 42 : p.h, idle = (ev.timeStamp || 0) - (trail.at(-2)?.[0] ?? 0) > 90;
+    const way = (d) => (less() || idle || dt < 8 ? 0 : clamp((d / dt) * 170, -420, 420));
+    p.x += way(ev.clientX - x0); p.y += way(ev.clientY - y0);
+    if (p.x !== x) p.x = clamp(p.x, Math.min(x, 8), Math.max(x, W - p.w - 8));   // (thrown, it stays whole; carried past the edge, it stays where it was put)
+    if (p.y !== y) p.y = clamp(p.y, 8, Math.max(y, H - h2 - 8));
+    Object.assign(p, standTo(p, h2, Object.keys(kinds).filter((o) => o !== m.id && isOpen(o) && st.p[o].side === 'float').map((o) => ({ ...st.p[o], h: st.p[o].fold ? 42 : st.p[o].h })), W, H));
+    lay();
+    if (moves(m.el) && Math.hypot(p.x - x, p.y - y) > 1) m.el.animate([{ translate: `${x - p.x}px ${y - p.y}px` }, { translate: '0 0' }], { duration: 300 + Math.min(320, Math.hypot(p.x - x, p.y - y) * 1.4), easing: 'cubic-bezier(0.12, 0.8, 0.2, 1)' });
   }
   function resize(m, e) {
     if (!desk || e.button || st.p[m.id].side !== 'float') return;
     e.preventDefault(); e.stopPropagation();
     const p = st.p[m.id], w0 = p.w, h0 = p.h;
     m.el.classList.add('held');
-    drag(e, { move: (ev) => { p.w = w0 + ev.clientX - e.clientX; p.h = h0 + ev.clientY - e.clientY; inside(p); seatAt(m); }, end: () => { m.el.classList.remove('held'); save(); } });
+    drag(e, { move: (ev) => { p.w = w0 + ev.clientX - e.clientX; p.h = h0 + ev.clientY - e.clientY; inside(p); seatAt(m); }, end: () => { m.el.classList.remove('held'); light(); save(); } });
   }
   // the line between two panels of a column: what one gives the other takes
   function divide(m, e) {
@@ -283,23 +367,42 @@ export function createDeck({ root, main, kinds, wide = () => false, store = null
       document.body.classList.toggle('kode-desk', desk);
       if (was) kinds[was].hide?.();
       lay();
-      if (desk) for (const id of Object.keys(kinds)) if (st.p[id].open) kinds[id].show?.(make(id).body);
+      if (desk) {
+        const shown = Object.keys(kinds).filter((id) => st.p[id].open);
+        for (const id of shown) kinds[id].show?.(make(id).body);
+        // (the desk comes together: one after another, from the sides they stand on)
+        shown.forEach((id, i) => { const m = made.get(id), x = st.p[id].side === 'left' ? -26 : 26; if (moves(m.el)) m.el.animate([{ opacity: 0, translate: `${x}px 0`, scale: '0.985' }, { opacity: 1, translate: '0 0', scale: '1' }], { duration: 520, delay: 60 + i * 55, easing: EASE, fill: 'backwards' }); });
+      }
       onChange(null);
     } else lay();
   }
   function setDesk(on) { st.desk = !!on; save(); fit(); }
+  // the light that goes with the pointer: one, in whichever panel it is over
+  const glint = h('i.dk-glint', { 'aria-hidden': 'true' });
+  let lit = null, litAt = null, litRaf = 0;
+  function shine() {
+    litRaf = 0;
+    const el = litAt?.target?.closest?.('.dk-panel') || null;
+    if (el !== lit) { lit = el; if (el) el.prepend(glint); else glint.remove(); }
+    if (!lit || document.body.classList.contains('dk-moving')) return;
+    const r = rectOf(lit);
+    glint.style.transform = `translate3d(${Math.round(litAt.clientX - r.left - 170)}px, ${Math.round(litAt.clientY - r.top - 170)}px, 0)`;
+  }
+  const onPoint = (e) => { if (!desk || e.pointerType === 'touch' || less()) return; litAt = e; litRaf ||= requestAnimationFrame(shine); };
+  root.addEventListener?.('pointermove', onPoint, { passive: true });
   const onSize = () => fit();
   window.addEventListener('resize', onSize);
   lay();   // (the room calls fit() once it can fill what stands open)
 
   return {
     open, close, toggle, isOpen, setFold, float, setDesk, fit, flush,
+    light,
     get desk() { return desk; }, get wants() { return st.desk; },
     body: (id) => make(id).body,
     acts: (id) => make(id).acts,
     // a panel's name and what is said beside it (how many are live); a new word settles into its place
     say(id, title, note = '') { const m = make(id); if (m.title.dataset.said !== title) { m.title.dataset.said = title; settle(m.title, title, { less: less() }); } if (m.note.dataset.said !== note) { m.note.dataset.said = note; settle(m.note, note, { less: less() }); } },
     shown: () => Object.keys(kinds).filter(isOpen),
-    destroy() { flush(); gone = true; window.removeEventListener('resize', onSize); document.body.classList.remove('kode-desk', 'dk-moving'); for (const id of Object.keys(kinds)) if (isOpen(id)) kinds[id].hide?.(); onWell(null); },
+    destroy() { flush(); gone = true; root.removeEventListener?.('pointermove', onPoint); if (litRaf) cancelAnimationFrame(litRaf); window.removeEventListener('resize', onSize); document.body.classList.remove('kode-desk', 'dk-moving'); for (const id of Object.keys(kinds)) if (isOpen(id)) kinds[id].hide?.(); onWell(null); },
   };
 }

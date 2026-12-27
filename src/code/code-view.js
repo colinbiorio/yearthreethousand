@@ -1150,7 +1150,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     deskStyles();
     solids = createSolids({ still: isLess });
     const d = {
-      cmd, solids, folderName, toast, ago: timeAgo, least: versionAtLeast, version: () => hello?.version || '0', session: currentSession,
+      cmd, solids, tints: () => tints, folderName, toast, ago: timeAgo, least: versionAtLeast, version: () => hello?.version || '0', session: currentSession,
       body: (id) => deck.body(id), say: (id, t, n) => deck.say(id, t, n), up: isUp, settle: (el, t) => settle(el, t, { less: isLess() }),
       held: (sid) => S.sessions.get(sid), doing: (s) => (s.state === 'running' || s.waiting ? nowDoing(s) : ''), conversation: theConversation, recent: () => S.recent || [], confirm: confirmDialog,
       openConversation, openThread, begin: beginThread, changed: () => { redrawOffers(); paintShelf(); }, reveal: revealTask,
@@ -1172,7 +1172,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     kinds.context.show = () => { if (!deck.desk) return; if (panel.open && !panel.docked) closePanel(); panel.docked = true; panel.el = null; panel.key = null; openPanel(); };
     kinds.context.hide = () => { if (panel.docked) { closePanel(); panel.docked = false; } };
     Object.assign(kinds.term, { w: 520, h: 340 }); Object.assign(kinds.files, { w: 460, h: 520 }); Object.assign(kinds.changes, { w: 560, h: 520 }); Object.assign(kinds.memory, { w: 460, h: 520 }); Object.assign(kinds.pr, { w: 420, h: 480 }); Object.assign(kinds.kit, { w: 420, h: 560, grow: 2.4 }); Object.assign(kinds.preview, { w: 380, h: 340 }); Object.assign(kinds.side, { w: 420, h: 460, grow: 2.4 });
-    deck = createDeck({ root, main: ui.desk, kinds, wide: wideEnough, less: isLess, onWell: seatOrb, onChange: () => paintShelf(),
+    deck = createDeck({ root, main: ui.desk, kinds, wide: wideEnough, less: isLess, onWell: seatOrb, onChange: () => paintShelf(), from: (id) => tabs.get(id)?.getBoundingClientRect?.(),
       store: { get: () => pref(DECK_KEY), set: (v) => pref(DECK_KEY, v) } });
     // the shelf: a glyph for each panel, lit while it is open
     shelf = h('div.dk-shelf', { role: 'toolbar', 'aria-label': 'Panels', 'aria-orientation': 'vertical' });
@@ -1190,9 +1190,23 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       e.preventDefault(); all[(i + by + all.length) % all.length].focus();
     });
     ui.desk.prepend?.(shelf);
+    wearLight();
+    // (a row under the pointer gives its solid a push)
+    root.addEventListener?.('pointerover', (e) => { const r = e.target.closest?.('.th-row, .pv-one'); if (r && !r.contains(e.relatedTarget)) { const c = r.querySelector('.dk-solid'); if (c) solids?.push(c); } });
     if (shelf.parentNode !== ui.desk) ui.desk.appendChild(shelf);   // (drawn in the house's metal ink and not poured: at this size the pour's lines ran together)
   }
+  // THE DESK IS LIT BY THE ORB (27 Dec 2026): the colours it wears now, asked of it every few seconds (it tells nobody when
+  // they change), are the light on the panels (desk.css --t1, --t2) and the sun of the Jobs panel (orrery.js).
+  let tints = [], tintTimer = 0;
+  function wearLight() {
+    clearTimeout(tintTimer); tintTimer = 0;
+    if (!deck) return;
+    const l = window.Y3K?.body?.heart?.()?.tints;
+    if (Array.isArray(l) && l.length > 2 && l.join() !== tints.join()) { tints = l; for (const [k, c] of [['--t1', l[1]], ['--t2', l[2]]]) root?.style?.setProperty?.(k, c); }
+    tintTimer = setTimeout(wearLight, 3000); tintTimer.unref?.();
+  }
   function clearDesk() {
+    clearTimeout(tintTimer); tintTimer = 0; tints = [];
     finder?.close(); finder = null;
     deck?.destroy(); wellSeen?.disconnect(); wellSeen = null;
     solids?.destroy(); deck = null; solids = null; panels = null; shelf = null; tabs.clear(); panel.docked = false;
@@ -1223,7 +1237,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!shelf || !deck) return;
     for (const [id, b] of tabs) { const v = String(deck.isOpen(id) || (id === 'context' && panel.open)); if (b.getAttribute('aria-pressed') !== v) b.setAttribute('aria-pressed', v); }
     tabs.get('threads')?.classList.toggle('asks', [...S.sessions.values()].some((x) => x.thread && x.waiting > 0 && x.state !== 'ended'));
-    const run = currentSession(); tabs.get('jobs')?.classList.toggle('runs', !!run && runningTasks(run).length > 0);
+    const run = currentSession(), jobs = tabs.get('jobs'), busy = !!run && runningTasks(run).length > 0;
+    if (jobs) { if (!busy && jobs.classList.contains('runs')) { jobs.classList.remove('landed'); void jobs.offsetWidth; jobs.classList.add('landed'); } jobs.classList.toggle('runs', busy); }   // (the last of them is in: its glyph rings once)
     root?.classList.toggle('dk-jobs', !!deck.desk && deck.isOpen('jobs'));   // (what the Jobs panel says is not said twice, over the box: desk.css)
     const b = bar?.right?.querySelector?.('.cv-deskbtn'); if (b) { const on = !!deck.desk; b.setAttribute('aria-pressed', String(on)); b.title = on ? DESK_TITLE.on : DESK_TITLE.off; b.classList.toggle('on', on); }
   }

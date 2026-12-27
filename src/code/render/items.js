@@ -28,6 +28,8 @@ const lines = (t) => (t ? t.split('\n').length : 0);
 // A TASK OF THE CODER'S (a subagent, or a command left running in the
 // background), named and measured the way Claude Code does under each one.
 // Its name: the subagent's type (general-purpose, Explore…), or "shell".
+// (whether new words are lit as they come: not under less motion, nor with the page out of sight)
+const lights = () => typeof document !== 'undefined' && document.visibilityState === 'visible' && document.documentElement?.dataset?.motion !== 'less' && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
 export function taskName(a) {
   if (!a) return 'agent';
   if (a.kind === 'shell' || a.agentType === 'local_bash') return 'shell';
@@ -556,7 +558,7 @@ function patchAssistant(it, el, ctx) {
       }
     } else {
       if (!b.text) continue;
-      if (!v || v.kind !== 'text') { v?.el.remove(); const md = mdStream(); v = { kind: 'text', md, el: md.el }; }
+      if (!v || v.kind !== 'text') { v?.el.remove(); const md = mdStream({ fresh: lights }); v = { kind: 'text', md, el: md.el }; }
       // Orion's version once the translator has said it (voice.js); until then,
       // and whenever it could not, the coder's own words.
       v.md.update(b.voice || b.text, b.done || it.done);
