@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **Under the sea, and the northern lights** (`src/game/sea/`, `src/game/earth/aurora.js`; GAME.md; `test/undersea.test.mjs`).
+- **2026-12-26** (latest) — **A day in the old cities** (`src/game/city/day.mjs`, `src/game/tyre/hours.js`, `src/game/babylon/hours.js`, `src/game/zhou/ji.js`; CITY.md "The parts of a day"; `test/city-day.test.mjs`).
+  Karnak had its market by day and its fires at dusk; in Tyre, Babylon and Zhouyuan people did the same at every hour. Now Tyre's garments fold up their stalls at dusk and look at the sea, and at night hang themselves by
+  the sleeves on the dyers' frames; Babylon's people of brick sit round fires, and sleep as neat stacks; in Zhouyuan fewer footprints come at night, with lamps, and rope is twisted by the houses. The true season shows in
+  the work: no bricks are moulded in winter, most who carry from the ships mend sailcloth, and long grass is carried in for the roofs. A god who is spoken to is told what that one of them was doing.
+- **2026-12-26** — **Under the sea, and the northern lights** (`src/game/sea/`, `src/game/earth/aurora.js`; GAME.md; `test/undersea.test.mjs`).
   The wild Earth's sea can be gone down into, on foot or by ship, to its true floor: coral reefs, kelp forests, eighteen kinds of creature by their depth, the light going red first, and seven
   real fields of hot springs in the dark. By night in the far north and south the northern lights hang where their ring is thought to have stood in 974 BC. Their own AI can take somebody to
   the Great Barrier Reef, a kelp forest, the hot springs or the lights. Coasts the survey had written down as a metre of land over the water are water again. Not tried on a real phone.
