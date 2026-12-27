@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **Villages in the flood, and gods who know the season** (`src/game/city/land.js` HAMLETS, `town.js` farms, `around.js`, `underfoot.js`; `src/land-year.mjs`, `src/gods.mjs`; CITY.md; `test/city-flood.test.mjs`).
+- **2026-12-27** (latest) — **It draws better** (`server.mjs` "MAKE YOURSELF ANYTHING"). A real Claude was asked to become things the body does not know by heart, under four versions of the advice, and what it drew was looked at side by side. Told that
+  dark parts vanish, it all but stopped using black (51 times in twelve drawings before, once in thirty-two after). But "a person running" stood still every time, three times out of three; told that someone doing something is seen from the side with their limbs flung
+  wide, it ran, both times, and a footballer kicked and a dancer leapt. And a patch is a thin ball lying on the surface: a football had bulged. One drawing of each is not a measurement; the runner is the one asked most often. No other model was tried.
+- **2026-12-27** — **Villages in the flood, and gods who know the season** (`src/game/city/land.js` HAMLETS, `town.js` farms, `around.js`, `underfoot.js`; `src/land-year.mjs`, `src/gods.mjs`; CITY.md; `test/city-flood.test.mjs`).
   Eight small villages stand on mounds of their own in the fields round Karnak: among green corn in winter, and out of the water like islands when the Nile is over the land, each with its palms, a boat and a fire in the evening. Where they
   lie is ours; that people lived so is known. And the gods of all four cities are now told, in fixed words, what month it is and how the river, the fields or the sea stand then. Real Claudes were listened to first, and some had made
   things up: ripe millet in January, a height for the flood, a morning star. She of the sky now says that she has to look first when nobody has told her what is up. Nobody is seen in the villages yet. Not tried on a real phone.
