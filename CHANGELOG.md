@@ -5,7 +5,9 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **A glider** (`src/game/things/wing.js`, `physics.js`, `things.js`, `view.js`, `src/build.mjs`; GAME.md "A glider"). A person asks their AI for a glider, takes it on their shoulders with the
+- **2026-12-27** (latest) — **A sign-out leaves no half-written message behind** (`src/ship.js` accountLeft, `src/brain.js`, `src/settings.js`; `test/kode-steps.test.mjs`).
+  Signing out with y3kode open cleared the words kept for a reload, and then the page, as it loaded again, kept them again in the tab for up to five minutes. A page whose account has left keeps none: after a sign-out, a change of account in another tab, a guest's sign-in, or an account deleted.
+- **2026-12-27** — **A glider** (`src/game/things/wing.js`, `physics.js`, `things.js`, `view.js`, `src/build.mjs`; GAME.md "A glider"). A person asks their AI for a glider, takes it on their shoulders with the
   board key, runs off a height with it and flies. It is held up by the air it meets, by how fast and at what angle: a long narrow wing goes further, one flown too slowly sinks, and where wind goes up a slope it rises.
   Left and right lean into a turn, ahead is faster, back slower. Flown in the running game over the island's palms (trunks are in its way, as they are in a body's). Not tried on a real phone. Test: `test/glider.test.mjs`.
 - **2026-12-27** — **Reviewing work in y3kode, and what it has been allowed** (y3kode 0.3.80; `src/code/remarks.js`, `allowed.js`, `code-view.js`, `deck.js`, `desk.css`, `render/diff.js`, `render/items.js`, `src/brain.js`; `y3k-code/allowed.mjs`, `adapters/claude.mjs`, `engine.mjs`, `protocol.mjs`; `test/remarks.test.mjs`, `test/allowed.test.mjs`).
