@@ -7,7 +7,7 @@ top, and move "(latest)" to it.*
 
 - **2026-12-27** (latest) — **A glider** (`src/game/things/wing.js`, `physics.js`, `things.js`, `view.js`, `src/build.mjs`; GAME.md "A glider"). A person asks their AI for a glider, takes it on their shoulders with the
   board key, runs off a height with it and flies. It is held up by the air it meets, by how fast and at what angle: a long narrow wing goes further, one flown too slowly sinks, and where wind goes up a slope it rises.
-  Left and right lean into a turn, ahead is faster, back slower. Not tried on a real phone. Test: `test/glider.test.mjs`.
+  Left and right lean into a turn, ahead is faster, back slower. Flown in the running game over the island's palms (trunks are in its way, as they are in a body's). Not tried on a real phone. Test: `test/glider.test.mjs`.
 - **2026-12-27** — **The desk made beautiful** (`src/code/orrery.js`, `solids.js`, `deck.js`, `desk.css`, `panels.js`, `code-view.js`, `render/markdown.js`, `render/items.js`; `test/desk.test.mjs`).
   The page only: nothing of it waits for "update y3kode". The solids are liquid metal now and not lines, each face lit as chrome is. The Jobs panel begins with an orrery: the coder is the sun, in the orb's colours; each job that runs is a
   body on an orbit of its own, and the steps of the plan are beads on the outermost ring; a job that ends well falls into the sun, one that failed goes out. The panels are lit by the orb, from where it is and in what it wears. A panel comes

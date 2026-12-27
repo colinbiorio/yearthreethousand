@@ -303,8 +303,11 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
   }
   // a glider nobody has hold of is pegged down where it is set, lying as the ground does: on a hillside it would go over on its back
   function pegged(b, h) {
-    const n = P.lie(b.p[0], b.p[2]), k = Math.min(1, 8 * h); b.v = [b.v[0] * (1 - k), b.v[1], b.v[2] * (1 - k)];
-    b.w = add(b.w, sub(mul(cross(mv(b.R, [0, 1, 0]), n), 5), b.w), k * 2 > 1 ? 1 : k * 2);
+    if (P.grip === b) { b.peg = null; return; } const n = P.lie(b.p[0], b.p[2]), up = mv(b.R, [0, 1, 0]), g = b.peg;
+    if (g) { const o = sub(g, b.p); if (len(o) < 0.5) { b.v = mul(o, 8); b.w = [0, 0, 0]; return; } b.peg = null; }          // (knocked off its pegs it is loose, till it lies still again)
+    const gap = Math.min(...b.at.flatMap((o) => o.v.map((v) => v[1] - P.floor(v[0], v[2])))); if (gap > 0.5) return;
+    if (dot(up, n) > 0.97 && len(b.v) < 0.6 && gap < 0.06) { b.peg = [...b.p]; b.v = [0, 0, 0]; b.w = [0, 0, 0]; return; }
+    const k = Math.min(1, 8 * h); b.v = [b.v[0] * (1 - k), b.v[1], b.v[2] * (1 - k)]; b.w = add(b.w, sub(mul(cross(up, n), 5), b.w), Math.min(1, k * 2));
   }
   // a wing with somebody under it (wing.js): `b.glide` { ahead, side } is what they ask of it. Their legs hold it off the ground, and run
   function glides(b, h) {
@@ -328,7 +331,7 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
     for (const b of P.bodies) if (!b.asleep) {
       b.v[1] -= G * h; b.w = mul(b.w, 1 - 0.05 * h); b.parts.forEach((x, i) => evenly(b, i, [0, -x.m * G, 0], [0, 0, 0])); if (b.bears) for (const l of b.bears) if (l.i < b.parts.length) P.press(b, l.i, l.x, mul(l.F, h));          // the water it holds, the storm that leans on it (rain.js)
       if (P.sea !== null) water(b, h);
-      if (b.glide && AIR) glides(b, h); else if (b.bags) floats(b, h); else if (b.winged && b.lo < P.floor(b.p[0], b.p[2]) + 0.5 && len(b.v) < 4) pegged(b, h); else if (AIR) { const s = len(b.v), k = Math.min(0.5, 0.5 * AIR * b.face * s * h * b.im); if (s > 0.5) b.v = mul(b.v, 1 - k); }      // the air, on the side it shows
+      if (b.glide && AIR) { b.peg = null; glides(b, h); } else if (b.bags) floats(b, h); else if (b.winged && b.lo < P.floor(b.p[0], b.p[2]) + 3 && len(b.v) < 4) pegged(b, h); else if (AIR) { const s = len(b.v), k = Math.min(0.5, 0.5 * AIR * b.face * s * h * b.im); if (s > 0.5) b.v = mul(b.v, 1 - k); }      // the air, on the side it shows
     }
     const sails = P.sea === null ? null : new Set(hung.filter((k) => k.A.wetness > 0 && sailOf(k, broadOf)).map((k) => k.B)); if (sails?.size) for (const k of hung) if (sails.has(k.B) && k.sail) hold(k, P.helm, AIR ? P.wind : [0, 0, 0], h);
     if (AIR) for (const b of new Set([...hung.map((k) => k.B), ...P.bodies.filter((b) => b.wetness > 0), ...flown])) if (!b.asleep) { if (flown.has(b) && !b.wetness) { fly(b, P.wind, AIR, h, b.p[1] - P.floor(b.p[0], b.p[2]), blown); continue; } if (b.wetness === 0 && light(b)) sway(b, h); else blow(b, h, sails?.has(b)); }
