@@ -1712,7 +1712,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     hear(now, paused, pos, dt);
     if (V.live && !paused) V.live(dt, K.clock, body, K.world, K.beside?.p ? [K.beside.p[0], K.beside.p[1] + 1.2, K.beside.p[2]] : null);   // the island's palms, birds, woodhens and turtles
     if (V.caves && !paused && !K.aboard) { const l = V.caves.line(); if (l) say(l, 6); }          // CAVES
-    if (V.tell && !paused && !K.aboard) { const l = V.tell(K.body.p); if (l) say(l, 8); }          // the ring where another world's country was first lit (stars/mark.js)
+    if (V.tell && !paused && !K.aboard) { const l = V.tell(K.body.p); if (typeof l === 'string' && l) say(l, 8); }          // the ring where another world's country was first lit (stars/mark.js); an old city's `tell` answers its gods, not a visitor
     // the fist, from the body's own bones: what is in hand is drawn in it, and leaves from it (combat.js handOf)
     let fist = null;
     if (figure.grip && figure.group.visible && !K.aboard) {

@@ -16,6 +16,8 @@ top, and move "(latest)" to it.*
   Whoever goes out to one of the eight villages finds eight more of Remet at work there, by the date: breaking the ground with hoes in winter, cutting corn in spring with two behind them who gather, cleaning grain in the wind in summer, out in a
   boat of reeds with a net while the Nile is over the fields, sowing in October and November; and toward evening round one fire. They work where the picture has the crop, stop when they are spoken to, and answer as Remet, who is told what
   that one was doing. Bodies are drawn in one village at a time, the one that is near. What is known and what is made is in CITY.md. Not tried on a real phone.
+- **2026-12-27** — **No stray notice in the old cities** (`src/game/view.js`; `test/shared-sky.test.mjs`). The ring where a world was first lit asks the place one stands in for a line to show. The old cities answer the same name with
+  what their gods are told, which is no line, so "[object Object]" stood on the screen in Karnak. Only words are shown now.
 - **2026-12-27** — **One sees what others have lit** (`src/game/stars/shared.mjs`, `mark.js`; GAME.md "What others have lit"; `test/shared-sky.test.mjs`). The universe has been one and the same for everyone from the
   start, but the only sign of another traveller was a word in a list. Now every star somebody has reached has a thin ring of gold round it in the sky; a star lit while one flies, or since one was last here, is told of once; the list can show
   only the lit ones, with the day; and on the Moon, Mars and the worlds of other stars small lights show where somebody has stood, and a ring of light lies on the ground there. The server still says the day and never who, and nothing of this
