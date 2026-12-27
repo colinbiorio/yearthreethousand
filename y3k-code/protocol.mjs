@@ -94,8 +94,8 @@ export const COMMANDS = {
   'workspace.tree': { cwd: S(4096), path: S(4096, false) },
   'workspace.read': { cwd: S(4096), path: S(4096) },
   // ⌘K's "In files" (0.3.73): plain words looked for in a trusted folder's own files
-  'workspace.serving': { cwd: S(4096) },   // (0.3.76: what listens on this computer from a trusted folder)
   'workspace.search': { cwd: S(4096), q: S(200) },
+  'workspace.serving': { cwd: S(4096) },   // (0.3.76: what listens on this computer from a trusted folder)
   // the Memory panel (0.3.73, memory.mjs): the memory files a trusted folder keeps, and how each is loaded
   'workspace.memory': { cwd: S(4096) },
   // the threads beside the conversation (0.3.71, threads.mjs)
