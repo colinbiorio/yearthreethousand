@@ -647,6 +647,13 @@ time over the edge.
 - The Files panel only looks (`workspace.tree`, `workspace.read`), inside a
   trusted folder; what may hold a secret is named and not opened.
 - The Terminal panel runs a line exactly as `!` does, in the person's own name.
+- The Files panel keeps, for each folder, what stood open and what was being
+  read; the terminal its last sixty lines, never one that looks as if it holds a
+  password or a key. On the device, each account its own.
+- The Pull request panel (0.3.72, `github.pr`, `y3k-code/github.mjs`) shows the
+  branch's pull request and its checks, read by the person's own `gh` while the
+  panel is open. It only reads: to have a check mended, the words are put in the
+  box for the person to send.
 - Rules that keep it smooth: nothing blurs what is behind it, what moves moves by
   transform alone, the solids are drawn on one shared clock and rest when unseen,
   and less motion stills all of it. None of it is fetched at the front door.
@@ -659,7 +666,9 @@ summarized again and again; that is how the coder lost its way. A thread
 that begins fresh, one goal, a brief, a trusted folder.
 
 - Only the person starts one. The coder may offer one (the `thread` tool), and
-  the offer is a card with the whole brief on it.
+  the offer is a card with the whole brief on it. It is told to with the
+  conversation's first line and again when room is made in its memory (0.3.72):
+  a real Claude with only the tool's description took three jobs at once.
 - It may work in a copy: a git worktree in `.y3k/threads/` on a branch
   `kode/…`. Nothing here merges, pushes or deletes a branch.
 - What it came to is told to the conversation once, with the person's next line.
