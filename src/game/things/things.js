@@ -36,10 +36,10 @@ export function createThings({ most = 2400, trunks = null, wind = [0, 0, 0], sit
   const size = (list) => { const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity]; for (const x of list) for (let k = 0; k < 3; k++) { const e = x.hull.ball ? x.hull.r : 0; for (const v of x.hull.verts) { const y = x.p[k] + mv(quatRow(x.q), v)[k]; lo[k] = Math.min(lo[k], y - e); hi[k] = Math.max(hi[k], y + e); } } return { lo, hi }; };
 
   /** set a design down for a body at `p` looking `yaw`: { did: 'up', t } , or 'full', 'heavy' */
-  T.build = (raw, { p, yaw, round = null, spot = null, lot = null }) => {
+  T.build = (raw, { p, yaw, round = null, spot = null, lot = null, byHand = false }) => {
     const d = cleanBuild(raw); if (!d) return { did: 'nothing' };
     if (T.list.length >= MOST) return { did: 'full' }; if (!P.room(d.pieces.length)) return { did: 'heavy' };
-    d.pieces = strays(hung(straighten(d.pieces, d.turns, d.cords), d), d.turns); rig(d); const kite = silk(d); const drawn = d.pieces; if (d.on !== 'water' && !kite) d.pieces = footed(d.pieces, d.turns); let { list, joints, hinges } = assemble(d.pieces, d.turns); const { lo, hi } = size(list), mid = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2], hw = (hi[0] - lo[0]) / 2, hd = (hi[2] - lo[2]) / 2;
+    d.pieces = strays(hung(straighten(d.pieces, d.turns, d.cords), d), d.turns); rig(d); const kite = silk(d); const drawn = d.pieces; if (d.on !== 'water' && !kite && !byHand) d.pieces = footed(d.pieces, d.turns); let { list, joints, hinges } = assemble(d.pieces, d.turns); const { lo, hi } = size(list), mid = [(lo[0] + hi[0]) / 2, lo[1], (lo[2] + hi[2]) / 2], hw = (hi[0] - lo[0]) / 2, hd = (hi[2] - lo[2]) / 2;
     const f = [Math.sin(yaw), Math.cos(yaw)], away = 1.6 + hd;
     // the ground under all of it, seen from where it would stand
     const under = (x, z, turn) => { const c = Math.cos(turn), s = Math.sin(turn); let top = -Infinity; low = Infinity; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) { const a = i / 2 * hw, b = j / 2 * hd; const y = floor(x + c * a + s * b, z - s * a + c * b); top = Math.max(top, y); low = Math.min(low, y); } return top; }; let low = 0;

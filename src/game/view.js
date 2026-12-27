@@ -468,9 +468,10 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     try { v = K.place === 'island' ? createIsland({ renderer: K.renderer, lite: true, light: st.light, ground: K.island.ground, shape: SHAPE, sky: SKY }) : K.place === 'earth' ? K.earth.again({ renderer: K.renderer, lite: true, light: st.light }) : createVoid({ renderer: K.renderer, lite: true, light: st.light }); made = createFigure({ kind: st.kind, look: st.looks[st.kind], lite: true }); } catch (e) { console.error('[void] the plain picture could not be made', e); v?.dispose(); return; }
     K.figure.dispose(); K.fight.dispose(); K.void.dispose();
     for (const art of K.arts.values()) art.dispose();
-    K.arts.clear(); dropGround();
+    K.arts.clear(); dropGround(true);
     for (const art of K.shipArts.values()) art.dispose();
     K.shipArts.clear();
+    hands?.move(v.scene);          // (what somebody is building stays in their hands: it is the same place, drawn plainer)
     v.scene.add(made.group, K.hearth); made.setEnv(LIGHTS[v.light].env);
     K.void = v; K.figure = made; K.lite = true; K.worn = worn(st); K.size = null; standT = 0;
     K.fight = createFightArt(v.scene, { lite: true }); K.fight.setDrop((x, z, a) => K.void.drop(x, z, a));
@@ -527,10 +528,24 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   let plan = null;                 // { kind, turn, choice: 'level' | 'platform', at, r } while a blueprint is shown
   const PLAN = { reach: 26, lift: 0.55, rest: -0.1, turn: Math.PI / 4 };
   function planStart(kind) {
-    st.building = kind; save(); listBuilds(false);
+    st.building = kind; save(); listBuilds(false); handsOff();
     plan = { kind, turn: 0, choice: 'level', at: null, r: null, said: '' };
     say('', 0); planPanel(true); planStep();
   }
+  // WITH ONE'S OWN HANDS (byhand.js; GAME.md "With your own hands"): the panel and the piece as light, fetched the first time it is chosen
+  let hands = null, handsT = 0, letGo = null, aside = 0;      // (`aside`: the eye steps out to their left while they build: its AI stands at their right)
+  async function handsOn() {
+    listBuilds(false); planEnd(); if (hands) return; if (K.place === 'city' || K.place === 'road') { say('nothing is built here: the city stands as it stood', 3); return; } if (K.aboard) { say('step off the ship to build'); return; }
+    const V = K.void, turn = ++handsT, mod = await import('./byhand.js').catch(() => null); if (turn !== handsT || !root || !K || K.void !== V || hands || K.aboard) return; if (!mod) { say('that did not come through · try once more', 4); return; }
+    const T = thingsHere(); if (!T) { say('nothing can be built here', 3); return; }
+    hands = mod.createByHand({ scene: V.scene, camera: K.camera, eye: () => [K.body.p[0], K.body.p[1] + 0.7, K.body.p[2]], yaw: () => K.eye.yaw, floor: (x, z) => (K.world.ground ? K.world.ground.height(x, z) : 0), sea: T.physics.sea, T: () => K?.world.things, el: $('.game-plan'), touch: () => touch, key: (id) => keyLabel(input.bindings.keys[id][0] || input.bindings.keys[id][1]) || '', esc, say, sound: (n, loud) => sound.play(n, null, loud), kept: () => { still = 0; keepThings(); seatHint(); }, who: () => 'your AI', thumb: (w) => { const b = $('#game-t-put'); if (!b) return; b.hidden = !w; if (w) b.textContent = w; root.classList.toggle('by-thumb', !!w); }, ask: heart ? askIt : null });
+    say('', 0); hands.step(0); seatHint();
+  }
+  // what is asked for them goes where they would have typed it, and what they had begun to type stays theirs
+  function askIt(words) { const box = document.getElementById('chat-input'), form = document.getElementById('chat-form'); if (!box || !form?.requestSubmit) return false; const had = box.value; box.value = words; form.requestSubmit(); if (had && had !== words) { box.value = had; } return true; }
+  /** let go of what was held: it is the world's now, and how it does is said */
+  function handsOff() { handsT += 1; if (!hands) return; const t = hands.done(); hands = null; still = 0; const el = $('.game-plan'); if (el) delete el.dataset.key; if (t && K?.world.things?.at(t.id)) { keepThings(); letGo = { id: t.id, name: t.name, at: performance.now() + 3500, broke: t.broke || 0 }; say(`you let ${t.name} go`, 3); } }
+  function handsHow(now) { if (!letGo || now < letGo.at) return; const T = K.world.things, t = T?.at(letGo.id), was = letGo; letGo = null; if (!t) return; const how = T.how(t), down = how === 'fallen' || (t.broke || 0) > was.broke || T.bodies(t).length > 1 + (t.design.turns?.length || 0); say(down ? `${t.name} did not hold${heart ? ' · ask your AI to make it stand' : ''}` : `${t.name} stands · ${heavy(t.kg)}`, 6); }
   function planEnd() { if (!plan) return; plan = null; K.blue?.hide(); planPanel(false); }
   // where it would go, from the body and the eye, and what may be done there
   function planStep() {
@@ -580,7 +595,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   }
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // the platforms and the blueprint live in the scene: they go with it
-  function dropGround() { for (const a of (K.plinths || new Map()).values()) a.dispose(); K.plinths?.clear(); K.blue?.dispose(); K.blue = null; planEnd(); }
+  function dropGround(plainer = false) { for (const a of (K.plinths || new Map()).values()) a.dispose(); K.plinths?.clear(); K.blue?.dispose(); K.blue = null; planEnd(); if (!plainer) handsOff(); }
   // the bar's build list: the five, those not made yet greyed; near a building, the first line takes it down
   // the key that does a list's item at once (input.js SHORT), shown on its button where there are keys
   const capOf = (id) => { const c = !touch && input?.bindings.keys[id]?.find(Boolean); return c ? `<kbd class="game-cap">${keyLabel(c)}</kbd>` : ''; };
@@ -594,6 +609,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       el.innerHTML = (near ? `<button type="button" class="login-alt game-build-down" data-build="down">take down the ${near.kind}</button>` : '')
         + mine.map((t) => `<button type="button" class="login-alt game-build-down" data-thing="${t.id}">take down ${esc(t.name)}</button>${t.burns && K.world.things?.physics.here.burns ? `<button type="button" class="login-alt game-build-down" data-fire="${t.id}">${t.how === 'burning' ? 'put out' : 'light'} ${esc(t.name)}</button>` : ''}`).join('')
         + (K.world.living?.tell(K.body.p).slice(0, 5) || []).map((t) => `<button type="button" class="login-alt game-build-down" data-living="${t.id}">let ${esc(t.name)} go</button>`).join('')
+        + '<button type="button" class="login-alt" data-build="hands">with your own hands</button>'
         + (heart ? '<small class="game-build-ask">anything else: ask your AI for it</small>' : '')
         + BUILDINGS.map((b) => `<button type="button" class="login-alt${b.kind === st.building ? ' on' : ''}" data-build="${b.kind}"${b.ready ? '' : ' disabled aria-disabled="true"'}>${b.label}${b.ready ? capOf('build_' + b.kind) : '<small>to come</small>'}</button>`).join('');
     }
@@ -855,7 +871,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (b.weather) { const W = weatherHere(); still = 0; say(W?.ask(b.weather) ? { clear: 'the sky will clear', cloudy: 'cloud is coming over', wind: 'the wind is getting up', drizzle: 'cloud is coming over · a little rain with it', rain: 'cloud is coming over · rain behind it', downpour: 'dark cloud is coming over · heavy rain behind it', storm: 'a storm is coming · what stands loose may not stand after it' }[b.weather] : 'there is no weather here', 5); }
     if (b.change) {
       const t = T.named(b.change.name), r = t ? T.alter(t, b.change) : null; still = 0; if (r?.did === 'up') { sound.play('wood', null, 0.6); keepThings(); thingsT = performance.now() + 2500; }
-      say(!t ? 'there is nothing by that name here to change' : r.did === 'up' ? `${t.name}, changed · ${heavy(t.kg)}` : r.did === 'full' ? `there is no room for that where ${t.name} stands` : r.did === 'heavy' ? 'there is no more room for things here · take one down first, under build' : `${t.name} is as it was`, 5); if (!b.build && !b.grow) return r;
+      if (hands && t && r?.did === 'up' && hands.held().has(t.id)) hands.also(t); say(!t ? 'there is nothing by that name here to change' : r.did === 'up' ? `${t.name}, changed · ${heavy(t.kg)}` : r.did === 'full' ? `there is no room for that where ${t.name} stands` : r.did === 'heavy' ? 'there is no more room for things here · take one down first, under build' : `${t.name} is as it was`, 5); if (!b.build && !b.grow) return r;
     }
     if (!b.build) { if (b.grow) return grow(b.grow); keepThings(); return null; }
     if (b.more || b.build.stands || b.build.toward) { laid(); const at = K.aboard ? K.aboard.p : K.body.p, jobs = T.lay([b.build, ...(b.more || [])], { p: [...at], yaw: K.eye.yaw + Math.PI }); lay = { T, jobs, n: jobs.length, up: 0, no: [], t: 0, to: jobs[0]?.at.yaw ?? 0 }; see = still0?.matches || !jobs.length ? null : { to: lay.to, t: 5 }; still = 0; say(`${jobs.length} to put up · they go up one after another`, 4); return { did: 'laid', n: jobs.length }; }
@@ -1426,6 +1442,13 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       if (K.aboard) { wheelThrottle(K.aboard, inp.wheel || 0, dt); if (inp.wheel) { const z = inp.zoom - inp.wheel * 0.0016; inp.zoom = Math.abs(z) < 1e-9 ? 0 : z; } }
       if (inp.zoom) { st.zoom = clamp(st.zoom * Math.exp(inp.zoom), ZOOM.min, ZOOM.max); saveT = now + 600; }
       if (inp.modeToggle) modeTo(body.mode === 'survival' ? 'creative' : 'survival');
+      if (hands && (K.aboard || body.light)) handsOff();
+      if (hands) {
+        // building by hand takes the same hands as the blueprint does: press, turn, take up, done; and 1 to 6 are its shapes
+        if (inp.board) { hands.act('turn'); inp.board = false; } if (inp.whirl) { hands.act('take'); inp.whirl = false; }
+        if (inp.menu || inp.build) { handsOff(); inp.menu = inp.build = false; } if (inp.attackPressed) hands?.act('press');
+        inp.attack = inp.attackPressed = inp.weapon = false; inp.shortcuts = [];
+      }
       if (inp.build) buildHere();
       if (plan) {
         // the blueprint takes the hands that would cast, turn a ship's seat and open the controls: place, turn, leave
@@ -1449,7 +1472,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       }
       if (inp.menu) openMenu();
       K.world.update(dt);
-      if (plan) planStep();
+      if (plan) planStep(); hands?.step(dt); handsHow(now); aside += ((hands ? -1.25 : 0) - aside) * ease(5, dt);
       // struck down, the body does nothing; spinning the ring up or guarding, it walks
       const C = K.combat, down = C.player.down > 0;
       drift(dt);
@@ -1558,7 +1581,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const from = [eye.at.x, eye.at.y, eye.at.z], walls = (K.world.buildings.length || K.world.ground || K.world.ships.length) && !stand;
     // the lowest the eye goes: over the water, or inside a building over the floor the body stands on
     const indoors = walls && K.world.inside(body.p), lowest = indoors ? Math.max(WATER, body.floorY ?? 0) : WATER;
-    const room = (p, dd) => { const f = along(p), s0 = eye.side * (SHOULDER * Math.min(1, dd / 4) + eye.wall); return dd * K.world.eye(from, [from[0] - f[0] * dd + cy * s0, Math.max(lowest + 0.1, from[1] - f[1] * dd), from[2] - f[2] * dd - sy * s0], K.aboard); };
+    const room = (p, dd) => { const f = along(p), s0 = eye.side * ((SHOULDER + aside) * Math.min(1, dd / 4) + eye.wall); return dd * K.world.eye(from, [from[0] - f[0] * dd + cy * s0, Math.max(lowest + 0.1, from[1] - f[1] * dd), from[2] - f[2] * dd - sy * s0], K.aboard); };
     let lift = 0;
     if (walls) {
       let best = room(pitch0, d);
@@ -1575,7 +1598,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     // (until the eye has room again; with nothing built, as it always was)
     if (squeezed && eye.d < 0.65) eye.hide = true; else if (eye.d >= 0.65 || !walls) eye.hide = false;
     figure.group.visible = !eye.hide;
-    const side = eye.side * (SHOULDER * Math.min(1, eye.d / 4) + eye.wall) * (1 - u);
+    const side = eye.side * ((SHOULDER + aside) * Math.min(1, eye.d / 4) + eye.wall) * (1 - u);
     camera.position.set(eye.at.x - fx * eye.d + cy * side, Math.max(lowest + 0.1, eye.at.y - fy * eye.d), eye.at.z - fz * eye.d - sy * side);
     camera.rotation.set(pitch, eye.yaw, 0, 'YXZ');
     const fov = FOV + 12 * smooth(SPRINT + 1, 46, Math.hypot(body.v[0], body.v[2])) + (K.aboard ? 9 * Math.min(1, (K.aboard.thr || 0) / THROTTLE.notches) : 0) + 20 * (body.light ? body.light.frac : 0);    // the view opens a little at speed (a ship's throttle too), and more toward light
@@ -1683,6 +1706,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
         <button type="button" id="game-t-sink" class="game-tbtn" aria-label="Sink" hidden>sink</button>
         <div class="game-tfight"><button type="button" id="game-t-guard" class="game-tbtn" aria-label="Guard">guard</button><button type="button" id="game-t-whirl" class="game-tbtn" aria-label="Whirl">whirl</button><button type="button" id="game-t-bind" class="game-tbtn" aria-label="The binding">bind</button><button type="button" id="game-t-cast" class="game-tbtn" aria-label="Cast the ring">cast</button></div>
         <button type="button" id="game-t-dash" class="game-tbtn" aria-label="Dash">dash</button>
+        <button type="button" id="game-t-put" class="game-tbtn game-tbtn-main" hidden></button>
         <button type="button" id="game-t-jump" class="game-tbtn game-tbtn-main" aria-label="Jump">jump</button>
         <button type="button" id="game-t-deed" class="game-deed" hidden></button>
       </div>`;
@@ -1725,10 +1749,12 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     press('#game-mode', () => modeTo(K.body.mode === 'survival' ? 'creative' : 'survival'));
     press('#game-controls', openMenu);
     press('#game-body-open', openBody);
+    press('#game-t-put', () => hands?.act('press'));
     press('#game-build', () => { if (!menu.isOpen() && !chooser.isOpen()) listBuilds(); });
     // the blueprint's panel, and its keys: Enter puts it there, 1 and 2 choose how uneven ground is made fit
     { const el = $('.game-plan');
       on(el, 'click', (e) => {
+        const mine = e.target.closest?.('[data-hand]'); if (mine && hands) { if (e.detail > 0) focusCanvas(); if (mine.dataset.hand === 'done') handsOff(); else hands.act(mine.dataset.hand); return; }
         const btn = e.target.closest?.('[data-plan]'); if (!btn || !plan) return;
         if (e.detail > 0) focusCanvas();
         const a = btn.dataset.plan;
@@ -1736,6 +1762,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
         else if (a === 'level' || a === 'platform') { plan.choice = a; planStep(); }
       });
       on(window, 'keydown', (e) => {
+        if (hands && root && !root.inert && !menu.isOpen() && !e.repeat && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable) { const n = /^(?:Digit|Numpad)([1-6])$/.exec(e.code); if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); hands.act('press'); } else if (n) hands.act(`shape:${hands.LIST[n[1] - 1]}`); return; }
         if (!plan || !root || root.inert || menu.isOpen() || e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable) return;
         if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); planPlace(); }
         else if ((e.code === 'Digit1' || e.code === 'Numpad1') && plan.r?.did === 'steep') { plan.choice = 'level'; planStep(); }
@@ -1749,7 +1776,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
         if (btn.dataset.living) { const T = K.world.living, t = T?.at(+btn.dataset.living); listBuilds(false); if (t) { T.remove(t); keepThings(); say(`${t.name}, gone back to the earth`, 3); } return; }
         if (btn.dataset.fire) { const t = K.world.things?.at(+btn.dataset.fire); listBuilds(false); if (t) fireOn(t, !K.world.things.burning(t)); return; }
         const k = btn.dataset.build; listBuilds(false);
-        if (k === 'down') { planEnd(); said(K.world.toggle(K.body, st.building)); } else buildHere(k);
+        if (k === 'hands') handsOn(); else if (k === 'down') { planEnd(); said(K.world.toggle(K.body, st.building)); } else buildHere(k);
       });
       on(el, 'keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); listBuilds(false); $('#game-build')?.focus(); } });
       on(holder, 'pointerdown', () => { listBuilds(false); listBots(false); listShips(false); listWeapons(false); }); }
@@ -1803,7 +1830,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       fine: K.rs ? { ratio: K.rs[Math.min(K.fine.level, K.rs.length - 1)], level: K.fine.level, steps: K.rs.length, plain: K.lite, trying: K.fine.why, trials: K.fine.trials, mean: Math.round(K.fine.mean * 10) / 10, px: [K.renderer.domElement.width, K.renderer.domElement.height] } : null,
       kind: st.kind, look: { ...st.looks[st.kind] }, posing: !!chooser?.isOpen(), facing: K.body.yaw, seen: seen(), gauge: !$('.game-throttle')?.hidden,
       sky: K.void.air ? K.void.air.read() : null,                 // the true sky's numbers, where it is drawn (sky.js)
-      plan: plan ? { kind: plan.kind, did: plan.r?.did, choice: plan.choice, turn: plan.turn, at: plan.at && { x: Math.round(plan.at.x * 100) / 100, z: Math.round(plan.at.z * 100) / 100, yaw: Math.round(plan.at.yaw * 1000) / 1000 },
+      hands: hands ? hands.read() : null, plan: plan ? { kind: plan.kind, did: plan.r?.did, choice: plan.choice, turn: plan.turn, at: plan.at && { x: Math.round(plan.at.x * 100) / 100, z: Math.round(plan.at.z * 100) / 100, yaw: Math.round(plan.at.yaw * 1000) / 1000 },
         y: plan.r?.b ? Math.round((plan.r.b.y || 0) * 100) / 100 : 0, level: !!plan.r?.level, platform: !!plan.r?.platform, shown: K.blue?.shown || null, panel: !$('.game-plan')?.hidden } : null,
       world: { buildings: K.world.buildings.map((b) => ({ kind: b.kind, x: b.x, y: b.y || 0, z: b.z, yaw: b.yaw, t: b.t, down: b.down, base: b.base || null,
         flat: b.flat ? { level: Math.round(b.flat.level * 100) / 100, k: Math.round(b.flat.k * 100) / 100, blend: Math.round(b.flat.blend * 10) / 10 } : null,

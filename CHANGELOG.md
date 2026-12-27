@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **The cities remember you** (`src/game/city/marks.mjs`, `left.js`, `prints.js`; CITY.md "What is left of you there"; `test/marks.test.mjs`). In the four
+- **2026-12-26** (latest) — **With your own hands** (`src/game/byhand.js`, `src/game/things/hand.js`; GAME.md "With your own hands"). In the game things could be asked for,
+  and now they can be put up by hand too: choose a post, a beam, a wall, a floor, a slope or a block, look where it goes, press. What runs from here to there takes two presses and fits by
+  itself; what touches is joined; any piece can be taken up again. It is held still until you are done, and then it is the world's: it stands or it falls. One button asks your AI to go on
+  with it. On a phone the view aims and one round button builds. Tried at a phone's size, not on a real phone. Test: `test/hand.test.mjs`.
+- **2026-12-26** — **The cities remember you** (`src/game/city/marks.mjs`, `left.js`, `prints.js`; CITY.md "What is left of you there"; `test/marks.test.mjs`). In the four
   ancient cities, what somebody did was forgotten when they left. Now each god leaves one small thing where they met, and another where a blow was struck, found on coming back: a loaf
   put by, a stroke on a potsherd for every visit, a brick with their footprint in it, a cup gone green. A god they have been with before turns to them. All of it is kept on that person's own
   device, seen by nobody else, not part of what a god's mind is told, and taken away by "forget me" or with the account. The things are fetched when there is one to show.
