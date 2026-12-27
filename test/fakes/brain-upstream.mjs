@@ -47,6 +47,15 @@ export async function upstream(url, init = {}) {
         `event: error\ndata: ${JSON.stringify({ type: 'error', error: { type: 'overloaded_error', message: `Overloaded (${key})` } })}\n\n`,
       ]);
     }
+    // A reply that takes its time, a word at a time: long enough for an update to come in the middle of it (test/swap.test.mjs).
+    if (key.startsWith('sk-ant-unhurried') && body?.stream) {
+      const enc = new TextEncoder(), words = ['[calm] One. ', 'Two. ', 'Three. ', 'Four. ', 'Five.'];
+      return new Response(new ReadableStream({ async start(c) {
+        c.enqueue(enc.encode('event: message_start\ndata: {"type":"message_start","message":{"usage":{"input_tokens":10,"output_tokens":1}}}\n\n'));
+        for (const text of words) { await new Promise((r) => setTimeout(r, 500)); c.enqueue(enc.encode(`event: content_block_delta\ndata: ${JSON.stringify({ type: 'content_block_delta', delta: { type: 'text_delta', text } })}\n\n`)); }
+        c.enqueue(enc.encode('event: message_stop\ndata: {"type":"message_stop"}\n\n')); c.close();
+      } }), { status: 200, headers: { 'content-type': 'text/event-stream' } });
+    }
     // A stream that ends with no words (a deep think that spent the budget),
     // then a rescue that takes its time: longer than the route's ping interval
     // in the test (BRAIN_PING_MS), so a ping has to arrive while it runs.

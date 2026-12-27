@@ -34,7 +34,9 @@ The job on GitHub can stay, or be taken away with `.github/workflows/live.yml`.
   three times in a minute in its first ten or so, is taken off, and the one before it comes back. That commit is not tried
   again: mend it with a new one. What a version wrote before it was taken off stays written.
 - `[skip render]` in a commit means nothing to it.
-- Whoever is in the middle of a reply when the site changes loses that reply, as at any update.
+- A reply that is being written is finished first: the change waits until no AI is thinking or speaking for anybody, five
+  minutes at most, while the site goes on as it was. After five minutes it changes all the same. A reply cut then is said to
+  be, in the page, and is not asked again by itself, so nothing is paid for twice unasked.
 - These still take an ordinary update (Render → Manual Deploy): a change to `swap.mjs` itself, a new setting in Render, and
   a version that needs something installed.
 - When Render starts the machine again, it fetches what ran last before it opens. If GitHub cannot be reached for a minute, it
