@@ -191,6 +191,19 @@ const MOST = 48;                     // notes at once
 const TRIM = { bell: 0.2, glass: 0.2, pluck: 0.34, keys: 0.28, drum: 0.7, tick: 0.16, heart: 0.75, pad: 0.075, strings: 0.07, choir: 0.22, flute: 0.1, bass: 0.16, hum: 0.095, wind: 0.34, sea: 0.4, rain: 0.13, fire: 0.3, stream: 0.3, birds: 0.16, crickets: 0.035 };
 const RELEASE = { pad: 1.6, strings: 0.7, choir: 1.1, flute: 0.25, bass: 0.3, hum: 1.5 }, ATTACK = { pad: 0.9, strings: 0.35, choir: 0.6, flute: 0.07, bass: 0.04, hum: 1.2 };
 
+// WHAT ITS ROOM AND ITS WIND ARE MADE OF is half a million chances. Made at the press they held the page still for a sixth of a second in
+// Firefox, just as it began (27 December 2026): they are made once, a few milliseconds at a time, while the sheet is being read (warmNoise).
+const RATE = 48000, stuff = { l: new Float32Array(RATE * 2.6), r: new Float32Array(RATE * 2.6), n: new Float32Array(RATE * 3) }; let made = 0, low = 0;
+const ALL = stuff.l.length + stuff.r.length + stuff.n.length;
+function fill(until) {
+  const n = stuff.l.length;
+  for (; made < until; made++) {
+    const v = Math.random() * 2 - 1; if (made >= 2 * n) { stuff.n[made - 2 * n] = v; continue; }
+    const i = made % n, p = i / n; if (!i) low = 0; low += (v - low) * (0.75 - 0.62 * p); (made < n ? stuff.l : stuff.r)[i] = low * (1 - p) ** 3.2;
+  }
+}
+export async function warmNoise() { while (made < ALL) { fill(Math.min(ALL, made + 20000)); await new Promise((r) => setTimeout(r, 12)); } }
+
 /** make(): the audio context, asked for at the press. level: how loud all of it is (a place is quieter than a film). */
 export function createHoloSound({ make = () => new (window.AudioContext || window.webkitAudioContext)(), level = 1, over = null } = {}) {      // over: another of these, whose limiter, switch and video this one plays through (a duet, duet.js)
   let ctx = null, out = null, ear = null, taking = null, wet = null, noise = null, layers = new Map(), alive = 0, sleep = 0, quiet = false, last = null, wanted = false, closing = 0;
@@ -202,10 +215,10 @@ export function createHoloSound({ make = () => new (window.AudioContext || windo
     const top = ctx.createGain(); top.gain.value = 0.75 * level;       // the limiter's own make-up is taken back: it stays under a voice
     out.connect(hold); hold.connect(top); ear = ctx.createGain(); ear.gain.value = quiet ? 0 : 1; top.connect(ear); ear.connect(over ? over.out.into : ctx.destination); out.top = top; out.into = hold;
     // a room for it: two and a half seconds of noise dying away, darker as it goes
-    const n = Math.floor(ctx.sampleRate * 2.6), imp = ctx.createBuffer(2, n, ctx.sampleRate);
-    for (let c = 0; c < 2; c++) { const d = imp.getChannelData(c); let low = 0; for (let i = 0; i < n; i++) { const p = i / n; low += ((Math.random() * 2 - 1) - low) * (0.75 - 0.62 * p); d[i] = low * (1 - p) ** 3.2; } }
+    fill(ALL); const n = Math.floor(ctx.sampleRate * 2.6), imp = ctx.createBuffer(2, n, ctx.sampleRate), put = (buf, c, from) => { const d = buf.getChannelData(c), k = from.length / d.length; if (k === 1) d.set(from); else for (let i = 0; i < d.length; i++) d[i] = from[Math.floor(i * k)]; };      // whatever the card's own rate, all of it
+    put(imp, 0, stuff.l); put(imp, 1, stuff.r);
     const room = ctx.createConvolver(); room.buffer = imp; wet = ctx.createGain(); wet.gain.value = 0.5; wet.connect(room); room.connect(out);
-    const m = Math.floor(ctx.sampleRate * 3); noise = ctx.createBuffer(1, m, ctx.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < m; i++) d[i] = Math.random() * 2 - 1;
+    const m = Math.floor(ctx.sampleRate * 3); noise = ctx.createBuffer(1, m, ctx.sampleRate); put(noise, 0, stuff.n);
     return ctx;
   }
   const gain = (v, to) => { const g = ctx.createGain(); g.gain.value = v; g.connect(to); return g; };

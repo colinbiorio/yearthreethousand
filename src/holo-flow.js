@@ -16,7 +16,7 @@
 import { DARK, lasts, readHolo } from './holo.mjs';
 import { colorOf, roomOf } from './tags.mjs';
 import { reflexOf } from './flow-reflex.mjs';
-import { createHoloSound, homeward, soundText } from './holo-sound.mjs';
+import { createHoloSound, homeward, soundText, warmNoise } from './holo-sound.mjs';
 import { createTape } from './holo-tape.mjs';
 import { createTold } from './holo-told.mjs';
 import { createAgain } from './holo-again.js';
@@ -100,7 +100,7 @@ export function createHoloFlow({ stage, fields, said, note, consent, here, enter
   async function start() {
     if (run) { stop(); return false; }
     if (!stage.able() || !here()) { note(sky ? 'It can go up into the sky once it has a mind of its own.' : 'It can flow from home, once it has a mind of its own.'); return false; }
-    stage.warm?.();                    // what draws it is made ready while they read what they are asked: in the game it held the first seconds of the show
+    warmNoise(); stage.warm?.();                    // what draws it is made ready while they read what they are asked: in the game it held the first seconds of the show
     if (!guest) { const yes = await consent(); if (yes !== 'once' && yes !== 'always') return false; }      // …and a guest comes to one that was agreed to
     if (run || !here()) return false;
     before(); again.hide(); heard(); if (!guest) told.look(); sound.start();

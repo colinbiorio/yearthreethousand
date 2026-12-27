@@ -6,7 +6,7 @@
 //
 // A step is [op + 64 * where it goes + 8192 * which of a, b, c are numbers themselves, a, b, c]; otherwise a, b and c say which
 // register to read. What a step does is said twice, as in holo.mjs: here for the card, and in test/holo-code.test.mjs for the tests.
-import { FN, WRITES, RGB, WAY } from './holo.mjs';
+import { FN, WRITES, RGB } from './holo.mjs';
 
 export const ACROSS = 256;                 // steps in a row of the picture; each scene begins a row of its own
 const REGISTERS = 96, LONGEST = 200;
@@ -18,7 +18,7 @@ export const OPS = ['end', 'mov', '+', '-', '*', '/', '%', 'neg', 'not', 'sq', '
 const OP = Object.fromEntries(OPS.map((n, k) => [n, k]));
 
 function writer() {
-  const out = []; let next = FREE;          // out: four numbers a step
+  const out = [], hands = new Map(); let next = FREE;          // out: four numbers a step
   const put = (op, to, ...args) => { let n = OP[op] + 64 * to, v = [0, 0, 0]; args.forEach((a, k) => { if (typeof a === 'object') { v[k] = a.v; n += 8192 << k; } else v[k] = a; }); out.push(n, ...v); return out.length / 4 - 1; };
   const data = (x, y, z) => out.push(x, y, z, 0);
   const reg = () => { if (next >= REGISTERS) throw new Error('registers'); return next++; };
@@ -40,7 +40,8 @@ function writer() {
       if (l.op === 'set') { set(l.e, names.get(l.v) ?? AT[l.v]); if (!names.has(l.v) && /^(red|green|blue|hue|sat)$/.test(l.v)) put('mov', AT.inked, { v: 1 }); }
       else if (l.op === 'turn') { put('turn' + l.axis, 0, get(l.e)); data(...l.at); }
       else if (l.op === 'grow') { put('grow', 0, get(l.e)); data(...l.at); }
-      else if (l.op === 'follow') { put('follow', 0, get(l.e), { v: l.way.round ? 1 : 0 }); data(...l.at); for (const p of l.way.pts) data(...p); }
+      else if (l.op === 'follow') { const k = put('follow', 0, get(l.e), { v: (l.way.round ? 1 : 0) + 2 * (l.way.pts.length - 1) }, { v: 0 }); data(...l.at);
+        if (l.way.text) hands.set(l.way, [...(hands.get(l.way) || []), k]); else for (const p of l.way.pts) data(...p); }
       else if (l.op === 'color') { put('color', 0, l.by ? get(l.by) : { v: 1 }); data(...RGB(l.c)); }
       else if (l.op === 'do' && moves[l.name]) move(moves[l.name], l.at);
       next = keep; if (skip >= 0) out[skip * 4 + 2] = out.length / 4 - skip - 1;
@@ -48,7 +49,9 @@ function writer() {
     next = from;
   }
   function move(m, at) { const e = put('enter', 0, { v: at }, { v: m.seconds }, { v: 0 }); lines(m.lines, {}); put('leave', 0); out[e * 4 + 3] = out.length / 4 - e - 1; }
-  return { out, lines, move, end() { put('end', 0); if (out.length / 4 > LONGEST) throw new Error('long'); return out; } };
+  return { out, lines, move, end() { put('end', 0); if (out.length / 4 > LONGEST) throw new Error('long');
+    // a word written by hand is a long line, and often followed twice (the ink, and the light that writes it): once, after the end
+    for (const [way, all] of hands) { for (const k of all) out[k * 4 + 3] = out.length / 4; for (const p of way.pts) out.push(...p); } return out; } };
 }
 /** What a scene (or a way of living) does, step by step. null: it needs more than there is, and is made a program of its own. */
 export function codeOf(lines, moves = {}) { try { const w = writer(); w.lines(lines, moves); return w.end(); } catch { return null; } }
@@ -60,7 +63,6 @@ export function pictureOf(codes) {
   return { data, rows: Math.max(1, rows), at };
 }
 
-const N = WAY - 1;
 /** The reader. lib: the arithmetic (holo.mjs LIB); senses: lines that fill the registers a program of this kind can read. */
 export const readerGlsl = (lib, senses, song = false) => /* glsl */`${lib}
 uniform sampler2D uCode;
@@ -141,9 +143,9 @@ void hRun(int row){
         if (op == ${OP.turnx}) P = hTurnx(P, a, o); else if (op == ${OP.turny}) P = hTurny(P, a, o); else if (op == ${OP.turnz}) P = hTurnz(P, a, o);
         else if (op == ${OP.grow}) P = o + (P - o) * clamp(a, -50.0, 50.0);
         else {
-          bool round = b > 0.5; float f = (round ? fract(a) : clamp(a, 0.0, 1.0)) * ${N}.0; int j = min(${N - 1}, int(f)), first = k + 1; ivec4 w = j + ivec4(-1, 0, 1, 2);
-          w = round ? (w + ${N}) % ${N} : clamp(w, 0, ${N});
-          P = hRide(hStep(row, first + w.x).xyz, hStep(row, first + w.y).xyz, hStep(row, first + w.z).xyz, hStep(row, first + w.w).xyz, f - float(j), P - o); k += ${WAY};
+          int far = int(b + 0.5), last = far >> 1; bool round = (far & 1) == 1, hand = c > 0.5; float f = (round ? fract(a) : clamp(a, 0.0, 1.0)) * float(last); int j = min(last - 1, int(f)), first = hand ? int(c + 0.5) : k + 1; ivec4 w = j + ivec4(-1, 0, 1, 2);
+          w = round ? (w + last) % last : clamp(w, 0, last); vec4 B = hStep(row, first + w.y);
+          P = hRide(hStep(row, first + w.x).xyz, B.xyz, hStep(row, first + w.z).xyz, hStep(row, first + w.w).xyz, f - float(j), P - o); if (hand) { if (B.w > 0.5) R[10] = 0.0; } else k += last + 1;
         }
         R[0] = P.x; R[1] = P.y; R[2] = P.z; continue;
       }

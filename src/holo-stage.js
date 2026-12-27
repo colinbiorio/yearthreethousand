@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import { HOLO_MAX_SCENES, SEAT, eyeAt, LIB, ROAD_LIB, ROAD_N, SONG_LIB, WHERE, holoGlsl, isSo, goes, livingGlsl, moteAt, movesGlsl, lasts, whereAt } from './holo.mjs';
 import { ACROSS, codeOf, codeOfMove, pictureOf, readerGlsl } from './holo-code.mjs';
 import { PLAIN, STAGE, WIDE, inked, standFor, standIn, workOut } from './holo-work.mjs';
-export { STAGE, standFor };
+export { STAGE, WIDE, standFor };
 import { beatIn, levelsIn, tuneIn } from './holo-sound.mjs';
 import { BANDS as SONG_BANDS, ROWS as SONG_ROWS, createSong } from './song.mjs';
 import { createDrawing, createHum } from './drawn.mjs';
@@ -502,6 +502,9 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     get way() { return way && !way.ending ? way.l.src : null; }, get feels() { return { ...feel, much, pen: penAt }; },
     /** Take the stage with a loaded film, from its beginning or from a moment in it. */
     show(kept, from = 0, tick = null) {
+      // The page goes dark round it and everything is new at once, so the first seconds are the hardest there are. In Firefox they alone made the
+      // site draw the whole performance at thirty pictures a second (gfx.js; four runs of six, 27 December 2026). It is judged by what comes after them.
+      if (!film) { const go = globalThis.window?.Y3K?.gfx?.hold?.('a performance begins'); if (go) setTimeout(go, 5000); }
       if (film && film !== kept) film.free();
       film = kept; later = null; T = from; hold = false; lag = { k: -1, s: 0 }; slack = 0; playing = true; leaving = false; onTick = tick;
       line.clear(); seenMusic = false; if (beside?.on) front.copy(beside.front); else front.copy(rig.quaternion).invert();          // the stage faces them now, however the body had turned; a hand can still turn it
@@ -542,6 +545,8 @@ export function createHoloStage({ renderer, count, uniforms, where, build, rig, 
     get touched() { return (this.touchable && feel.near > 0.6) || (this.draws && !!penAt); },
     /** Is it drawn on? A flow that is being performed is (drawn.mjs). */
     get draws() { return !!film?.holo.flows && !film.holo.again && !leaving; }, get line() { return line; },
+    /** How long, in seconds, a light stays in the air behind what moves (afterglow.js), in the scene that is on; the next one's comes as it does. */
+    get trail() { if (!film) return 0.4; const w = whereAt(film.holo, T), a = film.holo.scenes[w.k].trail ?? 0.4, b = w.was >= 0 ? film.holo.scenes[w.was].trail ?? 0.4 : a; return b + (a - b) * Math.min(1, w.go); },
     /** Does the scene that is on answer a finger? */
     get touchable() { if (!film || leaving) return false; const s = film.holo.scenes[whereAt(film.holo, T).k]; return s.touch ??= /"v":"near"/.test(JSON.stringify(s.lines)); },
     /** The light of it, from a few of its motes, [r, g, b], each 0 to about 1, `mid`, where the middle of that light is, and `wide`, how far it is spread from there. For a world it stands in (game/drones-art.js). */

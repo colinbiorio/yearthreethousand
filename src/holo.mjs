@@ -28,6 +28,7 @@ import { roundLine } from './place.mjs';
 import { readSound, settled, soundText, SOUNDS_MAX } from './holo-sound.mjs';
 import { BANDS as SONG_BANDS, RATE as SONG_RATE, ROWS as SONG_ROWS } from './song.mjs';
 import { tidyPart, MAKE_MAX_PARTS, MAKE_MAX_MATHS, MAKE_REACH, readMade } from './make.mjs';
+import { penWay, writable } from './pen.mjs';                 // a word written by hand
 
 export const HOLO_MAX_TEXT = 16000;
 export const HOLO_MAX_SCENES = 12;
@@ -185,16 +186,16 @@ export function wayOf(n) {
 const r3 = (v) => Math.round(v * 1000) / 1000;
 /** Where a way is, u of it along (0 to 1), and which way it is heading there. One that comes back to where it began goes on round. */
 export function wayAt(way, u) {
-  const n = WAY - 1, f = (way.round ? u - Math.floor(u) : clampN(S(u), 0, 1)) * n, j = Math.min(n - 1, Math.floor(f)), g = f - j;
+  const n = way.pts.length - 1, f = (way.round ? u - Math.floor(u) : clampN(S(u), 0, 1)) * n, j = Math.min(n - 1, Math.floor(f)), g = f - j;
   const at = (k) => way.pts[way.round ? ((k % n) + n) % n : clampN(k, 0, n)], [a, b, c, d] = [at(j - 1), at(j), at(j + 1), at(j + 2)];
   const go = [0, 1, 2].map((k) => 0.5 * ((c[k] - a[k]) + 2 * (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * g + 3 * (3 * b[k] - a[k] - 3 * c[k] + d[k]) * g * g)), l = Math.hypot(...go) || 1;
-  return { p: [0, 1, 2].map((k) => bend(a[k], b[k], c[k], d[k], g)), go: go.map((v) => v / l) };
+  return { p: [0, 1, 2].map((k) => bend(a[k], b[k], c[k], d[k], g)), go: go.map((v) => v / l), up: !!b[3] };      // up: the pen is off the page there (pen.mjs)
 }
 /** What stood at the middle rides the way, its right side (+x) in front and its top up. */
 function ride(way, u, o) {
-  const { p, go: f } = wayAt(way, u); let z = [f[1] * 0 - f[2] * 1, f[2] * -0.05 - f[0] * 0, f[0] * 1 - f[1] * -0.05]; const l = Math.hypot(...z) || 1; z = z.map((v) => v / l);
+  const { p, go: f, up } = wayAt(way, u); let z = [f[1] * 0 - f[2] * 1, f[2] * -0.05 - f[0] * 0, f[0] * 1 - f[1] * -0.05]; const l = Math.hypot(...z) || 1; z = z.map((v) => v / l);
   const y = [z[1] * f[2] - z[2] * f[1], z[2] * f[0] - z[0] * f[2], z[0] * f[1] - z[1] * f[0]];
-  return p.map((v, k) => v + f[k] * o[0] + y[k] * o[1] + z[k] * o[2]);
+  return { p: p.map((v, k) => v + f[k] * o[0] + y[k] * o[1] + z[k] * o[2]), up };
 }
 
 // ---- the statements --------------------------------------------------------
@@ -257,6 +258,7 @@ function statement(line, ctx) {
 // what is the same for all: the time, and what is heard.
 export const SEAT = 26.6;                // how far off a film is watched from when it says nothing, on a screen that is not a phone's
 /** The room with nothing in it, for a film: only the motes and the dark. */
+export const TRAIL_MAX = 8;             // seconds a light may stay in the air behind what moves (afterglow.js)
 export const AROUND_MAX = 12;           // lines about what is round it, in one scene
 export const DARK = 'own:dark';
 export const DARK_PLACE = 'place The dark\nsky #010207 #02030a #04050e #010207\nstars .7\nfog .02 #02030a\nsound none';
@@ -353,7 +355,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
     const head = (l) => (/^(?:paint|light|lamp)\b/.test(l) ? l : l.split(' ')[0]), had = o.room ? [] : scenes.at(-1)?.around || (after?.around || []).filter((l) => !/^(?:paint|light|lamp)\b/.test(l));      // a tint on everything is for the stretch that asked for it: they add up, and in a flow nothing would ever end one
     const round = [...had.filter((l) => !o.around.some((n) => head(n) === head(l))), ...o.around].slice(-AROUND_MAX * 2);
     scenes.push({ seconds: r2(seconds), say: o.say, ...(o.seen ? { seen: o.seen } : {}), make: o.make, parts: o.parts || null, stand: o.make ? 'make' : o.stand || 'orb', room: o.room,
-      arrive: r2(clampN(o.arrive ?? 1.8, 0.4, Math.max(0.4, seconds - 0.2))), lines: o.lines, eye: o.eye || null, around: round, strikes: o.strikes.filter((v) => v < seconds - 0.3), sounds: o.sounds.map((s) => settled(s, seconds)), ...(o.ending.length ? { ending: o.ending } : {}) });
+      arrive: r2(clampN(o.arrive ?? 1.8, 0.4, Math.max(0.4, seconds - 0.2))), ...(o.trail != null ? { trail: o.trail } : {}), lines: o.lines, eye: o.eye || null, around: round, strikes: o.strikes.filter((v) => v < seconds - 0.3), sounds: o.sounds.map((s) => settled(s, seconds)), ...(o.ending.length ? { ending: o.ending } : {}) });
   };
   // a scene with an eye of its own may build as far away as it can go to look
   const eyed = new Set(); let block = 0, nth = 0; for (const raw of lines) { if (/^\W*scene\b/i.test(raw)) block += 1; else if (/^\W*eye\b/i.test(raw)) eyed.add(block); }
@@ -383,8 +385,11 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
       const s = readSound(m[1]); if (s.odd) note(s.odd, line); else if (at.ending.length < 3) at.ending.push(settled({ ...s, once: true }, 5));
       continue;
     }
-    if ((m = /^way\s+([a-z]\w{0,23})\s*[:=]?\s*((?:-?[\d.]+[\s,]*)+)$/i.exec(line))) {
-      const w = wayOf(m[2].trim().split(/[\s,]+/).map(Number)), list = at?.kind === 'scene' ? at.ctx.ways : ways;
+    // …or the line a hand makes as it writes a word (pen.mjs)
+    const hand = /^way\s+([a-z]\w{0,23})\s*[:=]?\s*write\s+["“”']([^"“”]+)["“”']\s*((?:-?[\d.]+[\s,]*){4})$/i.exec(line);
+    if ((m = hand || /^way\s+([a-z]\w{0,23})\s*[:=]?\s*((?:-?[\d.]+[\s,]*)+)$/i.exec(line))) {
+      if (hand && !writable(m[2])) { note('a hand writes up to 20 plain letters; for others there is make word', line); continue; }
+      const w = hand ? penWay(m[2], ...m[3].trim().split(/[\s,]+/).map((v, k) => clampN(S(+v), k > 2 ? 0.1 : -900, k > 2 ? 100 : 900))) : wayOf(m[2].trim().split(/[\s,]+/).map(Number)), list = at?.kind === 'scene' ? at.ctx.ways : ways;
       if (!w) note('a way needs two points or more, three numbers each', line); else if (Object.keys(list).length >= WAYS_MAX + 32) note('too many ways', line); else list[m[1].toLowerCase()] = w;
       if (at?.kind === 'movement') shut();
       continue;
@@ -431,6 +436,7 @@ export function readHolo(text, { colorOf, kept = {}, roomOf = () => null, pieces
         continue;
       }
       if ((m = /^arrive\s*[:=]?\s+(\d+\.?\d*|\.\d+)\s*s?$/i.exec(line))) { at.arrive = +m[1]; continue; }
+      if ((m = /^trails?\s*[:=]?\s+(none|\d+\.?\d*|\.\d+)\s*s?$/i.exec(line))) { at.trail = /^n/i.test(m[1]) ? 0 : r2(clampN(+m[1], 0, TRAIL_MAX)); continue; }
       if ((m = /^(?:eye|camera)\s*[:=]?\s+(.+?)(?:\s+at\s+(.+))?$/i.exec(line)) && !/^\s*=/.test(m[1])) {
         try { const by = /^by\s+/i.exec(m[1]); at.eye = readEye(by ? m[1].slice(by[0].length) : m[1], m[2], at.ctx); if (by) at.eye.by = true; } catch (e) { if (!(e instanceof Odd)) throw e; note(e.message, line); }
         continue;
@@ -499,11 +505,11 @@ export function publicHolo(text, { colorOf, roomOf, kept = {}, first = {} }) {
     used.forEach((w, k) => { w.as = 'way' + String.fromCharCode(97 + k); });
     if (!i) out.push(...film.sounds.map(soundText));
     out.push(`scene ${s.seconds}s: "${s.say}"`, ...(s.seen ? [`  seen: "${s.seen}"`] : []), ...s.sounds.map((x) => '  ' + soundText(x)), ...pieces[i].map((p, k) => `  make p${s.parts[k]}: ${p}`), ...(s.make && !pieces[i].length ? ['  stand same'] : s.make ? [] : [`  stand ${s.stand}`]),
-      ...(s.room ? [`  room ${s.room}`] : []), `  arrive ${s.arrive}s`, ...(s.around.length ? [`  around ${s.around.join(' | ')}`] : []), ...(s.strikes.length ? [`  around lightning at ${s.strikes.join(' ')}`] : []), ...used.map((w) => `  way ${w.as}: ${w.pts.flat().map(plainNum).join(' ')}`), ...(s.eye ? [`  eye ${s.eye.by ? 'by ' : ''}${[s.eye.from, s.eye.to].map((l) => (l.way ? `along ${l.way.as} ${exprText(l.e, called)}` : l.map((e) => exprText(e, called)).join(', '))).join(' at ')}`] : []), ...s.lines.map((l) => '  ' + lineText(l, called, (n) => moved.get(n) || n)));
+      ...(s.room ? [`  room ${s.room}`] : []), `  arrive ${s.arrive}s`, ...(s.trail != null ? [`  trail ${s.trail || 'none'}${s.trail ? 's' : ''}`] : []), ...(s.around.length ? [`  around ${s.around.join(' | ')}`] : []), ...(s.strikes.length ? [`  around lightning at ${s.strikes.join(' ')}`] : []), ...used.map((w) => `  way ${w.as}: ${w.text ? `write "${w.text}" ${w.at.map(plainNum).join(' ')}` : w.pts.flat().map(plainNum).join(' ')}`), ...(s.eye ? [`  eye ${s.eye.by ? 'by ' : ''}${[s.eye.from, s.eye.to].map((l) => (l.way ? `along ${l.way.as} ${exprText(l.e, called)}` : l.map((e) => exprText(e, called)).join(', '))).join(' at ')}`] : []), ...s.lines.map((l) => '  ' + lineText(l, called, (n) => moved.get(n) || n)));
   });
   const shared = out.join('\n'), back = readHolo(shared, { colorOf, roomOf, kept: first });
   if (shared.length > HOLO_MAX_TEXT || back?.scenes.length !== film.scenes.length || back.odd.length) return null;
-  const words = film.scenes.flatMap((s) => [s.say, s.seen, ...(s.make || []).filter((p) => p.k === 'word').map((p) => p.t)]).filter(Boolean);
+  const words = film.scenes.flatMap((s) => [s.say, s.seen, ...s.lines.map((l) => l.way?.text), s.eye?.from.way?.text, s.eye?.to.way?.text, ...(s.make || []).filter((p) => p.k === 'word').map((p) => p.t)]).filter(Boolean);
   return { title: film.title, seconds: film.seconds, text: shared, words: [...new Set(words)] };
 }
 /** A movement as the text it is kept in. */
@@ -618,7 +624,7 @@ function run(lines, m, moves) {
       const p = m[u] - l.at[k[u]], q = m[v] - l.at[k[v]];
       m[u] = l.at[k[u]] + c * p - s * q; m[v] = l.at[k[v]] + s * p + c * q;
     } else if (l.op === 'grow') { const g = clampN(S(value(l.e, m)), -50, 50); m.x = l.at[0] + (m.x - l.at[0]) * g; m.y = l.at[1] + (m.y - l.at[1]) * g; m.z = l.at[2] + (m.z - l.at[2]) * g;
-    } else if (l.op === 'follow') { [m.x, m.y, m.z] = ride(l.way, value(l.e, m), [m.x - l.at[0], m.y - l.at[1], m.z - l.at[2]]);
+    } else if (l.op === 'follow') { const g = ride(l.way, value(l.e, m), [m.x - l.at[0], m.y - l.at[1], m.z - l.at[2]]); [m.x, m.y, m.z] = g.p; if (g.up) m.show = 0;
     } else if (l.op === 'color') { const by = l.by ? clampN(value(l.by, m), 0, 1) : 1; if (by > 0 && m.hue > -5) [m.red, m.green, m.blue] = wheel(m); RGB(l.c).forEach((v, k) => { const n = ['red', 'green', 'blue'][k]; m[n] += (v - m[n]) * by; }); if (by > 0) m.hue = -9; }
   }
 }
@@ -755,8 +761,8 @@ function body(lines) {
     } else if (l.op === 'turn') out.push(`${c}{P=hTurn${l.axis}(P,${gl(l.e, names)},vec3(${l.at.map(num).join(',')}));}`);
     else if (l.op === 'grow') out.push(`${c}{vec3 o=vec3(${l.at.map(num).join(',')});P=o+(P-o)*clamp(${gl(l.e, names)},-50.0,50.0);}`);
     else if (l.op === 'follow') {
-      const n = WAY - 1, k = (d) => (l.way.round ? `(j+${d + n})%${n}` : `clamp(j+${d},0,${n})`);
-      out.push(`${c}{const vec3 W[${WAY}]=vec3[${WAY}](${l.way.pts.map((p) => `vec3(${p.map(num).join(',')})`).join(',')});float u=${gl(l.e, names)};float f=${l.way.round ? 'fract(u)' : 'clamp(u,0.0,1.0)'}*${n}.0;int j=min(${n - 1},int(f));P=hRide(W[${k(-1)}],W[${k(0)}],W[${k(1)}],W[${k(2)}],f-float(j),P-vec3(${l.at.map(num).join(',')}));}`);
+      const n = l.way.pts.length - 1, k = (d) => (l.way.round ? `(j+${d + n})%${n}` : `clamp(j+${d},0,${n})`);
+      out.push(`${c}{const vec4 W[${n + 1}]=vec4[${n + 1}](${l.way.pts.map((p) => `vec4(${[p[0], p[1], p[2], p[3] || 0].map(num).join(',')})`).join(',')});float u=${gl(l.e, names)};float f=${l.way.round ? 'fract(u)' : 'clamp(u,0.0,1.0)'}*${n}.0;int j=min(${n - 1},int(f));P=hRide(W[${k(-1)}].xyz,W[${k(0)}].xyz,W[${k(1)}].xyz,W[${k(2)}].xyz,f-float(j),P-vec3(${l.at.map(num).join(',')}));${l.way.text ? 'if(W[j].w>0.5)E.z=0.0;' : ''}}`);
     }
     else if (l.op === 'color') out.push(`${c}{float b=${l.by ? `clamp(${gl(l.by, names)},0.0,1.0)` : '1.0'};if(b>0.0){if(H.x>-5.0)C=hWheel(H);C=mix(C,vec3(${RGB(l.c).map(num).join(',')}),b);H.x=-9.0;K=max(K,b);}}`);
     else if (l.op === 'do') out.push(`${c}{do_${l.name}(t-${num(l.at)}, uI, uR, B.w, P, C, H, E, K);}`);
