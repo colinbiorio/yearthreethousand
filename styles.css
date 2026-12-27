@@ -6543,6 +6543,9 @@ body.panel-open.in-void:not(.gated, .viewing) .holo:is([data-state="flow"], [dat
 .holo[data-state="playing"] .holo-pill { padding: 0; min-height: 32px; border: 0; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; opacity: 0.75; }
 .holo[data-state="playing"] .holo-go { color: #e8ebef; background: none; }
 .holo[data-state="playing"] .holo-title { color: var(--muted, #9aa3ad); }
+/* it is over and the lights are on their way home (holo-player.js leave): the buttons of home come back where its bar is, so the bar goes first */
+body:not(.showing) .holo[data-state="playing"] { opacity: 0; transition: opacity 0.2s ease; }
+body:not(.showing) .holo[data-state="playing"] * { pointer-events: none !important; }
 /* A performance once more (src/holo-again.js): its card, and the line that goes to any moment of it. */
 body.showing .holo[data-state="kept"], body:has(.holo:is([data-state="making"], [data-state="ready"]):not([hidden])) .holo[data-state="kept"] { display: none; }
 .holo[data-state="again"] .holo-line { display: block; pointer-events: auto; -webkit-appearance: none; appearance: none; width: 220px; flex: 1 1 60px; min-width: 60px; height: 32px; margin: 0 8px; background: none; cursor: pointer; }

@@ -5,7 +5,8 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **A job on GitHub marks what is good to go live** (`.github/workflows/live.yml`; `SWAP.md`, `test/swap.test.mjs`). It runs the whole suite on each new main, and when all four parts have passed it moves the branch `live` to that commit, forward only.
+- **2026-12-27** (latest) — **At the end of a performance its bar goes before the buttons of home come back** (`styles.css`). For the second or so in which its lights went home, the player's bar and home's own buttons lay over one another.
+- **2026-12-27** — **A job on GitHub marks what is good to go live** (`.github/workflows/live.yml`; `SWAP.md`, `test/swap.test.mjs`). It runs the whole suite on each new main, and when all four parts have passed it moves the branch `live` to that commit, forward only.
   It may write to the repository in that one step, holds no secret, and only a push to main starts it. `swap.mjs` reads the branch once it is switched on in Render; until then nothing does, and updates go as they did.
 - **2026-12-27** — **A performance begins without a stop in Firefox** (`src/sound-ready.js`, `main.js`).
   Firefox opened the computer's speakers on the page's own thread as `begin` was pressed, and nothing was drawn for about 0.2 seconds. Chrome did the same until 25 December, and a muted sound mended it there; in Firefox a muted sound opens nothing. A tenth of a second of silence, played at the first press on the page, does.
