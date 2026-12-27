@@ -105,6 +105,8 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vP; varying vec3 vN; varying vec4 vCover; varying vec3 vHue; varying float vFar; varying float vY; uniform mediump sampler2DArray uCol; uniform mediump sampler2DArray uSurf; uniform float uMaps, uWarm, uLift, uCut; ${SEA} vec3 eNor; float eRough; float eAo;
       ${NOISE} ${WATER}
+      // snow as the wind leaves it: long drifts, the carved ridges between them, and a fine ripple; each goes where it is too small to see
+      float drift(vec2 q, vec3 k) { float a = k.x > 0.0 ? en(q / vec2(19.0, 6.5)) * k.x : 0.0, b = 0.0, c = 0.0; if (k.y > 0.001) { b = 1.0 - abs(2.0 * en(q / vec2(3.6, 0.95) + 17.0) - 1.0); b *= b * k.y; } if (k.z > 0.0001) c = en(q / vec2(0.62, 0.19) + 41.0) * k.z; return a + b + c; }
       const vec3 EM[6] = vec3[6](${mean.slice(0, 6).join(', ')}); const float EF[6] = float[6](${FINE.map((x) => x.toFixed(2)).join(', ')}); const float EW[6] = float[6](${WIDE.map((x) => x.toFixed(2)).join(', ')});
       void eRead(int i, vec2 uv, vec2 gx, vec2 gy, float wide, out vec4 c, out vec4 s) { float a = EF[i], b = EW[i], l = float(i);
         if (wide < 0.999) { c = textureGrad(uCol, vec3(uv / a, l), gx / a, gy / a); s = textureGrad(uSurf, vec3(uv / a, l), gx / a, gy / a); }
@@ -137,7 +139,9 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
       if (high < 0.5 && uLift < 1.0) { float wet = 1.0 - smoothstep(-0.1, 0.5, high); alb *= mix(1.0, 0.55, wet * (1.0 - uUnder)); eRough = mix(eRough, 0.35, wet * step(0.0, high)); }
       // snow lies where the year is cold enough for it to stay, not on what is too steep to hold it
       float snow = smoothstep(-1.5, -5.5, warm + (n1 - 0.5) * 3.0 + (n3 - 0.5) * 3.0 + steep * 2.5) * (1.0 - smoothstep(0.75, 1.25, steep + (n2 - 0.5) * 0.3)); snow = max(snow, smoothstep(0.34, 0.6, min(vHue.r, vHue.b)) * (1.0 - smoothstep(0.9, 1.4, steep)) * step(warm, 6.0));
-      if (high > 0.3) { alb = mix(alb, vec3(0.80, 0.84, 0.90), snow); eNor = normalize(mix(eNor, N0, snow * 0.75)); eRough = mix(eRough, 0.75, snow); eAo = mix(eAo, 1.0, snow); }
+      if (high > 0.3) { if (snow > 0.02) { float e = 0.05 + px, bend = en(P / 23.0); vec2 q = vec2(dot(P, vec2(0.83, 0.56)), dot(P, vec2(-0.56, 0.83)) + 2.4 * bend); vec3 k = vec3(0.85, 0.17, 0.014) * vec3(1.0 - smoothstep(1.0, 4.0, px), smoothstep(0.3, 0.75, n2) * (1.0 - smoothstep(0.12, 0.6, px)), 1.0 - smoothstep(0.02, 0.1, px));
+          float d0 = drift(q, k), dA = (drift(q + vec2(e, 0.0), k) - d0) / e, dB = (drift(q + vec2(0.0, e), k) - d0) / e, dX = 0.83 * dA - 0.56 * dB, dZ = 0.56 * dA + 0.83 * dB, low = d0 / 1.03, crust = smoothstep(0.55, 0.75, en(P / 7.0 + 31.0)) * (1.0 - wide); vec3 sn = normalize(N0 - vec3(dX, 0.0, dZ) * 1.5);
+          alb = mix(alb, mix(vec3(0.60, 0.68, 0.80), vec3(0.79, 0.82, 0.86), smoothstep(0.25, 0.75, low)) * (0.95 + 0.05 * n2), snow); eNor = normalize(mix(eNor, sn, snow * 0.9)); eRough = mix(eRough, mix(0.8, 0.5, crust), snow); eAo = mix(eAo, 0.72 + 0.28 * smoothstep(0.2, 0.7, low), snow); } }
       diffuseColor.rgb = alb;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = eRough;').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(eNor, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= eAo; reflectedLight.indirectSpecular *= eAo;')

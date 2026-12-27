@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **Nobody is left waiting for a ground that never comes** (`src/game/earth/patience.mjs`, `door.js`, `view.js` `placeTo`, `space/space.js`; `test/patience.test.mjs`).
+- **2026-12-26** (latest) — **Snow has a shape, and the ice of Antarctica is whole** (`src/game/earth/land.js` `drift`, `ground.js` `sewn`, `frozen`; `test/undersea.test.mjs`). High snow in the day's light was so evenly
+  white that somebody set down on it could take it for nothing at all. It now lies as wind leaves it: long drifts, carved ridges, a fine ripple by the feet, blue in the hollows. Down the meridian of nought through
+  Antarctica the survey is torn, and a strip a hundred metres wide fell eight kilometres into the ice: it is laid level. And the flat shelves of ice there were drawn as open lakes; they are snow.
+- **2026-12-26** — **Nobody is left waiting for a ground that never comes** (`src/game/earth/patience.mjs`, `door.js`, `view.js` `placeTo`, `space/space.js`; `test/patience.test.mjs`).
   Coming down somewhere on the Earth waited on two things on the side, the note that somebody had come and the picture of the Earth, and if either went unanswered they stood in the void
   for good with the ground ready. The note is now waited for a moment only, everything else has its time, and a ground that does not come puts the ship back up over it. While it is being lit
   they can turn back (S, or the wide button on a phone) or choose another place on the map, which did nothing until then. A page older than the site is told to open again.
