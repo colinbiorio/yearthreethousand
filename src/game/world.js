@@ -146,7 +146,9 @@ export function createWorld() {
       let floor = 0, ceiling = Infinity, climb = null;
       if (w.ground) {
         // the island's ground: held off what is too steep to walk up (only where the feet are on it), stood on, or swum over
-        const G = w.ground, at = s.p[1] < G.height(s.p[0], s.p[2]) + 0.6 ? G.step(s.was || s.p, s.p) : s.p;
+        const G = w.ground; let cave = null; if (G.hollows?.length && !s.under) for (const c of G.hollows) { const [x, z] = [s.p[0], s.p[2]]; if (x > c.box[0] && z > c.box[1] && x < c.box[2] && z < c.box[3] && (cave = c.solve(s.p, BODY.tall, BODY.rad))) break; }          // CAVES: its floor and its roof, not the hill's face
+        s.inCave = !!cave; if (cave) { floor = cave[0]; ceiling = cave[1]; s.depth = 0; s.swim = false; } else {
+        const at = s.p[1] < G.height(s.p[0], s.p[2]) + 0.6 ? G.step(s.was || s.p, s.p) : s.p;
         s.p[0] = at[0]; s.p[2] = at[2];
         floor = s.under ? G.height(s.p[0], s.p[2]) : G.floor(s.p[0], s.p[2]); s.depth = G.depth(s.p[0], s.p[2]); s.swim = !s.under && floor > G.height(s.p[0], s.p[2]) + 0.01;
         // the palms' trunks round it (life.js): out of them the short way
@@ -162,6 +164,7 @@ export function createWorld() {
             const r = solveBlocks(w.built ? near.filter((b) => !w.built(b.x, b.z)) : near, s.p[0], s.p[2], s.p[1], (s.was || s.p)[1], BODY.rad, BODY.tall, STEP_UP);
             s.p[0] = r.x; s.p[2] = r.z; floor = Math.max(floor, r.floor);
           }
+        }
         }
       } else { s.depth = 0; s.swim = false; }
       // a platform under a building (plinth.js): its slab and its steps, stood on and walked into
@@ -233,7 +236,7 @@ export function createWorld() {
     wall(p) { let best = w.ground ? w.ground.wall(p) : null; for (const b of w.buildings) { if (b.down >= 0 || !K(b).wall) continue; const r = K(b).wall(b, down(b, p)); if (r && (!best || r.d < best.d)) best = r; } return best; },
     // whether a point is in something standing (a wall, a roof, a thing): what flies stops there (combat.js)
     solid(p) {
-      if (w.ground && p[1] < w.ground.height(p[0], p[2])) return true;
+      if (w.ground && p[1] < w.ground.height(p[0], p[2]) && !(w.ground.hollows?.length && w.ground.hollow(...p))) return true;
       if (w.things?.solid(p)) return true;
       for (const b of w.buildings) {
         if (b.plinth) { const [lx, lz] = padLocal(b, p[0], p[2]); if (platformBoxes(b).some((x) => inBox(x, lx, p[1], lz, 0.02))) return true; }

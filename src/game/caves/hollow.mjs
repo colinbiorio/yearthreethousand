@@ -76,7 +76,7 @@ export function dig(G, c) {
     const wob = lava ? 0.05 : 0.2, e = 1 + wob * (noise(px / 3.1 + 9, pz / 3.1 - 4) + 0.5 * noise(px / 1.2 - 7, pz / 1.2 + 2) - 0.75) * 2;
     for (const k of l) {
       const A = way[legs[k][0]], C = way[legs[k][1]], dx = C.x - A.x, dz = C.z - A.z, L = dx * dx + dz * dz, v = clamp01(((px - A.x) * dx + (pz - A.z) * dz) / L), g = v * v * (3 - 2 * v), d = Math.hypot(px - A.x - dx * v, pz - A.z - dz * v), W = (A.w + (C.w - A.w) * g) * e, H = A.h + (C.h - A.h) * g, u = d / W; if (u > 1.35) continue;
-      const y1 = A.y + (C.y - A.y) * v, dip = (A.dip || 0) * (1 - g) + (C.dip || 0) * g, arch = Math.sqrt(Math.max(0, 1 - u * u)), fl = y1 + 0.3 * H * u ** (lava ? 9 : 5) - dip * Math.max(0, 1 - u * u * 1.25), ro = u < 1 ? y1 + 0.3 * H + 0.7 * H * arch ** (lava ? 0.8 : 0.9) : y1 + 0.3 * H - (u - 1) * H;
+      const y1 = A.y + (C.y - A.y) * v, dip = (A.dip || 0) * (1 - g) + (C.dip || 0) * g, arch = Math.sqrt(Math.max(0, 1 - u * u)), fl = y1 + 0.3 * H * u ** (lava ? 7 : 3.4) - dip * Math.max(0, 1 - u * u * 1.25), ro = u < 1 ? y1 + 0.3 * H + 0.7 * H * arch ** (lava ? 0.8 : 0.9) : y1 + 0.3 * H - (u - 1) * H;
       if (ro > fl) { hit = true; F = Math.min(F, fl); T = Math.max(T, ro); } if (ro - fl > gap) { gap = ro - fl; f = fl; t = ro; s = k + v; }
     }
     if (gap === -Infinity) return null; if (hit) { f = F; t = T; }
@@ -86,8 +86,11 @@ export function dig(G, c) {
     out[0] = f; out[1] = t; out[2] = s; return out;
   }
   const skies = way.filter((p) => p.sky).map((p) => ({ ...p, top: G.height(p.x, p.z) + 6 }));
+  let sOpen = 0; while (sOpen < way.length - 1 && G.height(way[sOpen].x, way[sOpen].z) <= way[sOpen].y + way[sOpen].h) sOpen++; sOpen = Math.max(0, sOpen - 1);          // (the last of its points with the sky over it)
   const cave = {
-    ...c, mouth: { x: m.x, z: m.z, y: m.h, yaw: yaw0 }, way, legs, foot, halls, pools, box, field, skies, long: legs.length,
+    ...c, mouth: { x: m.x, z: m.z, y: m.h, yaw: yaw0 }, way, legs, foot, halls, pools, box, field, skies, long: legs.length, sOpen,
+    /** the ground is open there, or by the edge of it: nothing grows in the way */
+    gapes(px, pz) { for (let k = 0; k <= sOpen + 1; k++) if (Math.hypot(way[k].x - px, way[k].z - pz) < way[k].w + 3) return true; return skies.some((p) => Math.hypot(p.x - px, p.z - pz) < p.sky + 2); },
     /** is a point in the hollow of it? (`by`: m kept from floor and roof) */
     in(px, py, pz, by9 = 0) { const o = field(px, pz); if (!o || o[1] - o[0] < 0.05 || py < o[0] - 0.8 + by9) return false; const g = G.height(px, pz); return g < o[1] ? g > o[0] - 0.05 && py < g + 0.4 : py < o[1] - by9; },
     /** a body in it, or stepping into it: null where the ground's own face is what it stands on; else [floor, roof], and it is held off the walls */
@@ -110,9 +113,9 @@ export function growths(cave, lite = false) {
   for (let i = Math.floor(x0 / S); i < x1 / S; i++) for (let j = Math.floor(z0 / S); j < z1 / S; j++) {
     const r = hash(i + 4000, j - 900), x = (i + 0.15 + 0.7 * hash(i, j + 77)) * S, z = (j + 0.15 + 0.7 * hash(i - 55, j)) * S, o = cave.field(x, z); if (!o || o[2] < start) continue; const [f, t] = o, gap = t - f; if (gap < 1.6 || cave.skies.some((p) => Math.hypot(p.x - x, p.z - z) < p.sky * 2)) continue;
     const rich = ss(0.42, 0.75, noise(x / 9 + 3, z / 9)) * (cave.dry ? 0.25 : 1), mid = cave.pools.some((p) => Math.hypot(p.x - x, p.z - z) < p.r && f < p.y - 0.2), hall = gap > 6; if (r > 0.12 + 0.75 * rich) continue;
-    const q = hash(i + 13, j + 29), long = Math.min(gap * 0.6, (0.25 + 2.6 * q ** 3) * (hall ? 1.7 : 1)), thick = 0.05 + 0.085 * long * (0.7 + 0.6 * hash(i, j)), tint = hash(i - 3, j + 8);
+    const q = hash(i + 13, j + 29), long = Math.min(gap * 0.6, (0.25 + 2.6 * q ** 3) * (hall ? 1.7 : 1)), thick = 0.035 + 0.055 * long * (0.6 + 0.8 * hash(i, j)), tint = hash(i - 3, j + 8);
     if (q > 0.955 && gap < 11 && !mid && gap > 2.4) { L.push([x, t + 0.3, z, gap * 0.56 + 0.3, 0.16 + 0.05 * gap, -1, tint], [x, f - 0.25, z, gap * 0.56 + 0.25, 0.2 + 0.055 * gap, 1, tint]); continue; }
-    L.push([x, t + 0.12, z, long, thick, -1, tint]); if (q > 0.45 && !mid && gap > 2.6 && long > 0.35) L.push([x, f - 0.1, z, long * 0.7, thick * 1.5, 1, tint]);
+    L.push([x, t + 0.4, z, long + 0.4, thick, -1, tint]); if (q > 0.45 && !mid && gap > 2.6 && long > 0.35) L.push([x, f - 0.15, z, long * 0.55 + 0.1, thick * 1.7, 1, tint]);
   }
   return L;
 }
