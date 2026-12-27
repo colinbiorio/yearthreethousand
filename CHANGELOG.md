@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **The desk made beautiful** (`src/code/orrery.js`, `solids.js`, `deck.js`, `desk.css`, `panels.js`, `code-view.js`, `render/markdown.js`, `render/items.js`; `test/desk.test.mjs`).
+- **2026-12-27** (latest) — **Every button of the old cities' gods, pressed once** (`src/god-asks.mjs`; `src/game/city/speak.js`, `geru-life.js`; `tyre/oni.js`, `sefer.js`, `gods.js`; `babylon/libittu.js`, `massartu.js`, `gods.js`; `test/babylon-way.test.mjs`).
+  All sixty were pressed in the real page, and what did not happen as it was said is mended. Oni, asked to sail by somebody on the quay, sailed off without them, with an AI connected too: she waits a minute and a half until they are aboard, and says so, and so does Geru. The bricks of Babylon,
+  while they are a lion or a tower, are asked only for what they can do then, and can be asked to be people again, though not by whoever stands on them. Massartu's figures were drawn where nobody was looking: one looks up to them now. Tyre's letters stand in their order where one is looking.
+- **2026-12-27** — **The desk made beautiful** (`src/code/orrery.js`, `solids.js`, `deck.js`, `desk.css`, `panels.js`, `code-view.js`, `render/markdown.js`, `render/items.js`; `test/desk.test.mjs`).
   The page only: nothing of it waits for "update y3kode". The solids are liquid metal now and not lines, each face lit as chrome is. The Jobs panel begins with an orrery: the coder is the sun, in the orb's colours; each job that runs is a
   body on an orbit of its own, and the steps of the plan are beads on the outermost ring; a job that ends well falls into the sun, one that failed goes out. The panels are lit by the orb, from where it is and in what it wears. A panel comes
   out of its glyph and goes back into it, the others slide over, a window let go of while it moves glides on, comes to rest whole inside the frame, and stands to the edges of it and of other windows. New words are lit and cool to the page's
