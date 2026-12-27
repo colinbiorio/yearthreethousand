@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **Dawn** (`src/game/lights.js`, `island/island.js`, `space/events.mjs` `sunAt`, `city/stage.js`, `city/remet-life.js`, `tyre/hours.js`, `babylon/hours.js`, `zhou/ji.js`; CITY.md "The parts of a day";
+- **2026-12-26** (latest) — **The hard ones: a hug, a galloping horse, a city at night** (`src/wardrobe.mjs`; `test/wardrobe.test.mjs`). Said by name, with no account and no mind, the body could become about forty things, most of them
+  standing still. Thirty-one more join them, most of them chosen for being hard: two hands held, two friends, a hug, a horse at full gallop, a peacock, an octopus, a skull, a waterfall, a storm. The surfer has a real wave over them now. A few words together
+  are understood ("a hand holding a hand", "a horse running"). Nine older ones that were only a hint of the thing (heart, moon, galaxy, star, fire, ring, shell, DNA, infinity) are drawn anew.
+  On an upright screen every made form is drawn with larger lights (`src/body.js` `made`): all of them were faint on a phone. Each was drawn, looked at on the body at a computer's size and a phone's, and drawn again until it read at a glance. Two lessons from it are now told to every mind that shapes its
+  body: light has no dark, so an eye socket or a stripe is a gap or a deeper colour; and a leg that bends is one tube, or it comes apart at the knee. No request, no cost. Not tried on a real phone.
+- **2026-12-26** — **Dawn** (`src/game/lights.js`, `island/island.js`, `space/events.mjs` `sunAt`, `city/stage.js`, `city/remet-life.js`, `tyre/hours.js`, `babylon/hours.js`, `zhou/ji.js`; CITY.md "The parts of a day";
   `test/city-day.test.mjs`). The game had three lights and now has four: dawn is the first of them in the menu, in every place. In Karnak it is the true one: the Sun comes up a few minutes after you arrive, and near midwinter
   it does so over the line the temple is built on, behind the gap in the great gate. The four old cities have a morning: bread is set out and offerings are carried to the temple; in Tyre cloth is laid out; in Babylon the stacks of
   brick get up, and the watcher looks for what rises just before the Sun; in Zhouyuan a cock crows. Karnak has its seasons too: dates and dried figs and a fire by day in winter, sacks of grain at the boats in spring. Mended on the
