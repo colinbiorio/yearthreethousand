@@ -682,6 +682,12 @@ time over the edge.
   panel lets a remark be written under any of them. They go to the coder as one message, on the
   person's press, through the same `send` as any other (so a key in one is still held). A remark
   holds its lines' words and is found again by them; it stays in the tab for the one account.
+- The Pages panel (`pages.js`, 0.3.84) shows a page, a document, a drawing or a picture made in the conversation. A page
+  goes into a `sandbox=""` frame by `srcdoc`, never to an address, with its policy (`FIRST`) as text ahead of it, after
+  `shutIn` has taken out what acts or points outward. In `shutIn` touch the page's document only through `ownDom`: an
+  element's name can stand in for a property of a document or a form. Give the frame no leave and add no source to `LOCK` or to `frame-src`: a page
+  that needs more is served from the folder and opened by Preview. `workspace.picture` reads a picture under the Files
+  panel's rule. It is the one file here that parses HTML (`test/code-client.test.mjs` says how much of it).
 - The Allowed panel (`session.allowed`, `session.takeBack`, `y3k-code/allowed.mjs`, 0.3.80) lists
   what Claude Code may do unasked in the folder, and its hooks, from Claude Code's own answer. It
   only ever takes away (`allow`, `additionalDirectories`); `deny`, `ask` and hooks are shown, and
