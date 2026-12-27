@@ -85,6 +85,8 @@ function page() {
   const log = []; let me = null, sp = null; const all = new Proxy({}, { get: () => () => {} });
   const p = new Function('d', `const { log, body, score, speedReadout, scrubTags, beatSplitter } = d;
     let overOwn = true, busy = false, roomGen = 1, replySpeaker = null, typedOver = null, ownBody = () => {}, unsaid = '', currentMood = 'calm', voiceMode = true, dictation = null, queued = [];
+    // its marks are done as they come here: the wait for the word is hands.test.mjs's
+    let handsNow = null; const createOnTheWord = ({ play }) => ({ add: (m) => play(m), end() {} }), wordsIn = () => 0;
     const no = () => false, nothing = () => {}, setMoodTag = nothing, thinkModelMark = nothing, noteAnswered = nothing, showThinking = nothing, applyRoom = nothing, applyBodyBlock = nothing, armListen = () => log.push('listens');
     const roomPick = () => null, answeredBy = () => null, onOwnPlan = no, tryHandsBack = no, wakeCanShow = no, waits = null, canCutIn = () => true, turnMark = () => 4;
     const cutShort = (m, s) => log.push('kept ' + m + ' ' + s), history = { drop: (w, t) => log.push('dropped ' + t) }, hearing = { spoke() {}, cutIn: (o) => log.push('told ' + o.said + ' / ' + o.left) };
@@ -94,7 +96,7 @@ function page() {
     ${fnOf('refuses')}
     ${fnOf('runReply')}
     return { runReply, get busy() { return busy; }, type: (text) => { const img = null; ${TYPED} } };`)({ log, body: all, score: all, speedReadout: all, scrubTags, beatSplitter, begin: (r) => { me = r; },
-    speaker: ({ onEnd }) => { sp = { heardNow: '', all: [], push(t) { this.all.push(t); }, end() {}, hold() {}, carry() { log.push('goes on'); }, saying() { return this.all.join(' '); }, heard() { return this.heardNow; }, left() { return this.all.join(' ').slice(this.heardNow.length).trim(); }, stop: () => { log.push('stopped'); onEnd(); } }; return sp; } });
+    speaker: ({ onEnd }) => { sp = { heardNow: '', all: [], reached: () => null, push(t) { this.all.push(t); }, end() {}, hold() {}, carry() { log.push('goes on'); }, saying() { return this.all.join(' '); }, heard() { return this.heardNow; }, left() { return this.all.join(' ').slice(this.heardNow.length).trim(); }, stop: () => { log.push('stopped'); onEnd(); } }; return sp; } });
   return { p, log, get me() { return me; }, get sp() { return sp; } };
 }
 await ok('cut in on half way: the call is stopped, its memory ends where its voice did, their line has its turn, and what was left is told', async () => {

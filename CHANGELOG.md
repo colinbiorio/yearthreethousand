@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-25** (latest) — **A slow phone is noticed at once, and is given fewer lights** (`src/gfx.js`, `src/body.js` `lights`, `src/holo-stage.js` `few`; `test/gfx.test.mjs`). With no graphics chip at all, a
+- **2026-12-26** (latest) — **Its body talks with its hands** (`src/held-up.js`, `src/tone.mjs` `createOnTheWord`, `src/voice.js` `reached`; `test/hands.test.mjs`). In ordinary conversation its AI can write `~show 🌙~`
+  beside a word, and some of the body's own lights leave it, come together next to it as that picture, in its colours, and go home a moment later: any emoji, or a number. On a
+  phone, where there is no room beside it, it opens in the middle and shows it inside itself. A second one soon after is the first turning into it. It is
+  a mark in the reply it was writing anyway, so no model is asked anything more. And every mark it makes in its words (`~flare~`, `~nod~`, this) is now done on the word as the voice says it; it was done when the text came,
+  which is before the voice has got there. Where there is no voice they are done one after another. For less motion the lights do not fly: they go out and come on in the picture. Fetched the first time there is one. Tried with
+  replies written ahead, and with a stand-in for the voice; not yet with a mind that chooses for itself, a real voice, or a real phone.
+- **2026-12-25** — **A slow phone is noticed at once, and is given fewer lights** (`src/gfx.js`, `src/body.js` `lights`, `src/holo-stage.js` `few`; `test/gfx.test.mjs`). With no graphics chip at all, a
   performance ran at five to nine frames a second, and the page took half a minute to go down to Smooth. Slower than five a second it never did, because a window held too few frames to be judged. Now ten frames a
   second or fewer is a crawl: one window of it goes straight to Smooth, and the next to an even thirty and fewer pixels. The last two steps of Smooth also draw fewer of the body's lights, six in ten and then about one in
   three, each larger, and nothing is worked out for the rest, in its own body, in what it performs and in whoever dances beside it. They are a random share, so no shape loses a part, and a light that marks a memory always

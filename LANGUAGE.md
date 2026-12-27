@@ -142,7 +142,9 @@ it and it is easy to over-credit a system you already built.
 - **Sequencing**: `score.js` and the beats — `~flare~` inline in speech moves
   the field on that word, and since 2026-10-30 `~tap~` taps the ROOM on that
   word (the same answer a person's finger gets), the first beat that is not the
-  body's. The choreography half of "butterfly, then mountains,
+  body's. Since 2026-12-26 a mark is done as the VOICE comes to its word, not as its
+  text arrives (`createOnTheWord` in `tone.mjs`), and `~show 🌙~` holds up a picture
+  made of its own lights (`held-up.js`): any emoji, or a number. The choreography half of "butterfly, then mountains,
   then a wave" is *already built*. This is worth saying loudly because it means
   the remaining work is forms, not timing.
 - **Holograms** (since 2026-12-24, `src/holo.mjs`): `<<hologram: what it should

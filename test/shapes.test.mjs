@@ -2108,6 +2108,8 @@ const fnOf = (name) => {
 const makeChat = new Function('d', `
   const { body, voice, beatSplitter, scrubTags, settings, score, showCaption, setMoodTag, applyBodyBlock, armListen, handle, applyKommand, collapseTyping, chatInput, window, thinkModelMark } = d;
   let busy = false, roomGen = 0, typedOver = null, ownBody = () => {}, currentMood = 'calm', voiceMode = false, replySpeaker = null, queued = [], hostAside = null, chatImageB64 = null;
+  // its marks are done as they come here: the wait for the word is hands.test.mjs's
+  let handsNow = null; const createOnTheWord = ({ play }) => ({ add: (m) => play(m), end() {} }), wordsIn = () => 0;
   // kode from anywhere (2026-10-30): no kode paired in this stand-in, so the chat bar never asks
   const kodeHere = () => false, kodeLine = () => null, askKode = () => {};
   const asks = { offer: () => null, said() {} };   // what the empty box offers (ask-it.test.mjs has its own)
@@ -2143,7 +2145,7 @@ function chatRig() {
     body: new Proxy({}, { get: (_, k) => rec('body.' + String(k)) }),
     // like voice.js's: end() with nothing said ends at once, stop() ends now
     voice: { speaker(opts) {
-      const sp = { opts, said: [], stopped: false,
+      const sp = { opts, said: [], stopped: false, reached: () => null, left: () => '',
         push(t) { if (!sp.stopped) sp.said.push(t); },
         end() { if (!sp.said.length) opts.onEnd(); },
         stop() { if (!sp.stopped) { sp.stopped = true; opts.onEnd(); } } };
