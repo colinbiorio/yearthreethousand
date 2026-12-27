@@ -48,4 +48,8 @@ ok('the dust and the web both wear it, and the line itself never leaves the box'
   const b = src('src/body.js'), m = src('src/main.js'); assert.equal(b.split('uniform float uHeed; uniform vec3 uRingAt, uRingGo, uRingK;').length, 3); assert.equal(b.split('uHeed: uniforms.uHeed, uRingAt: uniforms.uRingAt').length, 3); assert.equal(b.split('dot(uRingK, exp(-off * off))').length, 3);
   assert.match(m, /if \(did\) body\.follow\(did\);/); assert.equal(m.split('body.follow(').length, 3); assert.match(m, /body\.follow\('sent'\)/); assert.doesNotMatch(src('src/notice.mjs'), /fetch\(|import /);
 });
+ok('what it hears reaches the lights, and is not lost inside a comment', () => {
+  const said = src('src/body.js').split('\n').map((l) => l.replace(/\/\/.*$/, '')).join('\n');
+  for (const line of ['uniforms.uHeed.value =', 'uniforms.uRingGo.value.fromArray(h.go)', 'uniforms.uRingK.value.fromArray(h.k)', 'uniforms.uRingAt.value.set(']) assert.ok(said.includes(line), line);
+});
 console.log(`\n${n} checks passed.`);

@@ -3385,7 +3385,8 @@ export function createBody(container) {
     const g = notice(dt, sensed, on), R = uniforms.uRadius.value, y = Math.max(-1, g.y - 0.5 * h.nod);
     rig.getWorldQuaternion(_turn).invert();
     drowsing += ((on ? drowsy : 0) - drowsing) * (1 - Math.exp(-dt / (drowsy ? 6 : 0.8))); if (drowsing < 0.001) drowsing = 0;      // it goes slowly to sleep, and wakes at once
-    uniforms.uHeed.value = Math.max(h.heed, drowsing * (0.62 + 0.38 * Math.sin(now * 0.57)));      // a breath of eleven seconds uniforms.uRingGo.value.fromArray(h.go); uniforms.uRingK.value.fromArray(h.k).multiplyScalar(R);
+    uniforms.uHeed.value = Math.max(h.heed, drowsing * (0.62 + 0.38 * Math.sin(now * 0.57)));      // a breath of eleven seconds
+    uniforms.uRingGo.value.fromArray(h.go); uniforms.uRingK.value.fromArray(h.k).multiplyScalar(R);
     uniforms.uRingAt.value.set(0, h.below ? -1 : 0, h.below ? 0.3 : 1).applyQuaternion(_turn).normalize();      // from the box they type in, or from where they stand
     _way.set(g.x, y, g.z).applyQuaternion(_turn).normalize();
     uniforms.uNotice.value.copy(_way).multiplyScalar(on || g.care > 0.002 ? 0.11 * R * g.care * Math.min(1, Math.hypot(g.x, y) * 1.6) : 0);
