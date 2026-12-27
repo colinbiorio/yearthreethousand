@@ -1,6 +1,6 @@
 // hours.js — what Libittu does as the light goes (libittu.js does it): `hoursOf(job, n, part, season, stops)` gives { now, stops } for one of the people
 // of brick, `now` the word for it (../../gods.mjs SEEN, `brick now …`), or null when it goes on with its day's work.
-// KNOWN: the third month, about June, was called the month of the brick mould, and mud brick needs the sun to dry; the sky was watched every night.
+// KNOWN: the third month, about June, was called the month of the brick mould, and mud brick needs the sun to dry; the sky was watched every night, and what came up just before the sun was written down.
 // IMAGINED: all that people of brick do with their evening, and that they sleep as a stack.
 import { PLACES } from './plan.js';
 
@@ -15,6 +15,7 @@ export function hoursOf(job, n, part, season, stops) {
     if (season !== 'winter' || (job !== 'mould' && job !== 'mix')) return { now: null, stops };
     const u = Y.u + 46 + (yard % 3) * 9, v = Y.v - 18 + Math.floor(yard / 3) * 12; return go('store', [u - 1.3, v, PI, 'lift', 14], [u + 1.3, v, PI, 'lift', 14], [u, v + 0.8, 0, 'look', 9]);          // (beside the stacks: town.js)
   }
+  if (part === 'dawn') { if (yard >= 0) return season === 'winter' || yard % 2 ? go('wake', sit('yard', yard)) : { now: null, stops }; if (job === 'stall') return go('open', ...stops.map((s) => [...s.slice(0, 3), 'lift', 12])); if (job === 'scribe') return go('first', [...stops[0].slice(0, 2), PI / 2, 'look', 34], [...stops[0].slice(0, 3), 'write', 12]); return { now: null, stops }; }
   if (part === 'dusk') { if (yard >= 0) return go('fire', sit('yard', yard)); if (job === 'stall' && n < 6) return go('fire', sit(['s1', 's2', 's3'][n >> 1], n % 2)); if (job === 'scribe') return go('fire', sit('court', n + 1)); return { now: null, stops }; }
   if (job === 'scribe') return go('sky', [...stops[0].slice(0, 3), 'look', 26], [...stops[0].slice(0, 3), 'write', 14]);
   if (job === 'walk') return go('round', ...stops);

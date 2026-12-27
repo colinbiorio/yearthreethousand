@@ -782,7 +782,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       const e = K.camera.position; for (const b of P.bodies) if (Math.hypot(b.p[0] - e.x, b.p[2] - e.z) < b.r + 16) for (const o of b.at) { if (o.r < 0.12) continue; const q = o.r + 0.26; put(o.p[0] - q, o.p[0] + q, o.p[2] - q, o.p[2] + q, (x, z) => { const s = o.hi + 0.5, h = rayOf(o, [x, s, z], [0, -1, 0], s - o.lo + 0.1); if (h) return s - h.t; if (o.r < 0.4) return null; const n = nearestOf(o, [x, o.hi, z]); return Math.hypot(n.p[0] - x, n.p[2] - z) < 0.24 ? n.p[1] : null; }); }
       for (const b of K.world.buildings) if (!(b.down >= 0) && Math.hypot(b.x - e.x, b.z - e.z) < 32) put(b.x - 14, b.x + 14, b.z - 14, b.z + 14, (x, z) => { for (const y of [14, 10, 7, 5, 3.4, 2.4, 1.2]) if (K.world.within(b, [x, (b.y || 0) + y, z])) return (b.y || 0) + y + 0.4; return null; });
     } });
-    K.weatherArt.update(W, w.rain, { dt, camera: K.camera, high: K.renderer.domElement.height, light: { pale: 1, dusk: 0.55, night: 0.1 }[V.light] ?? 1, hole: sh ? [sh.p[0], sh.p[1] + SHIP_KIND[sh.kind].length * 0.15, sh.p[2], SHIP_KIND[sh.kind].length * 0.6] : null });
+    K.weatherArt.update(W, w.rain, { dt, camera: K.camera, high: K.renderer.domElement.height, light: { dawn: 0.6, pale: 1, dusk: 0.55, night: 0.1 }[V.light] ?? 1, hole: sh ? [sh.p[0], sh.p[1] + SHIP_KIND[sh.kind].length * 0.15, sh.p[2], SHIP_KIND[sh.kind].length * 0.6] : null });
   }
   // the wind of the worlds one can stand on (m/s), in the air that is there. Mars's air is carbon dioxide: nothing burns in it either
   const HERE = { moon: { wind: [0, 0, 0] }, mars: { wind: [3.7, 0, 6] } };

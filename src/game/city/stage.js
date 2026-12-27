@@ -21,11 +21,14 @@ import { byFire, firelight } from './hearth.js';
 import { createNight } from './night.js';
 import { flames as burning } from './flames.js';
 export const flames = (time, glow, list = fires) => burning(time, glow, list);
-import { shadeOf } from '../space/events.mjs';
+import { shadeOf, sunAt } from '../space/events.mjs';
 
-// the hour (UTC) each named light begins at; time runs on from there
-export const HOURS = { pale: 13.1, dusk: 14.72, night: 18.6 };
-export const instantOf = (name, now = Date.now()) => { const d = new Date(now), h = HOURS[name] ?? HOURS.pale; return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - ERA + h * 3600000; };
+// the hour (UTC) each named light begins at; time runs on from there. Dawn begins when the Sun is this near to coming up (degrees), whenever in the year:
+// a few minutes later it is there. Near midwinter that is over the temple's own axis, which is laid to where the Sun comes up then
+const BEFORE = -1.2, KEPT = { dawn: 50 };          // (KEPT: how many minutes a light runs on before it begins again; 20 where nothing is said: long enough for the Sun to clear the gate)
+export const HOURS = { dawn: 4.6, pale: 13.1, dusk: 14.72, night: 18.6 };
+const risen = {};          // (a day's dawn is looked for once)
+export const instantOf = (name, now = Date.now()) => { const d = new Date(now), h = HOURS[name] ?? HOURS.pale, day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - ERA; if (name === 'dawn') { if (risen.day !== day) { risen.day = day; risen.at = sunAt(BEFORE, CITY.lat, CITY.lon, day); } return risen.at; } return day + h * 3600000; };
 const DUST = 4.5e-4;                                      // what a metre of the hall's air gives back of the Sun's light that crosses it
 const FIRE = 2600;                                        // candela, a bowl of burning fat and wood: some half a square metre of flame at 5,000 cd/m2 and more
 
@@ -230,14 +233,14 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
     read: () => ({ held, paint: sheets.map((t) => t.image.width), gods: !!gods, sky: air?.read?.().milkyWay ?? null, level, bias: air?.bias ?? 0, light: name, when: clock.when(), triangles: Object.fromEntries(Object.entries(parts).map(([k, o]) => [k, Math.round((o.geometry.index?.count || 0) / 3) * (o.count || 1)])) }),
     update(t, camera) {
       const dt = Math.min(0.1, Math.max(0, t - time.value)); time.value = t;
-      if (!own && clock.pinned === null && clock.when() - instantOf(name) > 20 * 60000) setClock();          // (an hour kept: the light asked for does not run out)
+      if (!own && clock.pinned === null && clock.when() - instantOf(name) > (KEPT[name] || 20) * 60000) setClock();          // (an hour kept: the light asked for does not run out)
       const L = air ? air.update({ camera, t, key, fill, sea: sun, scene, indoor: 1 }) : null, x = air ? air.state.exposure : 1;
       if (!air) sun.uSun.value.set(...toWorldDir(name)); const dir = sun.uSun.value;
       key.target.position.copy(camera.position); key.position.copy(dir).multiplyScalar(400).add(camera.position); key.target.updateMatrixWorld(); key.updateMatrixWorld();
       const S3 = L ? L.fill.map((v) => v * x) : [0.6, 0.7, 0.9], K3 = L ? L.key.direct.map((v) => v * x) : [2.4, 2.1, 1.7], alt = L ? (Math.asin(Math.max(-1, Math.min(1, dir.y))) * 180) / Math.PI : 30, night = air ? air.state.night : name === 'night' ? 1 : 0; dark = night; seer = camera; if (over) { if (adoptN % 30 === 0) { tall = renderer.domElement.height; dense = renderer.getPixelRatio(); } over.step(dt, camera, night, tall, dense); }
       const flick = 0.92 + 0.08 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1), burn = night > 0.05 ? night * FIRE * x * flick : 0, F3 = [burn, burn * 0.55, burn * 0.21]; glow.value = night > 0.05 ? night * 14000 * x : 0; U.uLamp.value = night * 3200 * x; parts.flames.visible = glow.value > 0;
-      // which way the Sun stood when its light off the stone was reckoned: the nearer of the two
-      const part = alt > 12 ? 'pale' : 'dusk'; hour = night > 0.5 ? 'night' : part; now.light = hour; now.S3 = S3; now.K3 = K3; now.x = x; { const [da, dc] = toCity(dir.x, dir.z); now.dir = [da, dir.y, dc]; } if (night > 0) skies(); const sig = [...S3, ...K3, ...F3].map((v) => v.toPrecision(3)).join() + part;
+      // which way the Sun stood when its light off the stone was reckoned: the nearer of the two. (Low in the east it was not reckoned: a plain share of it, light.js)
+      const part = alt > 12 ? 'pale' : dir.x > 0 ? 'dawn' : 'dusk'; hour = !own && name === 'dawn' ? 'dawn' : night > 0.5 ? 'night' : part; now.light = hour; now.S3 = S3; now.K3 = K3; now.x = x; { const [da, dc] = toCity(dir.x, dir.z); now.dir = [da, dir.y, dc]; } if (night > 0) skies(); const sig = [...S3, ...K3, ...F3].map((v) => v.toPrecision(3)).join() + part;
       if (sig !== mixed && t - mixAt > (burn ? 0.09 : 0.25)) { light3.mix({ sky: S3, [part]: K3, fire: F3 }); mixed = sig; mixAt = t; }
       if (feast) { const [a, c] = toCity(camera.position.x, camera.position.z); feast.step(dt, t, { x: a, y: camera.position.y, z: c }, night); }
       SHARED.uCityOn.value = 1; SHARED.uCityV2W.value.copy(camera.matrixWorld); SHARED.uCityOpen.value = Math.max(1e-6, lum(S3));
