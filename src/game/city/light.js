@@ -5,7 +5,7 @@
 // into the scene is made to take it (adoptAll), as the island's things take the island's (island/terrain.js).
 import * as THREE from 'three';
 import { AXIS, HALL, GREAT, SMALL } from './plan.js';
-import { unlog } from './maps.js';
+import { createMixer } from './mix.mjs';
 
 const V3 = (...a) => new THREE.Vector3(...a);
 export const LAYER = { still: 2, moving: 3 };                                // which shadow map a thing is drawn into
@@ -34,6 +34,7 @@ float cityTap( highp sampler2DShadow s, mat4 m, vec3 w, float texel, float bias,
   float z = c.z - bias, o = texel * r;
   float a = texture( s, vec3( c.xy, z ) ) * 2.0;
   a += texture( s, vec3( c.xy + vec2( o, o ), z ) ) + texture( s, vec3( c.xy + vec2( - o, o ), z ) ) + texture( s, vec3( c.xy + vec2( o, - o ), z ) ) + texture( s, vec3( c.xy - vec2( o, o ), z ) );
+  if ( r < 1.4 && ( a <= 0.0 || a >= 6.0 ) ) return a > 0.0 ? 1.0 : 0.0;          // (all in shadow, or all in the light: the four between them say the same. Not in the hall, where an eye that has opened sees the last tenth of a shaft's edge)
   o *= 1.4142;
   a += texture( s, vec3( c.xy + vec2( o, 0.0 ), z ) ) + texture( s, vec3( c.xy - vec2( o, 0.0 ), z ) ) + texture( s, vec3( c.xy + vec2( 0.0, o ), z ) ) + texture( s, vec3( c.xy - vec2( 0.0, o ), z ) );
   return a * 0.1;
@@ -93,7 +94,12 @@ const CLEAR_VERT = `
 const CITY_LOOP = `#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
 	DirectionalLight directionalLight;
 	vec3 cityW = ( uCityV2W * vec4( geometryPosition, 1.0 ) ).xyz, cityN = normalize( mat3( uCityV2W ) * geometryNormal );
+#ifdef CITY_FAR
+	// (stone and earth turned away from the Sun take nothing from it, whatever stands between)
+	float cityShade = dot( geometryNormal, directionalLights[ 0 ].direction ) > 0.0 ? cityKey( cityW, normalize( mat3( uCityV2W ) * CITY_FACE ) ) : 0.0;
+#else
 	float cityShade = cityKey( cityW, normalize( mat3( uCityV2W ) * CITY_FACE ) );
+#endif
 	#pragma unroll_loop_start
 	for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
 		directionalLight = directionalLights[ i ];
@@ -156,6 +162,14 @@ export function createShades({ renderer, scene, lite = false }) {
     cam.up.copy(Y); cam.position.set(0, 0, 0).addScaledVector(X, (x0 + x1) / 2).addScaledVector(Y, (y0 + y1) / 2).addScaledVector(Z, z1 + back.m); cam.lookAt(cam.position.clone().sub(Z)); cam.left = -w / 2; cam.right = w / 2; cam.top = h / 2; cam.bottom = -h / 2; cam.near = 0.1; cam.far = z1 - z0 + back.m + 2; cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     SHARED.uCityShadeM.value[i].multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); SHARED.uCityShadeT.value.setComponent(i, 1 / m.size); SHARED.uCityShadeO.value.setComponent(i, 1.8 * texel); SHARED.uCityShadeZ.value.setComponent(i, (i === 2 ? 0.01 : 0.02 + texel * 0.4) / cam.far); if (i === 3) SHARED.uCityFar.value = 1;
   };
+  // what moves is drawn into its own small map in every picture: from a list of it (stage.js adoptAll), not by going through all there is, and kind by kind, for one
+  // material that goes from a thing with bones to one without and back is worked out anew each time
+  const few = new THREE.Scene(), kind = (o) => (o.isSkinnedMesh ? 4 : 0) + (o.isInstancedMesh ? 2 : 0) + (o.morphTargetInfluences ? 1 : 0); few.matrixWorldAutoUpdate = false; let movers = null;
+  const there = (o) => { for (let q = o; q; q = q.parent) { if (!q.visible) return false; if (q === scene) return true; } return false; };
+  const drawMovers = (m) => {
+    if (!movers) return draw(m); scene.updateMatrixWorld(); few.children = movers.filter(there); few.overrideMaterial = depthMat; const was = renderer.getRenderTarget(), auto = renderer.autoClear, sh = renderer.shadowMap.autoUpdate, sort = renderer.sortObjects;
+    renderer.sortObjects = false; renderer.autoClear = true; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(m.target); renderer.clear(false, true, false); renderer.render(few, m.cam); renderer.sortObjects = sort; renderer.autoClear = auto; renderer.shadowMap.autoUpdate = sh; renderer.setRenderTarget(was); few.children = [];
+  };
   const draw = (m) => {
     const was = renderer.getRenderTarget(), over = scene.overrideMaterial, bg = scene.background, env = scene.environment, auto = renderer.autoClear, sh = renderer.shadowMap.autoUpdate;
     scene.overrideMaterial = depthMat; scene.background = null; renderer.autoClear = true; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(m.target); renderer.clear(false, true, false); renderer.render(scene, m.cam);
@@ -177,8 +191,10 @@ export function createShades({ renderer, scene, lite = false }) {
       if (last.angleTo(dir) > 0.0045 || last.lengthSq() < 0.5) { last.copy(dir).normalize(); for (const i of STILL) maps[i].due = true; if (!maps[0].once) { for (const i of STILL) { aim(maps[i], i, held[i], last, { m: 190 }); draw(maps[i]); maps[i].due = false; } maps[0].once = true; show(); if (!lite) { airAt = 0; fillAir(999); } } }
       for (const i of STILL) if (maps[i].due) { aim(maps[i], i, held[i], last, { m: 190 }); draw(maps[i]); maps[i].due = false; if (!i && !lite) airAt = 0; break; }
       if (airAt < SHAFT.n[2]) fillAir(26);
-      const R = 9; near.forEach((v, k) => v.set(body[0] + (k & 1 ? R : -R), body[1] + (k & 2 ? 5 : -2), body[2] + (k & 4 ? R : -R))); aim(maps[2], 2, near, dir, { m: 14, snap: true }); draw(maps[2]);
+      const R = 9; near.forEach((v, k) => v.set(body[0] + (k & 1 ? R : -R), body[1] + (k & 2 ? 5 : -2), body[2] + (k & 4 ? R : -R))); aim(maps[2], 2, near, dir, { m: 14, snap: true }); drawMovers(maps[2]);
     },
+    /** Everything of the scene that is in the map of what moves (one that hangs on another of them comes with it). */
+    follow(list) { const all = new Set(list), under = (o) => { for (let q = o.parent; q; q = q.parent) if (all.has(q)) return true; return false; }; movers = list.filter((o) => !under(o)).sort((a, b) => kind(a) - kind(b)); },
     again() { for (const i of STILL) maps[i].due = true; },
     dispose() { for (const m of maps) { m.target.dispose(); m.depth.dispose(); } depthMat.dispose(); air.dispose(); airM.dispose(); airQ.geometry.dispose(); },
   };
@@ -206,27 +222,24 @@ export function createFill() {
   // open sky's inside and out, and of the Sun's come back off the stone; which way it comes from: more above than below. The Sun's low and
   // high stand in for one another; the fires' for nothing
   const PLAIN = { sky: [0.035, 0.62], sun: [0.006, 0.1], up: [22, 52] }, other = { pale: 'dusk', dusk: 'pale' };
+  const mixer = createMixer({ H, show(i, E, D) { const t = shown[i]; if (t.e.image.data.length !== E.length) return; t.e.image.data.set(E); t.d.image.data.set(D); t.e.needsUpdate = t.d.needsUpdate = true; } });
   return {
     /** Some of the light has come: a box of cells (0 the hall, 1 outside), and for one light or more what reaches each of them. It is seen from the next mix on. */
     add({ box, n, o, s, parts }) { (grids[box] ||= { n, o, s, parts: {} }); Object.assign(grids[box].parts, parts); },
     get ready() { return grids.every((g) => g?.parts.sky); },
     // parts: { name: [r, g, b] }: how strong each light is now
-    mix(parts) {
+    // `now`: at once and whole (new light has come, or a place is begun); else a piece in each picture (step)
+    mix(parts, now = false) {
       const on = Object.entries(parts).filter(([, v]) => v && v[0] + v[1] + v[2] > 0);
-      [0, 1].forEach((i) => {
+      let fresh = now; mixer.begin([0, 1].map((i) => {
         const g = grids[i], P = g?.parts || {}, src = [], flat3 = [0, 0, 0];
-        if (g && !g.shown) { g.shown = true; SHARED[`uCity${use[i]}O`].value.set(...g.o); SHARED[`uCity${use[i]}S`].value.set(...g.s); bind((shown[i] = { e: tex(g.n, true), d: tex(g.n, false), n: g.n }), i); }
+        if (g && !g.shown) { g.shown = true; fresh = true; SHARED[`uCity${use[i]}O`].value.set(...g.o); SHARED[`uCity${use[i]}S`].value.set(...g.s); bind((shown[i] = { e: tex(g.n, true), d: tex(g.n, false), n: g.n }), i); }
         // (the box round the temple ends in the open: past it the last cell's light goes on for ever, so the fires' is let go of before)
         for (const [k, v] of on) { const p = P[k] || P[other[k]]; if (p) src.push([p, v, i && k === 'fire' ? edge(g) : null]); else if (k !== 'fire') for (let c = 0; c < 3; c++) flat3[c] += v[c] * PLAIN[k === 'sky' ? 'sky' : 'sun'][i]; }
-        const cells = g ? g.n[0] * g.n[1] * g.n[2] : 1, E = shown[i].e.image.data, D = shown[i].d.image.data, w0 = 0.2126 * flat3[0] + 0.7152 * flat3[1] + 0.0722 * flat3[2];
-        for (let c = 0; c < cells; c++) {
-          let r = flat3[0], gg = flat3[1], b = flat3[2], x = 0, y = w0 * PLAIN.up[i], z = 0, w = w0; const j = 3 * c, q = 4 * c;
-          for (const [p, v, m] of src) { const f = m ? m[c] : 1, er = unlog[p.e[j]] * v[0] * f, eg = unlog[p.e[j + 1]] * v[1] * f, eb = unlog[p.e[j + 2]] * v[2] * f, l = 0.2126 * er + 0.7152 * eg + 0.0722 * eb; r += er; gg += eg; b += eb; w += l; x += l * p.d[j]; y += l * p.d[j + 1]; z += l * p.d[j + 2]; }
-          E[q] = H(Math.min(65000, r)); E[q + 1] = H(Math.min(65000, gg)); E[q + 2] = H(Math.min(65000, b)); E[q + 3] = 15360; const k = w > 0 ? 1 / w : 0; D[q] = 128 + x * k; D[q + 1] = 128 + y * k; D[q + 2] = 128 + z * k; D[q + 3] = 255;
-        }
-        shown[i].e.needsUpdate = shown[i].d.needsUpdate = true;
-      });
+        return { i, cells: g ? g.n[0] * g.n[1] * g.n[2] : 1, src, flat: flat3, up: PLAIN.up[i] };
+      })); if (fresh) mixer.whole();
     },
+    step: () => mixer.step(),
     // how much light there is at a place in the city's frame (its mean, as it was last mixed)
     level(a, y, c, inside) { const i = inside ? 0 : 1, g = grids[i]?.shown ? grids[i] : null, t = shown[i], F = THREE.DataUtils.fromHalfFloat; let k = 0; if (g) { const p = [a, y, c].map((v, j) => Math.max(0, Math.min(g.n[j] - 1, Math.floor(((v - g.o[j]) / g.s[j]) * g.n[j])))); k = 4 * ((p[2] * g.n[1] + p[1]) * g.n[0] + p[0]); } const e = t.e.image.data; at.set(F(e[k]), F(e[k + 1]), F(e[k + 2])); return 0.2126 * at.x + 0.7152 * at.y + 0.0722 * at.z; },
     dispose() { for (const g of new Set([...small, ...shown])) { g.e.dispose(); g.d.dispose(); } },
