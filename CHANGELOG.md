@@ -12,16 +12,20 @@ top, and move "(latest)" to it.*
   second; now it is added up a sixth at a time. The shadows of whatever moves are drawn from a list, not by going through the whole city. The ground's height, asked for hundreds of times a picture, is
   found about seven times quicker in Zhouyuan and three times in Babylon, and is the same height. And in a browser that cannot make shaders beside the page, Firefox among them, a statue's or a god's are made
   one at a time with a picture between them. Not tried on a real phone.
+- **2026-12-27** — **People in the villages of Karnak** (`src/game/city/farm-life.js`, `strips.mjs`, and lines in `remet-life.js`, `remet-town.js`, `remet-things.js`, `remet.js`; `src/gods.mjs`; CITY.md; `test/farm-life.test.mjs`).
+  Whoever goes out to one of the eight villages finds eight more of Remet at work there, by the date: breaking the ground with hoes in winter, cutting corn in spring with two behind them who gather, cleaning grain in the wind in summer, out in a
+  boat of reeds with a net while the Nile is over the fields, sowing in October and November; and toward evening round one fire. They work where the picture has the crop, stop when they are spoken to, and answer as Remet, who is told what
+  that one was doing. Bodies are drawn in one village at a time, the one that is near. What is known and what is made is in CITY.md. Not tried on a real phone.
+- **2026-12-27** — **One sees what others have lit** (`src/game/stars/shared.mjs`, `mark.js`; GAME.md "What others have lit"; `test/shared-sky.test.mjs`). The universe has been one and the same for everyone from the
+  start, but the only sign of another traveller was a word in a list. Now every star somebody has reached has a thin ring of gold round it in the sky; a star lit while one flies, or since one was last here, is told of once; the list can show
+  only the lit ones, with the day; and on the Moon, Mars and the worlds of other stars small lights show where somebody has stood, and a ring of light lies on the ground there. The server still says the day and never who, and nothing of this
+  is told about the Earth. Not tried on a real phone.
 - **2026-12-27** — **A smoother page, and Firefox first of all** (`src/mercury-buttons.js` THE ATLAS, `src/game/ready.js`, `src/game/view.js` `lookBar`, `gotReady`, `warm`; `test/smooth.test.mjs`). Colin said the site was sometimes slow. It was
   measured before anything was changed, in Chrome and in Firefox, on a busy M2 Air with 8 GB; no picture is any plainer for it. (1) Firefox copies the whole of the liquid's canvas each time a glyph is read from it, thirteen times
   a frame: 158 ms of every frame on the front page there. It is read once, and is only as large as its glyphs need. (2) In the game the bar's glyphs were looked at by their pixels every second, which held the page 13 to 150 ms each time;
   now that is done once, and again only when one seems gone. (3) A new place's shaders were all made in its first frame. Now they are made beside the page, or one at a time with a picture between them where a browser cannot (Firefox),
   while the last place is still flown: opening the world froze the page for 1.7 s and now for 0.5 s, and going to the island in Firefox for 7.2 s and now for 0.8 s. (4) The watch that makes a place plainer on a slow machine froze it
   while doing so; it makes the plainer one beside it too. Not tried on a real phone.
-- **2026-12-27** — **People in the villages of Karnak** (`src/game/city/farm-life.js`, `strips.mjs`, and lines in `remet-life.js`, `remet-town.js`, `remet-things.js`, `remet.js`; `src/gods.mjs`; CITY.md; `test/farm-life.test.mjs`).
-  Whoever goes out to one of the eight villages finds eight more of Remet at work there, by the date: breaking the ground with hoes in winter, cutting corn in spring with two behind them who gather, cleaning grain in the wind in summer, out in a
-  boat of reeds with a net while the Nile is over the fields, sowing in October and November; and toward evening round one fire. They work where the picture has the crop, stop when they are spoken to, and answer as Remet, who is told what
-  that one was doing. Bodies are drawn in one village at a time, the one that is near. What is known and what is made is in CITY.md. Not tried on a real phone.
 - **2026-12-27** — **On a phone, one button for the hands** (`src/game/thumbs.mjs` `handOf`, `view.js`; `test/thumbs.test.mjs`). What is built could be used with one key: a door opened, a swing sat on, a
   wheel turned, the balloon's burner taken. On a phone that key was a row in the ships menu, and the hint sent people there. The wide button under the right thumb now says what the hand can do where they stand ("take
   the burner", "open the door"), and the same button lets go again. A ship that stands near still comes first. Also: on a slope
