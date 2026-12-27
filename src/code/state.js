@@ -885,7 +885,8 @@ function toolDoing(t) {
   const inp = t.input || {};
   const file = baseName(inp.file_path || inp.path || inp.notebook_path || t.preview?.path);
   switch (t.tkind) {
-    case 'bash': { const c = String(inp.command || '').trim().split('\n')[0]; return c ? 'Running ' + clip(c) : 'Running a command'; }
+    // (in the coder's own words for it, where it gave them: a command that begins with `cd` and a long path says nothing)
+    case 'bash': { const c = String(inp.command || '').trim().split('\n')[0], why = String(inp.description || '').trim(); if (why) return clip(why); return c ? 'Running ' + clip(c) : 'Running a command'; }
     case 'edit': case 'write': return file ? 'Editing ' + file : 'Editing a file';
     case 'read': return file ? 'Reading ' + file : 'Reading a file';
     case 'search': return 'Searching';

@@ -37,6 +37,7 @@ import { DEFAULT_PRESENCE_NAME } from '../presence-name.mjs';
 import { createChecklist, WHY_AI } from './checklist.js';
 import { listText, itemText } from '../checklist-ops.mjs';
 import { createDeck, DECK_KEY } from './deck.js';
+import { createSteps } from './steps.js';
 import { createSolids } from './solids.js';
 import { askedStill } from '../motion.js';
 import { rgbOf } from './orrery.js';
@@ -950,8 +951,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
         if (t) part(() => agentLine(els.get(t.uid), a.text, taskSummary(t)));
       }
       fresh.clear();
+      // (steps that are over go behind their line, but never while somebody reads further up: what is above them stays put)
+      if (atBottom && [...dirty].some((it) => it.kind !== 'assistant' || it.done)) part(() => stepsAway(s));
       if (!ro && atBottom) ui.scroll.scrollTop = ui.scroll.scrollHeight; // no ResizeObserver: the old way
     }
+    if (s && s === shown && atBottom && stepsLive !== (s.state === 'running')) part(() => stepsAway(s));
     // the comparison follows every session in its group, and the session on screen
     if (cmpDirty || switched) { cmpDirty = false; part(renderCompareStrip); part(renderCompareView); }
     dirty.clear();
@@ -2764,6 +2768,17 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     trim();
   }
 
+  // a long run of small steps, one line (steps.js)
+  let steps = null, stepsFor = null, stepsLive = false;
+  function stepsAway(s) {
+    if (!ui || !s) return;
+    if (!steps || stepsFor !== ui.list) { stepsFor = ui.list; steps = createSteps({ list: ui.list, find: (uid) => shownItems.get(uid) }); }
+    for (const it of s.items) if (!shownItems.has(it.uid)) shownItems.set(it.uid, it);
+    stepsLive = s.state === 'running';
+    steps.put(stepsLive);
+  }
+  const shownItems = new Map();
+
   // An element leaving the transcript takes its subagent children's entries
   // with it.
   function forget(el) {
@@ -2811,7 +2826,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       if (gen !== rebuildGen || !ui || shown !== s) return;
       const t0 = performance.now();
       const anchor = ui.list.querySelector(':scope > .it');
-      const keep = !atBottom && anchor ? anchor.getBoundingClientRect().top : null;
+      const mark = !atBottom && anchor ? els.get(readPlace()?.uid) || anchor : null;   // (what the reader is looking at; the first row may be put away)
+      const keep = mark ? mark.getBoundingClientRect().top : null;
       // a reader near the top is waiting for these: bigger slices then (4 Dec 2026: the climb ran into the top of
       // what was drawn, about ten exchanges up, and waited there for eight milliseconds of history a frame)
       const budget = !atBottom && ui.scroll.scrollTop < 2 * ui.scroll.clientHeight ? SLICE_MS_NEAR : SLICE_MS;
@@ -2823,7 +2839,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       ui.list.insertBefore(frag, anchor);
       fresh.clear();
       shownFrom = i;
-      if (keep != null) { const moved = anchor.getBoundingClientRect().top - keep; if (moved) ui.scroll.scrollTop += moved; }
+      stepsAway(s);
+      if (keep != null && !mark.classList.contains('cv-away')) { const moved = mark.getBoundingClientRect().top - keep; if (moved) ui.scroll.scrollTop += moved; }
       olderButton();
       if (i > from) later(step);
       else { prepending = false; done?.(); }
@@ -2860,6 +2877,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     capSeen?.disconnect();
     clear(ui.list);
     els.clear();
+    shownItems.clear();
+    steps?.clear();
     ui.older = null;
     shown = s || null;
     shownAs = viewingSid;
@@ -2892,6 +2911,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!items.length) ui.list.appendChild(emptySession(s));
     olderButton();
     if (sync > from) prepend(s, from);
+    stepsAway(s);
+    if (place) steps.show(place.uid);
     renderDock();
     if (place && at >= 0 && putBack(place)) return;
     pin();
@@ -3049,7 +3070,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       lastH = sc.scrollHeight; lastC = sc.clientHeight;
       if (d < -0.5 && atBottom && sized && !handUp && Date.now() - handAt > 1500) { if (gap >= 2) pin(); return; }
       if (d < -0.5) atBottom = !handUp && gap < 2;   // up: off it (a layout's own shrink, with no hand, may stay on)
-      else if (d > 0.5) atBottom = gap < (handUp ? 4 : 48);
+      // (nor does a step down leave it: a long message sent, then the coder's first lines, came between the view going to
+      // the bottom and this hearing of it, and the view was left standing on the message while the work went on below)
+      else if (d > 0.5) { if (atBottom && !handUp) { if (gap >= 48) pin(); } else atBottom = gap < (handUp ? 4 : 48); }
       below(gap);
     }, { passive: true });
     if (typeof ResizeObserver !== 'function') return;
@@ -3678,6 +3701,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const t = a.callId && s.byKey.get('t:' + a.callId);
     const el = t && els.get(t.uid);
     if (!el) return;
+    steps?.show(t.uid);
     el.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
     const head = el.querySelector(':scope > .fold > .fold-head');
     if (head && head.getAttribute('aria-expanded') !== 'true') head.click();

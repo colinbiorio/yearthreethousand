@@ -466,6 +466,9 @@ rmSync(base, { recursive: true, force: true });
     assert.equal(nowDoing(x), 'Writing');
     feed(T, 'n1', [{ type: 'message.end', id: 'm1' }, { type: 'tool.call', callId: 'b1', name: 'Bash', kind: 'bash', input: { command: 'npm test -- --watch=false\necho done' } }]);
     assert.equal(nowDoing(x), 'Running npm test -- --watch=false', 'the command\'s first line');
+    feed(T, 'n1', [{ type: 'tool.result', callId: 'b1', status: 'ok' }, { type: 'tool.call', callId: 'b2', name: 'Bash', kind: 'bash', input: { command: 'cd /a/long/path && npm test', description: 'Run the tests' } }]);
+    assert.equal(nowDoing(x), 'Run the tests', 'its own words for a command, where it gave them');
+    feed(T, 'n1', [{ type: 'tool.result', callId: 'b2', status: 'ok' }]);
     feed(T, 'n1', [{ type: 'tool.result', callId: 'b1', status: 'ok' }, { type: 'tool.call', callId: 'e1', name: 'Edit', kind: 'edit', input: { file_path: '/w/src/hello.txt' } }]);
     assert.equal(nowDoing(x), 'Editing hello.txt');
     feed(T, 'n1', [{ type: 'permission.request', requestId: 'r1', callId: 'e1', tool: 'Edit', kind: 'edit', input: {}, preview: {} }]);
@@ -1079,6 +1082,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
   await ok('the view: a reader scrolled up is not pulled down, and a reconnect does not redraw', () => {
     const sc = $('div.cv-scroll');
     Object.assign(sc, { scrollHeight: 5000, clientHeight: 500, scrollTop: 1000 });
+    sc.dispatch('wheel', { deltaY: -40 });   // (by their hand: a view moved by the layout alone goes back to the newest line)
     sc.dispatch('scroll');
     const list = $('div.cv-list').childNodes.slice();
     cv._feed({ sid, type: 'message.delta', id: 'mv2', block: 0, kind: 'text', text: 'more' });
