@@ -12,6 +12,8 @@
 //
 // No page, no three: the suite lives a day with them (test/city.test.mjs). The frame is plan.js's. The bodies are remet.js.
 import { RIVER } from './land.js';
+import { FARMERS, farmBoat, farmRoom, farmStops, farmWay, nearVillage } from './farm-life.js';
+import { hearthsOut } from './town.js';
 import { findWay, footing, nearestRoom, roomAt, straight } from './paths.js';
 
 const PI = Math.PI, clamp = (v, a, b) => (v < a ? a : v > b ? b : v), wrap = (v) => v - 2 * PI * Math.round(v / (2 * PI)), ease = (dt, s) => 1 - Math.exp(-dt / s);
@@ -83,27 +85,31 @@ export const stopsFor = (f, part, season = 'summer') => { const own = SEASONS[se
 
 /** `D.add(look)`: a body (remet.js), or for the suite anything with an `S`, a `group` and `update`. `who`, `seen`, `tell`, `rand`: gods.js. */
 export function createRemetLife({ D, who, seen, tell = () => {}, rand, few = false }) {
-  const list = FOLK.filter((f, i) => !few || i % 3 !== 1 || /poler|netman|baker|bread/.test(f.id)).map((f, i) => ({ f, id: f.id, k: i, body: D.add({ ...f.look, seed: i * 1.37 + 0.2 }), stops: null, at: 0, t: 0, way: [], going: false, on: null, wait: 0, y: 0, turned: 0, mode: '', hold: 0, last: '' }));
-  const g = { part: '', season: 'summer', list, skiff: { p: [SKIFF.a, 0, 0], yaw: 0, dir: 1 }, heed: 0, with: null, hits: 0, calm: 99, hush: 0, ring: 0, ringN: 0, met: false, greet: 0, sent: 0 }; let clock = 0;
+  // (and the people of the villages, farm-life.js: they are out only while somebody is near)
+  const list = [...FOLK.filter((f, i) => !few || i % 3 !== 1 || /poler|netman|baker|bread/.test(f.id)), ...FARMERS.filter((f) => !few || f.k < 6)].map((f, i) => ({ f, id: f.id, k: i, body: D.add({ ...f.look, seed: i * 1.37 + 0.2 }), stops: null, at: 0, t: 0, way: [], going: false, on: null, wait: 0, y: 0, turned: 0, mode: '', hold: 0, last: '' }));
+  const g = { part: '', season: 'summer', list, skiff: { p: [SKIFF.a, 0, 0], yaw: 0, dir: 1 }, heed: 0, with: null, hits: 0, calm: 99, hush: 0, ring: 0, ringN: 0, met: false, greet: 0, sent: 0, v: -1, work: 'green', boat: null }; let clock = 0;
+  const room = (p, a, c) => (p.f.farm ? farmRoom(g.v, a, c) : roomAt(a, c)), wayTo = (p, from, to) => (p.f.farm ? farmWay(g.v, from, to) : findWay(from, to));
   const line = (of, more) => tell({ type: 'line', id: 'remet', of, ...more }), S = (p) => p.body.S, far = (p) => Math.hypot(S(p).p.x - who.p.x, S(p).p.z - who.p.z), here = (p) => !!p.stops, low = (p) => Math.abs(S(p).p.y - who.p.y) < 2.2;
   const face = (s, yaw, dt, most = 2.6) => { s.yaw = wrap(s.yaw + clamp(wrap(yaw - s.yaw), -most * dt, most * dt)); };
   const shopStop = (p) => { let s; do { s = STALLS[Math.floor(rand(STALLS.length))]; } while (s.id === p.last || list.some((q) => q !== p && q.last === s.id)); p.last = s.id; const b = before(s, 1.7), o = rand(-0.35, 0.35), side = [Math.cos(s.yaw) * o, -Math.sin(s.yaw) * o]; return { at: [b.at[0] + side[0], b.at[1] + side[1]], yaw: b.yaw, pose: rand() < 0.5 ? 'talk' : rand() < 0.5 ? 'arms' : 'stand', secs: [8, 19], carry: 'basket' }; };
   // stand somebody at a stop, as they would be had one looked a moment later
   function lay(p, stop) { const s = S(p); p.way = []; p.going = false; s.v = 0; p.t = rand(...(stop.secs || [20, 60])); if (stop.on !== undefined) { ride(p, stop); } else { s.p.x = stop.at[0]; s.p.z = stop.at[1]; s.p.y = p.y = stop.deck ? deck : footing(...stop.at, 0); s.yaw = stop.yaw; } s.pose = stop.pose; s.carry = 'none'; p.held = null; }
-  function ride(p, stop) { const k = g.skiff, s = S(p), f = [Math.sin(k.yaw), Math.cos(k.yaw)]; s.p.x = k.p[0] + f[0] * stop.on; s.p.z = k.p[2] + f[1] * stop.on; s.p.y = k.p[1] + 0.24; s.yaw = wrap(k.yaw + (stop.pose === 'pole' ? 0 : stop.yaw)); s.v = 0; }
+  function ride(p, stop) { const k = p.f.farm ? g.boat : g.skiff, s = S(p), f = [Math.sin(k.yaw), Math.cos(k.yaw)]; s.p.x = k.p[0] + f[0] * stop.on; s.p.z = k.p[2] + f[1] * stop.on; s.p.y = k.p[1] + 0.24; s.yaw = wrap(k.yaw + (stop.pose === 'pole' ? 0 : stop.yaw)); s.v = 0; }
+  // somebody has come to a village, or left it, or what there is to do in it has changed
+  function village(v, name, work) { g.v = v; g.work = work; g.boat = v < 0 ? null : farmBoat(v); g.boat?.lay(name, work); if (g.with?.f.farm) g.with = null; for (const p of list) if (p.f.farm) { p.stops = v < 0 ? null : farmStops(v, name, work, p.f.k); p.at = p.stops ? p.f.k % p.stops.length : 0; p.hold = 0; p.mode = ''; p.was = null; p.body.group.visible = false; if (p.stops) lay(p, p.stops[p.at]); } }
   // the hour has changed: everybody is where that hour has them
   function hour(name) {
-    g.part = name; for (const p of list) { const s = stopsFor(p.f, name, g.season); p.shops = !!p.f.shop && name === 'day' && !s; p.stops = p.shops ? [shopStop(p)] : s; p.at = p.stops ? (p.f.begin || 0) % p.stops.length : 0; p.hold = 0; p.mode = ''; p.body.group.visible = false; if (p.stops) lay(p, p.stops[p.at]); }
+    g.part = name; village(g.v, name, g.work); for (const p of list) { if (p.f.farm) continue; const s = stopsFor(p.f, name, g.season); p.shops = !!p.f.shop && name === 'day' && !s; p.stops = p.shops ? [shopStop(p)] : s; p.at = p.stops ? (p.f.begin || 0) % p.stops.length : 0; p.hold = 0; p.mode = ''; p.body.group.visible = false; if (p.stops) lay(p, p.stops[p.at]); }
     if (name === 'night') { g.skiff.p = [SKIFF.home[0], RIVER.level + 0.1, SKIFF.home[1]]; g.skiff.yaw = 0.12; } else { g.skiff.p[0] = SKIFF.a; g.skiff.p[2] = clamp(who.p.z + 9, SKIFF.c0 + 3, SKIFF.c1 - 3); } g.hush = 0; g.ring = 0; g.with = null; tell({ type: 'people', of: 'hour', part: name });
   }
   function next(p) { if (p.shops) p.stops = [shopStop(p)]; else p.at = (p.at + 1) % p.stops.length; const stop = p.stops[p.at], s = S(p); if (stop.on !== undefined) return; const via = stop.via ? stop.via.map((q) => [q[0], q[2], q[1]]) : []; const from = via.length ? [via[via.length - 1][0], via[via.length - 1][1]] : [s.p.x, s.p.z];
     // (up a plank and down it by the plank; over the ground by whatever way there is)
-    if (stop.via === PLANK) p.way = [...(findWay([s.p.x, s.p.z], [via[0][0], via[0][1]]) || []).slice(0, -1), ...via, [...stop.at, deck]]; else if (stop.via) p.way = [...via, ...(findWay(from, stop.at) || [stop.at])]; else p.way = findWay(from, stop.at) || [stop.at]; if (!stop.via) p.way[p.way.length - 1] = stop.at; p.going = true; s.carry = stop.carry === 'jar' && stop.via ? 'shoulder' : stop.carry === 'lamp' ? 'lamp' : stop.carry ? 'head' : 'none'; p.held = stop.carry || null; }
+    if (stop.via === PLANK) p.way = [...(findWay([s.p.x, s.p.z], [via[0][0], via[0][1]]) || []).slice(0, -1), ...via, [...stop.at, deck]]; else if (stop.via) p.way = [...via, ...(findWay(from, stop.at) || [stop.at])]; else p.way = wayTo(p, from, stop.at) || [stop.at]; if (!stop.via) p.way[p.way.length - 1] = stop.at; p.going = true; s.carry = stop.carry === 'jar' && stop.via ? 'shoulder' : stop.carry === 'lamp' ? 'lamp' : stop.carry ? 'head' : 'none'; p.held = stop.carry || null; }
   function walk(p, dt, top) {
     const s = S(p), q = p.way[0]; if (!q) return true; const d = Math.hypot(q[0] - s.p.x, q[1] - s.p.z), last = p.way.length === 1; if (d < (last ? 0.06 : 0.1)) { p.way.shift(); return !p.way.length; }
     // somebody is in the way: they wait a moment, then go round
     const yaw = Math.atan2(q[0] - s.p.x, q[1] - s.p.z); let want = Math.min(top, 0.3 + d * 1.6 + (last ? 0 : 1)), aim = yaw; const w = [who.p.x - s.p.x, who.p.z - s.p.z], wd = Math.hypot(...w), ahead = wd < 1.5 && low(p) && Math.cos(wrap(Math.atan2(...w) - yaw)) > 0.5;
-    if (ahead) { p.wait += dt; if (p.wait < 1.1) want = 0; else { const side = wrap(Math.atan2(...w) - yaw) > 0 ? -1 : 1, a = yaw + side * 1.1; if (roomAt(s.p.x + Math.sin(a) * 0.6, s.p.z + Math.cos(a) * 0.6)) aim = a; else if (roomAt(s.p.x + Math.sin(yaw - side * 1.1) * 0.6, s.p.z + Math.cos(yaw - side * 1.1) * 0.6)) aim = yaw - side * 1.1; else want = 0; } } else p.wait = Math.max(0, p.wait - dt * 0.7);
+    if (ahead) { p.wait += dt; if (p.wait < 1.1) want = 0; else { const side = wrap(Math.atan2(...w) - yaw) > 0 ? -1 : 1, a = yaw + side * 1.1; if (room(p, s.p.x + Math.sin(a) * 0.6, s.p.z + Math.cos(a) * 0.6)) aim = a; else if (room(p, s.p.x + Math.sin(yaw - side * 1.1) * 0.6, s.p.z + Math.cos(yaw - side * 1.1) * 0.6)) aim = yaw - side * 1.1; else want = 0; } } else p.wait = Math.max(0, p.wait - dt * 0.7);
     const off = wrap(aim - s.yaw); face(s, aim, dt, 3.6); s.v += (want * (Math.abs(off) > 1 ? 0.15 : 1) - s.v) * ease(dt, 0.25); const st = Math.min(d, s.v * dt); s.p.x += Math.sin(aim) * st; s.p.z += Math.cos(aim) * st; s.pose = 'stand'; const y = q[2] !== undefined && s.p.x < -184.6 ? along(s.p.x) : footing(s.p.x, s.p.z, s.p.y); s.p.y += (y - s.p.y) * ease(dt, 0.06); return false;
   }
   const along = (a) => { for (let i = 1; i < PLANK.length; i++) if (a >= PLANK[i][0]) { const [p, q] = [PLANK[i - 1], PLANK[i]], u = clamp((a - p[0]) / (q[0] - p[0]), 0, 1); return p[1] + (q[1] - p[1]) * u; } return PLANK[PLANK.length - 1][1] - 0.1; };
@@ -115,8 +121,8 @@ export function createRemetLife({ D, who, seen, tell = () => {}, rand, few = fal
   return {
     g, list, hour, nearest,
     /** `light`: 'dawn', 'pale', 'dusk' or 'night', the light the city stands in; `season`: day.mjs seasonOf. */
-    update(dt, t, body, light = 'pale', season = 'summer') {
-      clock = t; void clock; const name = PART[light] || 'day'; if (name !== g.part || season !== g.season) { g.season = season; hour(name); } g.heed = Math.max(0, g.heed - dt); g.hush = Math.max(0, g.hush - dt); g.ring = Math.max(0, g.ring - dt); g.calm += dt; if (g.calm > 30) g.hits = 0; if (g.heed <= 0 && g.hush <= 0) g.with = null;
+    update(dt, t, body, light = 'pale', season = 'summer', work = 'green') {
+      clock = t; void clock; const name = PART[light] || 'day'; if (name !== g.part || season !== g.season) { g.season = season; g.work = work; hour(name); } { const v = nearVillage(who.p.x, who.p.z); if (v !== g.v || work !== g.work) village(v, name, work); g.boat?.go(dt, t, g.hush > 0); } g.heed = Math.max(0, g.heed - dt); g.hush = Math.max(0, g.hush - dt); g.ring = Math.max(0, g.ring - dt); g.calm += dt; if (g.calm > 30) g.hits = 0; if (g.heed <= 0 && g.hush <= 0) g.with = null;
       // the skiff goes up the river and comes down it
       const k = g.skiff; if (name !== 'night') { if ((k.dir > 0 && k.p[2] > SKIFF.c1) || (k.dir < 0 && k.p[2] < SKIFF.c0)) k.dir *= -1; const still = g.hush > 0 ? 0 : 1; k.v = (k.v || 0) + (SKIFF.pace * (0.8 + 0.35 * Math.sin(t * 1.38)) * still - (k.v || 0)) * ease(dt, 0.9); k.yaw += clamp(wrap((k.dir > 0 ? 0 : PI) - k.yaw), -0.35 * dt, 0.35 * dt); k.p[0] += Math.sin(k.yaw) * k.v * dt; k.p[0] += (SKIFF.a - k.p[0]) * 0.02 * dt; k.p[2] += Math.cos(k.yaw) * k.v * dt; } k.p[1] = RIVER.level + 0.08 + 0.025 * Math.sin(t * 1.1);
       const speaks = g.with;
@@ -126,26 +132,26 @@ export function createRemetLife({ D, who, seen, tell = () => {}, rand, few = fal
         if (stop.on !== undefined) { ride(p, stop); s.pose = stop.pose; if (g.hush > 0 && d < 50) s.look = who.head; continue; }
         if (p.mode === 'ring') {          // round whoever it is, and quite quiet
           if (g.ring <= 0) { p.mode = ''; p.going = false; p.way = []; p.at = (p.at + p.stops.length - 1) % p.stops.length; if (p.shops) p.last = ''; next(p); s.carry = 'none'; p.held = null; } else {
-            const a = (p.slot / g.ringN) * 2 * PI + 0.3; let to = null; for (const r of [3.1, 2.5, 3.9]) { const q = [who.p.x + Math.sin(a) * r, who.p.z + Math.cos(a) * r]; if (roomAt(...q)) { to = q; break; } } to ||= [s.p.x, s.p.z]; const m = Math.hypot(to[0] - s.p.x, to[1] - s.p.z); s.carry = 'none'; p.held = null; p.sent -= dt;
-            if (m > 0.5 && p.sent <= 0) { p.sent = 0.8; p.way = straight([s.p.x, s.p.z], to) ? [to] : findWay([s.p.x, s.p.z], to) || []; } if (m > 0.3 && p.way.length) walk(p, dt, 3.4); else { s.v += (0 - s.v) * ease(dt, 0.12); s.pose = 'stand'; face(s, Math.atan2(who.p.x - s.p.x, who.p.z - s.p.z), dt, 4); } s.look = who.head; continue; } }
-        if (p === speaks || (g.hush > 0 && sees)) { s.v += (0 - s.v) * ease(dt, 0.12); if (s.v < 0.05) s.v = 0; s.look = who.head; const sits = /sell|grind|knead|fan|sit|warm|heat/.test(s.pose); if (!sits) { face(s, Math.atan2(who.p.x - s.p.x, who.p.z - s.p.z), dt, 3); s.pose = p === speaks && p.act ? p.act : 'stand'; } else { if (!p.was) p.was = s.pose; if (/grind|knead|fan/.test(s.pose)) s.pose = 'sell'; } continue; }
+            const a = (p.slot / g.ringN) * 2 * PI + 0.3; let to = null; for (const r of [3.1, 2.5, 3.9]) { const q = [who.p.x + Math.sin(a) * r, who.p.z + Math.cos(a) * r]; if (room(p, ...q)) { to = q; break; } } to ||= [s.p.x, s.p.z]; const m = Math.hypot(to[0] - s.p.x, to[1] - s.p.z); s.carry = 'none'; p.held = null; p.sent -= dt;
+            if (m > 0.5 && p.sent <= 0) { p.sent = 0.8; p.way = !p.f.farm && straight([s.p.x, s.p.z], to) ? [to] : wayTo(p, [s.p.x, s.p.z], to) || []; } if (m > 0.3 && p.way.length) walk(p, dt, 3.4); else { s.v += (0 - s.v) * ease(dt, 0.12); s.pose = 'stand'; face(s, Math.atan2(who.p.x - s.p.x, who.p.z - s.p.z), dt, 4); } s.look = who.head; continue; } }
+        if (p === speaks || (g.hush > 0 && sees)) { s.v += (0 - s.v) * ease(dt, 0.12); if (s.v < 0.05) s.v = 0; s.look = who.head; const sits = /sell|grind|knead|fan|sit|warm|heat|mend/.test(s.pose); if (!sits) { face(s, Math.atan2(who.p.x - s.p.x, who.p.z - s.p.z), dt, 3); s.pose = p === speaks && p.act ? p.act : 'stand'; } else { if (!p.was) p.was = s.pose; if (/grind|knead|fan/.test(s.pose)) s.pose = 'sell'; } continue; }
         if (p.was) { s.pose = p.was; p.was = null; }
         if (p.going) { if (walk(p, dt, p.f.shop ? 1.05 : 1.2)) { p.going = false; p.t = rand(...(stop.secs || [20, 60])); s.pose = stop.pose; if (stop.carry !== 'lamp') { s.carry = stop.carry === 'basket' && p.f.shop ? 'head' : 'none'; if (s.carry === 'none') p.held = null; } } if (looks) s.look = who.head; continue; }
-        s.v += (0 - s.v) * ease(dt, 0.12); if (s.v < 0.04) s.v = 0; s.pose = s.carry === 'lamp' ? 'stand' : stop.pose; if (Math.hypot(stop.at[0] - s.p.x, stop.at[1] - s.p.z) > 0.6) { p.way = findWay([s.p.x, s.p.z], stop.at) || [stop.at]; p.way[p.way.length - 1] = stop.at; p.going = true; continue; } face(s, stop.yaw, dt, 3); s.p.x += (stop.at[0] - s.p.x) * ease(dt, 0.3); s.p.z += (stop.at[1] - s.p.z) * ease(dt, 0.3);
+        s.v += (0 - s.v) * ease(dt, 0.12); if (s.v < 0.04) s.v = 0; s.pose = s.carry === 'lamp' ? 'stand' : stop.pose; if (Math.hypot(stop.at[0] - s.p.x, stop.at[1] - s.p.z) > 0.6) { p.way = wayTo(p, [s.p.x, s.p.z], stop.at) || [stop.at]; p.way[p.way.length - 1] = stop.at; p.going = true; continue; } face(s, stop.yaw, dt, 3); s.p.x += (stop.at[0] - s.p.x) * ease(dt, 0.3); s.p.z += (stop.at[1] - s.p.z) * ease(dt, 0.3);
         if (looks) s.look = who.head; if (p.stops.length > 1 || (p.f.shop && g.part === 'day')) { p.t -= dt; if (p.t <= 0) next(p); }
       }
       // the first who is passed close by greets them, once
       if (!g.met && who.here && g.heed <= 0 && g.hush <= 0) { const n = nearest(3.6, (p) => p.stops[p.at].on === undefined); if (n && who.speed < 3 && seen(S(n.p).p, 1.3)) { g.met = true; line('meet', { does: n.p.id }); tell({ type: 'people', of: 'greet', at: S(n.p).p }); n.p.talks = 0.9; n.p.act = 'greet'; g.with = n.p; g.heed = 2.6; } }
     },
     /** The bodies a blow could meet, each as gods.js `marks` has it: only those near enough to matter. */
-    marks(out) { let n = 0; for (const p of list) { if (!here(p) || far(p) > 44) continue; const s = S(p), m = (p.mark ||= { id: 'remet', a: [0, 0, 0], b: [0, 0, 0], r: 0.26 }), up = /sit|warm/.test(s.pose) ? 0.85 : /sell|grind|knead|fan|heat/.test(s.pose) ? 1.0 : 1.5, f = s.pose === 'grind' ? 0.3 : 0; m.a = [s.p.x, s.p.y + 0.3, s.p.z]; m.b = [s.p.x + Math.sin(s.yaw) * f, s.p.y + up, s.p.z + Math.cos(s.yaw) * f]; out.push(m); if (++n > 12) break; } return out; },
+    marks(out) { let n = 0; for (const p of list) { if (!here(p) || far(p) > 44) continue; const s = S(p), m = (p.mark ||= { id: 'remet', a: [0, 0, 0], b: [0, 0, 0], r: 0.26 }), up = /sit|warm/.test(s.pose) ? 0.85 : /sell|grind|knead|fan|heat|mend/.test(s.pose) ? 1.0 : 1.5, f = s.pose === 'grind' ? 0.3 : 0; m.a = [s.p.x, s.p.y + 0.3, s.p.z]; m.b = [s.p.x + Math.sin(s.yaw) * f, s.p.y + up, s.p.z + Math.cos(s.yaw) * f]; out.push(m); if (++n > 12) break; } return out; },
     struck(b, body, c, evs) {
       const n = list.filter(here).reduce((x, p) => { const d = Math.hypot(S(p).p.x - b.at[0], S(p).p.z - b.at[2]); return !x || d < x.d ? { p, d } : x; }, null); if (!n) return; const p = n.p; g.calm = 0; if (b.kind === 'ring' && b.thing) { b.thing.target = null; b.thing.mode = 'back'; } if (b.kind === 'arrow' && b.thing) b.thing.life = 0; evs?.push({ type: b.kind === 'ring' ? 'catch' : 'spark', at: b.thing?.p ? [...b.thing.p] : body ? [...body.p] : [0, 0, 0] });
       const again = clock - (g.lastHit ?? -9) < 0.8; g.lastHit = clock; if (again) return; g.hits++; g.with = p; g.heed = Math.max(g.heed, 3); if (g.ring > 0) { g.ring = Math.max(g.ring, 7); return; }
       if (g.hits >= 3 && gather()) { g.hits = 0; g.hush = 0; line('ring'); tell({ type: 'people', of: 'hush', at: S(p).p }); return; } hush(b.kind === 'tone' ? 4 : 5.5); line(b.kind === 'ring' ? 'ring caught' : b.kind === 'arrow' ? 'arrow' : b.kind === 'fire' || b.kind === 'ember' ? 'fire' : b.kind === 'tone' ? 'bell' : 'other'); tell({ type: 'people', of: 'hush', at: S(p).p });
     },
     /** The fires that are lit now: [a, c] each. */
-    fires: () => HEARTHS.filter((h) => g.part !== 'day' || h.day).map((h) => h.at),
+    fires: () => [...HEARTHS.filter((h) => g.part !== 'day' || h.day).map((h) => h.at), ...(g.v >= 0 && g.part !== 'day' ? [[hearthsOut[g.v][0], hearthsOut[g.v][2]]] : [])],
     /** Somebody speaks to them: whoever is nearest answers. */
     heed(secs) { const n = nearest(9) || nearest(60); if (!n) return; if (g.with !== n.p) for (const p of list) p.act = null; g.with = n.p; g.heed = secs; g.ring = Math.min(g.ring, 0); },
     /** The one spoken to is saying something, for this long. */
@@ -156,7 +162,7 @@ export function createRemetLife({ D, who, seen, tell = () => {}, rand, few = fal
       stop: () => hush(6), gather: () => { if (gather()) line('ring'); }, bring: () => { const p = g.with || nearest(20)?.p; if (!p) return; g.heed = Math.max(g.heed, 8); p.gift = 9; act('talk', 8); line('gift', { does: p.id }); },
     },
     /** What the one spoken to was doing, in the words their mind is told it with (gods.mjs). */
-    doing() { const p = g.with || nearest(9)?.p; if (!p) return ''; const k = p.id.replace(/\d$/, ''), y = YEAR[g.season]; return k === 'figs' && y.fruit === 'dry' ? 'figs dry' : /^(porter|tally)$/.test(k) && y.cargo === 'grain' ? `${k} grain` : k; },
+    doing() { const p = g.with || nearest(9)?.p; if (!p) return ''; if (p.f.farm) return p.stops[p.at].does; const k = p.id.replace(/\d$/, ''), y = YEAR[g.season]; return k === 'figs' && y.fruit === 'dry' ? 'figs dry' : /^(porter|tally)$/.test(k) && y.cargo === 'grain' ? `${k} grain` : k; },
   };
   function act(pose, secs) { const p = g.with || nearest(9)?.p; if (!p) return; g.with = p; p.act = pose; g.heed = Math.max(Math.min(g.heed, secs + 1), secs * 0.8); }
 }

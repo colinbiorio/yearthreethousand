@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **y3kode is a desk, and work can have a thread of its own** (y3kode 0.3.71; `src/code/deck.js`, `panels.js`, `finder.js`, `solids.js`, `settle.js`, `desk.css`, `code-view.js`; `y3k-code/threads.mjs`,
+- **2026-12-27** (latest) — **People in the villages of Karnak** (`src/game/city/farm-life.js`, `strips.mjs`, and lines in `remet-life.js`, `remet-town.js`, `remet-things.js`, `remet.js`; `src/gods.mjs`; CITY.md; `test/farm-life.test.mjs`).
+  Whoever goes out to one of the eight villages finds eight more of Remet at work there, by the date: breaking the ground with hoes in winter, cutting corn in spring with two behind them who gather, cleaning grain in the wind in summer, out in a
+  boat of reeds with a net while the Nile is over the fields, sowing in October and November; and toward evening round one fire. They work where the picture has the crop, stop when they are spoken to, and answer as Remet, who is told what
+  that one was doing. Bodies are drawn in one village at a time, the one that is near. What is known and what is made is in CITY.md. Not tried on a real phone.
+- **2026-12-27** — **y3kode is a desk, and work can have a thread of its own** (y3kode 0.3.71; `src/code/deck.js`, `panels.js`, `finder.js`, `solids.js`, `settle.js`, `desk.css`, `code-view.js`; `y3k-code/threads.mjs`,
   `engine.mjs`, `orb.mjs`; CODE.md "the desk" and "threads"; `test/desk.test.mjs`, `test/threads.test.mjs`). Asked for: kode as a beautiful dashboard with panels to open and close, and the reason the coder loses its way there. The reason,
   measured: everything ever asked went into one conversation, so one memory held every job at once and had been made shorter hundreds of times, and it stood in the folder of the first job while it worked on others. So a piece of work can now
   be a thread: a fresh memory, one goal, its own folder and, where asked, a copy of the repository on a branch of its own. The coder may offer one; only the person starts it; what it came to is told to the conversation with their next line.
