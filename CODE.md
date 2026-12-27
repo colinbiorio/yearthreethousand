@@ -699,6 +699,18 @@ time over the edge.
   repository's main line (`git.commits`, 0.3.78), each commit's own change read when pressed.
 - A reload in kode comes back to kode with what was being written (`ship.js`, WHERE THE
   PAGE WAS): noted as the page goes, read by `main.js revealCode`, taken by `open()`.
+- Measured and left as it is (27 Dec 2026: why a panel's opening loses its
+  first 100 ms and a drag runs at 45 to 50; a Firefox that draws without a graphics
+  card, a busy Mac, old and new by turns). Opening: the press and the layout take
+  6 ms; one frame of 65 to 85 ms follows the panel's appearing even with every motion
+  stilled, and through the 420 ms about half the frames are drawn. Putting the panels'
+  edge (`.dk-panel::after`, a mask) under the body spares 34 ms where a panel beside a
+  scrolling one changes size, and nothing that could be told apart in a real opening
+  (69 ms lost and 69). Drag: the desk's own script, the pointer, the widths and the
+  layout cost nothing; a window that slides runs at 60, a window that turns at 45,
+  and its blurred shadow is the dearest part (none at all: about 8 more). The shadow
+  on a sheet that turns under the window, as a square or as a picture, and on a sheet
+  that slides and does not turn: 0 to 3 more, inside the day's swing. None is in.
 
 ## threads (27 Dec 2026; 0.3.71)
 
