@@ -32,7 +32,8 @@ import { isSight, PLACES_IN, SIGHTS, createSight, sight } from '../sights/sights
 import { createGather } from '../stars/gather.js';
 import { deedIn } from '../thumbs.mjs';
 import { AWAY, LIT_KEY, besideDawn, createDawn, dayWords, hidBy, readLit, seatOf } from '../stars/dawn.mjs';
-import { comeTo, createPainter, setOut, starsLit, turnBack } from '../stars/house.js';
+import { comeTo, createPainter, groundsLit, setOut, starsLit, turnBack } from '../stars/house.js';
+import { EVERY, HEARD_KEY, litWords, newsOf, newsWords, readHeard, spotWords } from '../stars/shared.mjs';
 import { addWay, backWords, before, GLASS, glassFor, glassWords, LOG_KEY, next as nextOf, passed, readLog, seenAt, wayside, wayWords, worthALook } from './voyage.mjs';
 import { SHIP_KEY } from './ashore.mjs';
 // what lies out there: one of the great sights (../sights/), or a star
@@ -112,8 +113,10 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   const haze = () => { const k = sys === sol && ['moon', 'mars'].includes(F.near) ? null : worldAt(groundKey()), c = k && (k.air ? k.sky : [0.004, 0.004, 0.006]).map((v) => Math.round(255 * Math.min(1, v * 1.2) ** 0.4545)); veil.style.background = c ? `rgb(${c})` : ''; veil.dataset.over = F.near === 'moon' || F.near === 'mars' ? F.near : 'earth'; };      // what the way down and up goes through: the Earth's cloud, Mars's dust, the Moon's nothing
   haze();
   // ---- the other stars: the way there (X), and which this one is
-  let X = null, wait = null, asked = false, brush = createPainter(), queue = [], told = { lit: new Set(), near: new Set() }, find = '', starAim = null, starLook = 0; const pages = new Map();
+  let X = null, wait = null, asked = false, brush = createPainter(), queue = [], told = { lit: new Set(), day: new Map(), near: new Set() }, find = '', starAim = null, starLook = 0; const pages = new Map();
   let dawn = null, newly = null, mine9 = readLit((() => { try { return storage?.getItem?.(LIT_KEY); } catch { return null; } })());          // first light under way (../stars/dawn.mjs); the star it was last given to; and those this browser lit
+  // what others have lit: the rings in the sky, what is new since this browser last heard, and where on these worlds somebody has stood
+  let heard = readHeard((() => { try { return storage?.getItem?.(HEARD_KEY); } catch { return null; } })()), here9 = false, news = '', learnAt = EVERY, litOnly = false, stood = { id: '', by: {} };
   const place = () => (X ? crossAt(X.c) : (sys.place || [0, 0, 0]).map((x, i) => x + whereIs(F, sys)[i] / PC));
   const starOf = (t) => (typeof t === 'string' && t[0] === '*' && isOne(t.slice(1)) ? whose(t.slice(1)) : null), called = (t) => the(sys.by[t]?.name || starOf(t)?.name || 'it'), offTo = (s) => { const p = place(); return Math.hypot(s.p[0] - p[0], s.p[1] - p[1], s.p[2] - p[2]); };
   const at = () => whereIs(F, sys), gap = (b, p = at()) => (b.deep ? highOver(sys, b, p) : Math.max(0, len(sub(b.at, p)) - b.r));
@@ -124,11 +127,16 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
       <button type="button" class="space-row home" data-to="home"><b>home, ${sys === sol && !X ? 'the island' : 'the solar system'}</b><small>${sys !== sol || X ? lyWords(offTo(star('sol'))) : F.near === 'earth' && !F.journey ? 'down through the air' : 'to the Earth, and down'}</small></button>
       ${sys === sol && !X && !wait ? `<button type="button" class="space-row home" data-to="city"><b>${DOWN.city.row}</b><small>${F.near === 'earth' && !F.journey ? 'down through the air' : 'to the Earth, and down'}</small></button>` : ''}
       ${!X && !wait && !F.journey && sys.by[F.near]?.deep ? `<button type="button" class="space-row home" data-to="down"><b>down into ${esc(the(sys.by[F.near].name))}'s clouds</b><small>as deep as the ship goes</small></button>` : ''}
+      ${stoodRows()}
       ${X || wait ? '' : tops.map((b) => row(b) + sys.list.filter((m) => m.parent === b.id && b.id !== 'sun').map((m) => row(m, true)).join('')).join('')}
       <div class="space-head sights"><h3>the great sights</h3><small>real ones, each where it is</small></div>${greatRows()}
       <div class="space-head stars"><h3>the stars</h3><small>nobody has seen most of these: a star's worlds form while you fly there, and stay for everyone</small></div>
+      ${told.lit.size ? `<button type="button" class="space-row home" data-lit aria-pressed="${litOnly}"><b>${litOnly ? 'all the stars' : told.lit.size === 1 ? 'the one that is lit' : `the ${told.lit.size.toLocaleString('en-US')} that are lit`}</b><small>${litOnly ? 'the nearest first' : 'somebody has flown there: the newest first'}</small></button>` : ''}
       <input class="space-find" type="search" placeholder="find a star" aria-label="find a star" autocomplete="off" spellcheck="false" maxlength="40" value="${esc(find)}"><div class="space-stars"></div>`; drawStars();
   }
+  // on the world it is by: where somebody has stood already, to come down at the same place
+  const stoodHere = () => (X || wait || F.journey || !groundKey() || stood.id !== sys.id ? [] : stood.by[F.near] || []);
+  const stoodRows = () => stoodHere().slice(0, 4).map((g, i) => `<button type="button" class="space-row home" data-to="stood:${i}"><b>down where somebody has stood</b><small>${spotWords(g)} · ${dayWords(g.day)}</small></button>`).join('');
   // the great sights; at one that has places in it, those first
   function greatRows() {
     const inside = !X && sys.sight ? Object.entries(PLACES_IN[sys.id] || {}).map(([k, v]) => [`${sys.id}:${k}`, v.name]) : [], one = ([id, name]) => { const s = sight(id), d = offTo(s); return `<button type="button" class="space-row great${'*' + id === target ? ' on' : ''}" data-to="*${id}"><b>${esc(name)}</b><small>${d < 1e-3 ? 'you are here' : `${id.includes(':') ? '' : `${esc(s.name)} · `}${lyWords(d)}`}</small></button>`; };
@@ -138,15 +146,21 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   function drawStars() {
     const box = list.querySelector('.space-stars'); if (!box) return; const p = place(), q = find.trim().toLowerCase(); let ids;
     if (q) { names9 ||= places().map((_, i) => { const s = starAt(i); return [s.id, s.name.toLowerCase()]; }); ids = names9.filter((x) => x[1].includes(q)).sort((a, b) => b[1].startsWith(q) - a[1].startsWith(q) || a[1].length - b[1].length).slice(0, 24).map((x) => x[0]); }
+    else if (litOnly) ids = [...told.lit].reverse().slice(0, 60);
     else ids = nearestTo(p, 24, (id) => id !== sys.id || !!X).map((x) => x[0]);
-    box.innerHTML = ids.map((id) => { const s = star(id); return `<button type="button" class="space-row${'*' + id === target ? ' on' : ''}" data-to="*${id}"><b>${esc(s.name)}</b><small>${lyWords(offTo(s))} · ${mine9[id] ? 'lit by you' : told.lit.has(id) ? 'lit' : told.near.has(id) ? 'nearly made' : s.known.length ? `${s.known.length} known world${s.known.length > 1 ? 's' : ''}` : s.kind}</small></button>`; }).join('') || '<p class="space-none">no star of that name here</p>';
+    box.innerHTML = ids.map((id) => { const s = star(id); return `<button type="button" class="space-row${'*' + id === target ? ' on' : ''}" data-to="*${id}"><b>${esc(s.name)}</b><small>${lyWords(offTo(s))} · ${litWords(id, told, mine9) || (told.near.has(id) ? 'nearly made' : s.known.length ? `${s.known.length} known world${s.known.length > 1 ? 's' : ''}` : s.kind)}</small></button>`; }).join('') || '<p class="space-none">no star of that name here</p>';
   }
   const onFind = (e) => { if (e.target.matches?.('.space-find')) { find = e.target.value; drawStars(); } };
-  const learn = () => starsLit().then((k) => { told = k; if (!gone && !list.hidden) drawStars(); }).catch(() => {});
+  const learn = () => { learnAt = clock + EVERY; return starsLit().then((k) => {
+    if (gone) return; for (const id of told.lit) if (mine9[id]) k.lit.add(id); const fresh = heard ? newsOf(k, heard, mine9) : []; news = newsWords(k, heard, mine9, here9) || news; told = k; here9 = true; heard = new Set(k.lit);
+    try { storage?.setItem?.(HEARD_KEY, JSON.stringify([...heard])); } catch { /* it is said again next time */ } sky.lights([...k.lit], { mine: mine9, fresh }); if (!list.hidden) drawStars();
+  }).catch(() => {}); };
+  const learnGround = () => { const id = sys.id; stood = { id, by: {} }; if (sys.sight) return; groundsLit(id).then((by) => { if (!gone && sys.id === id) stood = { id, by }; }).catch(() => {}); };
   function showList(on = list.hidden) { list.hidden = !on; root.classList.toggle('space-listing', on); if (on) { document.exitPointerLock?.(); learn(); draw(); (list.querySelector('.on') || list.querySelector('.space-row')).focus({ preventScroll: false }); } else renderer.domElement.focus({ preventScroll: true }); }
-  const onList = (e) => { if (e.target.closest?.('[data-stars]')) { list.querySelector('.space-head.stars').scrollIntoView({ block: 'start' }); list.querySelector('.space-stars .space-row')?.focus({ preventScroll: true }); return; } const b = e.target.closest?.('[data-to],[data-x]'); if (!b) return; showList(false); if (b.dataset.to) { unled(); choose(b.dataset.to); } };
+  const onList = (e) => { if (e.target.closest?.('[data-lit]')) { litOnly = !litOnly; find = ''; draw(); list.querySelector('[data-lit]')?.focus({ preventScroll: true }); return; } if (e.target.closest?.('[data-stars]')) { list.querySelector('.space-head.stars').scrollIntoView({ block: 'start' }); list.querySelector('.space-stars .space-row')?.focus({ preventScroll: true }); return; } const b = e.target.closest?.('[data-to],[data-x]'); if (!b) return; showList(false); if (b.dataset.to) { unled(); choose(b.dataset.to); } };
   const onKey = (e) => { if (e.target.matches?.('.space-find') && !/^(Escape|Arrow(Up|Down))$/.test(e.key)) { e.stopPropagation(); return; } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); showList(false); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { const r = [...list.querySelectorAll('.space-row')], i = r.indexOf(document.activeElement); e.preventDefault(); r[clamp(i + (e.key === 'ArrowDown' ? 1 : -1), 0, r.length - 1)]?.focus(); } };
   const onOpen = () => showList();
+  setTimeout(() => { if (!gone) learn(); }, 1500);
   list.addEventListener('click', onList); list.addEventListener('keydown', onKey); open.addEventListener('click', onOpen); list.addEventListener('input', onFind);
 
   // ---- down into a giant (../giants/): how far in, and what it is like there
@@ -154,9 +168,10 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   const goKey = () => key('build_hall');
   /** a place chosen: on the way already, the way bends to it; else it is marked, and the light key goes */
   function choose(id) {
+    if (id.startsWith('stood:')) { const g = stoodHere()[+id.slice(6)]; if (g) homeward({ lat: g.lat, lon: g.lon, on: sys.by[F.near], say: `down to where somebody has stood, ${dayWords(g.day)}` }); return; }
     if (id === 'down') { if (!X && !F.journey && sys.by[F.near]?.deep) sink(sys.by[F.near]); return; }
     if (id === 'home' && (sys !== sol || X)) { if (X?.id === 'sol') return; target = '*sol'; go(); onward = 'home'; return; }
-    const s = starOf(id); if (s) { if (s.id === sys.id && !X && offTo(s) < 1e-3) return; target = id; if (X) return go(); say(`${s.name} · ${lyWords(offTo(s))} · ${s.sight ? s.what : mine9[s.id] ? `lit by you, ${dayWords(mine9[s.id])}` : told.lit.has(s.id) ? 'somebody has been there' : 'nobody has been there: its worlds form while you fly'}${touch ? '' : ` · ${goKey()} goes`}`, 9); keep(); return; }
+    const s = starOf(id); if (s) { if (s.id === sys.id && !X && offTo(s) < 1e-3) return; target = id; if (X) return go(); say(`${s.name} · ${lyWords(offTo(s))} · ${s.sight ? s.what : litWords(s.id, told, mine9) || 'nobody has been there: its worlds form while you fly'}${touch ? '' : ` · ${goKey()} goes`}`, 9); keep(); return; }
     if (DOWN[id]) { if (sys !== sol || X) return; if (F.near === 'earth' && !F.journey) { target = null; return homeward(DOWN[id]); } target = 'earth'; go(); onward = F.journey?.to === 'earth' ? id : null; return; }
     const b = sys.by[id]; if (!b || X) return; target = id;
     if (F.journey) return go();
@@ -196,7 +211,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     for (let i = 0; !gone; i++) {
       try {
         const r = await comeTo(x.id, x.k.ticket); if (r?.early) { await new Promise((f) => setTimeout(f, r.early + 60)); if (X !== x) return; i--; continue; }
-        if (r?.full) { x.loose = true; x.open = true; return; } if (r) { x.first = r.first; x.k.lit = r.lit; x.open = true; told.lit.add(x.id); return; }
+        if (r?.full) { x.loose = true; x.open = true; return; } if (r) { x.first = r.first; x.k.lit = r.lit; x.open = true; told.lit.add(x.id); told.day.set(x.id, r.lit); heard?.add(x.id); sky.lights([...told.lit], { mine: { ...mine9, ...(r.first ? { [x.id]: r.lit } : {}) }, fresh: [x.id] }); return; }
         const k = await setOut(x.id, x.k.ticket); if (k.S.seed !== x.k.S.seed) { if (X !== x) return; pages.set(x.id, k); X = null; F.cross = false; set(star(x.id), k, { from: x.from, under: true }); return; } x.k.ticket = k.ticket; if (k.lit) { x.k.lit = k.lit; x.open = true; return; }
       } catch { if (i === 2) { x.open = true; say('these worlds could not be kept just yet: it is tried again', 6); } }
       if (X !== x && sys !== x.sys) return; await new Promise((f) => setTimeout(f, i < 3 ? 3300 : 20000));
@@ -383,6 +398,12 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
     if (!book.hidden && clock > bookAt) { bookAt = clock + 10; const y = book.scrollTop, x = document.activeElement?.matches?.('.space-book .space-x'); drawBook(); book.scrollTop = y; if (x) book.querySelector('.space-x').focus({ preventScroll: true }); }
   }
   let bookAt = 0;
+  // heard of while it flies: asked now and then, and said when nothing else is going on
+  function hearing() {
+    if (clock > learnAt && !dawn && !globalThis.document?.hidden) learn(); if (stood.id !== sys.id && !X && !dawn) learnGround();
+    if (news && clock > 9 && !X && !wait && !dawn && !guide && !coming && !glass && list.hidden) { say(news, 9); news = ''; }
+    sky.stood(X || wait || dawn ? null : F.near, stood.id === sys.id ? stood.by[F.near] : null);
+  }
 
   const V = new THREE.Vector3(), IQ = new THREE.Quaternion(), WHITE = new THREE.Color(1, 1, 1);
   function labels(w, h) {
@@ -510,7 +531,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
       veil.style.opacity = 0; if ((sinceSave += dt) > 4) keep(); return;
     }
     again = (d = 0) => { sky.draw(sys, p, camera, { dt: d, light, way: a ? a.way : light > 0.01 ? aheadOf(F.q) : null, t: clock, from: X ? place() : null, v: F.v }); renderer.clearDepth(); renderer.render(scene, camera); };
-    again(dt);
+    hearing(); again(dt);
     labels(w, h); veil.style.opacity = Math.max(coming ? Math.min(0.86, coming * 0.7) : 0, wait ? 0.25 : 0, 1 - clock / 1.6).toFixed(3); if (!list.hidden && clock > listAt && !document.activeElement?.matches?.('.space-find')) { listAt = clock + 5; const f = document.activeElement?.dataset?.to; draw(); if (f) list.querySelector(`[data-to="${f}"]`)?.focus({ preventScroll: true }); }
     if ((sinceSave += dt) > 4) keep();
   }
@@ -527,10 +548,10 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   let fill9 = 0;
   if (back0) again0();
   if (up) { const k = { S: up.page, lit: 1, ready: true, ticket: '' }, mine = sys; pages.set(sys.id, k); paint({ id: sys.id, sys, k }, false); setTimeout(() => { if (!gone && sys === mine && !X) paint({ id: sys.id, sys, k }, true, 12); }, 6000); }
-  return { frame, back, again: () => again(1e-6), dispose, hint, line, ship, wear, act, get deed() { return deed(); }, get still() { return !!(F.journey || X || wait || guide || coming || rise); }, get art() { return art; }, env: env.texture, choose: (id) => { unled(); choose(id); }, go, lead, get led() { return led; }, showList, camera, sh, flight: F, get sys() { return sys; }, get cross() { return X; }, get dawn() { return dawn; }, set thr(v) { if ((F.journey || X) && v < 9.5) stop(); F.thr = clamp(v, 0, 10); }, get thr() { return F.journey || X ? 10 : F.thr; }, get light() { return light; }, get homing() { return homing || coming > 0; }, get listing() { return !list.hidden || !book.hidden; }, get glass() { return !!glass; }, showGlass, showBook,
+  return { learnNow: learn, frame, back, again: () => again(1e-6), dispose, hint, line, ship, wear, act, get deed() { return deed(); }, get still() { return !!(F.journey || X || wait || guide || coming || rise); }, get art() { return art; }, env: env.texture, choose: (id) => { unled(); choose(id); }, go, lead, get led() { return led; }, showList, camera, sh, flight: F, get sys() { return sys; }, get cross() { return X; }, get dawn() { return dawn; }, set thr(v) { if ((F.journey || X) && v < 9.5) stop(); F.thr = clamp(v, 0, 10); }, get thr() { return F.journey || X ? 10 : F.thr; }, get light() { return light; }, get homing() { return homing || coming > 0; }, get listing() { return !list.hidden || !book.hidden; }, get glass() { return !!glass; }, showGlass, showBook,
     /** what is heard there: the wind of a giant's air, and its thunder, late by as long as the sound takes */
     hear: (dt) => { if (dawn) return { wind: 0, boom: 0, notes: dawn.heard(), on: true, hull: thrustOf() }; const g = inAir(), D = sky.read.deep; let boom = 0; for (const x of D?.thunder || []) { x.after -= dt; if (x.after <= 0) boom = Math.max(boom, x.near); } if (D?.thunder?.length) D.thunder = D.thunder.filter((x) => x.after > 0); if (!g) return { wind: 0, boom: 0, hull: thrustOf(), ...(sys.cap ? { P: sys.cap.P, ms, near: clamp(9000 / Math.max(1, len(F.rel)), 0.12, 1) ** 0.4 } : {}) }; const w = Math.min(1, g.bar / 1.5) ** 0.5; return { wind: w * (0.22 + 0.4 * rough + 0.25 * Math.min(1, len(F.v) / 2)), boom: boom * w, hull: thrustOf() * 0.6 }; },
     /** what its AI is told of the way: what has been come to, what comes next, whether they have just come back */
     voyage: () => { if (!F.journey && !glass && !(back9 && performance.now() - back9.t < 600000 && back9.min >= 1)) return null; const l = passed(way, ms), n = nextOf(way, ms), short = (m) => ({ k: m.k, ...(m.id ? { id: m.id } : {}), ...(m.in ? { in: true } : {}), min: Math.round(Math.abs(m.at - ms) / 60000) }); return { from: F.journey?.from || '', past: l.slice(-3).map(short), next: n ? short(n) : null, glass: glass?.on || '', away: back9 && performance.now() - back9.t < 600000 ? back9.min : 0 }; },
-    read: () => ({ star: { id: sys.id, name: sys.id === 'sol' ? 'the Sun' : sys.name, by: beside(at()).b.name, t: beside(at()).b.look?.t || '', own: beside(at()).b.look?.own || '', sight: sys.sight ? sys.id : '', ...(newly?.id === sys.id && performance.now() - newly.at < 900000 ? { first: true } : {}) }, cross: X ? { to: X.id, name: X.name, made: X.made, part: X.c.part, m: X.c.m, ready: X.k.ready, first: X.first, great: !!X.sight } : null, near: F.near, far: len(F.rel) / sys.by[F.near].r, phase: sys === sol && F.near !== 'sun' ? phaseOf(sys.by[F.near], F.rel) : 0, spotIn: sys.sight ? Object.keys(PLACES_IN[sys.id] || {}).find((k) => offTo(sight(`${sys.id}:${k}`)) < 1e-3) || '' : '', air: (() => { const g = inAir(); if (!g) return null; const A = airOf(g.b.id), d = amongDecks(A, g.z); return { bar: g.bar, down: -g.z, warm: heatAt(A, g.z) - 273.15, wind: windAt(A, g.lat, g.z), ...d, dark: g.bar > 12, back: !!rise }; })(), high: beside(at()).high, by: beside(at()).b.id, v: len(F.v), thr: F.thr, target, aim, journey: F.journey ? { to: F.journey.to, ...along(F.journey, ms), at: undefined, way: undefined } : null, guide: !!guide, light, orbit: !!F.orbit, kind: F.kind, line: line(), at: at(), gain: sky.read.gain }) };
+    read: () => ({ lit: told.lit.size, fresh: news, stood: stoodHere().length, star: { id: sys.id, name: sys.id === 'sol' ? 'the Sun' : sys.name, by: beside(at()).b.name, t: beside(at()).b.look?.t || '', own: beside(at()).b.look?.own || '', sight: sys.sight ? sys.id : '', ...(newly?.id === sys.id && performance.now() - newly.at < 900000 ? { first: true } : {}) }, cross: X ? { to: X.id, name: X.name, made: X.made, part: X.c.part, m: X.c.m, ready: X.k.ready, first: X.first, great: !!X.sight } : null, near: F.near, far: len(F.rel) / sys.by[F.near].r, phase: sys === sol && F.near !== 'sun' ? phaseOf(sys.by[F.near], F.rel) : 0, spotIn: sys.sight ? Object.keys(PLACES_IN[sys.id] || {}).find((k) => offTo(sight(`${sys.id}:${k}`)) < 1e-3) || '' : '', air: (() => { const g = inAir(); if (!g) return null; const A = airOf(g.b.id), d = amongDecks(A, g.z); return { bar: g.bar, down: -g.z, warm: heatAt(A, g.z) - 273.15, wind: windAt(A, g.lat, g.z), ...d, dark: g.bar > 12, back: !!rise }; })(), high: beside(at()).high, by: beside(at()).b.id, v: len(F.v), thr: F.thr, target, aim, journey: F.journey ? { to: F.journey.to, ...along(F.journey, ms), at: undefined, way: undefined } : null, guide: !!guide, light, orbit: !!F.orbit, kind: F.kind, line: line(), at: at(), gain: sky.read.gain }) };
 }

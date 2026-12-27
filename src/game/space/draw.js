@@ -10,12 +10,13 @@ import * as THREE from 'three';
 import { hash3 } from '../worlds/recipe.mjs';
 import { GLOBE_MAPS, ringStrip, ringKappa, RING, phi } from '../solar/globes.js';
 import { MOON_MAPS } from '../solar/moonmaps.js';
-import { COUNT, PC, SUN_M, indexOf, starAt } from '../stars/star.mjs';
+import { COUNT, PC, SUN_M, indexOf, star, starAt } from '../stars/star.mjs';
 import { lookOf, ringOf } from '../stars/look.mjs';
 import { CUBE } from '../solar/milkyway.js';
 import { BODIES, AU, OBLIQUITY } from '../solar/ephemeris.js';
 import { sub, len, dot, unit } from './flight.mjs';
 import { lies } from './relief.mjs';
+import { groundWay } from './way.mjs';
 import { tailOf } from './comets.mjs';
 import { BOW, createBow } from '../sights/bow.js';
 import { createSights } from '../sights/draw.js';
@@ -276,6 +277,19 @@ void main() {
   float s = clamp(1.7 + 1.0 * pow(f, 0.42), 1.7, 9.0);
   vC = aCol * min(1.6, f * 1.25); vR = s; gl_PointSize = s * uDpr * 1.6; gl_Position = vec4(v.xy / -v.z / uLens, 0.0, 1.0);
 }`;
+// a star somebody has reached: a thin ring of gold about it, however faint the star; the nearer the wider. A new one swells once, slowly
+const RING_V = `
+in float aNew, aMine; uniform mat3 uEye; uniform vec2 uLens; uniform float uDpr, uT, uAmt; uniform vec3 uFrom; out float vA, vR;
+void main() {
+  vec3 o = position - uFrom; float d = max(length(o), 1.0e-6); vec3 v = uEye * (o / d); if (v.z > -0.02 || d < 0.002) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; }
+  float t = clamp((uT - aNew) / 7.0, 0.0, 1.0), swell = sin(3.14159 * t) * step(t, 0.999); vR = uDpr * (11.0 + 9.0 / (1.0 + d / 12.0) + 16.0 * swell); vA = uAmt * (0.34 + 0.3 / (1.0 + d / 20.0) + 0.16 * aMine + 0.4 * swell);
+  gl_PointSize = vR; gl_Position = vec4(v.xy / -v.z / uLens, 0.0, 1.0);
+}`;
+const RING_F = `precision highp float; in float vA, vR; out vec4 outC; void main() { float r = length(gl_PointCoord * 2.0 - 1.0), w = 2.4 / vR; float a = smoothstep(w, 0.0, abs(r - 0.8)) + 0.10 * smoothstep(1.0, 0.0, r); outC = vec4(vec3(1.0, 0.76, 0.36) * a * vA, 0.0); }`;
+// where somebody has stood, on the world it is by: a small warm light on its ground
+const STOOD_V = `
+in float aK; uniform mat3 uEye; uniform vec2 uLens; uniform float uDpr; out vec3 vC; out float vR;
+void main() { vec3 v = uEye * position; if (aK <= 0.0 || v.z > -0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; } vC = vec3(1.0, 0.72, 0.34) * aK; vR = 7.0; gl_PointSize = 9.0 * uDpr; gl_Position = vec4(v.xy / -v.z / uLens, 0.0, 1.0); }`;
 const POINT_F = `precision highp float; in vec3 vC; in float vR; out vec4 outC; void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = exp(-r * r * 4.5) + 0.12 * exp(-r * 3.0) * step(4.0, vR); a *= 1.0 - smoothstep(0.8, 1.0, r); outC = vec4(pow(vC, vec3(0.8)) * a, 0.0); }`;
 const GLARE_F = `precision highp float; out vec4 outC; uniform vec2 uPx, uLens; uniform vec3 uTo, uHue; uniform float uAmt, uDisc;
 void main() { vec2 q = (gl_FragCoord.xy * uPx * 2.0 - 1.0) * uLens; vec3 v = normalize(vec3(q, -1.0)); float an = max(length(v - uTo) , uDisc * 0.9), x = an / 0.0047;
@@ -333,6 +347,22 @@ export function createSky3({ renderer, lite = false } = {}) {
     for (let i = 1; i < n; i += 1) { const s = starAt(i - 1); p.set(s.p, 3 * i); m[i] = s.M; c.set(starColour(s.bv), 3 * i); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aMag', new THREE.BufferAttribute(m, 1)); g.setAttribute('aCol', new THREE.BufferAttribute(c, 3)); gone.push(g);
     put(mat(STAR_V, POINT_F, starU), 1, g, THREE.Points); again9 = put(mat(STAR_V, POINT_F, { ...starU, uOther: { value: true } }), 1, g, THREE.Points); }          // (once more for a black hole: every star behind it is seen twice)
+  // ---- what others have lit: rings about their stars, lights where somebody has stood
+  const ringU = { uEye: eyeU.uEye, uDpr: eyeU.uDpr, uFrom: starU.uFrom, uT: { value: 0 }, uAmt: { value: 1 } }; let rings = null;
+  const SN = 160, sp = new Float32Array(3 * SN), sk = new Float32Array(SN), sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3)); sg.setAttribute('aK', new THREE.BufferAttribute(sk, 1)); gone.push(sg);
+  const stoodAt = put(mat(STOOD_V, POINT_F, { uEye: eyeU.uEye, uDpr: eyeU.uDpr }), 889, sg, THREE.Points); stoodAt.visible = false; let stood9 = null;
+  function lights(ids, { mine = {}, fresh = [] } = {}) {
+    const l = ids.map((id) => star(id)).filter(Boolean), p = new Float32Array(3 * l.length), a = new Float32Array(l.length).fill(-99), m = new Float32Array(l.length), old = rings;
+    l.forEach((s, i) => { p.set(s.p, 3 * i); m[i] = mine[s.id] ? 1 : 0; if (fresh.includes(s.id)) a[i] = ringU.uT.value + 1.5; });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('aNew', new THREE.BufferAttribute(a, 1)); g.setAttribute('aMine', new THREE.BufferAttribute(m, 1));
+    ringU.uAmt.value = Math.min(1, (400 / Math.max(1, l.length)) ** 0.35); if (old) { old.geometry.dispose(); old.geometry = g; old.visible = l.length > 0; } else { rings = put(mat(RING_V, RING_F, ringU), 2, g, THREE.Points); rings.visible = l.length > 0; }
+  }
+  // each frame: those on the side one sees, by day too, fading toward the world's edge
+  function setStood(sys, at) {
+    const b = stood9 && sys.by[stood9.id], l = stood9?.l, d = b ? len(sub(b.at, at)) : 0; stoodAt.visible = !!(l?.length && b && d > b.r * 1.02 && d < b.r * 60); if (!stoodAt.visible) return; const f = sys.turn(b); sk.fill(0);
+    l.slice(0, SN).forEach((g, i) => { const up = groundWay(f, g.lat, g.lon).up, o = b.at.map((x, k) => x + up[k] * b.r - at[k]), z = len(o), c = -dot(o, up) / z; sp.set(o.map((x) => x / z), 3 * i); sk[i] = Math.max(0, Math.min(1, c * 4)); });
+    sg.attributes.position.needsUpdate = sg.attributes.aK.needsUpdate = true;
+  }
   // ---- the worlds that are points
   const N = 64, pp = new Float32Array(3 * N), pm = new Float32Array(N).fill(40), pc = new Float32Array(3 * N), pg = new THREE.BufferGeometry();
   pg.setAttribute('position', new THREE.BufferAttribute(pp, 3)); pg.setAttribute('aMag', new THREE.BufferAttribute(pm, 1)); pg.setAttribute('aCol', new THREE.BufferAttribute(pc, 3)); gone.push(pg);
@@ -421,7 +451,7 @@ export function createSky3({ renderer, lite = false } = {}) {
     const pix = 2 * H / size.y; eyeU.uDpr.value = Math.max(1, size.y / 900);
     COL.setFromMatrix4(camera.matrixWorld); EYE.copy(COL).transpose(); eyeU.uEye.value.copy(EYE); skyU.uTurn.value.copy(TO_EQ).multiply(COL);
     const S0 = sys.star, dSun = Math.max(len(sub(at, S0.at)), S0.r * 4.312), here = sys.place || [0, 0, 0], AU1 = AU * Math.sqrt(S0.L ?? 1), hue = S0.hue || [1, 1, 1], faint = 1 / (1 + (dSun / (400 * AU1)) ** 1.5);
-    starU.uFrom.value.set(...(from || here.map((x, q) => x + at[q] / PC))); starU.uHere.value = sys.id === 'sol' ? 0 : indexOf(sys.id) + 1; glareU.uHue.value.set(...hue); read.shown.length = 0; pm.fill(40);
+    starU.uFrom.value.set(...(from || here.map((x, q) => x + at[q] / PC))); starU.uHere.value = sys.id === 'sol' ? 0 : indexOf(sys.id) + 1; glareU.uHue.value.set(...hue); read.shown.length = 0; pm.fill(40); ringU.uT.value = t; if (rings) rings.visible = rings.geometry.attributes.position.count > 0 && light < 0.5 && !sys.dawn; setStood(sys, at);
     // which are worlds and which are points; the light the eye gets used to
     // by a black hole, how the light of everything behind it is bent (../sights/bow.js)
     let bent = false; if (sys.hole) { const B = sys.by[sys.hole.id], o = sub(B.at, at), d = len(o); V.set(...o).divideScalar(d).applyMatrix3(EYE); bent = bow.aim(d / sys.hole.rs, V.toArray(), pix); } else bow.off(); again9.visible = bent;
@@ -476,6 +506,6 @@ export function createSky3({ renderer, lite = false } = {}) {
     renderer.autoClear = false; renderer.clear(); renderer.render(scene, cam);
     return read;
   }
-  function dispose() { sights?.dispose(); deep.dispose(); reader?.terminate(); reader = null; for (const W of worlds.values()) W.lie?.t.dispose(); forget(); for (const e of tex.values()) if (e.t !== white) e.t.dispose(); tex.clear(); for (const g of gone) g.dispose(); worlds.clear(); renderer.autoClear = true; }
-  return { draw, dispose, read, face, forget, layer, ready: (s) => (s?.sight ? great().ready(s) : () => 1) };
+  function dispose() { rings?.geometry.dispose(); sights?.dispose(); deep.dispose(); reader?.terminate(); reader = null; for (const W of worlds.values()) W.lie?.t.dispose(); forget(); for (const e of tex.values()) if (e.t !== white) e.t.dispose(); tex.clear(); for (const g of gone) g.dispose(); worlds.clear(); renderer.autoClear = true; }
+  return { lights, stood: (id, l) => { stood9 = id && l?.length ? { id, l } : null; }, draw, dispose, read, face, forget, layer, ready: (s) => (s?.sight ? great().ready(s) : () => 1) };
 }

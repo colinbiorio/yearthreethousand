@@ -2436,6 +2436,7 @@ const server = http.createServer(async (req, res) => {
     // THE STARS (src/universe.mjs): which have been reached; setting out for one, coming to it, turning back. Open like the ground is,
     // and it keeps nothing of who asks. A page says which star, never what is there.
     if (reqPath === '/api/universe' && req.method === 'GET') return json(200, universe.list());
+    if (reqPath.startsWith('/api/universe/grounds/') && req.method === 'GET') { const id = reqPath.slice(22); return /^[a-z0-9-]{1,40}$/.test(id) ? json(200, earthLight.grounds(id)) : json(404, { error: 'no such star' }); }
     if (reqPath.startsWith('/api/universe/') && req.method === 'POST') {
       const what = reqPath.slice(14), b = await readJsonBody(req, 512), id = String(b?.star || ''), ticket = String(b?.ticket || '').slice(0, 40);
       try {
