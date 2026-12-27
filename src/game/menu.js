@@ -61,7 +61,7 @@ export function cellText(b, action, slot) {
   return keyLabel(b.keys[action][slot]) || '—';
 }
 
-export function createMenu({ doc = globalThis.document, win = globalThis.window, input, storage, getMode, setMode, getLight, setLight, getPlace = () => 'void', getSpot = null, setPlace = () => {}, hasTown = async () => false, where = () => null, getBeside = null, setBeside = () => {}, getLit = null, setLit = () => {}, getSound = null, setSound = () => {}, onClose = () => {} } = {}) {
+export function createMenu({ doc = globalThis.document, win = globalThis.window, input, storage, getMode, setMode, getLight, setLight, getTime = null, setTime = () => {}, getPlace = () => 'void', getSpot = null, setPlace = () => {}, hasTown = async () => false, where = () => null, getBeside = null, setBeside = () => {}, getLit = null, setLit = () => {}, getSound = null, setSound = () => {}, onClose = () => {} } = {}) {
   const sheet = doc?.getElementById?.('game-menu'), bodyEl = doc?.getElementById?.('game-menu-body'), x = doc?.getElementById?.('game-menu-close');
   if (!sheet || !bodyEl) return { open() {}, close() {}, isOpen: () => false, off() {} };
   const offs = [];
@@ -159,6 +159,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
         <label class="game-check"><input type="checkbox" id="game-look-invert" aria-label="Invert looking up and down"${look.invertY ? ' checked' : ''} /><span>invert up and down</span></label>
       </div>
       <div class="sec"><h3>the light</h3>${seg('light', LIGHT_NAMES, getLight(), 'The light')}</div>
+      ${getTime?.() ? `<div class="sec"><h3>the time of the year</h3>${seg('time', getTime().all, getTime().now, 'The time of the year')}<p class="muted game-line">the river, the fields, the sky and what people do go by it.</p></div>` : ''}
       <div class="sec"><button type="button" class="login-alt" id="game-defaults">back to the defaults</button></div>`;
   }
   function padLine() {
@@ -182,6 +183,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
     if (t.dataset.beside) { setBeside(t.dataset.beside === 'together'); listening = null; render(); bodyEl.querySelector('[data-beside].on')?.focus?.(); return; }
     if (t.dataset.sound) { setSound(t.dataset.sound === 'on'); listening = null; render(); bodyEl.querySelector('[data-sound].on')?.focus?.(); return; }
     if (t.dataset.light) { setLight(t.dataset.light); listening = null; render(); bodyEl.querySelector(`[data-light="${getLight()}"]`)?.focus?.(); return; }
+    if (t.dataset.time) { setTime(t.dataset.time); listening = null; render(); bodyEl.querySelector('[data-time].on')?.focus?.(); return; }
     if (t.id === 'game-defaults') { const d = defaults(); input.setBindings(d); saveBindings(storage, d); listening = null; render(); bodyEl.querySelector('#game-defaults')?.focus?.(); return; }
     if (t.dataset.act) {
       const slot = t.dataset.slot === 'pad' ? 'pad' : +t.dataset.slot, same = listening && listening.action === t.dataset.act && listening.slot === slot;

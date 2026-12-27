@@ -276,6 +276,15 @@ const inSky = (l, names) => (Array.isArray(l) ? l : []).filter((o) => o && Objec
 
 /** What else is so at the moment: the page sends the word, and each of them is told it her own way. */
 export const SEEN = {
+  // THE FLOOD (game/city/year.mjs): the river stands over the fields
+  'river over': {
+    nedjem: 'The river is in flood: it stands over the fields on every side, brown with silt, and the city is an island. There is water where you do not want water.',
+    ashat: 'The river is in flood: it stands over all the fields, brown with silt, and the city is an island in it. From above it is one water from one desert to the other.',
+    medjat: 'The river is in flood: it stands over the fields on every side, brown with silt, and the city is an island. When it has gone they will sow.',
+    geru: 'The river is in flood. It is wide now, brown and thick with silt, over all the fields, and comes almost to the top of the landing.',
+    seshem: 'The river is in flood: it stands over the fields on every side, and your ways out of the city end in water.',
+    remet: 'The river is in flood: it stands over the fields on every side, brown with silt, and boats go over the land. Nobody can work in the fields until it has gone; then all of you sow.',
+  },
   // THE SEA ROAD (game/road/): which of the two cities somebody has sailed from, told to the gods of the other
   'from tyre': {
     nedjem: 'They have come here from Tyre, a city on an island in the sea, weeks away, aboard Oni, who is a ship. They smell of salt and of cedar, and a little of fish.',

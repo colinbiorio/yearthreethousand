@@ -5,8 +5,8 @@
 //
 // The year turns here as it did: they sowed when the flood had gone down, in November; the corn is a hand high at midwinter,
 // stands to the chest in March, is gold and cut in April, and after that the land lies in stubble until the river comes. (Known:
-// that order, emmer, barley and flax, clover for the beasts. Made: the weeks, and which strip has what. Not here yet: the
-// flood itself, July to October, when all of this was a lake.)
+// that order, emmer, barley and flax, clover for the beasts. Made: the weeks, and which strip has what. When the
+// river is over the fields, August to October, none of it is there: year.mjs.)
 import * as THREE from 'three';
 import { RIVER, SLIDE, bend, hash, landAt, seasonOf, westOf } from './land.js';
 import { NOISE_GLSL } from './noise.js';
@@ -133,7 +133,7 @@ export function createUnderfoot({ root, lite = false, time }) {
       const [a, y, c] = eye, b = bend(c), up = y - Math.max(0, landAt(a, c)); SEASON.value.set(...seasonOf(ms)); U.uEyeC.value.set(a, y, c); U.uBend.value.set(b, (bend(c + 40) - bend(c - 40)) / 80, c); U.uFeet.value.set(...feet);
       // the middle of the town is a long way from any field; over the hills there is none
       const tc = Math.hypot(Math.max(0, Math.abs((a - 118) / 300) - 0.42), Math.max(0, Math.abs((c - 78) / 400) - 0.42)) / 0.58, west = westOf(a, c), out = a < -400 || tc > 0.5, stony = west > 4300 || west < -3950 || landAt(a, c) > 2.7;
-      crops[0].visible = up < 9 && out && !(west > 5200); crops[1].visible = up < 26 && out && !(west > 5200); stones.visible = up < 16 && stony; if (stones.visible) lay(a, c); else was = '';
+      crops[0].visible = up < 9 && out && !(west > 5200) && !RIVER.over; crops[1].visible = up < 26 && out && !(west > 5200) && !RIVER.over; stones.visible = up < 16 && stony; if (stones.visible) lay(a, c); else was = '';
     },
     dispose() { for (const o of made) { o.geometry.dispose(); o.material.dispose(); } sg.dispose(); sm.dispose(); stones.dispose(); },
   };
