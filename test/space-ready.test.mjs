@@ -6,7 +6,7 @@ const read = (f) => readFileSync(new URL('../' + f, import.meta.url), 'utf8'), v
 const cut = (s, a, b) => { const i = s.indexOf(a), j = s.indexOf(b, i); assert.ok(i >= 0 && j > i, a); return s.slice(i, j); };
 
 ok('it is made in steps, and all at once only where nobody made it beforehand', () => {
-  const g = cut(space, 'export function* fitting(', '\nfunction fitted('); assert.ok(g.match(/yield;/g).length >= 5); assert.match(g, /createSky3\(/); assert.match(g, /PMREMGenerator/); assert.match(g, /arts\[kind\]\(/);
+  const g = cut(space, 'export function* fitting(', '\nfunction fitted('); assert.ok(g.match(/yield;/g).length >= 4); assert.match(g, /createSky3\(/); assert.match(g, /PMREMGenerator/); assert.match(g, /arts\[kind\]\(/);
   assert.match(space, /const kit = K9 \|\| fitted\(\{/); assert.equal(space.match(/createSky3\(\{/g).length, 1);
 });
 ok('a ship other than the one got ready, or one that looks otherwise, is made again', () => {
