@@ -16,6 +16,15 @@ ok('however it is asked for', () => {
   for (const t of ['horse', 'A HORSE!', 'be a horse please', 'show me a horse', 'what about a horse?', 'horses', 'turn into a pony']) assert.equal(becomes(t)?.line, 'a horse.', t);
   assert.equal(becomes('butterflies').shape.shape, 'butterfly'); assert.equal(becomes('an owl').line, 'an owl.');
 });
+ok('the hard ones, and what takes a few words to say (26 Dec 2026)', () => {
+  for (const [t, line] of [['a hand holding a hand', 'holding hands.'], ['two people holding hands', 'holding hands.'], ['a hand', 'a hand.'], ['a galloping horse', 'a galloping horse.'], ['horse running', 'a galloping horse.'], ['a horse', 'a horse.'],
+    ['a city at night', 'a city.'], ['the moon', 'a moon.'], ['a surfer on a wave', 'a surfer.'], ['a ferris wheel', 'a ferris wheel.'], ['mountains', 'a mountain.'], ['bunny', 'a rabbit.'], ['an octopus', 'an octopus.'], ['friends', 'friends.']]) assert.equal(becomes(t)?.line, line, t);
+});
+ok('no part of a thing is lost as it is read, and none is black: a body of light has no dark', () => {
+  const src = readFileSync(new URL('../src/wardrobe.mjs', import.meta.url), 'utf8'), rows = [...src.matchAll(/^  (?:'([^']+)'|([a-z]+)): \['[^']*', '((?:ball|box|cone|tube|ring|sheet|math|word) [^']*)'\],?$/gm)];
+  assert.ok(rows.length > 55, String(rows.length));
+  for (const [, a, b, parts] of rows) { const made = becomes(a || b).shape.made; assert.equal(made.length, parts.split(' | ').length, a || b); assert.ok(parts.length <= 1800, (a || b) + ' is too long to be read'); assert.ok(!/\bblack\b/.test(parts), a || b); }
+});
 ok('a name is written as it was typed, a greeting is answered', () => {
   assert.equal(word('Zoë'), 'Zoë'); assert.equal(word('my name is Ana Maria'), 'Ana Maria'); assert.equal(word('hi there'), 'hello');
 });

@@ -2600,6 +2600,10 @@ true land and heights, no city, road or field of today, in the same year as the 
 - **Places made by hand keep their ground**: a line in `door.js` OWN, and a ship that comes near goes there instead.
 - **Not yet**: rivers are only as wide as the surveys show them, a lake is walked on, there are no animals and no weather.
 
+**Never stuck (`patience.mjs`)**: whatever the way to a place waits for has its time (`within`), what is only good to have is not waited for (`orElse`), and a ground being lit can be given up
+(`lighting.stop()`): S or the wide button in a ship, another place on the map on foot. If it does not come, the ship is put back up over it (`space.back`). A new request on that way needs a
+time of its own; the test reads for it.
+
 ### First light on the Moon and Mars (25 December 2026, `src/game/worlds/`)
 
 The same for the two worlds whose heights are known all over. A ship that comes low over either is let down to its ground, walks,

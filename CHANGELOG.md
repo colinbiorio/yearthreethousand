@@ -5,11 +5,28 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **Dawn** (`src/game/lights.js`, `island/island.js`, `space/events.mjs` `sunAt`, `city/stage.js`, `city/remet-life.js`, `tyre/hours.js`, `babylon/hours.js`, `zhou/ji.js`; CITY.md "The parts of a day";
+- **2026-12-27** (latest) — **The Nile floods** (`src/game/city/year.mjs`, `land.js` `setRiver`, `around.js`, `stage.js`, `door.js` `TIMES`; CITY.md "The flood"; `test/city-flood.test.mjs`). At Karnak the river goes by the date:
+  lowest in June, brown with silt from July, over all the fields from August into October, when the city stands in it like an island and boats go over the land. The ship at the landing, her plank, the porters, the skiff and Geru rise
+  and sink with it. Whoever cannot wait for September finds "the time of the year" in the game's menu while in Karnak: today, harvest, low river or the flood; the Sun, the stars, the fields and what people do go by it. The gods there
+  know when the river is over the fields. Mended on the way: evening and night in Karnak come when the Sun is low, in every season, not at one fixed hour; and the visitor's AI is told of Karnak's dawn in its own words. How high the
+  water stood is ours: no record we found says. Not tried on a real phone.
+- **2026-12-26** — **The hard ones: a hug, a galloping horse, a city at night** (`src/wardrobe.mjs`; `test/wardrobe.test.mjs`). Said by name, with no account and no mind, the body could become about forty things, most of them
+  standing still. Thirty-one more join them, most of them chosen for being hard: two hands held, two friends, a hug, a horse at full gallop, a peacock, an octopus, a skull, a waterfall, a storm. The surfer has a real wave over them now. A few words together
+  are understood ("a hand holding a hand", "a horse running"). Nine older ones that were only a hint of the thing (heart, moon, galaxy, star, fire, ring, shell, DNA, infinity) are drawn anew.
+  On an upright screen every made form is drawn with larger lights (`src/body.js` `made`): all of them were faint on a phone. Each was drawn, looked at on the body at a computer's size and a phone's, and drawn again until it read at a glance. Two lessons from it are now told to every mind that shapes its
+  body: light has no dark, so an eye socket or a stripe is a gap or a deeper colour; and a leg that bends is one tube, or it comes apart at the knee. No request, no cost. Not tried on a real phone.
+- **2026-12-26** — **Dawn** (`src/game/lights.js`, `island/island.js`, `space/events.mjs` `sunAt`, `city/stage.js`, `city/remet-life.js`, `tyre/hours.js`, `babylon/hours.js`, `zhou/ji.js`; CITY.md "The parts of a day";
   `test/city-day.test.mjs`). The game had three lights and now has four: dawn is the first of them in the menu, in every place. In Karnak it is the true one: the Sun comes up a few minutes after you arrive, and near midwinter
   it does so over the line the temple is built on, behind the gap in the great gate. The four old cities have a morning: bread is set out and offerings are carried to the temple; in Tyre cloth is laid out; in Babylon the stacks of
   brick get up, and the watcher looks for what rises just before the Sun; in Zhouyuan a cock crows. Karnak has its seasons too: dates and dried figs and a fire by day in winter, sacks of grain at the boats in spring. Mended on the
   way: on a slow machine, when Karnak was drawn anew in fewer details, the light that had been chosen could be lost. The other three lights are as they were. Not tried on a real phone.
+- **2026-12-26** — **The open ocean is an ocean** (`src/game/earth/lay.mjs` `waterRound`, `earth/land.js`, `worlds/land.js`; `test/earth.test.mjs`). Somebody who chose a random place on the
+  Earth stood in a white nothing. The water there was never drawn: each ring of it was given the sea floor's bounds, and over deep sea the floor is kilometres down, so the page took the
+  water for out of sight. The sea has its own bounds now, at its own level, on the Earth and on the other worlds that have one.
+- **2026-12-26** — **Nobody is left waiting for a ground that never comes** (`src/game/earth/patience.mjs`, `door.js`, `view.js` `placeTo`, `space/space.js`; `test/patience.test.mjs`).
+  Coming down somewhere on the Earth waited on two things on the side, the note that somebody had come and the picture of the Earth, and if either went unanswered they stood in the void
+  for good with the ground ready. The note is now waited for a moment only, everything else has its time, and a ground that does not come puts the ship back up over it. While it is being lit
+  they can turn back (S, or the wide button on a phone) or choose another place on the map, which did nothing until then. A page older than the site is told to open again.
 - **2026-12-26** — **Time passing over what is built** (`src/game/things/age.js`, `foot-art.js`, `things-art.js`; GAME.md "Time passing over what is built"). What people build in the game grows old by
   real days: silver wood, moss, rust, green copper, grass and small flowers at its foot, and snow that lies on roofs. It is looks only, so nothing made is lost to it. A new tool, a brush, makes fresh what they look
   at, and their AI can do the same or make a thing old at once. Undo now leaves the tool in the hand as it was. Not tried on a real phone. Test: `test/age.test.mjs`.
