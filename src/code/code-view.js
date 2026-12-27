@@ -4336,13 +4336,14 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     handsOnly = false;
     if (pickUpOwed && !S.active && transport && S.conn === 'connected') { pickUpOwed = false; continueLast(); }
   }
-  // the folder of kode's conversation: the one here, else the newest kode holds (never the hands' own, nor a second opinion)
+  // the folder of kode's conversation: the one here, else the newest kode holds (never the hands' own, a second opinion, nor a thread:
+  // a thread's folder may be a copy it alone works in, and the terms name the folder of the conversation)
   async function handsFolder() {
     const a = activeSession(S);
-    if (a?.cwd && !a.hands) return a.cwd;
+    if (a?.cwd && !a.hands && !a.thread) return a.cwd;
     const r = await cmd({ cmd: 'session.list' }).catch(() => null);
     const rows = Array.isArray(r?.sessions) ? r.sessions : [];
-    return rows.find((x) => x && typeof x.cwd === 'string' && x.cwd && !x.hands && !x.aside && !(x.aside == null && !x.named && /^Compare: /.test(String(x.title || ''))))?.cwd || null;
+    return rows.find((x) => x && typeof x.cwd === 'string' && x.cwd && !x.hands && !x.aside && !x.thread && !(x.aside == null && !x.named && /^Compare: /.test(String(x.title || ''))))?.cwd || null;
   }
   const handsMode = () => ((S.providers.find((p) => p.id === 'claude')?.modes || MODES).includes('auto') ? 'auto' : 'acceptEdits');
   // the hands' conversation in that folder: the one kept, live or picked up again, else a new one

@@ -144,6 +144,9 @@ try {
     assert.ok(validateCommand({ cmd: 'thread.set', sid: 'a'.repeat(16), done: true, id: 'r' }).ok); assert.ok(!validateCommand({ cmd: 'thread.set' }).ok); assert.ok(!validateCommand({ cmd: 'thread.list', all: true }).ok);
     const src = readFileSync(join(ROOT, 'y3k-code', 'engine.mjs'), 'utf8');
     assert.match(src, /!isAside\(r\) && !isHands\(r\) && !r\.thread\)\.sort/, 'keep going would pick a thread up as the conversation');
+    // the hands work in the folder of the conversation, as the terms say: never in a thread's, which may be a copy it alone works in
+    const view = readFileSync(join(ROOT, 'src', 'code', 'code-view.js'), 'utf8'), at = view.indexOf('async function handsFolder()'), hf = view.slice(at, view.indexOf('const handsMode', at));
+    assert.match(hf, /a\?\.cwd && !a\.hands && !a\.thread/); assert.match(hf, /!x\.aside && !x\.thread/);
   });
 } finally { clearTimeout(watchdog); await engine.shutdown?.(); rmSync(base, { recursive: true, force: true }); }
 console.log(`\n${passed} passed`);
