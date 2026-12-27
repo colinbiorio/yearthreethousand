@@ -9,9 +9,11 @@ import { gives } from './bend.js';
 import { createFireArt } from './fire-art.js';
 import { createRopeArt } from './rope-art.js';
 import { createFieldArt } from './field-art.js';
+import { createFootArt } from './foot-art.js';
 import { createStreamArt } from './stream-art.js';
-import { add, mv, sub } from './hull.js';
+import { add, mv, sub, tmv } from './hull.js';
 import { MATTER } from '../../build.mjs';
+import { comesTo, daysOf, shows, weathered } from './age.js';
 
 const lin = (h) => new THREE.Color(h);
 // [its colour, a second in it, rough, metal, how fine its marks are]
@@ -69,7 +71,17 @@ vec3 stuff(vec3 g, float s, float k, vec3 a, vec3 b, out float up, out float ro)
   up = tf(q * 50.0) * 0.0009; return mix(a, b, tf(q * 5.0) * 0.6);
 #endif
 }`;
-const mats = new Map(), SEA = { value: -1e6 }, CLOCK = { value: 0 }, uses = { n: 0 };
+// what days in the open have done to it (age.js), and the snow that lies on it. vT: how much of its age shows, how far the weather comes to it there
+const TIME = /* glsl */ `
+void timed(inout vec3 c) {
+  float t = vT.x * vT.y, out1 = vT.y; if (t < 0.002 && uSnow * out1 < 0.002) return; vec3 q = vG + vS.x * 31.7; float f = tf(q * 2.6), g = tf(q * 11.0 + 5.0), top = max(vUp, 0.0);
+  c = mix(c, vec3(dot(c, vec3(0.3, 0.5, 0.2))) * vec3(1.06, 1.07, 1.05) + 0.03, uCome.y * t * (0.5 + 0.5 * f) * 0.85);
+  float gr = uCome.z * smoothstep(0.62 - 0.4 * t, 0.84 - 0.36 * t, g * 0.55 + f * 0.45); c = mix(c, mix(vec3(0.05, 0.13, 0.1), vec3(0.14, 0.3, 0.235), g * 0.8 + 0.25 * tn(vec3(q.xz * 40.0, q.y * 2.5))), gr * min(1.0, t * 3.0)); gMetal *= 1.0 - gr * 0.9 * min(1.0, t * 3.0); tRo += gr * 0.4 * t;
+  float ru = uCome.w * smoothstep(0.66 - 0.5 * t, 0.8 - 0.45 * t, g * 0.5 + f * 0.5) * min(1.0, t * 3.0); c = mix(c, mix(vec3(0.085, 0.032, 0.016), vec3(0.24, 0.088, 0.032), tn(q * 60.0) * 0.5 + g * 0.6), ru * 0.9); gMetal *= 1.0 - ru * 0.95; tRo += ru * 0.3;
+  float co = uCome.x * uDamp * t * (0.42 + 0.58 * top), mo = smoothstep(0.74 - 0.56 * co, 0.84 - 0.56 * co, f * 0.6 + g * 0.4) * min(1.0, t * 4.0); float hair = tn(q * 190.0); c = mix(c, mix(vec3(0.035, 0.06, 0.012), vec3(0.12, 0.17, 0.035), hair * 0.6 + g * 0.4), mo * 0.94); tUp += mo * (0.004 + 0.004 * hair); tRo += mo * 0.3;
+  float sn = smoothstep(0.0, 0.25, uSnow * out1 * smoothstep(0.3, 0.72, vUp) * 1.5 - (1.0 - uSnow) * (0.35 + f)); c = mix(c, vec3(0.86, 0.9, 0.95) * (0.93 + 0.07 * g), sn); tUp += sn * (0.012 + 0.01 * f); tRo = mix(tRo, 0.4, sn); gMetal *= 1.0 - sn;
+}`;
+const mats = new Map(), SEA = { value: -1e6 }, SNOW = { value: 0 }, DAMP = { value: 0.7 }, CLOCK = { value: 0 }, uses = { n: 0 };
 // the light of the sky in the house they are at (room-light.js), as every piece near it is lit: cells of air, the middle of a wall being none
 const ROOM = { uRoom: { value: null }, uRoomA: { value: new THREE.Vector4() }, uRoomB: { value: new THREE.Vector4() } };
 const SKYLIT = `uniform highp sampler3D uRoom; uniform vec4 uRoomA, uRoomB; varying vec3 vRoom;
@@ -80,11 +92,11 @@ function matOf(of) {
   m = clear ? new THREE.MeshPhysicalMaterial({ roughness: rough, metalness: 0, transparent: true, opacity: of === 'ice' ? 0.72 : 0.26, envMapIntensity: 1.2, clearcoat: 1, clearcoatRoughness: 0.05, side: THREE.DoubleSide, depthWrite: of === 'ice' }) : new THREE.MeshStandardMaterial({ roughness: rough, metalness: metal, envMapIntensity: metal ? 1 : 0.55 });
   const rust = { iron: '1.0', copper: '0.45', bronze: '0.35', lead: '0.3' }[of] || '0.0', head = `#define KIND ${kind}\n#define RUST ${rust}\n${of === 'rope' ? '#define TWIST\n' : ''}${MATTER[of].burn ? '#define BURNS\n' : ''}`;
   m.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, ROOM, { uA: { value: lin(a) }, uB: { value: lin(b) }, uFine: { value: fine }, uSea: SEA, uTime: CLOCK });
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aG; attribute vec3 aN; attribute vec2 aS; attribute vec2 aC; varying vec2 vC; varying vec3 vG; varying vec3 vNl; varying vec2 vS; varying float vY; varying vec3 vRoom;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvG = aG; vNl = aN; vS = aS; vC = aC; vRoom = (modelMatrix * vec4(transformed, 1.0)).xyz; vY = vRoom.y;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${head}varying vec3 vG; varying vec3 vNl; varying vec2 vS; varying vec2 vC; varying float vY; uniform vec3 uA, uB; uniform float uFine, uSea; uniform float uTime; float gMetal = 1.0; float tUp, tRo, tWet, tEmber = 0.0;\n${SKYLIT}\n${NOISE}\n${LOOK}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\ntWet = smoothstep(0.06, -0.02, vY - uSea); diffuseColor.rgb = stuff(vG * uFine, vS.x, vS.y, uA, uB, tUp, tRo) * mix(1.0, 0.5, tWet * float(RUST < 0.01));\n#ifdef BURNS\nif (vC.x > 0.001) { float cr = tf(vG * 19.0 + vS.x * 9.0), k = smoothstep(0.0, 0.55, vC.x * 1.5 + (cr - 0.5) * 0.5), al = smoothstep(0.42, 0.5, abs(fract(vG.y * 26.0 + cr * 1.3) - 0.5)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.016, 0.015) * (0.7 + 0.8 * cr) + vec3(0.16) * smoothstep(0.62, 0.8, cr) * smoothstep(0.5, 0.9, vC.x), k); tUp -= al * 0.004 * k; tRo += 0.2 * k; float br = tf(vG * 7.0 + vS.x * 5.0 + vec3(0.0, uTime * 0.12, uTime * 0.05)); tEmber = vC.y * k * (0.1 + 0.9 * smoothstep(0.45, 0.75, br)) * (0.25 + 0.75 * al * smoothstep(0.3, 0.6, cr)); }\n#endif')
+    Object.assign(sh.uniforms, ROOM, { uA: { value: lin(a) }, uB: { value: lin(b) }, uFine: { value: fine }, uSea: SEA, uTime: CLOCK, uSnow: SNOW, uDamp: DAMP, uCome: { value: new THREE.Vector4(...['moss', 'grey', 'green', 'rust'].map((k) => comesTo(of)[k])) } });
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aT; varying vec2 vT; varying float vUp; attribute vec3 aG; attribute vec3 aN; attribute vec2 aS; attribute vec2 aC; varying vec2 vC; varying vec3 vG; varying vec3 vNl; varying vec2 vS; varying float vY; varying vec3 vRoom;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvT = aT; vUp = normalize(mat3(modelMatrix) * normal).y; vG = aG; vNl = aN; vS = aS; vC = aC; vRoom = (modelMatrix * vec4(transformed, 1.0)).xyz; vY = vRoom.y;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\n${head}varying vec2 vT; varying float vUp; uniform vec4 uCome; uniform float uSnow, uDamp; varying vec3 vG; varying vec3 vNl; varying vec2 vS; varying vec2 vC; varying float vY; uniform vec3 uA, uB; uniform float uFine, uSea; uniform float uTime; float gMetal = 1.0; float tUp, tRo, tWet, tEmber = 0.0;\n${SKYLIT}\n${NOISE}\n${LOOK}\n${TIME}`)
+      .replace('#include <color_fragment>', '#include <color_fragment>\ntWet = smoothstep(0.06, -0.02, vY - uSea); diffuseColor.rgb = stuff(vG * uFine, vS.x, vS.y, uA, uB, tUp, tRo) * mix(1.0, 0.5, tWet * float(RUST < 0.01)); timed(diffuseColor.rgb);\n#ifdef BURNS\nif (vC.x > 0.001) { float cr = tf(vG * 19.0 + vS.x * 9.0), k = smoothstep(0.0, 0.55, vC.x * 1.5 + (cr - 0.5) * 0.5), al = smoothstep(0.42, 0.5, abs(fract(vG.y * 26.0 + cr * 1.3) - 0.5)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.018, 0.016, 0.015) * (0.7 + 0.8 * cr) + vec3(0.16) * smoothstep(0.62, 0.8, cr) * smoothstep(0.5, 0.9, vC.x), k); tUp -= al * 0.004 * k; tRo += 0.2 * k; float br = tf(vG * 7.0 + vS.x * 5.0 + vec3(0.0, uTime * 0.12, uTime * 0.05)); tEmber = vC.y * k * (0.1 + 0.9 * smoothstep(0.45, 0.75, br)) * (0.25 + 0.75 * al * smoothstep(0.3, 0.6, cr)); }\n#endif')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += mix(vec3(0.7, 0.05, 0.004), vec3(1.0, 0.24, 0.03), tEmber) * tEmber * 0.95;')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor + tRo - 0.4 * tWet, 0.04, 1.0);')
       .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ float sk = skyHere(inverseTransformDirection(geometryNormal, viewMatrix)); reflectedLight.indirectDiffuse *= sk; reflectedLight.indirectSpecular *= sk; }')
@@ -150,7 +162,7 @@ function shapeOf(x, seed) {
 }
 
 export function createThingsArt(scene, { lite = false } = {}) {
-  const drawn = new Map(), q = new THREE.Quaternion(), v = new THREE.Vector3(); uses.n += 1; let fire = null, water = null, ropes = null, land = null;
+  const drawn = new Map(), q = new THREE.Quaternion(), v = new THREE.Vector3(); uses.n += 1; let fire = null, water = null, ropes = null, land = null, foot = null;
   let room = null, making = null, roomKey = '', roomT = 0;
   function make(b) {
     const group = new THREE.Group(), by = new Map(), rows = [], spans = [];
@@ -162,7 +174,7 @@ export function createThingsArt(scene, { lite = false } = {}) {
       rows.push([x.of, t.idx.length]); spans.push({ x, of: x.of, at, to: t.p.length / 3, key: '' });
     });
     for (const [of, t] of by) {
-      const geo = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', t.p, 3], ['normal', t.n, 3], ['aG', t.g, 3], ['aN', t.m, 3], ['aS', t.s, 2], ['aC', new Float32Array(t.p.length / 3 * 2), 2]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); geo.setIndex(t.idx);
+      const geo = new THREE.BufferGeometry(); for (const [k, a, n] of [['position', t.p, 3], ['normal', t.n, 3], ['aG', t.g, 3], ['aN', t.m, 3], ['aS', t.s, 2], ['aC', new Float32Array(t.p.length / 3 * 2), 2], ['aT', new Float32Array(t.p.length / 3 * 2), 2]]) geo.setAttribute(k, new THREE.Float32BufferAttribute(a, n)); geo.setIndex(t.idx);
       const m = new THREE.Mesh(geo, matOf(of)); const pane = MATTER[of].look === 'glass'; m.castShadow = !lite && !pane; if (pane) m.userData.isleShadow = false; m.receiveShadow = true; m.userData.of = of; m.userData.steps = rows.filter((r) => r[0] === of).map((r) => r[1]); if (MATTER[of].look === 'glass') m.renderOrder = 4; m.matrixAutoUpdate = false; group.add(m);
     }
     for (const p of spans) { p.m = group.children.find((m) => m.userData.of === p.of); p.base = p.m.geometry.attributes.position.array.slice(p.at * 3, p.to * 3); }
@@ -177,6 +189,18 @@ export function createThingsArt(scene, { lite = false } = {}) {
         let X = s.base[j] - N.getX(i) * k, Y = s.base[j + 1] - N.getY(i) * k, Z = s.base[j + 2] - N.getZ(i) * k; if (bend) { const g = gives(S, [X - c[0], Y - c[1], Z - c[2]]); X += g[0]; Y += g[1]; Z += g[2]; } else if (x.off) { X += x.off[0]; Y += x.off[1]; Z += x.off[2]; }
         P.setXYZ(i, X, Y, Z); C.setXY(i, black, glow);
       } P.needsUpdate = true; C.needsUpdate = true;
+    }
+  }
+  // ---- its age, and what of it the weather comes to: a few pieces a frame, and only when something was built, moved, brushed, or an hour has gone
+  const asked = [];
+  function age(T, ages, budget = lite ? 2 : 5) {
+    if (!asked.length) { for (const [b, d] of drawn) for (const s of d.spans) asked.push([b, d, s]); } const P = T.physics, hour = Math.floor(Date.now() / 36e5), snow = SNOW.value > 0;
+    for (let n = 0; n < 160 && asked.length && budget > 0; n++) {
+      const [b, d, s] = asked.pop(); if (drawn.get(b) !== d) continue; const t = T.at(b.thing), i = b.parts.findIndex((p) => p.uid === s.x.uid); if (!t || i < 0) continue; const was = s.aged !== undefined;
+      const key = `${P.stamp}|${t.aged || 0}|${hour}|${snow}|${ages}`; if (key === s.aged || (was && !b.asleep && !b.held && s.when > performance.now() - 9000)) continue; s.aged = key; s.when = performance.now();
+      const old = ages ? shows(daysOf(t, s.x.i)) : 0, dull = old < 0.002 && !snow, A = s.m.geometry.attributes.aT, N = s.m.geometry.attributes.normal; if (dull && !s.dull && !s.inked) { s.dull = true; continue; } s.dull = dull; s.inked = true;
+      const w = dull ? null : weathered(P, b, i), o = b.at[i]; if (w) budget -= 1;
+      for (let v = s.at; v < s.to; v++) { let k = 0; if (w) { const n = tmv(o.m, mv(b.R, [N.getX(v), N.getY(v), N.getZ(v)])); let all = 0; for (let e = 0; e < 3; e++) { const z = n[e] * n[e]; k += z * w[e * 2 + (n[e] < 0 ? 1 : 0)]; all += z; } k /= all || 1; } A.setXY(v, old, k); } A.needsUpdate = true;
     }
   }
   // ---- the house they are at: the light of the sky in it, worked out again when something of it has moved, a few thousandths of a second a frame
@@ -198,7 +222,9 @@ export function createThingsArt(scene, { lite = false } = {}) {
   const drop = (d) => { scene.remove(d.group); for (const m of d.group.children) m.geometry.dispose(); };
   return {
     scene,
-    update(T, { sea = null, dt = 0, pale = false, eye = { x: 0, y: 2, z: 0 }, at = null } = {}) {
+    update(T, { sea = null, dt = 0, pale = false, eye = { x: 0, y: 2, z: 0 }, at = null, damp = 0.7, snow = 0, ages = true, soil = null } = {}) {
+      if (ages && soil && !lite) { foot ||= createFootArt(scene); foot.update(T, T.physics.floor, soil, eye, dt); } else if (foot) { foot.dispose(); foot = null; }
+      DAMP.value = damp; SNOW.value = snow; age(T, ages);
       if (at) light(T, at, dt);
       { const F = T.field, dug = F ? T.list.flatMap((t) => (t.dug || []).filter(Boolean)) : [], any = dug.length || F?.cells.size; if (any) land ||= createFieldArt(scene); if (land) { land.update(F, dug, T.physics.floor, { dt, eye, pale }); if (!any) { land.dispose(); land = null; } } }
       const flows = T.water?.list || []; if (flows.length) water ||= createStreamArt(scene, { lite }); if (water) { water.update(flows, dt, eye, { pale }); if (!flows.length) { water.dispose(); water = null; } }
@@ -218,7 +244,7 @@ export function createThingsArt(scene, { lite = false } = {}) {
     fireLight: () => fire?.light || null, fireLights: () => fire?.lights || [],
     /** how much of the sky's light is at a place, 0..1 */
     skyAt: (p) => (room ? room.at(p) : 1),
-    read: () => ({ ...(fire?.read() || {}), bodies: drawn.size, meshes: [...drawn.values()].reduce((n, d) => n + d.group.children.length, 0) }),
-    dispose() { room = making = null; ROOM.uRoomB.value.w = 0; ROOM.uRoom.value?.dispose(); ROOM.uRoom.value = null; land?.dispose(); land = null; fire?.dispose(); fire = null; water?.dispose(); water = null; ropes?.dispose(); ropes = null; for (const d of drawn.values()) drop(d); drawn.clear(); if (!--uses.n) { for (const m of mats.values()) m.dispose(); mats.clear(); } },
+    read: () => ({ ...(fire?.read() || {}), bodies: drawn.size, foot: foot?.count || 0, meshes: [...drawn.values()].reduce((n, d) => n + d.group.children.length, 0) }),
+    dispose() { foot?.dispose(); foot = null; room = making = null; ROOM.uRoomB.value.w = 0; ROOM.uRoom.value?.dispose(); ROOM.uRoom.value = null; land?.dispose(); land = null; fire?.dispose(); fire = null; water?.dispose(); water = null; ropes?.dispose(); ropes = null; for (const d of drawn.values()) drop(d); drawn.clear(); if (!--uses.n) { for (const m of mats.values()) m.dispose(); mats.clear(); } },
   };
 }

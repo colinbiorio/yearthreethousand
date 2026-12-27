@@ -101,6 +101,7 @@ import { LOOK_UP } from './drones.js';
 import { createThings } from './things/things.js';
 import { createThingsArt } from './things/things-art.js';
 import { change as changeIt, createPast } from './things/change.js';
+import { lies as liesOn } from './things/age.js';
 import { partsOf, voiceOf } from './things/voice.js';
 import { loadThings, saveThings, SITES, loadLiving, saveLiving } from './things/kept.js';
 import { createLiving } from './living/living.js';
@@ -744,6 +745,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (!w.things) { const G = w.ground, at = K.place === 'earth' && K.earth.body, S = at && siteAt(site), here = at ? { g: S.g, air: S.air, burns: false } : undefined; w.things = createThings({ most: K.lite ? 1200 : 2400, site, here, wind: at ? HERE[at]?.wind || S.wind || [0, 0, 0] : [2.6, 0, 4.2], floor: G ? (x, z) => G.height(x, z) : () => 0, sea: at && !S.water ? null : G ? 0 : WATER, trunks: w.trunks && ((x, z) => K.world.trunks?.(x, z) || []), kept: loadThings(storage, site) }); w.things.clock = () => { const p = skyAt(); return p?.body === 'earth' && Number.isFinite(p.lon) ? hourAt(p.lon) : NaN; }; if (!G && K.origin) w.things.shift(K.origin[0], K.origin[1]); }
     return w.things;
   }
+  // where grass comes up by itself at the foot of what stands (things/foot-art.js)
+  const soilAt = (x, z) => { const G = K.world.ground; return !!G && (K.place === 'earth' ? ['wood', 'grass'].includes(K.earth.land?.country([x, 0, z]).is) : G.height(x, z) >= 2.2); };
   // LIVING: what its AI has grown here (living/): under the sky, the ground and the air of the place
   function livingHere() {
     const w = K.world, T = thingsHere(); if (!T) return null; const site = siteNow();
@@ -772,7 +775,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const W = weatherHere(), V = K.void; if (K.weatherArt && (K.weatherArt.scene !== V.scene || !W)) { K.weatherArt.dispose(); K.weatherArt = null; } if (!W) return; const T = thingsHere(), P = T.physics, w = K.world;
     if (dt > 0) {
       const c = K.place === 'earth' && !W.dry ? K.earth.land.country(K.body.p) : null; W.step(dt, c ? { warm: c.warm ?? 18, wet: { wood: 0.85, grass: 0.7, bare: 0.3, snow: 0.7, shore: 0.7, sea: 0.75 }[c.is] } : {}); if (still0?.matches) W.flash = 0; if (!W.dry) P.wind = W.wind;
-      w.rain ||= createRain(T, { floor: P.floor }); w.rain.step(dt, { rain: W.rain, wind: W.wind, snow: W.snow, leans: W.asked === 'storm' ? STORM : 0 });
+      w.damp = c ? (c.is === 'snow' ? 0.3 : { wood: 0.9, grass: 0.7, bare: 0.3, shore: 0.6, sea: 0.7 }[c.is] ?? 0.7) : 0.85; w.lies = liesOn(w.lies ?? (W.snow && W.rain ? 0.5 : c?.is === 'snow' ? 0.8 : 0), { snowing: W.snow && W.rain > 0, rain: W.rain, warm: c ? c.warm ?? 18 : W.snow ? 0 : 24, cold: c?.is === 'snow' }, dt); w.rain ||= createRain(T, { floor: P.floor }); w.rain.step(dt, { rain: W.rain, wind: W.wind, snow: W.snow, leans: W.asked === 'storm' ? STORM : 0 });
       if (now > darkT) { darkT = now + 300; dark = roofed(K.body.p); }
       if (!W.snow && Math.random() < Math.min(9, W.rain * 0.4) * dt) { const a = Math.random() * 6.283, r = 1 + Math.random() * 7; V.drop(K.body.p[0] + Math.cos(a) * r, K.body.p[2] + Math.sin(a) * r, 0.05); }          // rings, where it falls on water
       if (W.thunder && P.here.air) sound.play('thunder', null, clamp(1.25 - W.thunder / 4500, 0.2, 1));
@@ -840,7 +843,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const V = K.void, T = K.world.things;
     if (K.thingsArt && K.thingsArt.scene !== V.scene) { K.thingsArt.dispose(); K.thingsArt = null; }
     if (!T || (!K.thingsArt && !T.list.length)) return;
-    K.thingsArt ||= createThingsArt(V.scene, { lite: K.lite }); K.thingsArt.update(T, { sea: T.physics.sea, dt, eye: K.camera.position, at: K.body.p, pale: !(LIGHTS[V.light].stars > 0) });
+    K.thingsArt ||= createThingsArt(V.scene, { lite: K.lite }); K.thingsArt.update(T, { sea: T.physics.sea, dt, eye: K.camera.position, at: K.body.p, pale: !(LIGHTS[V.light].stars > 0), damp: K.world.damp ?? 0.7, snow: K.world.lies || 0, ages: K.place !== 'void' && T.physics.here?.burns !== false, soil: soilAt });
   }
   function fireOn(t, lit) { const T = K.world.things, did = lit ? T.kindle(t) : T.douse(t); still = 0; say(did ? (lit ? `${t.name} is lit` : `${t.name} is put out`) : lit ? (!T.physics.here.burns ? T.physics.here.air ? 'nothing burns here · the air of Mars does not feed a flame' : 'nothing burns here · there is no air to feed a flame' : T.burning(t) ? `${t.name} burns already` : T.wet(t) ? `${t.name} is too wet to catch yet` : `${t.name} has nothing that will catch`) : `${t.name} was not burning`, 4); if (did && !lit) sound.play('quench', null, 0.7); thingsT = performance.now() + 1500; }
   function grow(d) {
@@ -1789,7 +1792,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
         else if (a === 'level' || a === 'platform') { plan.choice = a; planStep(); }
       });
       on(window, 'keydown', (e) => {
-        if (hands && root && !root.inert && !menu.isOpen() && !e.repeat && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable) { const n = /^(?:Digit|Numpad)([1-7])$/.exec(e.code); if (e.code === 'KeyZ' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); hands.act('undo'); } else if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); hands.act('press'); } else if (n) hands.nth(+n[1]); return; }
+        if (hands && root && !root.inert && !menu.isOpen() && !e.repeat && !/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(document.activeElement?.tagName || '') && !document.activeElement?.isContentEditable) { const n = /^(?:Digit|Numpad)([1-8])$/.exec(e.code); if (e.code === 'KeyZ' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); hands.act('undo'); } else if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); hands.act('press'); } else if (n) hands.nth(+n[1]); return; }
         if (!plan || !root || root.inert || menu.isOpen() || e.repeat || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || document.activeElement?.isContentEditable) return;
         if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); planPlace(); }
         else if ((e.code === 'Digit1' || e.code === 'Numpad1') && plan.r?.did === 'steep') { plan.choice = 'level'; planStep(); }

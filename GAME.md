@@ -417,6 +417,23 @@ Under build, "with your own hands". A shape is chosen (post, beam, wall, floor, 
 - **Keys:** 1 to 6 the shapes, Enter or a click puts it, R turns, E takes up, M is done. On a phone the view aims and one large round button puts it.
 - **Where:** `things/hand.js` (places, joins, holds; no page, tested by `test/hand.test.mjs`) and `byhand.js` (the light, the panel; fetched the first time it is chosen).
 
+### Time passing over what is built (26 December 2026)
+
+A home should look lived in when somebody comes back to it. So what stands grows old, by real days, whether or not anyone is there.
+
+- **Looks, never strength.** An old wall weighs and holds what it did. No piece is ever weaker or gone for its age, so nothing anyone made is lost to it.
+- **What it comes to** depends on what it is made of: wood goes silver, stone, brick and thatch grow moss where the country is damp, iron rusts, copper and bronze turn green;
+  gold, glass and steel stay as they are. The first day nothing shows, then it comes soon and ever more slowly, and at ninety days it is as old as it will ever look.
+- **Where the weather comes.** For each piece it is asked how much of its top the sky sees, and whether there is sky when one looks out from each side. The outside of a wall ages, the
+  inside hardly, a box under a roof not at all. The same says where snow lies: some four minutes of snowfall cover a roof, and it goes when it is warm.
+- **At its foot** grass and small flowers come up along what has stood a while, on soil only.
+- **The brush** (7 among the tools) makes fresh what is within about a metre of where they look, and it stays fresh from that day. Its AI writes "fresh", or "aged 30 years", in a
+  change, and is told when a thing is weathered.
+- Moved, a thing is as old as it was. A copy is new, and so is a new piece in an old house. What was kept before there was any of this began on the first visit after it.
+- **None of it** in the void, or where there is no air.
+- **Where:** `things/age.js` (numbers; `test/age.test.mjs`), `timed` in `things/things-art.js` (the drawing), `things/foot-art.js`. A few pieces are looked at a frame: about 0.03 ms with three things standing, some 0.4 while a village of 100 huts (1,900 pieces) is gone over, which takes six seconds.
+- **Left:** no nests, no cobwebs; a brush does not sweep snow; a phone in its plainest drawing shows no grass at the foot.
+
 ### Changing what stands (26 December 2026)
 
 In the same place, "change" (7) turns the row of shapes into a row of things to do to what stands, whoever built it.

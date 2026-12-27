@@ -14,6 +14,7 @@ import { toldFrom } from './show.mjs';
 import { when, yearWords } from './game/solar/clock.js';
 import { BODIES as WORLDS } from './game/solar/bodies.js';
 /** hours since midnight on Earth, by the sun, at this longitude: what a clock there is set to */
+const OLD = new Set(['its newness worn off', 'weathered', 'old and weathered']);       // things/age.js inWords
 export const hourAt = (lon) => (((when() / 3600000 + lon / 15) % 24) + 24) % 24;
 import { COMETS } from './game/space/comets.mjs';
 import { KNOWN, nameAt } from './game/worlds/moons.mjs';
@@ -170,7 +171,7 @@ export function thereFrom(t) {
   o.near = [...new Set((Array.isArray(t.near) ? t.near.slice(0, 40) : []).filter((x) => THINGS.includes(x)))].slice(0, 5);
   const l = t.place !== 'town' && t.lamp && typeof t.lamp === 'object' ? t.lamp : null, next = l && has(LAMPS, l.kind) && Object.hasOwn(WAYS, l.way) && Number.isInteger(l.way);
   if (l && (next || whole(l.lit, 4))) o.lamp = { lit: whole(l.lit, 4), ...(next ? { kind: l.kind, way: l.way, m: whole(l.m, 40000), ...(l.held === true ? { held: true } : {}) } : {}) };
-  if (t.place !== 'town' && t.place !== 'space') o.built = (Array.isArray(t.built) ? t.built.slice(0, 5) : []).filter((b) => b && typeof b.name === 'string' && has(HOWS, b.how)).map((b) => ({ name: b.name.replace(BUILT, ' ').replace(/\s+/g, ' ').trim().slice(0, 48) || 'something', how: b.how, kg: whole(b.kg, 9e6), m: whole(b.m, 40000), ...(b.on === true ? { on: true } : {}), ...(whole(b.broke, 99) ? { broke: whole(b.broke, 99) } : {}) }));
+  if (t.place !== 'town' && t.place !== 'space') o.built = (Array.isArray(t.built) ? t.built.slice(0, 5) : []).filter((b) => b && typeof b.name === 'string' && has(HOWS, b.how)).map((b) => ({ name: b.name.replace(BUILT, ' ').replace(/\s+/g, ' ').trim().slice(0, 48) || 'something', how: b.how, kg: whole(b.kg, 9e6), m: whole(b.m, 40000), ...(b.on === true ? { on: true } : {}), ...(OLD.has(b.old) ? { old: b.old } : {}), ...(whole(b.broke, 99) ? { broke: whole(b.broke, 99) } : {}) }));
   if (o.built?.length) { let n = 0; o.plans = (Array.isArray(t.plans) ? t.plans.slice(0, 2) : []).map(cleanBuild).filter((d) => d && (n += d.pieces.length) <= MAX_PIECES).map((d) => ({ ...d, name: d.name.replace(BUILT, ' ').replace(/\s+/g, ' ').trim().slice(0, 48) || 'something' })); }
   if (t.place !== 'town' && t.place !== 'space') { const n = whole(t.stands, 999); if (n > 5) o.stands = n; if (t.shore && Object.hasOwn(WAYS, t.shore.way) && Number.isInteger(t.shore.way)) o.shore = { way: t.shore.way, m: whole(t.shore.m, 999), ...(Number.isFinite(t.shore.deep) && t.shore.deep > 0 && t.shore.deep < 99 ? { deep: Math.round(t.shore.deep * 10) / 10 } : {}) }; }
   if (t.place !== 'town' && t.place !== 'space') o.living = (Array.isArray(t.living) ? t.living.slice(0, 5) : []).filter((b) => b && typeof b.name === 'string' && has(LIFE_HOWS, b.how)).map((b) => ({ name: b.name.replace(BUILT, ' ').replace(/\s+/g, ' ').trim().slice(0, 48) || 'something alive', how: b.how, m: whole(b.m, 40000), many: Math.max(1, whole(b.many, 200)), ...(b.tall > 0 ? { tall: Math.min(60, Math.round(b.tall * 100) / 100) } : {}), ...(b.many > 1 && b.wide > 0 ? { wide: Math.min(200, Math.round(b.wide * 10) / 10) } : {}), ...(b.leaps > 0 ? { leaps: Math.min(12, Math.round(b.leaps * 10) / 10) } : {}) }));
@@ -222,7 +223,7 @@ WHERE YOU TWO ARE. ${hostName} is in the open world of this site as they say thi
 - ${t.folk === 1 ? 'one person' : t.folk + ' people'} of the town near you both` : ''}${t.bots ? `
 - ${t.bots === 1 ? 'a bot is' : t.bots + ' bots are'} fighting ${hostName}${t.beside ? `. You strike nothing; you stand back to back with them, and turn aside a shot their guard does not cover, then need eight seconds before the next${t.turned ? `. You have turned ${t.turned} so far in this fight` : ''}` : ''}` : ''}${t.sees.map((s) => `
 - ${SIGHTS[s.i][0]}: ${WAYS[s.way]}, ${far(s.m)} off`).join('')}${(t.built || []).map((b) => `
-- built here: ${b.name}, ${b.kg || 'less than one'} kg, ${HOWS[b.how]}${b.on ? `, ${hostName} standing on it` : `, ${far(b.m)} off`}`).join('')}${t.stands ? `
+- built here: ${b.name}, ${b.kg || 'less than one'} kg, ${HOWS[b.how]}${b.old ? `, ${b.old}` : ''}${b.on ? `, ${hostName} standing on it` : `, ${far(b.m)} off`}`).join('')}${t.stands ? `
 - ${t.stands} things are built here in all; those are the nearest` : ''}${t.shore ? `
 - the nearest water: ${WAYS[t.shore.way]}, ${t.shore.m} m off${t.shore.deep ? `, no more than ${t.shore.deep} m deep for the first 24 m${t.shore.deep < 1.2 ? ': a boat to float there is broad and flat, with no board under it' : ''}` : ''}` : ''}${(t.plans || []).map((d) => `
 - the design of ${d.name} as it is now, for <<change>> only, never to be read out${/^my build\b/i.test(d.name) ? `. ${hostName} is putting this together with their own hands. Asked to finish it, see what it is becoming (a hut, a table, a bridge) and add what it lacks, with a door left open where people go in; asked to make it stand, brace it or mend what is weak. Either way their own pieces stay where they put them, and it stays small and theirs` : ''}:
