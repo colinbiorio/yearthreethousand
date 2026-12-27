@@ -1570,7 +1570,10 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       // (`threshold`, 0.3.28: where Claude Code makes room by itself, a little before the room is full; the page asks
       // first, between turns, with what to keep said)
       emit({ type: 'usage.context', used: c.totalTokens ?? null, limit: c.maxTokens ?? null, percent: c.percentage ?? null, breakdown: (c.categories || []).map((x) => ({ name: x.name, tokens: x.tokens, kind: x.kind })),
-        ...(c.isAutoCompactEnabled !== false && Number.isFinite(c.autoCompactThreshold) && c.autoCompactThreshold > 0 ? { threshold: c.autoCompactThreshold } : {}), source: 'context' });
+        ...(c.isAutoCompactEnabled !== false && Number.isFinite(c.autoCompactThreshold) && c.autoCompactThreshold > 0 ? { threshold: c.autoCompactThreshold } : {}),
+        // (0.3.73, the Memory panel) the memory files Claude Code says it has loaded, in its own words: where each is and
+        // which kind. Names only. The panel takes this over its own reading of the rules.
+        ...(Array.isArray(c.memoryFiles) ? { memory: c.memoryFiles.filter((m) => typeof m?.path === 'string').slice(0, 200).map((m) => ({ path: m.path.slice(0, 1024), type: String(m.type || '').slice(0, 24), tokens: m.tokens | 0 })) } : {}), source: 'context' });
     }
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   }

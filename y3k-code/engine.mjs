@@ -43,6 +43,7 @@ import { createBurn } from './burn.mjs';
 import { listAgents } from './agents.mjs';
 import { cleanThread, threadNote, toldBlock, threadsOf, makeCopy, dropCopy, copyRoot, listFolder, readText, searchText, reportOf } from './threads.mjs';
 import { transcriptHome } from './adapters/claude.mjs';
+import { folderMemory } from './memory.mjs';
 import { HANDS_SANDBOX_PLATFORMS } from './hands.mjs';
 import { parseUnified } from './diff.mjs';
 import { spawnChild, killTree } from './proc.mjs';
@@ -1447,6 +1448,14 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
       const t = trusted(cwd);
       if (t.error) return { ok: false, error: t.error, code: t.code };
       return { ok: true, ...(await searchText(t.real, q, { who: `${ctx.via || ''}|${ctx.origin || ''}|${ctx.ownerH || ''}` })) };
+    },
+    // THE MEMORY PANEL (0.3.73, memory.mjs): the memory files a trusted folder keeps (CLAUDE.md and its
+    // kin), each with how it is loaded. Names, sizes and times; one is read through workspace.read, by its rules. What
+    // stands outside the folder is named and never opened.
+    'workspace.memory': async ({ cwd }) => {
+      const t = trusted(cwd);
+      if (t.error) return { ok: false, error: t.error, code: t.code };
+      return { ok: true, ...(await folderMemory(t.real)) };
     },
     // THE THREADS (0.3.71, threads.mjs): the account's own; one marked done, or not; one's copy put away
     'thread.list': async (_c, ctx) => ({ ok: true, threads: threadsOf(indexRead().filter((r) => !r.ownerH || r.ownerH === ctx.ownerH), (sid) => sessions.has(sid)) }),

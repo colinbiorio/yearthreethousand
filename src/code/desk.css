@@ -163,6 +163,15 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 .fl-row span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .fl-row i { font-style: normal; color: #7f8896; font-size: 0.74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fl-row .ic { width: 13px; height: 13px; flex: none; color: #8b94a3; transition: transform 0.18s ease; } .fl-row[aria-expanded="true"] .ic { transform: rotate(90deg); }
 .fl-row:hover { background: rgba(255, 255, 255, 0.055); } .fl-row:disabled { opacity: 0.4; cursor: default; }
+/* the Memory panel (panels.js createMemory, 27 Dec 2026): each file, its state as a mark and in words (never colour alone) */
+.mm-note { flex: 1; min-width: 0; line-height: 1.4; } .mm-list { display: flex; flex-direction: column; gap: 1px; }
+.mm-row { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 6px 8px; border: 0; border-radius: 8px; background: none; color: #d8dde6; font: inherit; font-size: 0.82rem; text-align: left; }
+.dk-body button.mm-row { cursor: pointer; } button.mm-row:hover { background: rgba(255, 255, 255, 0.055); } button.mm-row:disabled { cursor: default; } .mm-row.out { color: #aab2bf; }
+.mm-name { display: flex; align-items: baseline; gap: 7px; min-width: 0; } .mm-name b { font-weight: 500; white-space: nowrap; } .mm-name i { flex: 1; min-width: 0; font-style: normal; color: #7f8896; font-size: 0.74rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .mm-name em { margin-left: auto; flex: none; font-style: normal; color: #7f8896; font-size: 0.72rem; }
+.mm-says { display: flex; align-items: baseline; gap: 6px; font-size: 0.75rem; color: #98a1af; line-height: 1.35; } .mm-mark { flex: none; width: 1em; text-align: center; color: #aab2bf; }
+.mm-mark.s-loaded { color: #8fd6a8; } .mm-mark.s-changed { color: #f0c36a; } .mm-mark.s-off, .mm-mark.s-shut { color: #7f8896; }
+.mm-of { padding: 0 2px 8px; } .mm-text { margin: 0; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; overflow-wrap: anywhere; color: #d8dde6; tab-size: 2; }
+.mm-row:focus-visible, .mm-text:focus-visible { outline: 1.5px solid rgba(214, 224, 244, 0.85); outline-offset: -1.5px; }
 .fl-code { display: flex; align-items: flex-start; font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; }
 .fl-code pre { margin: 0; font: inherit; } .fl-nums { flex: none; text-align: right; padding-right: 12px; color: #596172; user-select: none; -webkit-user-select: none; position: sticky; left: 0; } .fl-text { tab-size: 2; color: #dce1ea; outline: none; user-select: text; -webkit-user-select: text; }
 

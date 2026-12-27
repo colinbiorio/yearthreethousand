@@ -12,6 +12,9 @@ top, and move "(latest)" to it.*
   its name; the view follows the newest line when the layout moves it, and there is a button back to it; a page loaded again shows its threads. New on the desk: the pull request of the branch in hand, its checks as beads on a ring that
   turns until all have answered, through the person's own `gh`, reading only; and the Files panel and the terminal remember where one was, on the device. Those last two were written by that Claude. The engine's half comes with
   "update y3kode". Not tried on a real phone.
+- **2026-12-27** — **Words inside files, and a folder's memory** (y3kode 0.3.73; `y3k-code/threads.mjs` `searchText`, `memory.mjs`; `src/code/finder.js`, `panels.js`; `test/desk-search.test.mjs`, `test/desk-memory.test.mjs`).
+  ⌘K finds what is written in a file as well as what it is called, and opens the file at the line. Only files the Files panel would show are ever opened, and a line whose key is dotted out is no hit. The Memory panel lists the memory files a
+  folder keeps (CLAUDE.md and its kin), says which this conversation has loaded and when the others would be, and reads one. Each was made by a real Claude in a thread of its own, from the brief its conversation wrote. Needs "update y3kode".
 - **2026-12-27** — **A job is stopped from its row, and each says how long it took** (y3kode 0.3.73; `src/code/panels.js` `createJobs`, `jobEnded`; `src/code/render/items.js` `taskTook`; `y3k-code/engine.mjs` and
   `protocol.mjs` `session.stopTask`; `y3k-code/adapters/claude.mjs` `stopTask`; `test/desk-jobs.test.mjs`). Asked for: "the jobs panel should let me stop a job from its row, and say how long each took". Until now the only stop was Esc, which
   ends the whole turn. A running job's row in the Jobs panel now has a stop of its own, which asks Claude Code to end that one helper or command (its `stop_task`, by Claude Code's own id for it, which the engine keeps beside the id the page

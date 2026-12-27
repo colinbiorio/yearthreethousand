@@ -495,3 +495,158 @@ export function createPr(d) {
     changed() { if (d.up('pr') && cwd) look(); },   // (a turn has ended: it may have pushed)
   };
 }
+
+// ---- MEMORY: the memory files a folder keeps, which are loaded now, and one of them to read ---------------------------------
+// (27 Dec 2026; made by a real Claude in a thread of its own, on trial in kode.) The engine lists them (workspace.memory, y3k-code/memory.mjs) with
+// how each is loaded by Claude Code's own rules; this says what that comes to for the conversation on screen. Where
+// Claude Code itself has said which files it loaded (its answer about its context names them; state.js keeps it as
+// usage.context.memory), its word is taken over the rules, and the panel says which of the two it is going by. What was
+// read is what stood when the conversation began, so a loaded file changed since is marked. A press reads one, through
+// workspace.read and so by its rules, as plain words: nothing in a file is drawn, run or fetched. It only looks. What
+// stands outside the folder is named and has no press.
+export const MEMORY_ENGINE = '0.3.73', MEMORY_KEY = 'y3k-code:memory';
+const TOOLS = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini', opencode: 'OpenCode' };
+export const toolOf = (s) => (!s ? 'claude' : TOOLS[s.provider] ? s.provider : 'opencode');   // (every other model here runs through OpenCode)
+const MARKS = { loaded: '●', changed: '▲', later: '◌', off: '○', shut: '✕' };   // a shape for each state, never colour alone
+const slash = (p) => String(p || '').replace(/\\/g, '/');
+// What Claude Code said it loaded, as a set of whole paths; null when it has said nothing.
+// (An empty list is taken as nothing said: one of Claude Code's own paths answers with none where it did not look.)
+export function saidLoaded(s) { const m = s?.usage?.context?.memory; return Array.isArray(m) && m.length ? new Set(m.map((x) => slash(x.path))) : null; }
+// One file's state for the conversation on screen → { state, words, changed }.
+//   state: 'loaded' | 'later' (read when the coder comes to it) | 'off' (not loaded) | 'shut' (named, never opened)
+export function memoryState(f, got, s, hop = 0) {
+  const files = got?.files || [], tool = toolOf(s), name = TOOLS[tool], said = tool === 'claude' && !s?.hands ? saidLoaded(s) : null;
+  const top = !f.where && f.how !== 'import';
+  const since = (st) => (st.state === 'loaded' && s?.startedAt && f.at > s.startedAt ? { ...st, changed: true } : st);
+  if (f.shut) return { state: 'shut', words: `named with @ by ${f.by}; it is likely to hold a key, so it is not opened here` };
+  if (!s) return { state: 'later', words: f.reads === 'agents' ? (got?.bare && top ? 'read by Codex and OpenCode, and by Claude Code since no CLAUDE.md is here' : 'read by Codex and OpenCode') : f.reads === 'gemini' ? 'read by Gemini' : whenRead(f) };
+  if (s.hands) return { state: 'off', words: 'not loaded: the presence’s hands work without this folder’s memory' };
+  if (tool !== 'claude') {
+    const theirs = tool === 'gemini' ? f.reads === 'gemini' : f.reads === 'agents';
+    if (!theirs) return { state: 'off', words: `not read by ${name}, which reads ${tool === 'gemini' ? 'GEMINI.md' : 'AGENTS.md'}` };
+    if (top) return since({ state: 'loaded', words: `read by ${name} as this conversation began` });
+    return tool === 'gemini' ? { state: 'later', words: `further down: read by Gemini when it comes to ${f.where}` } : { state: 'off', words: `not read from here: ${name} reads the ones from the top down to the folder it works in` };
+  }
+  if (said) {
+    if (said.has(slash(got.root) + '/' + f.path)) return since({ state: 'loaded', words: f.by ? `loaded, brought in by ${f.by}` : 'loaded' });
+    if (f.reads !== 'claude' && !f.by) return { state: 'off', words: f.reads === 'gemini' ? 'not loaded: it is Gemini’s own' : 'not loaded: Claude Code reads it only where no CLAUDE.md is' };
+    if (f.how === 'near' || f.how === 'paths') return { state: 'later', words: 'not read yet: ' + whenRead(f) };
+    return { state: 'off', words: f.by ? `not loaded, though ${f.by} names it with @` : 'not loaded' };
+  }
+  // by the rules
+  if (f.by) { const by = files.find((x) => x.path === f.by), of = by && by !== f && hop < 5 ? memoryState(by, got, s, hop + 1) : { state: 'later' }; return of.state === 'loaded' ? since({ state: 'loaded', words: `loaded: brought in by ${f.by}` }) : { state: of.state === 'off' ? 'off' : 'later', words: `brought in by ${f.by}, when that is read` }; }
+  if (f.reads === 'gemini') return { state: 'off', words: 'not loaded: it is Gemini’s own' };
+  if (f.reads === 'agents') return got?.bare && top ? since({ state: 'loaded', words: 'read as this conversation began, since no CLAUDE.md is here' }) : { state: 'off', words: 'not loaded: Claude Code reads it only where no CLAUDE.md is' };
+  if (f.how === 'start') return since({ state: 'loaded', words: 'read as this conversation began' });
+  return { state: 'later', words: whenRead(f) };
+}
+const whenRead = (f) => (f.how === 'start' ? 'read as a conversation starts' : f.how === 'near' ? `read when the coder works with files in ${f.where}` : f.how === 'paths' ? `read when the coder works with files matching ${f.paths.join(', ')}` : `brought in by ${f.by}`);
+// One standing outside the folder: named, never opened.
+export function outsideState(o, got, s) {
+  const tool = toolOf(s), said = tool === 'claude' && !s?.hands ? saidLoaded(s) : null;
+  const where = o.why === 'above' ? 'above this folder' : o.why === 'home' ? 'your own, in your home folder' : o.why === 'managed' ? 'set for this computer' : o.why === 'said' ? 'named by Claude Code' : `named with @ by ${o.by}`;
+  const theirs = o.reads === tool || (o.reads === 'agents' && (tool === 'codex' || tool === 'opencode')) || (o.reads === 'agents' && tool === 'claude' && got?.bare && !o.by);
+  let state = 'later';
+  if (s && said && o.whole) state = said.has(slash(o.whole)) || (o.dir && [...said].some((p) => p.startsWith(slash(o.whole) + '/'))) ? 'loaded' : 'off';
+  else if (s) state = !theirs ? 'off' : o.why === 'import' ? 'later' : s.hands && o.why === 'above' ? 'later' : 'loaded';
+  return { state, words: `${where}: ${state === 'loaded' ? 'loaded' : state === 'off' ? 'not loaded' : !s ? `read by ${o.reads === 'agents' ? 'Codex and OpenCode' : TOOLS[o.reads] || 'Claude Code'}` : o.why === 'import' ? 'Claude Code asks you before it brings it in' : 'whether it is loaded is not known'}; not opened here` };
+}
+// The line over the list: what "loaded" is going by.
+export function memorySource(s) {
+  if (!s) return 'How each is loaded, by Claude Code’s rules. Open a conversation to see which are loaded now.';
+  if (s.hands) return 'The presence’s hands work without this folder’s memory: none of these is loaded.';
+  const tool = toolOf(s);
+  if (tool !== 'claude') return `${TOOLS[tool]} reads ${tool === 'gemini' ? 'GEMINI.md' : 'AGENTS.md'}. Loaded now, for this conversation, by its rules.`;
+  return saidLoaded(s) ? 'Loaded now, for this conversation, as Claude Code itself reports.' : 'Loaded now, for this conversation, by Claude Code’s rules: it has not said yet.';
+}
+
+export function createMemory(d) {
+  let cwd, got = null, reading = null, asked = 0, was = '', list = null, note = null, places = null, usageFor = null;
+  const able = () => d.least(d.version(), MEMORY_ENGINE);
+  const place = (c) => (places ||= readPlaces(d.kept?.(MEMORY_KEY))).get(c) || { open: [], reading: null };
+  const keep = () => { if (cwd) { place(cwd); d.keep?.(MEMORY_KEY, keepPlace(places, cwd, [], reading)); } };
+  const body = () => d.body('memory');
+  const kb = (n) => (n < 1024 ? `${n} B` : `${Math.round(n / 1024)} KB`);
+  const stateEl = (st) => [h('span.mm-mark.s-' + (st.changed ? 'changed' : st.state), { 'aria-hidden': 'true' }, MARKS[st.changed ? 'changed' : st.state]), h('span.mm-state', st.words + (st.changed ? '; changed since this conversation began' : ''))];
+  // every path Claude Code named that is neither in the folder nor already listed outside it: named too
+  function outsideAll(s) {
+    const out = (got.outside || []).map((o) => ({ ...o, whole: got.home && o.path.startsWith('~') ? slash(got.home) + o.path.slice(1) : o.path }));
+    const said = toolOf(s) === 'claude' && !s?.hands ? saidLoaded(s) : null, root = slash(got.root) + '/';
+    if (said) for (const p of said) {
+      if (p.startsWith(root) || out.some((o) => slash(o.whole) === p || (o.dir && p.startsWith(slash(o.whole) + '/')))) continue;
+      out.push({ path: got.home && p.startsWith(slash(got.home) + '/') ? '~' + p.slice(slash(got.home).length) : p, whole: p, why: 'said', reads: 'claude' });
+    }
+    return out;
+  }
+  function paint() {
+    if (reading || !got) return;
+    const s = d.session(), files = got.files || [];
+    const states = files.map((f) => memoryState(f, got, s)), n = states.filter((x) => x.state === 'loaded').length;
+    d.say('memory', 'Memory', s && files.length ? `${n} loaded` : d.folderName(cwd));
+    const again = btn('dk-btn', 'Read the folder again', icon('loop'), () => { got = null; gather(); });
+    note = h('div.mm-note.cv-small.muted', { role: 'status' }, memorySource(s));
+    const rows = files.map((f, i) => {
+      const st = states[i], at = f.path.lastIndexOf('/');
+      const b = h('button.mm-row', { type: 'button', disabled: !!f.shut, title: f.path, 'aria-label': `${f.path}: ${st.words}${st.changed ? '; changed since this conversation began' : ''}` },
+        h('span.mm-name', h('b', f.path.slice(at + 1)), at > 0 ? h('i', f.path.slice(0, at)) : null, f.shut ? null : h('em', [kb(f.size), d.ago?.(f.at)].filter(Boolean).join(' · '))), h('span.mm-says', stateEl(st)));
+      b.dataset.path = f.path;
+      if (!f.shut) b.addEventListener('click', () => read(f.path));
+      return b;
+    });
+    const out = outsideAll(s);
+    list = h('div.mm-list', files.length ? [h('div.th-group', 'In this folder'), rows] : h('div.muted.cv-small.mm-none', 'This folder keeps no memory yet.'),
+      got.more ? h('div.muted.cv-small', `and ${got.more} more`) : null,
+      out.length ? [h('div.th-group', 'Outside this folder: named, not opened here'), out.map((o) => { const st = outsideState(o, got, s); return h('div.mm-row.out', { title: o.path }, h('span.mm-name', h('b', o.path.split('/').pop() + (o.dir ? '/' : '')), h('i', o.path.split('/').slice(0, -1).join('/'))), h('span.mm-says', stateEl(st))); })] : null);
+    list.addEventListener('keydown', (e) => {
+      const by = { ArrowDown: 1, ArrowUp: -1 }[e.key]; if (!by) return;
+      const all = [...list.querySelectorAll('button.mm-row')].filter((x) => !x.disabled), i = all.indexOf(e.target?.closest?.('button.mm-row') || e.target); if (i < 0) return;
+      e.preventDefault(); all[(i + by + all.length) % all.length].focus();
+    });
+    swap(body(), h('div.fl-top', note, again), list);
+  }
+  async function gather() {
+    const mine = ++asked, c = cwd;
+    const r = await d.cmd({ cmd: 'workspace.memory', cwd: c }).catch(() => null);
+    if (mine !== asked || c !== cwd) return;
+    if (!r?.ok) { got = null; if (!reading) { d.say('memory', 'Memory', d.folderName(c)); swap(body(), h('div.muted.cv-small', r?.error || 'The folder’s memory could not be read.')); } return; }
+    got = r; was = sig();
+    if (!reading) paint();
+  }
+  async function read(path, remembered = false) {
+    const mine = ++asked, c = cwd; reading = path;
+    const r = await d.cmd({ cmd: 'workspace.read', cwd: c, path }).catch(() => null);
+    if (mine !== asked || c !== cwd) return;
+    // (one remembered from another day that is gone, or is now kept private: the list, and not a complaint about it)
+    if (remembered && !r?.ok) { reading = null; keep(); if (got) paint(); else gather(); return; }
+    keep();
+    if (!got) { const m = await d.cmd({ cmd: 'workspace.memory', cwd: c }).catch(() => null); if (mine !== asked || c !== cwd) return; if (m?.ok) { got = m; was = sig(); } }
+    const f = got?.files?.find((x) => x.path === path), st = f ? memoryState(f, got, d.session()) : null;
+    d.say('memory', path.split('/').pop(), path.split('/').slice(0, -1).join('/') || d.folderName(c));
+    const leave = () => { reading = null; keep(); const to = () => [...body().querySelectorAll('button.mm-row')].find((x) => x.dataset.path === path)?.focus(); if (got) { paint(); to(); } else gather().then(to); };
+    const back = btn('dk-btn', 'Back to the folder’s memory', icon('back'), leave);
+    const text = r?.ok && r.text != null && !r.binary ? h('pre.mm-text', { tabindex: '0', 'aria-label': path }, r.text) : null;   // (as plain words: nothing in it is drawn, run or fetched)
+    const top = h('div.fl-top', back, h('span.fl-path', { title: path }, path), text ? (() => { const cp = btn('btn.fl-ask', 'Copy the file', 'copy', () => copyText(r.text, cp)); return cp; })() : null);
+    const page = h('div.mm-read', top, st ? h('div.mm-says.mm-of', { role: 'status' }, stateEl(st)) : null,
+      text || h('div.muted.cv-small', r?.ok ? (r.binary ? 'Not words.' : 'Empty.') : r?.error || 'could not be read'), r?.cut ? h('div.muted.cv-small', 'Only its beginning is shown: it is a long file.') : null);
+    page.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); leave(); } });
+    swap(body(), page);
+  }
+  // what the list says depends on: the conversation, when it began, what Claude Code said it loaded
+  const sig = () => { const s = d.session(); return JSON.stringify([cwd, s?.sid, s?.provider, !!s?.hands, s?.startedAt, s?.usage?.context?.memory?.map((m) => m.path)]); };
+  function draw() {
+    if (!d.up('memory')) return;
+    if (!able()) { if (was !== 'old') { was = 'old'; d.say('memory', 'Memory', ''); swap(body(), h('div.cv-small.muted', `The Memory panel comes with y3kode ${MEMORY_ENGINE}: the memory files a folder keeps, and which of them the coder has loaded. Update y3kode to have it.`)); } return; }
+    const s = d.session(), c = s?.cwd || null;
+    if (c !== cwd) {
+      cwd = c; got = null; reading = null; asked++;
+      if (!c) { was = ''; d.say('memory', 'Memory', ''); swap(body(), h('div.muted.cv-small', 'The memory of the folder of the conversation on screen is shown here.')); return; }
+      const kept = place(c).reading;
+      if (kept) read(kept, true); else gather();
+    } else if (c && got && !reading && sig() !== was) { was = sig(); paint(); }
+    // Claude Code is asked once what it loaded, for the conversation on screen, if it is live and has not said
+    if (s && s.sid !== usageFor && toolOf(s) === 'claude' && !s.hands && s.state !== 'ended' && s.ready && !saidLoaded(s)) { usageFor = s.sid; d.cmd({ cmd: 'session.contextUsage', sid: s.sid }).catch(() => {}); }
+  }
+  // (what the coder wrote since: read again when a turn ends, if it is in sight)
+  function changed() { if (d.up('memory') && cwd && able()) gather(); else got = null; }
+  return { show() { const c = cwd; cwd = undefined; was = ''; if (reading && able() && c === (d.session()?.cwd || null)) { cwd = c; read(reading); } else draw(); }, hide() {}, draw, changed, able };
+}

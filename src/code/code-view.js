@@ -40,7 +40,7 @@ import { createDeck, DECK_KEY } from './deck.js';
 import { createSolids } from './solids.js';
 import { settle } from './settle.js';
 import { openFinder } from './finder.js';
-import { createThreads, createJobs, createFiles, createTerm, createPr, titleOf } from './panels.js';
+import { createThreads, createJobs, createFiles, createTerm, createPr, createMemory, titleOf } from './panels.js';
 const LIST_SAID = { add: 'Added', edit: 'Changed', move: 'Moved', done: 'Done', remove: 'Let go of', undo: 'Put back' };
 import { hasFiles, dropTarget, dropState, fitsAsIs, KODE_B64_MAX, INLINE_IMAGES, INLINE_MAX, MANY_ENGINE, KODE_SIDE, splitPictures } from '../kode-drop.js';
 import { shrinkPicture, pictureSize } from '../picture.js';
@@ -1131,6 +1131,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     ['jobs', 'Jobs', 'jobs', 'left', true, 'what is in hand, and what runs beside it'],
     ['checklist', 'Checklist', 'plan', 'left', false, 'what is planned, in order'],
     ['files', 'Files', 'files', 'left', false, 'the folder, and its files to read'],
+    ['memory', 'Memory', 'memory', 'left', false, 'the memory files the folder keeps, and which are loaded'],   // (panels.js createMemory)
     ['term', 'Terminal', 'term', 'right', false, 'a line for the folder\'s shell'],
     ['changes', 'Changes', 'diff', 'right', false, 'what is not committed yet'],
     ['pr', 'Pull request', 'merge', 'right', false, 'the branch\'s pull request, and its checks as they run'],
@@ -1156,7 +1157,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       // (27 Dec 2026: what a panel keeps on this device, where one was in a folder and the terminal's lines)
       kept: (k) => pref(`${k}:${getAccount()?.id || ''}`), keep: (k, v) => { pref(`${k}:${getAccount()?.id || ''}`, v); },   // (each account its own: a shared computer's next person does not read them)
     };
-    panels = { threads: createThreads(d), jobs: createJobs(d), files: createFiles(d), term: createTerm(d), pr: createPr(d) };
+    panels = { threads: createThreads(d), jobs: createJobs(d), files: createFiles(d), term: createTerm(d), pr: createPr(d), memory: createMemory(d) };
     const shows = { checklist: renderChecklist, changes: () => renderChanges(), connectors: renderConnectors, agents: renderAgents, activity: renderActivity, providers: renderProviders };
     const kinds = {};
     PANELS.forEach(([id, title, , side, first], at) => {
@@ -1164,7 +1165,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     });
     kinds.context.show = () => { if (!deck.desk) return; if (panel.open && !panel.docked) closePanel(); panel.docked = true; panel.el = null; panel.key = null; openPanel(); };
     kinds.context.hide = () => { if (panel.docked) { closePanel(); panel.docked = false; } };
-    Object.assign(kinds.term, { w: 520, h: 340 }); Object.assign(kinds.files, { w: 460, h: 520 }); Object.assign(kinds.changes, { w: 560, h: 520 }); Object.assign(kinds.pr, { w: 420, h: 480 });
+    Object.assign(kinds.term, { w: 520, h: 340 }); Object.assign(kinds.files, { w: 460, h: 520 }); Object.assign(kinds.changes, { w: 560, h: 520 }); Object.assign(kinds.memory, { w: 460, h: 520 }); Object.assign(kinds.pr, { w: 420, h: 480 });
     deck = createDeck({ root, main: ui.desk, kinds, wide: wideEnough, less: isLess, onWell: seatOrb, onChange: () => paintShelf(),
       store: { get: () => pref(DECK_KEY), set: (v) => pref(DECK_KEY, v) } });
     // the shelf: a glyph for each panel, lit while it is open
@@ -1224,7 +1225,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function deskHears(e) {
     if (/^(session\.(started|ended|title|state)|turn\.ended|permission\.|question\.|plan\.)/.test(e.type)) { deskDirty = true; frame(); }
     if (S.sessions.get(e.sid)?.thread && /^(session\.(started|ended|title)|turn\.ended)$/.test(e.type)) panels.threads.soon();
-    if (e.type === 'turn.ended' && e.sid === currentSession()?.sid) { panels.files.changed(); panels.pr.changed(); }
+    if (e.type === 'turn.ended' && e.sid === currentSession()?.sid) { panels.files.changed(); panels.pr.changed(); panels.memory.changed(); }
+    if (e.type === 'usage.context' && e.memory && e.sid === currentSession()?.sid) { deskDirty = true; frame(); }   // (Claude Code has said which memory files it loaded)
     if (e.type === 'git.status' && e.sid === currentSession()?.sid && isUp('changes') && !deck.body('changes').querySelector?.('.cv-diffs')) renderChanges();
   }
   let deskFor = null;
@@ -1232,7 +1234,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     deskDirty = false;
     if (!deck) return;
     const sid = currentSession()?.sid || null, moved = sid !== deskFor; deskFor = sid;
-    panels.threads.draw(); panels.jobs.draw(); panels.files.draw(); panels.term.draw(); panels.pr.draw();
+    panels.threads.draw(); panels.jobs.draw(); panels.files.draw(); panels.term.draw(); panels.pr.draw(); panels.memory.draw();
     if (moved) { if (isUp('changes')) renderChanges(); if (panel.docked) renderPanel(); }
     paintShelf();
   }
@@ -1286,7 +1288,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function find() {
     if (finder || !root) return;
     const s = currentSession(), items = [], put2 = (group, label, note, ic, run, words) => items.push({ group, label, note, icon: ic, run, words });
-    const ic = { threads: 'agent', jobs: 'todo', checklist: 'plan', files: 'folder', term: 'terminal', changes: 'branch', pr: 'branch', context: 'compact', agents: 'agents', connectors: 'plug', activity: 'activity', providers: 'key' };
+    const ic = { threads: 'agent', jobs: 'todo', checklist: 'plan', files: 'folder', memory: 'file', term: 'terminal', changes: 'branch', pr: 'branch', context: 'compact', agents: 'agents', connectors: 'plug', activity: 'activity', providers: 'key' };
     for (const [id, title, , , , what] of PANELS) put2('Panels', title, isUp(id) ? 'open' : what, ic[id], () => { if (id === 'context') { if (!panel.open) togglePanel(); } else deck.open(id, { focus: true }); }, what);
     put2('Threads', 'The conversation', 'go back to it', 'agent', () => openConversation());
     if (panels.threads.able()) put2('Threads', 'New thread', 'a piece of work with a fresh memory', 'plus', () => { deck.open('threads'); panels.threads.begin(); });

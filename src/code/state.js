@@ -672,7 +672,7 @@ export function apply(S, e, { replay = false } = {}) {
       if (e.used == null && s.usage.context?.used != null) break;
       // (a step's own count, 0.3.72: the whole of it; what it is made of stands as last asked)
       if (e.source === 'step') { s.usage.context = grown(s.usage.context, e); out.meta = true; break; }
-      s.usage.context = { used: e.used, limit: e.limit, percent: e.percent ?? (e.used && e.limit ? Math.round((100 * e.used) / e.limit) : null), breakdown: e.breakdown || null, ...(e.threshold > 0 ? { threshold: e.threshold } : {}) };
+      s.usage.context = { used: e.used, limit: e.limit, percent: e.percent ?? (e.used && e.limit ? Math.round((100 * e.used) / e.limit) : null), breakdown: e.breakdown || null, ...(e.threshold > 0 ? { threshold: e.threshold } : {}), ...(Array.isArray(e.memory) ? { memory: e.memory } : s.usage.context?.memory ? { memory: s.usage.context.memory } : {}) };   // memory: the files Claude Code says it loaded (the Memory panel)
       out.meta = true;
       break;
     case 'usage.limits': {

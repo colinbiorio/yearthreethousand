@@ -654,6 +654,12 @@ time over the edge.
   branch's pull request and its checks, read by the person's own `gh` while the
   panel is open. It only reads: to have a check mended, the words are put in the
   box for the person to send.
+- ⌘K also finds words inside files (`workspace.search`, 0.3.73): plain words, only
+  in files the Files panel would show, bounded in time, never handed to a program.
+- The Memory panel (`workspace.memory`, `y3k-code/memory.mjs`, 0.3.73) shows the
+  memory files the folder keeps and which of them this conversation has loaded, by
+  Claude Code's own word where it has given it. What stands outside the folder is
+  named and never opened.
 - The Jobs panel stops one job from its row (`session.stopTask`, y3kode 0.3.73:
   Claude Code's own `stop_task`, so the turn goes on where Esc would end it) and
   one that is over says how long it took. The stop is shown only where it can be

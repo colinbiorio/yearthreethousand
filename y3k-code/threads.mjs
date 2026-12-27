@@ -109,7 +109,7 @@ export const READ_MAX = 400 * 1024, LIST_MAX = 800;
 const PRIVATE = /^(?:\.env(?!\.(?:example|sample|template)$).*|.*\.(?:pem|key|p12|pfx|keychain|keychain-db|kdbx|jks)|id_(?:rsa|dsa|ecdsa|ed25519)|\.netrc|\.npmrc|\.pypirc|\.git-credentials|credentials(?:\.json)?|secrets?\.(?:json|ya?ml|toml))$/i;
 export const isPrivate = (name) => PRIVATE.test(String(name || ''));
 // a path asked for → the real one, inside the folder and reached through nothing hidden but the ordinary dot-files
-async function inFolder(root, path) {
+export async function inFolder(root, path) {
   const p = resolve(root, String(path || '.'));
   if (p !== root && !p.startsWith(root + sep)) return null;
   const full = await realpath(p).catch(() => null);
