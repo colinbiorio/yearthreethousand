@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **Zhouyuan has its days and its feasts** (`src/feasts.mjs` `sixty`, `FEASTS.zhou`; `src/game/zhou/feast.js`, new, fetched only on a feast; lines in `city/feast-day.js`, `earth/cities.js`, `zhou/stage.js`, `scrub.js`, `ji.js`, `menu.js`, `gods.mjs`; ZHOU.md "The days, and the feasts"; `test/feasts.test.mjs`).
+- **2026-12-27** (latest) — **Choose a feast in the old cities** (`src/game/menu.js`, `src/game/city/feast-day.js` `chooseFeast`, `speak.js`; `src/feasts.mjs` `dayOfFeast`; `src/gods.mjs`; `src/game/zhou/feast.js`; CITY.md; `test/feasts.test.mjs`).
+  The next feast can be weeks away. In Karnak, Tyre, Babylon and Zhouyuan the menu now has them under the map, each with where to look, and today as it is. The one that is chosen is put up at once, for that person alone, and the gods
+  there keep that day with them. Real minds were asked about Zhouyuan's: one had said that a feast day was not one, and one made up whom an empty mat is laid for; both are told more plainly now, and answer rightly. And the turned field
+  there no longer has a shader of its own, which in Firefox had held the picture up for over a second. Not tried on a real phone.
+- **2026-12-27** — **Zhouyuan has its days and its feasts** (`src/feasts.mjs` `sixty`, `FEASTS.zhou`; `src/game/zhou/feast.js`, new, fetched only on a feast; lines in `city/feast-day.js`, `earth/cities.js`, `zhou/stage.js`, `scrub.js`, `ji.js`, `menu.js`, `gods.mjs`; ZHOU.md "The days, and the feasts"; `test/feasts.test.mjs`).
   The fourth city was the one without a calendar. Its four gods are now told the day as its bronzes name it, by a round of sixty, with the month and what they said of the Moon; and four times it is dressed for something. At the first
   furrow a field outside the southern gate is turned with forked spades, two and two, by the world's clock, the cut earth dark behind them. After the harvest millet stands along the way and ale in pairs of jars up the great court. For the winter
   offering the bronzes steam before the hall between tall fires, with two red bulls, and one mat laid for nobody. And on the day dinghai a crucible goes from mould to mould at the foundry. Nobody is seen at any of it: the hands are Ji's. What is

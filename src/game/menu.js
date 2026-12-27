@@ -31,7 +31,11 @@ export const MODE_LINES = {
 };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const FEAST = { city: 'karnak', tyre: 'tyre', babylon: 'babylon', zhou: 'zhou' };          // FEASTS: what is kept there today, or comes next (city/feast-day.js)
-const feasts = (el) => import('./city/feast-day.js').then((D) => { for (const i of el.querySelectorAll('[data-feast]')) { const l = D.feastLine(i.dataset.feast); if (l) i.textContent = ` · ${l}`; } }).catch(() => {});
+const feasts = (el) => import('./city/feast-day.js').then((D) => {
+  for (const i of el.querySelectorAll('[data-feast]')) { const l = D.feastLine(i.dataset.feast); if (l) i.textContent = ` · ${l}`; }
+  // in a city that keeps feasts, one of them can be had today
+  const box = el.querySelector('#game-feasts'); if (box) box.innerHTML = D.feastChoices(box.dataset.home).map((f) => `<button type="button" class="game-place${f.on ? ' on' : ''}" data-keep="${f.id}" aria-pressed="${f.on}"><b>${esc(f.name)}</b><small>${esc(f.where)}</small></button>`).join('');
+}).catch(() => {});
 const SLOT_WORDS = { 0: 'first key', 1: 'second key', pad: 'controller button' };
 export const PLACE_LINES = {
   space: 'in a ship, among the Sun, the planets and their moons, where they stood 3,000 years ago',
@@ -61,7 +65,7 @@ export function cellText(b, action, slot) {
   return keyLabel(b.keys[action][slot]) || '—';
 }
 
-export function createMenu({ doc = globalThis.document, win = globalThis.window, input, storage, getMode, setMode, getLight, setLight, getTime = null, setTime = () => {}, getPlace = () => 'void', getSpot = null, setPlace = () => {}, hasTown = async () => false, where = () => null, getBeside = null, setBeside = () => {}, getLit = null, setLit = () => {}, getSound = null, setSound = () => {}, onClose = () => {} } = {}) {
+export function createMenu({ doc = globalThis.document, win = globalThis.window, input, storage, getMode, setMode, getLight, setLight, getTime = null, setTime = () => {}, getPlace = () => 'void', getSpot = null, setPlace = () => {}, hasTown = async () => false, where = () => null, getBeside = null, setBeside = () => {}, getLit = null, setLit = () => {}, getSound = null, setSound = () => {}, onFeast = () => {}, onClose = () => {} } = {}) {
   const sheet = doc?.getElementById?.('game-menu'), bodyEl = doc?.getElementById?.('game-menu-body'), x = doc?.getElementById?.('game-menu-close');
   if (!sheet || !bodyEl) return { open() {}, close() {}, isOpen: () => false, off() {} };
   const offs = [];
@@ -114,6 +118,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
     return `
       <div class="sec"><h3>where you are</h3><div class="game-places" role="group" aria-label="Places">${places.map((p) =>
         `<button type="button" class="game-place${p.id === place ? ' on' : ''}" data-place="${p.id}" aria-pressed="${p.id === place}"><b>${esc(p.name)}</b><small>${esc(PLACE_LINES[p.line || p.id])}${FEAST[p.id] ? `<i class="game-feast" data-feast="${FEAST[p.id]}"></i>` : ''}</small></button>`).join('')}</div></div>
+      ${FEAST[place] ? `<div class="sec"><h3>a feast</h3><div class="game-places" id="game-feasts" data-home="${FEAST[place]}" role="group" aria-label="The feast that is kept here"></div><p class="muted game-line">the city is dressed for the one you choose, and its gods keep that day with you. only you see it.</p></div>` : ''}
       ${getLit ? `<div class="sec"><h3>the lights</h3><p class="muted game-line">${getLit() ? `${getLit()} of ${LAMPS.length} awake. ${getLit() < LAMPS.length ? 'the next one is waiting for the two of you.' : 'you two woke them all.'}` : 'a light stands far off in the void. it takes two to wake it: you, and your AI beside you.'}</p>${getLit() ? '<div class="game-seg"><button type="button" class="game-segb" id="game-lit-again">let them sleep, and begin again</button></div>' : ''}</div>` : ''}
       <div class="sec"><h3>${esc(SHAPE.name)}</h3><div class="game-map">${mapSvg(SHAPE, place === 'island' && w ? { at: [w.p[0], w.p[2]], facing: w.yaw } : {})}</div>
         <p class="muted game-line">${esc(ISLAND_NOTE)}</p>${spot && !spot.body ? `<p class="muted game-line">${esc(EARTH_NOTE)}</p>` : ''}</div>`;
@@ -178,6 +183,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
     if (!t) return;
     if (t.dataset.tab) { tab = t.dataset.tab === 'map' ? 'map' : 'controls'; listening = null; render(); bodyEl.querySelector(`[data-tab="${tab}"]`)?.focus?.(); return; }
     if (t.dataset.place) { const p = t.dataset.place; close(); setPlace(p); return; }
+    if (t.dataset.keep) { const home = t.parentElement.dataset.home, id = t.dataset.keep; close(); import('./city/feast-day.js').then((D) => { const f = D.chooseFeast(home, id); onFeast(f ? `${f.name} · ${D.WHERE[f.id]}` : 'today, as it is'); }).catch(() => {}); return; }
     if (t.id === 'game-lit-again') { setLit(); close(); return; }
     if (t.dataset.mode) { setMode(t.dataset.mode); listening = null; render(); bodyEl.querySelector(`[data-mode="${getMode()}"]`)?.focus?.(); return; }
     if (t.dataset.beside) { setBeside(t.dataset.beside === 'together'); listening = null; render(); bodyEl.querySelector('[data-beside].on')?.focus?.(); return; }
