@@ -178,6 +178,10 @@ function stage(lite, st) {
   if (!kept?.renderer) {
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });       // edges smoothed, whatever else is plain
     renderer.toneMapping = THREE.NoToneMapping;
+    // the kind of shadow is part of every program's name, in places with no shadow too: a ground that chose it as it was being
+    // made had every program of the place still on screen made again, all in one frame, just before that place was put away. The
+    // same for all of them, from the start (whether there are shadows at all is still each place's own)
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.debug.checkShaderErrors = proving();          // three asks after each program at its first use, and waits for the answer: a held frame each time (as body.js)
     // the canvas takes the keys: it is focused when the void opens, so the jump key is the body's and not
     // a second press of whatever button brought the person here

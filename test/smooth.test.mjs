@@ -32,4 +32,7 @@ const view = src('game/view.js'), merc = src('mercury-buttons.js');
 assert.ok(merc.includes("const COPIES = typeof navigator !== 'undefined' && /firefox/i.test"));
 { const at = merc.indexOf('const flushBlits = () => {'), f = merc.slice(at, merc.indexOf('\n  };', at)); assert.equal(f.split('drawImage(r.canvas').length, 2, 'one read of the atlas a frame'); assert.ok(f.includes('b.octx.drawImage(from,')); }
 assert.ok(/if \(warming\) return;/.test(view), 'the picture that stands is kept while the next is got ready');
+// every place's programs carry the kind of shadow in their name: chosen once, it is never changed under a place that stands
+assert.ok(view.includes('renderer.shadowMap.type = THREE.PCFSoftShadowMap;'));
+for (const f of ['game/earth/land.js', 'game/worlds/land.js', 'game/road/stage.js']) for (const m of src(f).matchAll(/shadowMap\.type = ([\w.]+)/g)) assert.equal(m[1], 'THREE.PCFSoftShadowMap', f);
 console.log('smooth: ok');
