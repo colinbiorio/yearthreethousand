@@ -979,13 +979,15 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       mid: h('div.cv-mid'),
       main: h('div.cv-main'),
       scroll: h('div.cv-scroll'),
+      below: h('button.cv-below', { type: 'button', hidden: true, title: 'Go to the newest line, and follow it' }, icon('down'), h('span', 'newest')),
       list: h('div.cv-list'),
       homeEl: h('div.cv-home'),
       dock: h('div.cv-dock'),
     };
     ui.scroll.append(ui.list);
     ui.barWrap.append(ui.bar, ...ui.barLines);
-    ui.main.append(ui.scroll, ui.homeEl);
+    ui.main.append(ui.scroll, ui.homeEl, ui.below);
+    ui.below.addEventListener('click', () => { pin(); ui.below.hidden = true; });
     ui.mid.append(ui.main, ui.dock);
     ui.desk.append(ui.mid);
     ui.pane.append(ui.barWrap, ui.cmp, ui.banner, ui.desk);
@@ -2990,12 +2992,15 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       if (d < -0.5 && atBottom && sized && !handUp && Date.now() - handAt > 1500) { if (gap >= 2) pin(); return; }
       if (d < -0.5) atBottom = !handUp && gap < 2;   // up: off it (a layout's own shrink, with no hand, may stay on)
       else if (d > 0.5) atBottom = gap < (handUp ? 4 : 48);
+      below(gap);
     }, { passive: true });
     if (typeof ResizeObserver !== 'function') return;
-    ro = new ResizeObserver(() => { if (atBottom && ui) ui.scroll.scrollTop = ui.scroll.scrollHeight; });
+    ro = new ResizeObserver(() => { if (!ui) return; if (atBottom) ui.scroll.scrollTop = ui.scroll.scrollHeight; below(ui.scroll.scrollHeight - ui.scroll.scrollTop - ui.scroll.clientHeight); });
     ro.observe(ui.list);
     ro.observe(ui.scroll);
   }
+  // (27 Dec 2026: away from the newest line, a small way back to it; there was only scrolling)
+  function below(gap) { const no = atBottom || gap < 160 || !currentSession(); if (ui.below.hidden !== no) ui.below.hidden = no; }
   function wentUp() { wentUpAt = Date.now(); atBottom = false; }
   // To the bottom, and stay there. Observing afresh makes the observer report
   // after the next layout even if nothing changed size, so this never forces a

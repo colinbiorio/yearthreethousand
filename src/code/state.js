@@ -671,7 +671,7 @@ export function apply(S, e, { replay = false } = {}) {
     case 'usage.context':
       if (e.used == null && s.usage.context?.used != null) break;
       // (a step's own count, 0.3.72: the whole of it; what it is made of stands as last asked)
-      if (e.source === 'step') { s.usage.context = { ...(s.usage.context || {}), used: e.used, limit: e.limit, percent: e.percent }; out.meta = true; break; }
+      if (e.source === 'step') { s.usage.context = grown(s.usage.context, e); out.meta = true; break; }
       s.usage.context = { used: e.used, limit: e.limit, percent: e.percent ?? (e.used && e.limit ? Math.round((100 * e.used) / e.limit) : null), breakdown: e.breakdown || null, ...(e.threshold > 0 ? { threshold: e.threshold } : {}) };
       out.meta = true;
       break;
@@ -841,6 +841,13 @@ export function openRequest(s) {
 // subagent's own newest); then a thought or a reply still being written.
 // Only this turn's items are read (newer than its mark), and the newest 80 at
 // most: it is asked once a second.
+// A step's own count laid on what was last asked: what has been said since is the conversation's part, and comes off what
+// is left before it makes room (y3kode 0.3.72).
+export function grown(c, e) {
+  const by = c?.used != null ? e.used - c.used : 0;
+  const parts = Array.isArray(c?.breakdown) && by ? c.breakdown.map((p) => (p?.kind === 'free' ? { ...p, tokens: Math.max(0, p.tokens - by) } : /^messages$/i.test(p?.name || '') ? { ...p, tokens: Math.max(0, p.tokens + by) } : p)) : c?.breakdown;
+  return { ...(c || {}), used: e.used, limit: e.limit, percent: e.percent, ...(parts ? { breakdown: parts } : {}) };
+}
 export function nowDoing(s) {
   if (!s) return '';
   if (s.waiting > 0) return 'Waiting on you';
