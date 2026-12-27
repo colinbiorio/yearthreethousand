@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **The desk made beautiful** (`src/code/orrery.js`, `solids.js`, `deck.js`, `desk.css`, `panels.js`, `code-view.js`, `render/markdown.js`, `render/items.js`; `test/desk.test.mjs`).
+- **2026-12-27** (latest) — **The desk in Firefox, measured: nothing changed** (`CODE.md`, the desk).
+  Colin asked why a panel's opening loses about 100 ms and why a carried window runs at 45 to 50 frames a second on a busy Mac. Measured in a real Firefox that draws without a graphics card, old and new by turns. The opening's
+  loss is one long frame when the panel appears and half-rate frames after it, with every motion of the desk's own stilled; the drag's is the window turning under the hand, its blurred shadow most of all. Four mends were built and
+  each was measured against the desk as it is: the panels' edge under their body, and the carried window's shadow on a sheet of its own, as a square, as a picture, and sliding without turning. None gave a gain that stood clear of
+  the Mac's swing (drag 46, 46, 48 before and 49, 48, 48 after, at best), so none is in, and the code is as it was. What was found is in CODE.md's desk section, for whoever tries next, best on a Firefox with a graphics card.
+- **2026-12-27** — **The desk made beautiful** (`src/code/orrery.js`, `solids.js`, `deck.js`, `desk.css`, `panels.js`, `code-view.js`, `render/markdown.js`, `render/items.js`; `test/desk.test.mjs`).
   The page only: nothing of it waits for "update y3kode". The solids are liquid metal now and not lines, each face lit as chrome is. The Jobs panel begins with an orrery: the coder is the sun, in the orb's colours; each job that runs is a
   body on an orbit of its own, and the steps of the plan are beads on the outermost ring; a job that ends well falls into the sun, one that failed goes out. The panels are lit by the orb, from where it is and in what it wears. A panel comes
   out of its glyph and goes back into it, the others slide over, a window let go of while it moves glides on, comes to rest whole inside the frame, and stands to the edges of it and of other windows. New words are lit and cool to the page's
