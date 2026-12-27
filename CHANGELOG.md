@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **Shorter arrivals on the Earth, nothing kept of a place that was left, and a message that waits for the site** (`src/game/view.js` `putAway`, `src/game/figures/bones.js`, `src/brain.js` `askSite`; `test/smooth.test.mjs`).
+- **2026-12-27** (latest) — **A long visit, measured: chatting is lighter in Firefox, and a reply that broke off is not bought twice** (`src/mercury-buttons.js` `easeAtlas`, `src/brain.js` `fail`, `server.mjs` the stream's error, `src/game/fight.js`; `test/smooth.test.mjs`, `test/upstream-why.test.mjs`).
+  Chat, a place, home again, round after round, in Chrome and Firefox: timers, listeners and memory hold level, the home page stays at 60 pictures a second, and the hundredth line costs what the first did. What it found: in Firefox the canvas all the icons are
+  drawn in stayed at its full size long after something had opened, and one small label painted in every picture had the whole of it copied, 23 ms each time; it is cut to what it holds a third of a second later, and the copy costs under 2 ms. And when the line to
+  the site was cut, or a provider broke off, before a word had come, the page asked the other route for the same reply by itself, though the first may have been paid for. Now it says what happened, and the person asks again if they want to. A provider that was
+  never reached is still asked once more. Not tried: a real phone, Firefox in a real window.
+- **2026-12-27** — **Shorter arrivals on the Earth, nothing kept of a place that was left, and a message that waits for the site** (`src/game/view.js` `putAway`, `src/game/figures/bones.js`, `src/brain.js` `askSite`; `test/smooth.test.mjs`).
   Lighting a new ground changed the kind of shadow for the whole renderer, so every shader of the place still on screen was made again, in one frame, just before that place was put away: arriving in the Alps froze Firefox for 5.4 s, and now for 1.7 s at most.
   It is one kind from the start; no picture changes. Leaving the island left about 11 MB on the graphics card each time, and leaving any place about 1 MB more; both are given back, and a second visit holds no more than the first. And while the site is changed
   for a newer one it is away for about 24 seconds: a message sent in them failed. Now it is asked again until the site is there, and the person sees it thinking. Only the streamed route does so: there the host's error means that no provider was asked, and on the plain one it may not. Not tried on a real phone.
