@@ -38,7 +38,7 @@ import { bodies, createFigure } from './figure-soon.js';
 export { ready } from './figure-soon.js';      // (gate.js asks, before it opens this)
 import { createBody, advance, shown, shift, setMode, wish, WATER, SPRINT } from './body.js';
 import { ready } from './ready.js';
-import { climbBy, settleAt, settleTime, takesOver, thumbs, CLIMBS } from './thumbs.mjs';
+import { climbBy, handOf, settleAt, settleTime, takesOver, thumbs, CLIMBS } from './thumbs.mjs';
 import { createInput, wireInput, loadBindings, keyLabel, padLabel, DOES, ABOARD } from './input.js';
 import { rebase } from './rings.js';
 import { LIGHTS } from './lights.js';
@@ -270,11 +270,12 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     thumbing();
   }
   // ---- UNDER THE THUMB (thumbs.mjs): the buttons on the glass say what they do where the body is now; asked every frame, touched when it changes
-  let thumbed = '', climbing = 0, settling = null;
+  let thumbed = '', climbing = 0, settling = null, hand = '', handT = 0;
   const overLand = (p) => !!K.world.ground && K.world.ground.height(p[0], p[2]) > 0.5;
   function thumbing() {
     if (!touch || !root || !K) return; const S = K.space, near = !S && !K.aboard && K.body.grounded !== false ? nearShip(K.world.ships, K.body.p) : null;
-    const T = thumbs({ inSpace: !!S, space: S?.deed, still: !!S?.still, aboard: !!K.aboard, climbing: climbing > 0, settling: !!settling, ...(K.aboard && !S ? { high: K.aboard.p[1] - floorAt(K.aboard.p[0], K.aboard.p[2]) - SHIP_KIND[K.aboard.kind].hover, under: sunk() ? 'the sea floor' : overLand(K.aboard.p) ? 'the ground' : K.place === 'island' ? 'the island' : 'the water' } : {}), light: !!K.aboard?.light, sky: K.place !== 'town', near: near?.kind, ours: S || K.aboard || K.place === 'city' || K.place === 'road' ? '' : K.world.ships[0]?.kind, flying: K.body.flying, ...(S || K.aboard ? {} : { under: K.body.under, swims: K.body.swim && K.world.ground?.deep }) });
+    if (S || K.aboard || K.body.light) hand = ''; else { const now = performance.now(); if (now > handT) { handT = now + 200; hand = handOf(K.world.things, K.body.p, K.eye.yaw + Math.PI); } }          // (looked for five times a second)
+    const T = thumbs({ hand, inSpace: !!S, space: S?.deed, still: !!S?.still, aboard: !!K.aboard, climbing: climbing > 0, settling: !!settling, ...(K.aboard && !S ? { high: K.aboard.p[1] - floorAt(K.aboard.p[0], K.aboard.p[2]) - SHIP_KIND[K.aboard.kind].hover, under: sunk() ? 'the sea floor' : overLand(K.aboard.p) ? 'the ground' : K.place === 'island' ? 'the island' : 'the water' } : {}), light: !!K.aboard?.light, sky: K.place !== 'town', near: near?.kind, ours: S || K.aboard || K.place === 'city' || K.place === 'road' ? '' : K.world.ships[0]?.kind, flying: K.body.flying, ...(S || K.aboard ? {} : { under: K.body.under, swims: K.body.swim && K.world.ground?.deep }) });
     const key = `${T.up}|${T.down}|${T.dash}|${T.off?.text}|${T.deed?.id}|${T.deed?.text}`; if (key === thumbed) return; thumbed = key;
     const set = (id, text, label) => { const el = $(id); if (!el) return; el.hidden = !text; if (!text) { if (label) input.hold(label, false); return; } if (el.textContent !== text) { el.textContent = text; el.setAttribute('aria-label', text[0].toUpperCase() + text.slice(1)); } };
     set('#game-t-jump', T.up, 'jump'); set('#game-t-sink', T.down, 'down'); set('#game-t-dash', T.dash ? 'dash' : '', 'dash'); set('#game-t-deed', T.deed?.text || ''); set('#game-off', T.off?.text || ''); $('#game-off').dataset.deed = T.off?.id || '';
@@ -294,7 +295,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   function deed(id) {
     if (!K || menu.isOpen() || chooser.isOpen()) return;
     if (id === 'climb') { climbing = K.aboard ? 1e-3 : 0; if (climbing) say('up through the air · the stick takes it back', 4); } else if (id === 'level') { climbing = 0; settling = null; if (K.aboard) { setThrottle(K.aboard, 0); K.aboard.v = [0, 0, 0]; } } else if (id === 'settle') settle(); else if (id === 'call') { const s = K.world.ships[0]; if (s) putShip(s.kind); } else if (id === 'board' || id === 'off') boardOrLeave(); else K.space?.act(id);
-    thumbing();
+    handT = 0; thumbing();
   }
   function modeTo(mode, tell = true) {
     st.mode = setMode(K.body, mode); save(); showMode(); menu?.render();
@@ -839,11 +840,11 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     { const C = K.combat, To = C.torch; if (To.from && (To.mode === 'flame' || To.mode === 'jet')) for (let d = 0.4; d < (To.reach || 0) + 0.6; d += 0.5) T.physics.heat([To.from[0] + To.dir[0] * d, To.from[1] + To.dir[1] * d, To.from[2] + To.dir[2] * d], 0.55, 90); for (const F of C.fires) if (F.p || F.at) T.physics.heat(F.p || F.at, F.r || 0.9, 70); }
     // the hands: what is in reach may be taken hold of
     const kt = T.line(); if (kt && !on) T.letLine(); if (kt && on && kt.t > 9 && kt.id !== kiteSaid && !sayUntil && T.how(kt) !== 'flying') { kiteSaid = kt.id; say('the wind is not enough to lift it · run with it, or ask for some wind', 5); }
-    if (!T.swing() && !T.seatNear(body.p)) swingSaid = false; else if (on && !paddles && !hold0() && !swingSaid && !sayUntil) { swingSaid = true; say(`a swing · ${touch ? 'board, under ships,' : actKey('board')} sits you on it`, 4); }
+    if (!T.swing() && !T.seatNear(body.p)) swingSaid = false; else if (on && !paddles && !hold0() && !swingSaid && !sayUntil) { swingSaid = true; say(`a swing · ${actKey('board')} sits you on it`, 4); }
     // a door, a chair, a bed before them: said once for each
-    if (on && !T.held() && !T.resting() && !sayUntil && !board0() && now > homeT) { homeT = now + 250; const y = eye.yaw + Math.PI, D = T.doorNear(body.p, y), r = !D && T.home.restNear(body.p, y), k = D ? 'door' + D.open : r ? r.how : ''; if (k && !homeSaid.has(k)) { homeSaid.add(k); reachSaid = T.reach(body.p)?.id ?? reachSaid; say(`${touch ? 'board, under ships,' : actKey('board')} ${D ? (D.open ? 'shuts the door' : 'opens the door') : r.how === 'lie' ? 'lies down on it' : 'sits down on it'}`, 4); } }
-    const hold = T.held(); if (hold && !on) T.letGo(); if (on && !hold && !kt && !T.swing() && !T.seatNear(body.p) && !board0() && !nearShip(K.world.ships, body.p)) { const t = T.reach(body.p); if (t && t.id !== reachSaid && !sayUntil && t.t > 2) { reachSaid = t.id; say(`${t.name} · ${touch ? 'board, under ships, takes hold of it' : `${actKey('board')} takes hold of it`}`, 4); } }
-    const sl = paddles && T.sailing(), how = sl && (sl.wind < 0.8 ? 'calm' : sl.off > 150 ? 'ahead' : 'drives'); if (sl && how !== sailSaid && !sayUntil) { if (how !== 'drives') say(how === 'calm' ? 'no wind to speak of · ahead paddles' : 'straight into the wind no sail drives · steer to one side of it', 5); sailSaid = how; } const board = board0(); if (board && !paddles && board.thing !== afloatSaid && !sayUntil) { afloatSaid = board.thing; say(`it carries you · ${touch ? 'board, under ships,' : actKey('board')} takes the ${T.hasSail() ? 'helm' : 'paddle'}`, 6); } else if (!board) afloatSaid = null;
+    if (on && !T.held() && !T.resting() && !sayUntil && !board0() && now > homeT) { homeT = now + 250; const y = eye.yaw + Math.PI, D = T.doorNear(body.p, y), r = !D && T.home.restNear(body.p, y), k = D ? 'door' + D.open : r ? r.how : ''; if (k && !homeSaid.has(k)) { homeSaid.add(k); reachSaid = T.reach(body.p)?.id ?? reachSaid; say(`${actKey('board')} ${D ? (D.open ? 'shuts the door' : 'opens the door') : r.how === 'lie' ? 'lies down on it' : 'sits down on it'}`, 4); } }
+    const hold = T.held(); if (hold && !on) T.letGo(); if (on && !hold && !kt && !T.swing() && !T.seatNear(body.p) && !board0() && !nearShip(K.world.ships, body.p)) { const t = T.reach(body.p); if (t && t.id !== reachSaid && !sayUntil && t.t > 2) { reachSaid = t.id; say(`${t.name} · ${actKey('board')} takes hold of it`, 4); } }
+    const sl = paddles && T.sailing(), how = sl && (sl.wind < 0.8 ? 'calm' : sl.off > 150 ? 'ahead' : 'drives'); if (sl && how !== sailSaid && !sayUntil) { if (how !== 'drives') say(how === 'calm' ? 'no wind to speak of · ahead paddles' : 'straight into the wind no sail drives · steer to one side of it', 5); sailSaid = how; } const board = board0(); if (board && !paddles && board.thing !== afloatSaid && !sayUntil) { afloatSaid = board.thing; say(`it carries you · ${actKey('board')} takes the ${T.hasSail() ? 'helm' : 'paddle'}`, 6); } else if (!board) afloatSaid = null;
     if ((T.list.length || K.world.living?.list.length) && !thingsT) thingsT = now + (T.list.length > 12 ? 20000 : 6000);
     if (thingsT && now > thingsT) { if (!K.world.living?.list.length && T.mark() && T.mark() === keptAs) thingsT = 0; else keepThings(); }
   }
@@ -1038,7 +1039,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     st.weapon = K.combat.weapon; save(); labelWeapon();
     say(weaponWords(st.weapon), 6);
   }
-  const actKey = (id) => (touch ? { attack: (WORDS[K?.combat?.weapon] || WORDS.ring)[0], whirl: (WORDS[K?.combat?.weapon] || WORDS.ring)[2], guard: 'guard', bind: 'bind', spawn: 'bots', board: 'ships', weapon: 'weapons' }[id] : input.device === 'pad' ? padLabel(input.bindings.pad[id]) : keyLabel(input.bindings.keys[id][0] || input.bindings.keys[id][1])) || id;
+  const actKey = (id) => (touch ? { attack: (WORDS[K?.combat?.weapon] || WORDS.ring)[0], whirl: (WORDS[K?.combat?.weapon] || WORDS.ring)[2], guard: 'guard', bind: 'bind', spawn: 'bots', board: 'the wide button', weapon: 'weapons' }[id] : input.device === 'pad' ? padLabel(input.bindings.pad[id]) : keyLabel(input.bindings.keys[id][0] || input.bindings.keys[id][1])) || id;
 
   // ---- the ships (stage 4). The bar's ships list: the five (those not made yet greyed); near one, a line to board it;
   // aboard, one to step off; with one put, one to send it away. One ship is put at a time, in front of the body.

@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **What rises by warm air** (`src/game/things/hot-air.js`, `bag-art.js`, `physics.js`, `things.js`, `view.js`, `src/build.mjs`; GAME.md "What rises by warm air"). Its AI can build a paper
+- **2026-12-27** (latest) — **On a phone, one button for the hands** (`src/game/thumbs.mjs` `handOf`, `view.js`; `test/thumbs.test.mjs`). What is built could be used with one key: a door opened, a swing sat on, a
+  wheel turned, the balloon's burner taken. On a phone that key was a row in the ships menu, and the hint sent people there. The wide button under the right thumb now says what the hand can do where they stand ("take
+  the burner", "open the door"), and the same button lets go again. A ship that stands near still comes first. Not tried on a real phone.
+- **2026-12-27** — **What rises by warm air** (`src/game/things/hot-air.js`, `bag-art.js`, `physics.js`, `things.js`, `view.js`, `src/build.mjs`; GAME.md "What rises by warm air"). Its AI can build a paper
   lantern that is let go into the sky, and a hot air balloon a person rides over the island. Nothing is scripted: the flame warms the air in the bag, the skin loses the heat, and the bag is lifted by the weight of the
   air it no longer holds, so it takes a while to leave the ground, goes where the wind goes, sinks as it cools, and does nothing where there is no air. The board key takes the burner: ahead burns, back lets warm air
   out at the top. Also: a machine that hauls on cords (a drawbridge) is given a base by itself, since one a real mind drew pulled down its own gate. Not tried on a real phone. Test: `test/hot-air.test.mjs`.
