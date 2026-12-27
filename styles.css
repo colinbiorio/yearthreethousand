@@ -5659,7 +5659,7 @@ body.in-code .home-panel-head { display: none; }
 .cv-modecard.m-plan::before { background: #8fb8ff; } .cv-modecard.m-acceptEdits::before { background: #c9a2ff; } .cv-modecard.m-auto::before { background: #ffbd2e; }
 .cv-modecard:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.055); }
 .cv-modecard span { font-size: 0.84rem; color: #9aa2af; line-height: 1.45; }
-.cv-rec { position: absolute; top: 12px; right: 12px; font-style: normal; font-size: 0.66rem; padding: 2px 8px; border-radius: 999px; background: rgba(155, 232, 160, 0.12); color: #9be8a0; }
+.cv-rec { align-self: flex-start; font-style: normal; font-size: 0.66rem; padding: 2px 8px; border-radius: 999px; background: rgba(155, 232, 160, 0.12); color: #9be8a0; }
 .cv-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 12vh 20px 0; }
 .cv-emptytitle { font-size: 1.1rem; font-weight: 600; color: #fff; }
 
