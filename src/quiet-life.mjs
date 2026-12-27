@@ -120,15 +120,14 @@ scene 26s:
 scene 34s:
   stand body
   k = smooth(0, .34, s)*(1 - smooth(.72, 1, s))
-  a = t*.05 + luck*tau
-  far = 1.35 + .6*r
-  u = x0*cos(a) - y0*sin(a)
-  v = x0*sin(a) + y0*cos(a)
-  x = mix(x0, u*far, k)
-  y = mix(y0, v*far*.8, k)
-  z = mix(z0, z0*.4 - 1.5*r, k)
-  glow = 1 - .45*k + .35*k*sin(t*(.3 + .5*q) + w*tau)
-  size = 1 - .25*k*r` },
+  a = i*tau*61 + t*.05 + luck*tau
+  far = 8.5*sqrt(r)
+  bright = exp(-9*w)
+  x = mix(x0, far*cos(a), k)
+  y = mix(y0, far*sin(a)*.75, k)
+  z = mix(z0, -1.5*q, k)
+  glow = 1 - .7*k + k*bright*(1.1 + .3*sin(t*(.3 + .5*q) + w*tau*40))
+  size = 1 + k*(.9*bright - .3)` },
   { id: 'first-dawn', when: 'rest', hours: [5, 9], title: 'a low sun coming up', text: `hologram: a low sun coming up
 scene 30s:
   stand body
@@ -140,7 +139,7 @@ scene 30s:
   x = mix(x0, sea ? far*cos(a) : x0*.42 + (luck2 - .5)*2, k)
   y = mix(y0, sea ? -2.2 + .16*sin(x0*1.3 + t*.8 + luck3*tau) : up + y0*.42, k)
   z = mix(z0, sea ? far*sin(a)*.8 : z0*.42 - 1, k)
-  glow = 1 + .3*k*smooth(.2, .8, s)` },
+  glow = 1 - k*(sea ? .75 : .6 - .15*smooth(.2, .8, s))` },
   { id: 'first-knot', when: 'thinking', title: 'a thread it is following', text: `hologram: a thread it is following
 scene 30s:
   stand body
