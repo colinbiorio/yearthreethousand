@@ -266,5 +266,14 @@ city's stuffs is about 25: the painted sheets are nearly nothing, the ground and
 ## Somebody who has never been there
 
 - The first thing people do is walk straight on. Where a city sets them down (`ARRIVE`) that has to be dry and lead somewhere: `test/leads.test.mjs` walks it.
-- With no AI connected a god says nothing, but can be asked for what its body does: `src/god-asks.mjs`, by each god's own `does`. `can(id, act)` of a city's gods says why not, when it cannot be done just there (no open ground for a lion; nobody aboard Oni). With an AI connected those buttons are not there: one asks in words, and the god chooses.
+- With no AI connected a god says nothing, but can be asked for what its body does: `src/god-asks.mjs`, by each god's own `does`. `can(id, act)` of a city's gods says why not, when it cannot be done just there (no open ground for a lion). Oni, asked from the quay, waits until they are aboard. `offers(id, act)` says which are worth showing as the god is now. With an AI connected those buttons are not there: one asks in words, and the god chooses.
 - For the first eight seconds the line of the city stands, and what its gods do is told after it. A little later it is said once who leads here.
+
+## What the bricks are building (`src/bricks-work.mjs`, `../babylon/work.js`; 27 December 2026)
+
+By the landing in Babylon, on the city's side, Libittu builds an animal of bricks, `HIGH` metres at the shoulder: one from the first crescent to the
+fourteenth day of the month, one from the fifteenth to its end. Twelve days they build, from six to six by the Sun there; then it stands whole until
+the next is begun. `workAt(ms)` is all of it, from the world's clock, so everybody sees the same and nothing is sent or kept. The animal's shape
+is that of `beasts.js`, put into bricks course by course; its legs are walls (`putThere` in `../babylon/town.js`). The page never says what
+it is before it is whole, and Libittu is not told either, but for one sign of it, until somebody guesses right (`workTold`: a mind that was told the answer gave it away). *Made up:* all of it. To look at another day: `?at=2027-01-02T09:00Z`
+shifts everything else too, so in the console `import('/src/game/solar/clock.js')` and `clock.set(Date.parse('…') - ERA)`.

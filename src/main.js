@@ -28,7 +28,7 @@ import { wireRoomChoice, ultraTitle, ultraNote } from './room-choice.js';
 import { wireInert } from './inert-hidden.js';
 import { detectPlatform } from './code/platform.js';
 import { createSpeedReadout } from './speed.js';
-import { createVersionWatch, newVersionNote } from './ship.js';
+import { createVersionWatch, newVersionNote, kodeWas } from './ship.js';
 import { createDoor } from './door.js';
 import { createSocial } from './social.js';
 import { createBack } from './back.js';
@@ -2084,8 +2084,8 @@ async function revealCode(asked = fetch('/api/health').then((r) => r.json())) {
   btn.hidden = !allowed || (matchMedia('(pointer: coarse)').matches && !hasDesktopBridge());
   fitRailBulge();
   if (btn.hidden) return;
-  // arriving from the engine's own link (it pairs), or from #code: straight in
-  if (pendingPairing() || codeAsked) { codeAsked = false; openCodeRoom(); return; }
+  // arriving from the engine's own link (it pairs), or from #code: straight in; so too back from a reload in kode (ship.js)
+  if (pendingPairing() || codeAsked || (account && !viewing() && kodeWas(account.id))) { codeAsked = false; openCodeRoom(); return; }
   if (!account) return;   // a guest's click only says to sign in: nothing to fetch ahead
   // Otherwise fetch the Code screen's modules a little after the glyph shows,
   // so the first click opens it at once instead of waiting on a chain of

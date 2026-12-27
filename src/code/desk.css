@@ -299,3 +299,18 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 @media (hover: none) { .dk-btn, .th-acts, .tm-acts .cv-link { opacity: 1; } .th-acts { position: static; transform: none; pointer-events: auto; background: none; padding: 0; } .th-row { display: flex; align-items: center; } .th-open { min-width: 0; min-height: 48px; } .th-act, .dk-btn { width: 40px; height: 40px; } .fl-row { min-height: 40px; } .tm-in, .th-brief, .fd-in, .sd-in { font-size: 16px; } .sd-acts .th-act { min-height: 40px; padding: 8px 14px; } }
 :root[data-still="yes"] :is(.dk-panel, .dk-panel *, .dk-tab, .dk-tab *, .dk-tab.landed::before, .nw, .md.poured > *, .dk-tip, .fd-wrap, .fd, .dk-seat, .thr-mark::before, .tm-wait i, .sd-one, .pr-turn, .pr-bead) { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { :is(.dk-panel, .dk-panel *, .dk-tab, .dk-tab *, .dk-tab.landed::before, .nw, .md.poured > *, .dk-tip, .fd-wrap, .fd, .dk-seat, .thr-mark::before, .tm-wait i, .sd-one, .pr-turn, .pr-bead) { animation: none !important; transition: none !important; } }
+
+/* a long run of small steps, behind one line (steps.js) */
+.cv-list > .cv-away { display: none !important; }
+.cv-steps { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 5px 12px 5px 8px; border: 0; border-radius: 999px; background: none;
+  color: var(--t2, #a9b1bf); font: inherit; font-size: 0.78rem !important; text-align: left; cursor: pointer; transition: color .16s, background .16s; }
+.cv-steps svg { width: 13px; height: 13px; flex: none; transition: transform .22s cubic-bezier(.2, .8, .2, 1); }
+.cv-steps[aria-expanded="true"] svg { transform: rotate(90deg); }
+.cv-steps:hover, .cv-steps:focus-visible { color: var(--t1, #eef1f6); background: rgba(255, 255, 255, 0.06); }
+:root[data-still="yes"] .cv-steps svg { transition: none; }
+
+/* what the branch holds, in the Changes panel */
+.cm-head { margin: 4px 0 -4px; font-size: 0.75rem; color: #929cac; }
+.cv-histrow.cv-commit { display: flex; flex-direction: column; align-items: stretch; gap: 2px; text-align: left; font-size: 0.82rem !important; }
+.cm-said { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .cv-commit[aria-expanded="true"] .cm-said { white-space: normal; }
+.cm-stat { font-size: 0.74rem; color: #929cac; } .cm-stat i { font-style: normal; } .cm-stat .add { color: #8fe0a8; } .cm-stat .del { color: #ff9d94; }
