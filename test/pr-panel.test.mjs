@@ -64,5 +64,12 @@ await ok('open, it is drawn, says once when the last check has answered, and shu
   body.querySelectorAll('.th-act').find((b) => /mend/.test(b.textContent)).dispatch('click', { stopPropagation() {} }); assert.deepEqual(put, [mendWords(pr)]); assert.match(put[0], /tests \/ one/);
   up = false; p.hide(); const was = asked; p.changed(); p.draw(); await settle(); assert.equal(asked, was);
 });
+await ok('a branch with none is told so, and does not stay looking', async () => {
+  let free, cwd = '/r'; const body = h('div'), settle = () => new Promise((r) => setTimeout(r, 5));
+  const p = createPr({ cmd: () => new Promise((r) => { free = r; }), body: () => body, say() {}, up: () => true, least: () => true, version: () => '1', session: () => ({ cwd }), toast() {}, ask() {} });
+  p.show(); await settle(); assert.match(body.textContent, /Looking/);
+  const old = free; cwd = '/q'; p.draw(); await settle(); old({ ok: true, pr: null }); await settle(); assert.match(body.textContent, /Looking/, 'the last folder\'s answer is not this one\'s');
+  free({ ok: true, pr: null }); await settle(); assert.match(body.textContent, /no pull request yet/); p.hide();
+});
 rmSync(base, { recursive: true, force: true });
 console.log(`\n${n} passed`); process.exit(0);

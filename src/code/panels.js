@@ -175,7 +175,8 @@ const ENDED_WELL = new Set(['completed', 'done', 'success']), STOPPED = new Set(
 export function jobEnded(a) {
   const took = taskTook(a), how = ENDED_WELL.has(a.status) ? 'Took' : STOPPED.has(a.status) ? 'Stopped after' : 'Failed after';
   const head = took ? `${how} ${took}` : ENDED_WELL.has(a.status) ? '' : STOPPED.has(a.status) ? 'Stopped' : 'Failed';
-  return [head, plain(a.summary, 160)].filter(Boolean).join(' · ') || 'Done';
+  const came = plain(a.summary, 160);   // (a command's own words for it are often only its name again)
+  return [head, came === plain(a.description, 160) ? '' : came].filter(Boolean).join(' · ') || 'Done';
 }
 export function createJobs(d) {
   let timer = 0, was = '', rows = new Map();
@@ -451,7 +452,7 @@ function ringOf(pr) {
     svg('circle', { class: 'pr-line', cx: 50, cy: 50, r: R }), svg('g', { class: 'pr-turn' }, beads), svg('text', { x: 50, y: 55, 'text-anchor': 'middle' }, '#' + pr.number));
 }
 export function createPr(d) {
-  let cwd = null, pr = null, said = null, timer = 0, asked = 0, was = '', ran = null;
+  let cwd = null, pr = null, said = null, timer = 0, asked = 0, was = '', ran = null, heard = false;   // (heard: GitHub has answered for this folder; "none" is an answer too)
   const seen = () => globalThis.document?.visibilityState !== 'hidden';
   const out = (url, cls, ...kids) => h('a.' + cls, { href: url, target: '_blank', rel: 'noopener noreferrer' }, kids);
   function later() { clearTimeout(timer); timer = d.up('pr') && cwd ? setTimeout(() => (seen() ? look() : later()), pr?.count.run ? PR_RUN_MS : PR_REST_MS) : 0; }
@@ -461,6 +462,7 @@ export function createPr(d) {
     if (!d.least(d.version(), PR_ENGINE)) { said = { text: d.version() === '0' ? 'Looking…' : 'This comes with a newer y3kode: press “update y3kode”.' }; paint(); later(); return; }
     const r = await d.cmd({ cmd: 'github.pr', cwd: c }).catch(() => null);
     if (n !== asked || c !== cwd) return;
+    heard = true;
     said = r?.ok ? null : { text: r?.error || 'GitHub did not answer.', code: r?.code, install: r?.install };
     if (r?.ok) pr = r.pr || null;
     // (what one waits for: said once, when the last of them has answered)
@@ -470,12 +472,12 @@ export function createPr(d) {
   }
   function paint() {
     if (!d.up('pr')) return;
-    const sig = JSON.stringify([cwd, pr, said]); if (sig === was) return; was = sig;
+    const sig = JSON.stringify([cwd, pr, said, heard]); if (sig === was) return; was = sig;
     const body = d.body('pr');
     d.say('pr', 'Pull request', pr ? (pr.state === 'open' ? (pr.draft ? 'draft' : 'open') : pr.state) : '');
     if (!cwd) { swap(body, h('div.muted.cv-small', 'Open a conversation, and the pull request of its branch is shown here.')); return; }
     if (said) { swap(body, h('div.muted.cv-small', said.text), said.install ? out(said.install, 'cv-link', 'Get it') : null, h('div.pr-acts', btn('th-act', 'Ask again', 'Try again', () => look()))); return; }
-    if (!pr) { swap(body, h('div.muted.cv-small', asked ? 'This branch has no pull request yet. When it has one, its checks are shown here as they run.' : 'Looking…')); return; }
+    if (!pr) { swap(body, h('div.muted.cv-small', heard ? 'This branch has no pull request yet. When it has one, its checks are shown here as they run.' : 'Looking…')); return; }
     const facts = [pr.conflicts ? h('span.pr-bad', 'conflicts with ' + pr.base) : null, pr.review === 'approved' ? h('span.pr-ok', 'approved') : pr.review === 'changes_requested' ? h('span.pr-bad', 'changes asked for') : pr.review === 'review_required' ? h('span', 'needs a review') : null].filter(Boolean);
     swap(body,
       h('div.pr-top', ringOf(pr), h('div.pr-what', h('b.pr-title', pr.title), h('div.pr-branch', `${pr.branch} into ${pr.base}`),
@@ -488,7 +490,7 @@ export function createPr(d) {
   function draw() {
     if (!d.up('pr')) return;
     const c = d.session()?.cwd || null;
-    if (c !== cwd) { cwd = c; pr = null; said = null; ran = null; asked = 0; was = ''; paint(); if (c) look(); } else paint();
+    if (c !== cwd) { cwd = c; pr = null; said = null; ran = null; heard = false; asked++; was = ''; paint(); if (c) look(); } else paint();
   }
   return {
     show() { const c = cwd; was = ''; draw(); if (c && c === cwd) look(); }, hide() { clearTimeout(timer); timer = 0; asked++; }, draw,
