@@ -270,6 +270,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const fresh = reborn;
     reloadLive = false; reborn = false;
     hello = r;
+    panels?.threads.soon();   // (asked before the engine had said hello, there was nobody to ask: a page loaded again showed no threads, 27 Dec 2026)
     // A STREAM ON AN ENGINE THAT LEFT. The hello names the engine's epoch; the
     // stream knows the one it hears. Two different ones mean the stream is on
     // a process that is gone — an update's old half, still answering its old
@@ -1163,7 +1164,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     });
     kinds.context.show = () => { if (!deck.desk) return; if (panel.open && !panel.docked) closePanel(); panel.docked = true; panel.el = null; panel.key = null; openPanel(); };
     kinds.context.hide = () => { if (panel.docked) { closePanel(); panel.docked = false; } };
-    Object.assign(kinds.term, { w: 520, h: 340 }); Object.assign(kinds.files, { w: 460, h: 520 }); Object.assign(kinds.changes, { w: 560, h: 520 });
+    Object.assign(kinds.term, { w: 520, h: 340 }); Object.assign(kinds.files, { w: 460, h: 520 }); Object.assign(kinds.changes, { w: 560, h: 520 }); Object.assign(kinds.pr, { w: 420, h: 480 });
     deck = createDeck({ root, main: ui.desk, kinds, wide: wideEnough, less: isLess, onWell: seatOrb, onChange: () => paintShelf(),
       store: { get: () => pref(DECK_KEY), set: (v) => pref(DECK_KEY, v) } });
     // the shelf: a glyph for each panel, lit while it is open
@@ -3776,7 +3777,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (selfBind || !link?.self || !companion()) return selfBind;
     const r = await link.self({ bindOnly: true });
     if (r?.bind) {
-      selfBind = r.bind;
+      selfBind = r.bind; panels?.threads.soon();
       // learned after kode connected (a slow site): the stream again, saying whose it is, and this account's
       // conversations read again with it (a companion's stream reads them as it reconnects; the desktop's is asked)
       if (transport && !transport.reconnect?.()) refreshHello();
@@ -3787,7 +3788,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!selfOn()) return null;
     if (selfData && Date.now() - selfAt < maxAge) return selfData;
     const r = await link.self({});
-    if (r?.v) { selfData = r; selfAt = Date.now(); if (r.bind) selfBind = r.bind; }
+    if (r?.v) { selfData = r; selfAt = Date.now(); if (r.bind && r.bind !== selfBind) { selfBind = r.bind; panels?.threads.soon(); } }
     return selfData;
   }
   // What goes with a command: whose page this is, to an engine that knows (an older one refuses a field it does not

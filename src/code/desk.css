@@ -167,10 +167,10 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 
 /* --- the terminal --- */
 /* --- a pull request: its checks as beads on a ring that turns while one runs, and rests when all have answered --- */
-.pr-top { display: flex; align-items: center; gap: 14px; } .pr-ring { width: 92px; height: 92px; flex: none; overflow: visible; }
+.p-pr .dk-body { gap: 2px; } .pr-top { display: flex; align-items: center; gap: 14px; } .pr-ring { width: 92px; height: 92px; flex: none; overflow: visible; }
 .pr-ring text { fill: #eef1f6; font-size: 13px; font-weight: 600; } .pr-line { fill: none; stroke: rgba(190, 206, 238, 0.16); stroke-width: 1; }
 .pr-turn { transform-origin: 50px 50px; } .pr-ring.run .pr-turn { animation: pr-turn 14s linear infinite; } @keyframes pr-turn { to { transform: rotate(360deg); } }
-.pr-bead { fill: #6f7886; transition: fill 0.5s ease; } .pr-bead.pass { fill: #9be8a0; } .pr-bead.fail { fill: #ff9a8f; } .pr-bead.run { fill: #8fdcff; animation: dk-beat 1.1s ease-in-out infinite alternate; }
+.pr-bead { fill: #6f7886; transition: fill 0.5s ease; } .pr-bead.is-pass { fill: #9be8a0; } .pr-bead.is-fail { fill: #ff9a8f; } .pr-bead.is-run { fill: #8fdcff; animation: dk-beat 1.1s ease-in-out infinite alternate; }
 .pr-ring.good .pr-line { stroke: rgba(155, 232, 160, 0.45); } .pr-ring.bad .pr-line { stroke: rgba(255, 154, 143, 0.4); }
 .pr-what { min-width: 0; display: flex; flex-direction: column; gap: 3px; } .pr-title { font-weight: 560; font-size: 0.92rem; line-height: 1.32; color: #f2f4f8; overflow-wrap: anywhere; }
 .pr-branch, .pr-size, .pr-facts { font-size: 0.765rem; color: #939cab; overflow-wrap: anywhere; } .pr-facts { display: flex; gap: 10px; flex-wrap: wrap; } .pr-ok { color: #9be8a0; } .pr-bad { color: #ffaba2; }
@@ -178,7 +178,7 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 .pr-acts { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 6px; } .pr-acts .th-act { width: auto; height: auto; padding: 6px 12px; font-size: 0.8rem; text-decoration: none; color: #e6eaf2; background: rgba(255, 255, 255, 0.07); border-radius: 10px; }
 .pr-acts .th-act:hover { background: rgba(255, 255, 255, 0.13); }
 .pr-check { display: flex; align-items: center; gap: 10px; padding: 7px 6px; border-radius: 9px; color: #d6dbe5; font-size: 0.82rem; text-decoration: none; } a.pr-check:hover { background: rgba(255, 255, 255, 0.05); }
-.pr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pr-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: #6f7886; } .pr-dot.pass { background: #9be8a0; } .pr-dot.fail { background: #ff9a8f; } .pr-dot.run { background: #8fdcff; }
+.pr-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pr-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: #6f7886; } .pr-dot.is-pass { background: #9be8a0; } .pr-dot.is-fail { background: #ff9a8f; } .pr-dot.is-run { background: #8fdcff; }
 
 .p-term .dk-body { font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; gap: 0; padding-bottom: 0; cursor: text; }
 .tm-list { flex: 1 0 auto; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding-bottom: 8px; }

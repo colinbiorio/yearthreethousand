@@ -415,7 +415,7 @@ export function mendWords(pr) {
 }
 function ringOf(pr) {
   const on = pr.checks.slice(0, 40), R = 40, all = pr.count;
-  const beads = on.map((c, i) => { const a = (i / on.length) * Math.PI * 2 - Math.PI / 2; return svg('circle', { class: 'pr-bead ' + c.state, cx: (50 + R * Math.cos(a)).toFixed(2), cy: (50 + R * Math.sin(a)).toFixed(2), r: on.length > 24 ? 2.4 : 3.6 }); });
+  const beads = on.map((c, i) => { const a = (i / on.length) * Math.PI * 2 - Math.PI / 2; return svg('circle', { class: 'pr-bead is-' + c.state, cx: (50 + R * Math.cos(a)).toFixed(2), cy: (50 + R * Math.sin(a)).toFixed(2), r: on.length > 24 ? 2.4 : 3.6 }); });
   return svg('svg', { class: 'pr-ring' + (all.run ? ' run' : all.fail ? ' bad' : on.length ? ' good' : ''), viewBox: '0 0 100 100', role: 'img', 'aria-label': sayChecks(all) },
     svg('circle', { class: 'pr-line', cx: 50, cy: 50, r: R }), svg('g', { class: 'pr-turn' }, beads), svg('text', { x: 50, y: 55, 'text-anchor': 'middle' }, '#' + pr.number));
 }
@@ -450,7 +450,7 @@ export function createPr(d) {
         h('div.pr-size', h('span.pr-ok', `+${pr.add}`), ' ', h('span.pr-bad', `−${pr.del}`), ` in ${pr.files} file${pr.files === 1 ? '' : 's'}`), facts.length ? h('div.pr-facts', facts) : null)),
       h('div.pr-say' + (pr.count.fail ? '.bad' : pr.count.run ? '.run' : ''), { role: 'status' }, sayChecks(pr.count)),
       h('div.pr-acts', pr.count.fail ? btn('th-act', 'Puts the words in the box for you to send', 'Ask the coder to mend it', () => d.ask(mendWords(pr))) : null, pr.url ? out(pr.url, 'th-act', 'Open on GitHub') : null),
-      h('div.pr-list', pr.checks.map((c) => { const kids = [h('i.pr-dot.' + c.state), h('span.pr-name', c.group ? h('span.muted', c.group + ' / ') : null, c.name), h('span.th-when', c.state === 'pass' && c.ms != null ? took(c.ms) : CHECK_SAID[c.state])]; return c.url ? out(c.url, 'pr-check', kids) : h('div.pr-check', kids); })),
+      h('div.pr-list', pr.checks.map((c) => { const kids = [h('i.pr-dot.is-' + c.state), h('span.pr-name', c.group ? h('span.muted', c.group + ' / ') : null, c.name), h('span.th-when', c.state === 'pass' && c.ms != null ? took(c.ms) : CHECK_SAID[c.state])]; return c.url ? out(c.url, 'pr-check', kids) : h('div.pr-check', kids); })),
       pr.more ? h('div.muted.cv-small', `and ${pr.more} more on GitHub`) : null);
   }
   function draw() {
