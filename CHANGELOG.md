@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **What a real Claude at work in y3kode showed** (y3kode 0.3.73; `y3k-code/adapters/claude.mjs`, `engine.mjs`, `github.mjs`; `src/code/code-view.js`, `state.js`, `panels.js`, `desk.css`; `test/threads.test.mjs`,
+- **2026-12-27** (latest) — **Three more things Claude Code has, in y3kode: a question beside the work, what was said before, and a preview** (y3kode 0.3.76; `y3k-code/adapters/claude.mjs`, `earlier.mjs`, `serving.mjs`, `engine.mjs`;
+  `src/code/panels.js`, `finder.js`, `code-view.js`; `test/desk-side.test.mjs`, `test/said-before.test.mjs`, `test/preview.test.mjs`). The Beside it panel, or `/btw`: ask the coder what it is doing while it works. It is Claude Code's own side
+  question, answered from what the conversation holds; the turn goes on, and nothing of it enters the conversation. Watched with a real Claude: asked in a turn's first moments it answered about the turn before, so what it was last asked goes
+  along. ⌘K, "Said before": what the person said and what the coder answered, in any conversation of theirs on this computer, newest first; a row opens the conversation at that line, with a way back. Never what a command gave, another
+  account's, or the presence's hands. The Preview panel: the programs running from the folder, by their page's title, each opened in a window of its own at a phone's size or a desk's. Nothing is framed in the page, so the site's rule about
+  what may stand inside it is as it was. The engine's half comes with "update y3kode". Not tried on a real phone.
+- **2026-12-27** — **What a real Claude at work in y3kode showed** (y3kode 0.3.73; `y3k-code/adapters/claude.mjs`, `engine.mjs`, `github.mjs`; `src/code/code-view.js`, `state.js`, `panels.js`, `desk.css`; `test/threads.test.mjs`,
   `test/kode-moves-in.test.mjs`, `test/pr-panel.test.mjs`, `test/desk-remembers.test.mjs`). One was given three real jobs in a scratch copy, in a y3kode of its own, and watched. It began all three in one memory and lost it twice in three minutes; and the room said it was at
   rest for four minutes while it worked. Mended: a line sent as a turn is ending begins a turn, and the room says so, with its stop; the conversation is told with its first line, and when room is made, to offer long work as threads (asked again
   the same way, it kept the small job and offered the two large ones, each with its whole brief); a brief may be twice as long; how full its memory is moves as it works, and making room is said as it begins; a conversation picked up keeps
