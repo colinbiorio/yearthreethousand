@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **Its body talks with its hands** (`src/held-up.js`, `src/tone.mjs` `createOnTheWord`, `src/voice.js` `reached`; `test/hands.test.mjs`). In ordinary conversation its AI can write `~show 🌙~`
+- **2026-12-26** (latest) — **The cities remember you** (`src/game/city/marks.mjs`, `left.js`, `prints.js`; CITY.md "What is left of you there"; `test/marks.test.mjs`). In the four
+  ancient cities, what somebody did was forgotten when they left. Now each god leaves one small thing where they met, and another where a blow was struck, found on coming back: a loaf
+  put by, a stroke on a potsherd for every visit, a brick with their footprint in it, a cup gone green. A god they have been with before turns to them. All of it is kept on that person's own
+  device, seen by nobody else, not part of what a god's mind is told, and taken away by "forget me" or with the account. The things are fetched when there is one to show.
+- **2026-12-26** — **Its body talks with its hands** (`src/held-up.js`, `src/tone.mjs` `createOnTheWord`, `src/voice.js` `reached`; `test/hands.test.mjs`). In ordinary conversation its AI can write `~show 🌙~`
   beside a word, and some of the body's own lights leave it, come together next to it as that picture, in its colours, and go home a moment later: any emoji, or a number. On a
   phone, where there is no room beside it, it opens in the middle and shows it inside itself. A second one soon after is the first turning into it. It is
   a mark in the reply it was writing anyway, so no model is asked anything more. And every mark it makes in its words (`~flare~`, `~nod~`, this) is now done on the word as the voice says it; it was done when the text came,
