@@ -73,6 +73,7 @@ import { createLightArt } from './light.js';
 import { createIsland } from './island/island.js';
 import { loadIsland, createGround } from './island/ground.js';
 import { seatsNear, trunksNear } from './island/life.js';
+import { rising, warmth } from './island/brow.js';
 import { STORM, createWeather } from './weather.js';
 import { createWeatherArt } from './weather-art.js';
 import { createRain } from './things/rain.js';
@@ -832,7 +833,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   }
   const roofed = (p, high = 1.9) => { if (K.world.inside(p) || (K.body.inCave && V9() < 0.6)) return true; for (const b of K.world.things?.physics.bodies || []) if (Math.hypot(b.p[0] - p[0], b.p[2] - p[2]) < b.r) for (const o of b.at) if (o.hi > p[1] + 1 && rayOf(o, [p[0], p[1] + Math.min(high, 1), p[2]], [0, 1, 0], 30)) return true; return false; };
   function weatherStep(dt, now) {
-    const W = weatherHere(), V = K.void; if (K.weatherArt && (K.weatherArt.scene !== V.scene || !W)) { K.weatherArt.dispose(); K.weatherArt = null; } if (!W) return; const T = thingsHere(), P = T.physics, w = K.world;
+    const W = weatherHere(), V = K.void; if (K.place === 'island' && K.world.ground) { const w = K.world, P = thingsHere().physics; w.warm = warmth(V.light, W?.rain, W?.cloud, Math.hypot(P.wind[0], P.wind[2])); P.lift ||= (x, y, z) => K.place === 'island' ? rising(x, y, z, w.warm) : 0; }          // the air that goes up under Tern Brow
+    if (K.weatherArt && (K.weatherArt.scene !== V.scene || !W)) { K.weatherArt.dispose(); K.weatherArt = null; } if (!W) return; const T = thingsHere(), P = T.physics, w = K.world;
     if (dt > 0) {
       const c = K.place === 'earth' && !W.dry ? K.earth.land.country(K.body.p) : null; W.step(dt, c ? { warm: c.warm ?? 18, wet: { wood: 0.85, grass: 0.7, bare: 0.3, snow: 0.7, shore: 0.7, sea: 0.75 }[c.is] } : {}); if (still0?.matches) W.flash = 0; if (!W.dry) P.wind = W.wind;
       w.damp = c ? (c.is === 'snow' ? 0.3 : { wood: 0.9, grass: 0.7, bare: 0.3, shore: 0.6, sea: 0.7 }[c.is] ?? 0.7) : 0.85; w.lies = liesOn(w.lies ?? (W.snow && W.rain ? 0.5 : c?.is === 'snow' ? 0.8 : 0), { snowing: W.snow && W.rain > 0, rain: W.rain, warm: c ? c.warm ?? 18 : W.snow ? 0 : 24, cold: c?.is === 'snow' }, dt); w.rain ||= createRain(T, { floor: P.floor }); w.rain.step(dt, { rain: W.rain, wind: W.wind, snow: W.snow, leans: W.asked === 'storm' ? STORM : 0 });

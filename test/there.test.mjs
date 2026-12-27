@@ -2,6 +2,7 @@
 // what the site believes of it, and what the answer may ask of the body beside them.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { BROW } from '../src/game/island/brow.js';
 import { thereOf, thereFrom, THERE_HINT, parseWalk, walkFrom, wayTo, SIGHTS, WAYS, WALKS } from '../src/there.mjs';
 import { createBeside } from '../src/game/beside.js';
 import { SHAPE } from '../src/game/island/lordhowe-shape.js';
@@ -22,7 +23,7 @@ const G = (o = {}) => ({ place: 'island', light: 'dusk', body: 'robot', p: [SHAP
 ok('the lists are the game\'s own: its places, lights, bodies, buildings, ships and peaks', () => {
   assert.deepEqual(Object.keys(T.PLACES).sort(), ['space', ...KEPT].sort()); assert.deepEqual(Object.keys(T.LIGHTS).sort(), [...LIGHT_NAMES].sort()); assert.deepEqual([...T.BODIES].sort(), [...KIND_IDS].sort());
   for (const k of [...Object.keys(BUILT), ...Object.keys(SHIP)]) assert.ok(T.THINGS.includes(k), k);
-  assert.deepEqual(SIGHTS, SHAPE.peaks.map((p) => [p.name, p.x, p.z]));
+  assert.deepEqual(SIGHTS, [...SHAPE.peaks.map((p) => [p.name, p.x, p.z]), [BROW.name, BROW.x, BROW.z]]);
 });
 ok('which way a thing lies, for one who faces a way (their left is +x at 0)', () => {
   assert.deepEqual([wayTo(0, 0, 9), wayTo(0, 9, 0), wayTo(0, 0, -9), wayTo(0, -9, 0)].map((i) => WAYS[i]), ['ahead', 'to the left', 'behind you both', 'to the right']);
