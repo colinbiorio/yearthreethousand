@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **Its body talks with its hands** (`src/held-up.js`, `src/tone.mjs` `createOnTheWord`, `src/voice.js` `reached`; `test/hands.test.mjs`). In ordinary conversation its AI can write `~show 🌙~`
+- **2026-12-26** (latest) — **It listens** (`src/notice.mjs` `createHeed`, `whatWasTyped`; `test/listens.test.mjs`). It looked down while somebody typed, and the moment they stopped it looked about the room. Now, while they go
+  on, it holds still and comes a little nearer; each word they finish runs across its surface from where it came; it nods where a sentence ends. When they stop it looks up at them and waits five seconds, then lets go slowly. What
+  they send goes across the whole of it. Out loud it does the same, from the loudness its surface already moved to. What is being typed is looked at in the box for where a word ends, and only "word", "sentence", "sent" or "gone"
+  reaches the body: no model is asked and nothing is sent. None of it for less motion, in somebody else's room, or during a performance. Tried in a browser by typing; the voice only in the tests; no real phone.
+- **2026-12-26** — **Its body talks with its hands** (`src/held-up.js`, `src/tone.mjs` `createOnTheWord`, `src/voice.js` `reached`; `test/hands.test.mjs`). In ordinary conversation its AI can write `~show 🌙~`
   beside a word, and some of the body's own lights leave it, come together next to it as that picture, in its colours, and go home a moment later: any emoji, or a number. On a
   phone, where there is no room beside it, it opens in the middle and shows it inside itself. A second one soon after is the first turning into it. It is
   a mark in the reply it was writing anyway, so no model is asked anything more. And every mark it makes in its words (`~flare~`, `~nod~`, this) is now done on the word as the voice says it; it was done when the text came,
