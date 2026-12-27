@@ -28,7 +28,7 @@ import { wireRoomChoice, ultraTitle, ultraNote } from './room-choice.js';
 import { wireInert } from './inert-hidden.js';
 import { detectPlatform } from './code/platform.js';
 import { createSpeedReadout } from './speed.js';
-import { createVersionWatch, newVersionNote, kodeWas, forgetKode, WAS_MS } from './ship.js';
+import { createVersionWatch, newVersionNote, kodeWas, forgetKode, WAS_MS, noteSaid, takeSaid, SAID_MS } from './ship.js';
 import { createDoor } from './door.js';
 import { createSocial } from './social.js';
 import { createBack } from './back.js';
@@ -470,6 +470,7 @@ enterApp.now = function enterAppNow() {
     body.setSpeaking(false); body.setAudioLevel(0); body.setMood('calm');
     await loadMyPresence(); // your one presence — the home orb becomes it
     showHome();
+    boxBack();              // what was half written there, back from a reload or from another site
     // the wait it was keeping in this tab, after a reload (src/wait.mjs): once the room is seen, so its turn never
     // comes behind the intro
     (veil ? veil.opened : Promise.resolve()).then(() => waits?.resume());
@@ -2827,6 +2828,23 @@ $('chat-form').addEventListener('pointerdown', (e) => {
   if (double) expandTyping();          // a second tap on the box opens it up
 });
 chatInput.addEventListener('input', () => autoGrow(chatInput));
+// WHAT WAS HALF WRITTEN HERE comes back with the page (ship.js, WHAT STOOD IN THE BOX AT HOME). Noted as the page goes, and
+// only once this page has put back what the last one left: one that goes before that must not note an empty box over it.
+// Not what was meant for somebody's live room, or for the life in lucid: that is not this box's.
+let boxIsBack = false;
+const boxOf = () => (account ? account.id : 'guest');
+function boxBack() {
+  if (boxIsBack) return;
+  boxIsBack = true;
+  const said = takeSaid(boxOf());
+  if (said && !chatInput.value && !viewing()) { chatInput.value = said; autoGrow(chatInput); }
+}
+addEventListener('pagehide', () => {
+  const b = document.body.classList;
+  if (boxIsBack) noteSaid(boxOf(), viewing() || b.contains('in-life') || b.contains('in-twenty') ? '' : chatInput.value);
+});
+setTimeout(() => takeSaid(null), SAID_MS + 1000);   // (its hour over, words nobody came in for do not stay behind in the tab)
+addEventListener('pageshow', (e) => { if (e.persisted && boxIsBack) takeSaid(boxOf()); });   // (come back to whole: the box still has them)
 function expandTyping() {
   chatInput.classList.remove('two');
   dismissHint(); document.body.classList.add('chat-typing'); chatEl.classList.add('open');

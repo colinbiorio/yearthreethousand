@@ -92,3 +92,23 @@ export function kodeWas(who, { store = tabStore(), now = Date.now(), take = fals
     return m && who && m.who === who && now - m.at >= 0 && now - m.at < WAS_MS ? m : null;
   } catch { return null; }
 }
+
+// WHAT STOOD IN THE BOX AT HOME (27 Dec 2026). The travel page leaves by the same tab, and Back loads this one again: a
+// message half written to the presence was gone, as it was after any reload. It is held to the rules above: this tab only,
+// the same account (or the same guest), nothing written once the account has left, and a sign-out or another account
+// coming in deletes it (brain.js forgetWait). An hour, not five minutes: somebody who travels stays there a while. The
+// words only: a picture beside them is not kept.
+export const SAID_WAS = 'y3k.said.was', SAID_MS = 60 * 60_000;
+export function noteSaid(who, words, { store = tabStore(), now = Date.now() } = {}) {
+  if (!who || left) return;
+  const said = String(words || '').slice(0, 200_000);
+  try { if (said.trim()) store.setItem(SAID_WAS, JSON.stringify({ who: String(who), at: now, said })); else store.removeItem(SAID_WAS); } catch { /* a private window, or no room */ }
+}
+/** The words, once, if they are this one's and fresh; whatever was there is put away either way. */
+export function takeSaid(who, { store = tabStore(), now = Date.now() } = {}) {
+  try {
+    const m = JSON.parse(store.getItem(SAID_WAS) || 'null');
+    store.removeItem(SAID_WAS);
+    return m && who && m.who === String(who) && now - m.at >= 0 && now - m.at < SAID_MS ? String(m.said || '') : '';
+  } catch { return ''; }
+}

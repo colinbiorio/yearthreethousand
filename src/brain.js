@@ -151,8 +151,8 @@ export function forgetAccount() {
 }
 // The wait its presence set in this tab (src/wait.mjs WAIT_KEY): it goes with the account here, and in every other tab as
 // that one hears whose this browser is now (watchOwner).
-// And what kode kept over a reload (ship.js KODE_WAS; the pictures and files beside it, code/kept-files.js DB), and remarks not sent yet (code/remarks.js).
-function forgetWait() { try { sessionStorage.removeItem('y3k.wait'); sessionStorage.removeItem('y3k.kode.was'); sessionStorage.removeItem('y3k.kode.remarks'); } catch { /* no storage */ } try { globalThis.indexedDB?.deleteDatabase('y3k-kode-box'); } catch { /* none */ } }
+// And what kode kept over a reload (ship.js KODE_WAS; the pictures and files beside it, code/kept-files.js DB), remarks not sent yet (code/remarks.js), and a message half written at home (ship.js SAID_WAS).
+function forgetWait() { try { sessionStorage.removeItem('y3k.wait'); sessionStorage.removeItem('y3k.kode.was'); sessionStorage.removeItem('y3k.said.was'); sessionStorage.removeItem('y3k.kode.remarks'); } catch { /* no storage */ } try { globalThis.indexedDB?.deleteDatabase('y3k-kode-box'); } catch { /* none */ } }
 // A SIGN-OUT COUNTS ONLY ON THE SITE'S YES ({ ok: true }, auth.mjs). With no answer the session may still stand, and
 // what this browser keeps would be forgotten for someone who is still signed in here. So it goes once the site has
 // said yes; false says that nothing was forgotten.
@@ -224,6 +224,14 @@ function watchOwner(win = globalThis.window) {
     if (e?.key != null && e.key !== OWNER_KEY) return;   // key null: the whole storage was cleared
     let owner = null;
     try { owner = localStorage.getItem(OWNER_KEY); } catch { /* unreadable: nobody's */ }
+    if (owner !== doorId()) { forgetWait(); reloadPage(); }
+  });
+  // A page come back to whole, by the Back button, slept through whatever the other tabs said: it asks now (27 Dec 2026,
+  // when the travel page began to leave by the same tab)
+  win.addEventListener('pageshow', (e) => {
+    if (!e?.persisted) return;
+    let owner = null;
+    try { owner = localStorage.getItem(OWNER_KEY); } catch { return; }
     if (owner !== doorId()) { forgetWait(); reloadPage(); }
   });
 }
