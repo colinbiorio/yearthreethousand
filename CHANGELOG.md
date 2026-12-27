@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **Tern Brow, a place to fly from, and air that rises** (`src/game/island/brow.js`; `life.js`, `terrain.js`, `creatures.js`, `map.js`, `things/physics.js`, `things/wing.js`, `view.js`, `src/there.mjs`; GAME.md "Tern Brow, and air that rises").
+- **2026-12-27** (latest) — **The island for somebody with no AI connected** (`src/game/things/ready.js`; `view.js`, `things/things.js`, `thumbs.mjs`, `styles.css`; GAME.md "Ready to make, with no AI").
+  Visited as a newcomer would, with nothing remembered and real keys. Arriving and walking were good; making things was a shut door, since all that flies or floats was "ask your AI for it". Four things are ready to make now: a glider, a sky lantern,
+  a balloon and a raft. The glider waits on Tern Brow and the way there is told; whoever climbs up looks away from the beach, and was sent running into the palms, so taking it there turns them round. The board key helps one into a balloon's basket.
+  What is built out of sight is said to be left, right or behind. The build list's "let it go" for a plant or an animal did nothing when pressed: it was never listened for. Not tried on a real phone. Test: `test/ready.test.mjs`.
+- **2026-12-27** — **Tern Brow, a place to fly from, and air that rises** (`src/game/island/brow.js`; `life.js`, `terrain.js`, `creatures.js`, `map.js`, `things/physics.js`, `things/wing.js`, `view.js`, `src/there.mjs`; GAME.md "Tern Brow, and air that rises").
   A glider had nowhere clear to run and nowhere to go. A hill over the beach where one arrives has a grassy brow now, with a strip of cloth on a pole; run off it and one glides home. On the way, by day and in fair weather, warm air goes up over
   the flats, and terns turn in it: a glider that turns among them climbs. The first flight in the running game was pressed into the ground behind the hill, because the wind there was made to follow the slope all the way down; it breaks away
   from a steep one now and is weaker in the hill's lee. A person's AI knows the place, and makes the glider up there and not among the palms. Not tried on a real phone. Test: `test/brow.test.mjs`.

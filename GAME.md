@@ -488,6 +488,15 @@ A place to fly from and a reason to (`island/brow.js`, pure). The hill, 115 m hi
 - **Its AI** is told what the place is for, and to make the glider up there: so wide a wing does not go between palm trunks. The island's map shows it.
 - **Simpler than life**: one such place, and it does not drift with the wind; while its rider runs, the wing is kept level with a slope that falls away to one side.
 
+### Ready to make, with no AI (27 December 2026)
+
+The build list offers four finished things to anybody (`things/ready.js`): a glider, a sky lantern, a balloon, a raft. They are designs in the lines an AI writes, go up by the
+same door (`make` in `view.js`) and hold to the same physics. It says where a thing stood up when that is out of sight, and how to begin.
+
+- **The glider** is no use on a beach: on the island it is set down on Tern Brow, and the way there is told as they walk (`wayWords`). Taken on the brow, its nose and the eye turn down the open side.
+- **The balloon's basket** is helped into with the board key (`T.basketNear`, `T.climbIn`); a jump over so small a rim was a trick. While the burner is held the glass says how warm the air is: about 40 seconds till it lifts.
+- With no AI connected the list says "connect an AI", not "ask your AI".
+
 ### Machines that do a job (25 December 2026)
 
 (Since 27 December: `silled` in `physics.js` ties what stands loose of a machine that hauls on cords, a winch's posts, to its frame along the ground, and gives
