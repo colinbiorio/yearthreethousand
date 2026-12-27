@@ -56,4 +56,6 @@ assert.ok(src('game/figures/bones.js').includes('for (const g of worn) g.dispose
   for (let i = 0; i < 20; i++) at2(185, 47, 185 * 47); assert.deepEqual(cuts, [[1024, 256]], 'one small label does not keep it whole');
   for (let i = 0; i < 100; i++) at2(185, 47, 185 * 47); assert.equal(cuts.length, 1, 'and it is not cut twice');
   r.canvas = { width: 2560, height: 1536 }; for (let i = 0; i < 60; i++) at2(1671, 764, 1671 * 764); assert.deepEqual([r.canvas.width, r.canvas.height], [2560, 1024], 'what needs the width keeps it'); }
+// the sky wrapped round what stands in it: three.js's own backdrop, hidden by the dome, is left out of it (a shader made and thrown away each time)
+for (const f of ['game/void.js', 'game/island/island.js']) assert.ok(/envScene\.add\(d2\);.*envScene\.background = \{\};[\s\S]*pmrem\.fromScene\(envScene/.test(src(f)), f);
 console.log('smooth: ok');

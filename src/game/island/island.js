@@ -267,7 +267,7 @@ export function createIsland({ renderer, lite = false, light = 'pale', ground, s
     // the sky wrapped round whatever stands in it, as it is without an eclipse (made again only when it has changed enough to be seen)
     const w = `${lightName}${Math.round(cover * 8)}`; if (w !== wrapped) {
       wrapped = w; const l = left, f = full; left = 1; full = 0; shine(); skyU.uVeil.value = 0;
-      const envScene = new THREE.Scene(), d2 = new THREE.Mesh(skyGeo, skyMat); d2.frustumCulled = false; envScene.add(d2); d2.scale.setScalar(10);
+      const envScene = new THREE.Scene(), d2 = new THREE.Mesh(skyGeo, skyMat); d2.frustumCulled = false; envScene.add(d2); d2.scale.setScalar(10); envScene.background = {};          // (the dome hides three.js's own backdrop, and each wrapping made and threw away a shader for it: with something here that is no colour it is left out, and the result is the same)
       const next = pmrem.fromScene(envScene, 0, 0.1, 100); envRT?.dispose(); envRT = next; scene.environment = envRT.texture; left = l; full = f; skyU.uVeil.value = 1;
     }
     shine(); return lightName;
