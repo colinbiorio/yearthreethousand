@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **A glider** (`src/game/things/wing.js`, `physics.js`, `things.js`, `view.js`, `src/build.mjs`; GAME.md "A glider"). A person asks their AI for a glider, takes it on their shoulders with the
+- **2026-12-27** (latest) — **The first flight, for somebody with no AI** (`src/game/view.js`, `src/game/space/space.js`, `src/game/input.js`; GAME.md "The whole universe by thumb"; `test/first-flight.test.mjs`).
+  Walked as a newcomer with a keyboard: ship, sky, Moon, ground, a star, home. Nothing said that the sky leads to space (holding space for half a minute climbed 350 m of 2,400), or how to land; a phone had a button for both.
+  E does the next thing now, and the line at the foot says it first: up to space, land on the Moon, home. Asked for the ground, the ship goes all the way down: it was left hovering, on the Moon 85 m up, and who stepped off fell and could not get back in. The horizon
+  is in sight when it comes to rest. Home ends on the beach. A ship out of reach says which key brings it. "No star has been lit yet" says where the stars are listed. The word about the five bodies waits till one is out of the ship. Not tried on a real phone.
+- **2026-12-27** — **A glider** (`src/game/things/wing.js`, `physics.js`, `things.js`, `view.js`, `src/build.mjs`; GAME.md "A glider"). A person asks their AI for a glider, takes it on their shoulders with the
   board key, runs off a height with it and flies. It is held up by the air it meets, by how fast and at what angle: a long narrow wing goes further, one flown too slowly sinks, and where wind goes up a slope it rises.
   Left and right lean into a turn, ahead is faster, back slower. Flown in the running game over the island's palms (trunks are in its way, as they are in a body's). Not tried on a real phone. Test: `test/glider.test.mjs`.
 - **2026-12-27** — **Reviewing work in y3kode, and what it has been allowed** (y3kode 0.3.80; `src/code/remarks.js`, `allowed.js`, `code-view.js`, `deck.js`, `desk.css`, `render/diff.js`, `render/items.js`, `src/brain.js`; `y3k-code/allowed.mjs`, `adapters/claude.mjs`, `engine.mjs`, `protocol.mjs`; `test/remarks.test.mjs`, `test/allowed.test.mjs`).

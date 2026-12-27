@@ -248,6 +248,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // the standing line is for the first steps: once the body has been moved for a while it is put away
   // (the controls button and its key stay), until the page is opened again
   let work = null;                                    // its AI is at an answer: { who, thing, t }
+  // the next thing there is to do in a ship, before its other keys: up to space; and high up, down again as well
+  const nextWords = () => { const T = offers(); return `${T.deed ? `${actKey('whirl')} ${T.deed.text} · ` : ''}${T.off?.id === 'climb' ? `${actKey('dash')} ${T.off.text} · ` : ''}`; };
   function hint() {
     if (chooser?.isOpen()) return '';                 // the body is what is looked at: nothing is said over its feet
     if (plan) return '';                              // the blueprint's own panel says what may be done
@@ -260,8 +262,10 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (L) return L.phase === 'go' ? `steer where you look · 1 to 9 or ${input.device === 'pad' ? 'the stick back' : k('back')} to come out of the light` : '';
     // aboard a ship, its own short line, as long as the body is in its seat
     if (K.aboard && K.led?.there && performance.now() - K.led.t < 45000) return '';          // (brought here by their AI: first they look)
-    if (K.aboard && !touch) return input.device === 'pad' ? `left stick drives · ${padLabel(b.pad.jump) || '—'} rises · ${padLabel(b.pad.down) || '—'} sinks · ${padLabel(b.pad.sprint) || '—'} held, the throttle · ${padLabel(b.pad.board) || '—'} steps off`
-      : `${k('forward')} drives · it turns where you look · ${k('jump')} rises · ${k('down')} sinks · ${k('sprint')} held, the throttle · 1 to 9 set it, 0 lightspeed · ${k('back')} brakes · ${k('board')} steps off`;
+    if (K.aboard && !touch && leaving) return '';          // (between the air and space)
+    if (K.aboard && !touch && (climbing || settling)) return `${actKey('whirl')} stops it here · ${input.device === 'pad' ? 'the stick' : k('forward')} takes it back`;
+    if (K.aboard && !touch) return nextWords() + (input.device === 'pad' ? `left stick drives · ${padLabel(b.pad.jump) || '—'} rises · ${padLabel(b.pad.down) || '—'} sinks · ${padLabel(b.pad.sprint) || '—'} held, the throttle · ${padLabel(b.pad.board) || '—'} steps off`
+      : `${k('forward')} drives · it turns where you look · ${k('jump')} rises · ${k('down')} sinks · 1 to 9 the throttle, 0 lightspeed · ${k('back')} brakes · ${k('board')} steps off`);
     if (K.learned > LEARNED) return '';
     if (K.aboard && touch) return '';                 // (its buttons say what they do: thumbs.mjs)
     if (touch) return K.learned > THUMBED ? '' : 'a thumb on the left walks · on the right it looks around';   // nothing on a phone said how to move
@@ -277,10 +281,13 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // ---- UNDER THE THUMB (thumbs.mjs): the buttons on the glass say what they do where the body is now; asked every frame, touched when it changes
   let thumbed = '', climbing = 0, settling = null, does = '', doesT = 0;
   const overLand = (p) => !!K.world.ground && K.world.ground.height(p[0], p[2]) > 0.5;
-  function thumbing() {
-    if (!touch || !root || !K) return; const S = K.space, near = !S && !K.aboard && K.body.grounded !== false ? nearShip(K.world.ships, K.body.p) : null;
+  function offers() {          // (a finger's buttons say it; for the hands on keys the hint does: E, and Q)
+    const S = K.space, near = !S && !K.aboard && K.body.grounded !== false ? nearShip(K.world.ships, K.body.p) : null;
     if (S || K.aboard || K.body.light) does = ''; else { const now = performance.now(); if (now > doesT) { doesT = now + 200; does = handOf(K.world.things, K.body.p, K.eye.yaw + Math.PI); } }          // (looked for five times a second)
-    const T = thumbs({ hand: does, inSpace: !!S, space: S?.deed, still: !!S?.still, aboard: !!K.aboard, climbing: climbing > 0, settling: !!settling, ...(K.aboard && !S ? { high: K.aboard.p[1] - floorAt(K.aboard.p[0], K.aboard.p[2]) - SHIP_KIND[K.aboard.kind].hover, under: sunk() ? 'the sea floor' : overLand(K.aboard.p) ? 'the ground' : K.place === 'island' ? 'the island' : 'the water' } : {}), light: !!K.aboard?.light, sky: K.place !== 'town', near: near?.kind, ours: S || K.aboard || K.place === 'city' || K.place === 'road' ? '' : K.world.ships[0]?.kind, flying: K.body.flying, ...(S || K.aboard ? {} : { under: K.body.under, swims: K.body.swim && K.world.ground?.deep }) });
+    return thumbs({ hand: does, inSpace: !!S, space: S?.deed, still: !!S?.still, aboard: !!K.aboard, climbing: climbing > 0, settling: !!settling, ...(K.aboard && !S ? { high: K.aboard.p[1] - floorAt(K.aboard.p[0], K.aboard.p[2]) - SHIP_KIND[K.aboard.kind].hover, under: sunk() ? 'the sea floor' : overLand(K.aboard.p) ? 'the ground' : K.place === 'island' ? 'the island' : 'the water' } : {}), light: !!K.aboard?.light, sky: K.place !== 'town', near: near?.kind, ours: S || K.aboard || K.place === 'city' || K.place === 'road' ? '' : K.world.ships[0]?.kind, flying: K.body.flying, ...(S || K.aboard ? {} : { under: K.body.under, swims: K.body.swim && K.world.ground?.deep }) });
+  }
+  function thumbing() {
+    if (!touch || !root || !K) return; const S = K.space, T = offers();
     const key = `${T.up}|${T.down}|${T.dash}|${T.off?.text}|${T.deed?.id}|${T.deed?.text}`; if (key === thumbed) return; thumbed = key;
     const set = (id, text, label) => { const el = $(id); if (!el) return; el.hidden = !text; if (!text) { if (label) input.hold(label, false); return; } if (el.textContent !== text) { el.textContent = text; el.setAttribute('aria-label', text[0].toUpperCase() + text.slice(1)); } };
     set('#game-t-jump', T.up, 'jump'); set('#game-t-sink', T.down, 'down'); set('#game-t-dash', T.dash ? 'dash' : '', 'dash'); set('#game-t-deed', T.deed?.text || ''); set('#game-off', T.off?.text || ''); $('#game-off').dataset.deed = T.off?.id || '';
@@ -299,7 +306,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   }
   function deed(id) {
     if (!K || menu.isOpen() || chooser.isOpen()) return;
-    if (id === 'climb') { climbing = K.aboard ? 1e-3 : 0; if (climbing) say('up through the air · the stick takes it back', 4); } else if (id === 'level') { climbing = 0; settling = null; if (K.aboard) { setThrottle(K.aboard, 0); K.aboard.v = [0, 0, 0]; } } else if (id === 'settle') settle(); else if (id === 'call') { const s = K.world.ships[0]; if (s) putShip(s.kind); } else if (id === 'board' || id === 'off') boardOrLeave(); else K.space?.act(id);
+    if (id === 'climb') { climbing = K.aboard ? 1e-3 : 0; if (climbing) say('up through the air · the stick takes it back'.replace('the stick', touch ? 'the stick' : actKey('forward')), 4); } else if (id === 'level') { climbing = 0; settling = null; if (K.aboard) { setThrottle(K.aboard, 0); K.aboard.v = [0, 0, 0]; } } else if (id === 'settle') settle(); else if (id === 'call') { const s = K.world.ships[0]; if (s) putShip(s.kind); } else if (id === 'board' || id === 'off') boardOrLeave(); else K.space?.act(id);
     doesT = 0; thumbing();
   }
   function modeTo(mode, tell = true) {
@@ -1170,10 +1177,10 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (!s && T && !T.held()) { const t = T.pullPin(K.body.p); if (t) { say(`you pull the pin of ${t.name}`, 3); return; } if (T.takeRope(K.body.p)) { say(`you have hold of the rope · walk, and you haul on it · ${actKey('board')} again lets go`, 5); return; } }
     if (!s && T && !T.held() && T.takeWheel(K.body.p)) { paddles = true; if (T.winding()) say(`you take hold of it · ${touch ? 'the stick, ahead,' : actKey('forward')} turns it, ${touch ? 'back' : actKey('back')} turns it back · ${actKey('board')} again lets go`, 5); else say(`you take the wheel · ${touch ? 'the stick' : `${actKey('forward')} and ${actKey('back')}`} turns it, and it works the pump · ${actKey('board')} again lets go`, 5); return; }
     if (!s && T) { if (T.held()) { T.letGo(); say('you let go', 2); return; } const h = T.grab(K.body.p); if (h && T.takeLine(T.at(h.b.thing))) { T.letGo(); say(`you have its line, and throw it up · ${actKey('board')} lets go`, 4); return; } if (h) { say(h.carry ? `you carry it · ${actKey('board')} again puts it down` : h.m > 1500 ? `you have hold of it · it is ${heavy(Math.round(h.m))}, and will hardly move` : `you have hold of it · walk, and it comes along · ${actKey('board')} again lets go`, 5); return; } }
-    if (!s) { const far = K.world.ships[0]; if (far) say(`the ${far.kind} is ${Math.round(shipGap(far, K.body.p))} m off · come near it to board`, 3); return; }
+    if (!s) { const far = K.world.ships[0]; if (far) say(`the ${far.kind} is ${Math.round(shipGap(far, K.body.p))} m off · come near it to board, or ${actKey('call_' + far.kind)} brings it to you`, 5); return; }
     if (K.body.under) s.sub = true; K.body.under = false; board(s, K.body); K.aboard = s;
     if (touch) { say(`aboard the ${s.kind} · a thumb on the left drives it · on the right it turns`, 6); return; }
-    say(`aboard the ${s.kind} · ${touch ? 'the stick drives it' : `${actKey('forward')} drives it`} · it turns where you look · ${actKey('jump')} rises · ${actKey('down')} sinks · ${touch ? 'the gauge is its throttle' : `${actKey('sprint')} held opens the throttle (1 to 9 set it, 0 is lightspeed)`} · ${actKey('board')} steps off`, 8);
+    say(`aboard the ${s.kind} · ${K.place === 'town' ? '' : `${actKey('whirl')} up to space · `}${actKey('forward')} drives it · it turns where you look · ${actKey('jump')} rises · ${actKey('down')} sinks · ${touch ? 'the gauge is its throttle' : `1 to 9 set the throttle, 0 is lightspeed`} · ${actKey('board')} steps off`, 8);
   }
   // the ships drawn, and those let be coasting to a stop
   const SHIP_ARTS = { skiff: createSkiffArt, dart: createDartArt, dhow: createDhowArt, ark: createArkArt, carrier: createCarrierArt };
@@ -1407,6 +1414,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     // (the frame it comes to is its anchor's: over a few tens of km north is north enough)
     const s = h.led && SHOWS[h.led.id];          // (taken there by their AI: it comes out where the place is seen, facing it)
     await placeTo('earth', true, { lat: h.lat, lon: h.lon, body: h.body, yaw: s ? -s.to * Math.PI / 180 - Math.PI : h.yaw + Math.PI, pitch: s ? s.pitch : clamp(h.pitch, -0.6, -0.12), kind: h.kind, thr: Math.min(5, h.thr || 0), ...(s ? { high: s.high, dive: s.dive, cave: s.cave } : {}) });
+    if (h.set && !s && root && K?.place === 'earth' && !K.space) settle();
     if (s?.night && K?.place === 'earth' && st.light !== 'night') lightTo('night');
     if (s && root && K?.place === 'earth' && !K.space) ledTo(h.led);
   }
@@ -1464,7 +1472,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     // over the sea off the lagoon, coming in toward the island whichever way it came down
     const f = [-Math.sin(h.yaw), -Math.cos(h.yaw)];
     sh.p = [MID[0] - f[0] * 7000, 2400, MID[1] - f[1] * 7000]; sh.yaw = h.yaw + Math.PI; sh.v = [f[0] * 60, -20, f[1] * 60]; sh.thr = 4; sh.gear = 0;
-    K.aboard = sh; board(sh, K.body); K.eye.yaw = h.yaw; K.eye.pitch = -0.28; say(`${SHAPE.name}, ahead · home`, 6); if (h.led) ledTo(h.led);
+    K.aboard = sh; board(sh, K.body); K.eye.yaw = h.yaw; K.eye.pitch = -0.28; say(`${SHAPE.name}, ahead · home`, 6); if (h.led) ledTo(h.led); else if (h.set) settle();
   }
   function inSpace(now, dt, inp, paused, posing) {
     const s = K.space, cv = K.renderer.domElement;
@@ -1554,6 +1562,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       }
       if (inp.spawn) callBot();
       if (inp.weapon) takeWeapon(nextWeapon(K.combat.weapon));
+      if (K.aboard && (inp.whirl || inp.dash)) { const T = offers(), d = inp.whirl ? T.deed : T.off?.id === 'climb' ? T.off : null; inp.whirl = inp.dash = false; if (d) deed(d.id); }
       if (inp.board && !K.aboard && V.speak?.()) inp.board = false;          // CITY: a god is spoken to
       if (inp.board) boardOrLeave();
       // one key each: a weapon in hand, a building's blueprint, a ship called down (input.js SHORT), as the bar's lists do;
@@ -1756,7 +1765,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     K.sky?.unlight(); K.sky?.drawn();          // SHOW
     if (!paused && Math.hypot(body.v[0], body.v[2]) > 1) K.learned += dt;
     if (sayUntil && now > sayUntil) sayUntil = 0;
-    if (beckonAt && now > beckonAt && !sayUntil && (!touch || K.learned > THUMBED)) { beckonAt = 0; if (!st.bodyMet && !chooser?.isOpen() && !menu?.isOpen()) say(BECKON, 7); }
+    if (beckonAt && now > beckonAt && !sayUntil && !K.aboard && (!touch || K.learned > THUMBED)) { beckonAt = 0; if (!st.bodyMet && !chooser?.isOpen() && !menu?.isOpen()) say(BECKON, 7); }
     if (!sayUntil) { const h = hint(); if (h !== standing) { standing = h; const el = $('.game-hint'); if (el) { el.textContent = h; el.hidden = !h; seatHint(); } } } else standing = null;
     if (now - seatAt > 500) seatHint();
     if (saveT && now > saveT) { saveT = 0; save(); }
