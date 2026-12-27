@@ -25,5 +25,33 @@ export const paceOf = (speed, tone) => (Number(speed) || 1) * (toneOf(tone)?.pac
 /** which ElevenLabs models read a tag as a manner; any other might say it aloud */
 export const readsTags = (model) => /^eleven_v(?:3|4|4_turbo)$/.test(model);
 
+/** Words, as a voice says them: whatever has a letter or a digit in it. */
+export const wordsIn = (s) => (String(s || '').match(/\S*[\p{L}\p{N}]\S*/gu) || []).length;
+
+// ON THE WORD (26 Dec 2026). A ~flare~ or a ~nod~ was done as its text arrived, which is seconds before the voice comes to
+// it: the body had finished with a sentence before it was said. Now a mark waits for the word it was written beside. It is
+// done as the word before it is begun, for that is how people do it: the hand sets off a little ahead of what it means.
+//   reached(): how many words the voice has begun, null while there is no sound. play(mark): does it.
+// Where there is no voice (none on this device, or none that comes) they are done one after another, with room between them.
+const NO_VOICE_MS = 7000, APART_MS = 1100;
+export function createOnTheWord({ reached, play, now = () => performance.now(), every = (f) => setInterval(f, 50), stop = (t) => clearInterval(t) }) {
+  let marks = [], timer = null, since = null, silent = false, last = -Infinity, over = false;
+  const rest = () => { if (timer !== null) { stop(timer); timer = null; } };
+  function tick() {
+    if (!marks.length) { rest(); return; }
+    const t = now(); let n = reached(); if (n !== null) { since = null; silent = false; }
+    if (n === null && !silent && t - since > NO_VOICE_MS) silent = true;
+    if (silent) { if (t - last >= APART_MS) { last = t; play(marks.shift().mark); } return; }
+    while (marks.length && n !== null && marks[0].at <= n) play(marks.shift().mark);
+  }
+  return {
+    /** at: how many words were written before it */
+    add(mark, at) { if (over) return; if (since === null) since = now(); marks.push({ mark, at }); if (timer === null) timer = every(tick); },
+    /** The voice has stopped. all: it said everything, or there never was one, so what is left is still done. */
+    end(all) { over = true; if (!all) { marks = []; rest(); } else silent = true; },
+    get waiting() { return marks.length; }, tick,
+  };
+}
+
 // what its mind is told, with a line that was said aloud (address.mjs HEARD_HINT)
 export const TONE_HINT = ' HOW YOU SAY IT. They will hear you, and you can shape that. ~softly~, ~slowly~, ~quickly~ or ~whisper~ in your words changes how you speak from there on, and ~plainly~ is your usual way again. ~pause~ is a breath of silence, and a digit from 0 to 9 makes it shorter or longer: ~pause 8~. Put them between sentences. They are never said or shown. Your usual voice is right for most things, so most replies need none; use one when the moment asks for it, such as quiet for someone who is whispering or has had a hard day.';

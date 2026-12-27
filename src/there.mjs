@@ -225,7 +225,7 @@ WHERE YOU TWO ARE. ${hostName} is in the open world of this site as they say thi
 - built here: ${b.name}, ${b.kg || 'less than one'} kg, ${HOWS[b.how]}${b.on ? `, ${hostName} standing on it` : `, ${far(b.m)} off`}`).join('')}${t.stands ? `
 - ${t.stands} things are built here in all; those are the nearest` : ''}${t.shore ? `
 - the nearest water: ${WAYS[t.shore.way]}, ${t.shore.m} m off${t.shore.deep ? `, no more than ${t.shore.deep} m deep for the first 24 m${t.shore.deep < 1.2 ? ': a boat to float there is broad and flat, with no board under it' : ''}` : ''}` : ''}${(t.plans || []).map((d) => `
-- the design of ${d.name} as it is now, for <<change>> only, never to be read out:
+- the design of ${d.name} as it is now, for <<change>> only, never to be read out${/^my build\b/i.test(d.name) ? `. ${hostName} is putting this together with their own hands. Asked to finish it, see what it is becoming (a hut, a table, a bridge) and add what it lacks, with a door left open where people go in; asked to make it stand, brace it or mend what is weak. Either way their own pieces stay where they put them, and it stays small and theirs` : ''}:
 ${writeBuild(d, true)}`).join('')}${(t.living || []).map((b) => `
 - alive here, grown by you: ${b.name}${b.many > 1 ? `, ${b.many} of them` : ''}${b.wide ? `, spread over ${b.wide} m` : ''}${b.tall ? `, ${b.tall} m tall now` : ''}${b.leaps ? `, leaps ${b.leaps} m high` : ''}, ${LIFE_HOWS[b.how]}, ${b.m < 40 ? `${b.m} m` : far(b.m)} off`).join('')}${t.sky ? `
 - the sky over you both, worked out for that place in ${YEAR} (true, so you can tell them when to look up; speak of it when it is near or they ask):${t.sky.map((e) => ` ${skyWords(e)}.`).join('')}` : ''}${t.lamp?.kind ? `
