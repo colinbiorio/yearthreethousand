@@ -252,3 +252,4 @@ city's stuffs is about 25: the painted sheets are nearly nothing, the ground and
 - `mix.mjs` adds the light up in six pieces, one a picture, and shows it when it is whole. When new light has come it is done at once.
 - `light.js` `follow` is told what moves (`stage.js` `adoptAll`, every ten pictures); its small shadow map is drawn from that list.
 - With the browser's own edge smoothing on, the graphics chip there works out what is hidden behind other things in full, in whatever order it is drawn. So a stuff's cost counts even where a wall stands before it.
+- What comes in is dressed (`sky.js` `dress`, `lightOn`) and only then made ready (`warm`): a program made without the air or the city's light is not the one a thing is drawn with, and is made again when it is first seen.

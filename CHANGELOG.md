@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **What a real Claude at work in y3kode showed** (y3kode 0.3.73; `y3k-code/adapters/claude.mjs`, `engine.mjs`, `github.mjs`; `src/code/code-view.js`, `state.js`, `panels.js`, `desk.css`; `test/threads.test.mjs`,
+- **2026-12-27** (latest) — **No pause when a god first comes near** (`src/game/city/stage.js` `warm`, `lightOn`, `gods.js`, `remet-town.js`; `src/game/sky.js` `dress`; `src/game/earth/land.js`; `test/city-smooth.test.mjs`).
+  The gods and people of Karnak had their shaders made ready before they were stood up, but before the air and the city's light had been put on them: so those were thrown away, and each was made again in the picture it was
+  first seen in, which held it up to 110 ms. They are dressed first now, and the few things round them that were not made ready at all (pools of firelight, shadows, tools, footprints) are too. Traced by day and by night: none is
+  made late any more. And on the Earth, each time the clouds changed by a step, the sky was wrapped anew round what stands in it with a box behind it that nobody can see, whose shader was made and thrown away each time: up to
+  42 ms of the page's own time and now 1 to 4, and the wrapped sky is the same to the last bit. Not tried on a real phone.
+- **2026-12-27** — **What a real Claude at work in y3kode showed** (y3kode 0.3.73; `y3k-code/adapters/claude.mjs`, `engine.mjs`, `github.mjs`; `src/code/code-view.js`, `state.js`, `panels.js`, `desk.css`; `test/threads.test.mjs`,
   `test/kode-moves-in.test.mjs`, `test/pr-panel.test.mjs`, `test/desk-remembers.test.mjs`). One was given three real jobs in a scratch copy, in a y3kode of its own, and watched. It began all three in one memory and lost it twice in three minutes; and the room said it was at
   rest for four minutes while it worked. Mended: a line sent as a turn is ending begins a turn, and the room says so, with its stop; the conversation is told with its first line, and when room is made, to offer long work as threads (asked again
   the same way, it kept the small job and offered the two large ones, each with its whole brief); a brief may be twice as long; how full its memory is moves as it works, and making room is said as it begins; a conversation picked up keeps
