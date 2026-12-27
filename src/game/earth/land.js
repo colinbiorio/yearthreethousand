@@ -115,6 +115,8 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
       vec3 N0 = normalize(vN); float steep = length(N0.xz) / max(N0.y, 0.05), high = vY - uLift; if (uCut > 0.5 && uLift < 1.0 && vY < 0.0) discard;
       vec2 P = vP.xz; float n1 = en(P / 61.0), n2 = en(P / 9.0), n3 = en(P / 430.0), wide = smoothstep(26.0, 60.0, vFar), px = length(fwidth(P));
       float green = vCover.r, bare = vCover.g, wood = vCover.b, warm = uWarm - 0.0062 * high;
+      // snow lies where the year is cold enough for it to stay, not on what is too steep to hold it
+      float snow = smoothstep(-1.5, -5.5, warm + (n1 - 0.5) * 3.0 + (n3 - 0.5) * 3.0 + steep * 2.5) * (1.0 - smoothstep(0.75, 1.25, steep + (n2 - 0.5) * 0.3)); snow = max(snow, smoothstep(0.34, 0.6, min(vHue.r, vHue.b)) * (1.0 - smoothstep(0.9, 1.4, steep)) * step(warm, 6.0)); if (high <= 0.3) snow = 0.0;
       // which stuff: two at most are read, the one most there and the next
       float w[6]; float rock = smoothstep(0.62, 0.9, steep + (n1 - 0.5) * 0.3 + (n2 - 0.5) * 0.16), beach = (uLift < 1.0 ? 1.0 : 0.0) * (1.0 - smoothstep(2.2, 4.6, high + (n1 - 0.5) * 2.4)) * smoothstep(-8.0, 4.0, warm + 12.0), soil = 1.0 - rock;
       float cool = 1.0 - smoothstep(3.0, 11.0, warm);
@@ -124,7 +126,8 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
       int a = 0, b = 1; for (int i = 0; i < 6; i++) if (w[i] > w[a]) a = i; if (a == b) b = 0; for (int i = 0; i < 6; i++) if (i != a && w[i] > w[b]) b = i;
       vec4 ca, sa, cb, sb; vec3 dx = dFdx(vP), dy = dFdy(vP); bool side = N0.y < 0.72; vec2 uv = P, gx = dx.xz, gy = dy.xz; if (side) { bool ax = abs(N0.x) > abs(N0.z); uv = ax ? vP.zy : vP.xy; gx = ax ? dx.zy : dx.xy; gy = ax ? dy.zy : dy.xy; }
       float close = 0.0; vec3 alb; eNor = N0; eRough = 0.92; eAo = 1.0;
-      if (uMaps > 0.5 && vFar < 2600.0) {
+      if (uMaps > 0.5 && vFar < 2600.0 && snow < 0.985) {          // (nothing is read of what the snow covers)
+
         eRead(a, a == 3 || a == 4 ? uv : P, a == 3 || a == 4 ? gx : dx.xz, a == 3 || a == 4 ? gy : dy.xz, wide, ca, sa); cb = ca; sb = sa; float t = w[b] / (w[a] + w[b] + 1e-4);
         if (t > 0.04) { eRead(b, b == 3 || b == 4 ? uv : P, b == 3 || b == 4 ? gx : dx.xz, b == 3 || b == 4 ? gy : dy.xz, wide, cb, sb); t = smoothstep(-0.18, 0.18, t - 0.5 + (cb.a - ca.a) * 0.45); } else t = 0.0;
         vec4 c = mix(ca, cb, t), sf = mix(sa, sb, t); alb = c.rgb; vec3 m = mix(EM[a], EM[b], t); vec2 nn = (sf.xy * 2.0 - 1.0) * (1.0 - smoothstep(300.0, 1400.0, vFar)); eRough = clamp(sf.z, 0.6, 1.0); eAo = mix(1.0, sf.w, 0.8);
@@ -137,9 +140,7 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
       vec3 afar = vHue * (0.82 + 0.5 * en(P / 170.0)) * mix(1.0, 0.72, wood * 0.8); afar = mix(afar, mix(EM[3], afar, 0.45), rock); afar = mix(afar, vec3(0.42, 0.37, 0.28), beach * 0.7);
       alb = mix(afar, alb, close); alb *= mix(1.0, 0.86 + 0.28 * n1, 1.0 - wide * 0.4);
       if (high < 0.5 && uLift < 1.0) { float wet = 1.0 - smoothstep(-0.1, 0.5, high); alb *= mix(1.0, 0.55, wet * (1.0 - uUnder)); eRough = mix(eRough, 0.35, wet * step(0.0, high)); }
-      // snow lies where the year is cold enough for it to stay, not on what is too steep to hold it
-      float snow = smoothstep(-1.5, -5.5, warm + (n1 - 0.5) * 3.0 + (n3 - 0.5) * 3.0 + steep * 2.5) * (1.0 - smoothstep(0.75, 1.25, steep + (n2 - 0.5) * 0.3)); snow = max(snow, smoothstep(0.34, 0.6, min(vHue.r, vHue.b)) * (1.0 - smoothstep(0.9, 1.4, steep)) * step(warm, 6.0));
-      if (high > 0.3) { if (snow > 0.02) { float e = 0.05 + px, bend = en(P / 23.0); vec2 q = vec2(dot(P, vec2(0.83, 0.56)), dot(P, vec2(-0.56, 0.83)) + 2.4 * bend); vec3 k = vec3(0.85, 0.17, 0.014) * vec3(1.0 - smoothstep(1.0, 4.0, px), smoothstep(0.3, 0.75, n2) * (1.0 - smoothstep(0.12, 0.6, px)), 1.0 - smoothstep(0.02, 0.1, px));
+      { if (snow > 0.02) { float e = 0.05 + px, bend = en(P / 23.0); vec2 q = vec2(dot(P, vec2(0.83, 0.56)), dot(P, vec2(-0.56, 0.83)) + 2.4 * bend); vec3 k = vec3(0.85, 0.17, 0.014) * vec3(1.0 - smoothstep(1.0, 4.0, px), smoothstep(0.3, 0.75, n2) * (1.0 - smoothstep(0.12, 0.6, px)), 1.0 - smoothstep(0.02, 0.1, px));
           float d0 = drift(q, k), dA = (drift(q + vec2(e, 0.0), k) - d0) / e, dB = (drift(q + vec2(0.0, e), k) - d0) / e, dX = 0.83 * dA - 0.56 * dB, dZ = 0.56 * dA + 0.83 * dB, low = d0 / 1.03, crust = smoothstep(0.55, 0.75, en(P / 7.0 + 31.0)) * (1.0 - wide); vec3 sn = normalize(N0 - vec3(dX, 0.0, dZ) * 1.5);
           alb = mix(alb, mix(vec3(0.60, 0.68, 0.80), vec3(0.79, 0.82, 0.86), smoothstep(0.25, 0.75, low)) * (0.95 + 0.05 * n2), snow); eNor = normalize(mix(eNor, sn, snow * 0.9)); eRough = mix(eRough, mix(0.8, 0.5, crust), snow); eAo = mix(eAo, 0.72 + 0.28 * smoothstep(0.2, 0.7, low), snow); } }
       diffuseColor.rgb = alb;`)
