@@ -45,7 +45,7 @@ import { askedStill } from '../motion.js';
 import { rgbOf } from './orrery.js';
 import { settle } from './settle.js';
 import { openFinder } from './finder.js';
-import { createThreads, createJobs, createFiles, createTerm, createPr, createMemory, createSide, createPreview, createKit, titleOf } from './panels.js';
+import { foldersOf, createThreads, createJobs, createFiles, createTerm, createPr, createMemory, createSide, createPreview, createKit, titleOf } from './panels.js';
 import { createAllowed } from './allowed.js';
 const LIST_SAID = { add: 'Added', edit: 'Changed', move: 'Moved', done: 'Done', remove: 'Let go of', undo: 'Put back' };
 import { hasFiles, dropTarget, dropState, fitsAsIs, KODE_B64_MAX, INLINE_IMAGES, INLINE_MAX, MANY_ENGINE, KODE_SIDE, splitPictures } from '../kode-drop.js';
@@ -1170,12 +1170,12 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // sixteen glyphs and five switches stood around a card that asked for one thing. Until something has been said to a coder
   // on this device there is the card alone; then the panels come, with something in them. One who has moved a panel has met it.
   const MET_KEY = 'y3k-code:desk-met';
-  let met = false;
+  let met = false, laid = false;   // (laid: the panels were brought. Anything may ask whether the desk is met, and be first to; it is this that lays it)
   const deskMet = () => (met ||= !!(pref(MET_KEY) || pref(DECK_KEY)) || !!currentSession()?.items?.some((i) => i.kind === 'user'));
-  function meetDesk() { met = true; pref(MET_KEY, '1'); deck?.fit(); paintShelf(); }
+  function meetDesk() { met = laid = true; pref(MET_KEY, '1'); deck?.fit(); paintShelf(); }
   function bareRoom() {
-    const was = met, now = deskMet();
-    if (now && !was) meetDesk();
+    const now = deskMet();
+    if (now && !laid) meetDesk();
     root?.classList.toggle('dk-newhere', !now && wideEnough());
   }
   function layDesk() {
@@ -1185,7 +1185,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       cmd, solids, tints: () => tints, folderName, toast, ago: timeAgo, least: versionAtLeast, version: () => hello?.version || '0', session: currentSession,
       body: (id) => deck.body(id), say: (id, t, n) => deck.say(id, t, n), up: isUp, settle: (el, t) => settle(el, t, { less: isLess() }),
       held: (sid) => S.sessions.get(sid), doing: (s) => (s.state === 'running' || s.waiting ? nowDoing(s) : ''), conversation: theConversation, recent: () => S.recent || [], confirm: confirmDialog,
-      openConversation, openThread, begin: beginThread, threadMode: (cwd) => MODE_INFO[threadMode(cwd)]?.long || '', changed: () => { redrawOffers(); paintShelf(); }, reveal: revealTask,
+      openConversation, openThread, begin: beginThread, threadMode: (cwd) => MODE_INFO[threadMode(cwd)]?.long || '', modeWord: () => MODE_INFO[currentSession()?.mode]?.long.toLowerCase() || '', changed: () => { redrawOffers(); paintShelf(); }, reveal: revealTask,
       mention: (path) => { const ta = dockUi?.ta; if (!ta) { toast('Open a conversation first.'); return; } setDraft((draft ? draft.replace(/\s*$/, ' ') : '') + '@' + path + ' '); ta.focus?.(); },
       toCoder: (l) => { if (dockUi?.ta) shellToCoder(l); else toast('Open a conversation first.'); },
       // (a skill's name begins the message: what was being written follows it. A line laid ready in the terminal is run by the person.)
@@ -1667,8 +1667,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const off = s.state === 'ended' || !!viewingSid;
     const p = S.providers.find((x) => x.id === s.provider);
     if (!holds(bar.name)) keyed(bar.name, [s.sid, s.named ? s.title : '', !!viewingSid].join('|'), () => nameChip(s));
-    keyed(bar.folder, [s.sid, s.cwd, s.branch, s.git?.files?.length || 0, s.git?.ahead || 0].join('|'),
-      () => h('span.cv-chip.cv-folder', { title: s.cwd }, icon('folder'), h('span', folderName(s.cwd)), gitChip(s)));
+    keyed(bar.folder, [s.sid, s.cwd, s.branch, s.git?.files?.length || 0, s.git?.ahead || 0, (s.folders || []).join()].join('|'),
+      () => h('span.cv-chip.cv-folder', { title: foldersOf(s).join('\n') }, icon('folder'), h('span', folderName(s.cwd) + (s.folders?.length ? ` +${s.folders.length}` : '')), gitChip(s)));
     keyed(bar.provider, [s.sid, s.provider, s.state === 'ended' ? 'off' : s.state === 'running' ? 'run' : 'ok', p?.label, p?.version].join('|'), () => providerChip(s));
     if (!holds(bar.model)) keyed(bar.model, [s.sid, s.model, off, JSON.stringify(modelOptions(s.provider))].join('|'), () => modelSelect(s));
     if (!holds(bar.effort)) keyed(bar.effort, [s.sid, s.model, s.effort, off, JSON.stringify(modelOptions(s.provider).find((o) => o.id === s.model)?.efforts || null)].join('|'), () => effortSelect(s));
@@ -5275,6 +5275,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       if (e.isComposing || e.keyCode === 229) return;
       if (mic.release) { e.preventDefault(); stopMic(); return; }     // the microphone first: it is the thing most plainly "on"
       if (panel.open && !panel.docked) { e.preventDefault(); closePanel(true); return; }
+      // a panel over the conversation goes first, and stops nothing (a field of its own keeps the key)
+      if (deck?.over && !away && (isComposer || !e.target.closest?.('input, select, textarea'))) { e.preventDefault(); e.stopPropagation(); deck.close(deck.over, true); return; }
       if (e.target.classList?.contains('pm-note')) { declineWithNote(s, e); return; }
       if (away || (isComposer ? talkTo === 'orion' && !!companion() : !!e.target.closest?.('input, select, textarea, .gs.open, .cv-drawer'))) return;
       if (justCome(req)) { e.preventDefault(); return; }
@@ -5790,11 +5792,30 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // (27 Dec 2026: under what is not committed yet, what the branch holds, commit by commit. A Claude left a finished branch
   // after an hour and a half, and this panel said "Nothing uncommitted." The engine's half is y3kode 0.3.78: an older one
   // does not know the ask, and the panel is as it was.)
+  // (0.3.82) each folder the conversation has is looked at on its own: `sight` is the conversation as seen in the one chosen
+  let changesAt = null;
+  const elsewhere = new Map();   // a folder besides its own → what git said there
+  function sight(s) {
+    if (!s || !changesAt || !(s.folders || []).includes(changesAt)) return s;
+    const g = elsewhere.get(changesAt) || null;
+    return { sid: s.sid, cwd: changesAt, provider: s.provider, git: g, branch: g?.branch || null, beside: true };
+  }
+  const inSight = (s) => { const n = sight(currentSession()); return !!n && n.sid === s.sid && n.cwd === s.cwd; };
+  const fullPath = (s, path) => (s?.beside ? s.cwd.replace(/[\\/]$/, '') + '/' + path : path);
+  function changesIn(cwd) { const s = currentSession(); changesAt = cwd === s?.cwd ? null : cwd; openFile = null; openCommit = null; readingFile++; }
+  // a remark on a file of another folder names it in full; pressed, it leads back there
+  function backTo(r) {
+    const s = currentSession(), at = (s?.folders || []).find((f) => r.path.startsWith(f.replace(/[\\/]$/, '') + '/')) || s?.cwd;
+    if (sight(s)?.cwd !== at) changesIn(at);
+    const path = at === s?.cwd ? r.path : r.path.slice(at.replace(/[\\/]$/, '').length + 1);
+    if (r.commit) { if (openCommit?.id !== r.commit) readCommit(sight(s), r.commit); } else if (openFile?.path !== path && openFile?.path !== '*') renderChanges(path);
+  }
   let branchWork = { key: null, commits: [], from: null, more: false }, openCommit = null;
   async function readBranch(s) {
     // (the engine tells of the folder when a turn ends: before the first one the panel said there was no git here)
     let told = false;
-    if (!s.git) { const g = await cmd({ cmd: 'git.status', cwd: s.cwd }); if (g.ok && !s.git && Array.isArray(g.files)) { apply(S, { sid: s.sid, type: 'git.status', branch: g.branch, ahead: g.ahead, behind: g.behind, files: g.files }, { replay: true }); told = true; schedule('meta'); } }
+    if (s.beside) { const g = await cmd({ cmd: 'git.status', cwd: s.cwd }), now = g.ok && Array.isArray(g.files) ? { branch: g.branch, files: g.files } : null; told = JSON.stringify(now) !== JSON.stringify(elsewhere.get(s.cwd) || null); elsewhere.set(s.cwd, now); s = { ...s, git: now, branch: now?.branch || null }; }
+    else if (!s.git) { const g = await cmd({ cmd: 'git.status', cwd: s.cwd }); if (g.ok && !s.git && Array.isArray(g.files)) { apply(S, { sid: s.sid, type: 'git.status', branch: g.branch, ahead: g.ahead, behind: g.behind, files: g.files }, { replay: true }); told = true; schedule('meta'); } }
     const r = s.git ? await cmd({ cmd: 'git.commits', cwd: s.cwd }) : { ok: false };
     const was = JSON.stringify(branchWork), key = `${s.sid}:${s.branch}:${s.cwd}`;
     branchWork = { key, commits: r.ok && Array.isArray(r.commits) ? r.commits : [], from: r.from || null, more: !!r.more };
@@ -5820,7 +5841,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // whatever stands in the message box after them.
   let remarks = null;
   const theRemarks = () => (remarks ||= createRemarks({ who: () => getAccount?.()?.id || null, name: () => AGENT_NAME[currentSession()?.provider] || 'the coder', send: sendRemarks,
-    go: (r) => { if (r.commit) { if (openCommit?.id !== r.commit) readCommit(currentSession(), r.commit); } else if (openFile?.path !== r.path && openFile?.path !== '*') renderChanges(r.path); } }));
+    go: backTo }));
   async function sendRemarks(words) {
     const s = currentSession(), ta = dockUi?.ta;
     if (!s || !ta || viewingSid) { toast('Open a conversation first.'); return false; }
@@ -5839,7 +5860,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   }
   const drawChange = (d, commit = null) => {
     const rows = [], el = renderDiff({ ...d, ...countOf(d.hunks), path: d.staged ? `${d.path} · staged` : d.path }, { header: true, maxLines: 1500, rows });
-    return viewingSid ? el : theRemarks().dress(el, rows, { path: d.path, commit });
+    return viewingSid ? el : theRemarks().dress(el, rows, { path: fullPath(sight(currentSession()), d.path), commit });
   };
   async function readCommit(s, id) {
     if (!s) return;
@@ -5869,10 +5890,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     }
     if (n !== readingFile || openFile?.path !== path) return;
     openFile = { path, files, error: files.length ? null : !b.ok ? b.error : 'There is nothing here to show line by line.' };
-    if (isUp('changes') && currentSession() === s) renderChanges(null, true);
+    if (isUp('changes') && inSight(s)) renderChanges(null, true);
   }
   async function renderChanges(path, asRead = false) {
-    const s = currentSession();
+    const s = sight(currentSession());
     if (!s) { fill('changes', 'Changes', '', h('div.muted.cv-small', 'The changes in the conversation\'s folder are listed here.')); return; }
     const files = s.git?.files || [], key = `${s.sid}:${s.cwd}`;
     if (openFile && openFile.key && openFile.key !== key) openFile = null;
@@ -5897,12 +5918,14 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // (no git status at all: not a repository, or git could not read it)
     const said = s.branch || folderName(s.cwd), body = [files.length ? [everyone, list, openFile?.path === '*' ? change() : null] : h('div.muted.cv-small', s.git ? 'Nothing uncommitted.' : 'There is no git status for this folder, so there are no changes to list.')];
     body.push(...commitRows(s));
+    const all = foldersOf(currentSession());
+    if (all.length > 1) body.unshift(h('div.fl-rooms', { role: 'toolbar', 'aria-label': 'Folders' }, all.map((f) => { const b = h('button.fl-room' + (f === s.cwd ? '.on' : ''), { type: 'button', title: f, 'aria-pressed': String(f === s.cwd) }, icon('folder'), h('span', folderName(f))); b.addEventListener('click', () => { changesIn(f); renderChanges(); }); return b; })));
     const pane = deck.body('changes'), top = pane.scrollTop;
     fill('changes', 'Changes', said, body, theRemarks().tray);
     theRemarks().ready();
     if (top && pane.scrollTop !== top) pane.scrollTop = top;
     if (openFile && !openFile.files) readFile(s, openFile.path);
-    if (!path && !asRead && (await readBranch(s)) && isUp('changes') && currentSession() === s) renderChanges(null, true);
+    if (!path && !asRead && (await readBranch(s)) && isUp('changes') && inSight(s)) renderChanges(null, true);
   }
   const countOf = (hunks = []) => { let added = 0; let removed = 0; for (const hk of hunks) for (const l of hk.lines) { if (l[0] === '+') added++; else if (l[0] === '-') removed++; } return { added, removed }; };
 

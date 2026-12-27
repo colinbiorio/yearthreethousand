@@ -413,6 +413,7 @@ export function apply(S, e, { replay = false } = {}) {
       out.meta = true;
       break;
     case 'session.state': s.state = e.state; out.meta = true; break;
+    case 'session.folders': s.folders = Array.isArray(e.folders) ? e.folders : []; out.meta = true; break;   // besides its own (y3kode 0.3.82)
     case 'session.title': s.title = e.title; if ('named' in e) s.named = !!e.named; out.meta = true; break;
     case 'session.ended': {
       s.ended = { reason: e.reason, detail: e.detail || null };

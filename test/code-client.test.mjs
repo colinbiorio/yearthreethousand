@@ -1510,12 +1510,16 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       press($('div.ck'), 'Enter'); press($('div.ck'), 'Tab', { shiftKey: true });
       await settle();
       assert.deepEqual(answers(), []);
-      press(room(), 'Enter'); press(room(), 'Escape'); await settle();
+      press(room(), 'Enter'); await settle();
       assert.deepEqual(answers(), [], 'nor is a key pressed as the card appears, meant for something else');
       await new Promise((r) => setTimeout(r, 550));
       press(room(), 'Enter'); await settle();
       assert.deepEqual(answers(), ['pr1'], 'the same Enter outside it is the yes');
       cv._feed({ sid, type: 'permission.resolved', requestId: 'pr1', decision: 'allow' });
+      // Esc shuts the panel that stands over the conversation, and stops nothing with it
+      const stops = () => sent.filter((o) => o.cmd === 'session.interrupt').length, before = stops();
+      press(room(), 'Escape'); await settle(); assert.ok($('div.cv-drawer').hidden); assert.equal(stops(), before);
+      $('button.cv-planbtn').click(); assert.ok(!$('div.cv-drawer').hidden);
       $('button.cv-planbtn').click();
       assert.ok($('div.cv-drawer').hidden, 'the glyph does not close it again');
       // what it kept shows under the composer, with a strike
