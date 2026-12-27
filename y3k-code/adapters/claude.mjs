@@ -1535,11 +1535,12 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   // HOW FULL ITS MEMORY IS, WHILE IT WORKS (0.3.72). It was asked at the end of a turn, and a turn can last an hour and
   // make room several times: the meter said "after the first reply" all through one. Now the first step of a
   // conversation asks, and after that each step's own count is said when it has moved by a fiftieth of the room.
-  let roomLimit = 0, roomSaid = 0, roomAsked = false;
+  let roomLimit = 0, roomSaid = 0, roomAsked = 0;
   function stepUsage(u) {
     const used = (u?.input_tokens | 0) + (u?.cache_read_input_tokens | 0) + (u?.cache_creation_input_tokens | 0) + (u?.output_tokens | 0);
     if (!used) return;
-    if (!roomLimit) { if (!roomAsked) { roomAsked = true; contextUsage(); } return; }
+    // (Claude Code may be too busy to answer at once: seen with two threads of three begun together. Asked again then.)
+    if (!roomLimit) { if (Date.now() - roomAsked > 20000) { roomAsked = Date.now(); contextUsage(); } return; }
     if (Math.abs(used - roomSaid) < roomLimit / 50) return;
     roomSaid = used;
     emit({ type: 'usage.context', used, limit: roomLimit, percent: Math.min(100, Math.round((100 * used) / roomLimit)), source: 'step' });
