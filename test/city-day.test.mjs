@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PARTS_OF_DAY, partOfDay, seasonOf } from '../src/game/city/day.mjs';
+import { DARK, PARTS_OF_DAY, partOfDay, seasonOf } from '../src/game/city/day.mjs';
 import { ERA } from '../src/game/solar/clock.js';
 import * as TP from '../src/game/tyre/plan.js';
 import { hangAt, hoursOf as tyre } from '../src/game/tyre/hours.js';
@@ -12,12 +12,33 @@ import * as BP from '../src/game/babylon/plan.js';
 import * as BT from '../src/game/babylon/town.js';
 import { hoursOf as babylon } from '../src/game/babylon/hours.js';
 import { SEEN, godAsk } from '../src/gods.mjs';
+import { LIGHT_NAMES } from '../src/game/lights.js';
+import { LIGHTS as THERE } from '../src/there.mjs';
+import { turnOf } from '../src/game/city/arrive.js';
+import { sky } from '../src/game/solar/ephemeris.js';
+import { sunAt } from '../src/game/space/events.mjs';
+import { CITY } from '../src/game/city/plan.js';
+import { AXIS } from '../src/game/city/land.js';
+import { roomAt } from '../src/game/city/paths.js';
+import { DAWN, FOLK, YEAR, stopsFor } from '../src/game/city/remet-life.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), read = (p) => readFileSync(join(ROOT, p), 'utf8');
 let n = 0; const ok = (name, fn) => { fn(); n += 1; console.log('  ok', name); };
 const SEASONS = ['winter', 'spring', 'summer', 'autumn'], TRADES = { stall: 7, dye: 4, carry: 7, walk: 7 }, BRICK = { mould: 4, mix: 3, haul: 3, stall: 6, water: 2, scribe: 2, walk: 2, west: 2 };
 
-ok('the game has three lights, and each is its own part of the day', () => { assert.deepEqual([0, 0.55, 1].map(partOfDay), PARTS_OF_DAY); });
+ok('the game has four lights, and each is its own part of the day', () => { assert.deepEqual(Object.keys(DARK), LIGHT_NAMES); assert.deepEqual(LIGHT_NAMES.map((k) => partOfDay(DARK[k])), PARTS_OF_DAY); });
+ok('dawn is written wherever a light is: the island, Karnak, what an AI is told, and what waits for what', () => {
+  assert.deepEqual(Object.keys(THERE), LIGHT_NAMES); assert.match(read('src/game/island/island.js'), /ISLAND_LIGHTS = \{\n {2}dawn: /); assert.match(read('src/game/city/speak.js'), /LIGHT = \{ dawn: 'at dawn/); assert.match(read('src/game/city/stage.js'), /HOURS = \{ dawn: /); for (const hour of LIGHT_NAMES) assert.ok(Number.isFinite(turnOf('light-in-sky.pack', { hour })), hour);
+});
+ok('the Sun comes up over Karnak’s own axis at midwinter, and a dawn is found at any time of the year', () => {
+  const alt = (ms) => sky(CITY.lat, CITY.lon, ms, {}, { ids: ['sun'], refraction: false }).sun; for (const m of [0, 3, 5, 8, 11]) { const at = sunAt(-1.7, CITY.lat, CITY.lon, Date.UTC(2026, m, 21) - ERA), a = alt(at), b = alt(at + 6e5); assert.ok(Math.abs(a.alt + 1.7) < 0.1 && b.alt > a.alt && a.az < 180, `${m} ${a.alt}`); }
+  const up = alt(sunAt(0.5, CITY.lat, CITY.lon, Date.UTC(2026, 11, 26) - ERA)); assert.ok(Math.abs(up.az - 90 - AXIS * 180 / Math.PI) < 1, `${up.az}`);
+});
+ok('Karnak: everybody has room to stand at every hour of every season, and a word for what they do that the god of the people knows', () => {
+  for (const f of FOLK) for (const p of PARTS_OF_DAY) for (const s of SEASONS) for (const q of stopsFor(f, p, s) || []) if (q.at && q.at[0] > -184.4) assert.ok(roomAt(...q.at), `${f.id} ${p} ${s} ${q.at}`);
+  for (const id of Object.keys(DAWN)) assert.ok(FOLK.some((f) => f.id === id), id); for (const k of ['figs dry', 'porter grain', 'tally grain']) assert.ok(SEEN[`at ${k}`].remet); assert.deepEqual(Object.keys(YEAR).sort(), [...SEASONS].sort());
+  assert.match(godAsk('remet', { say: 'hello', year: '975 BC', light: 'at dawn, with the sun coming up', seen: ['at figs dry'] }), /dried on cords.*only just coming up/s);
+});
 ok('the season is that of the game’s own date', () => { assert.equal(seasonOf(Date.UTC(2026, 11, 26) - ERA), 'winter'); assert.equal(seasonOf(Date.UTC(2026, 5, 20) - ERA), 'summer'); assert.equal(seasonOf(Date.UTC(2027, 3, 1) - ERA), 'spring'); assert.equal(seasonOf(Date.UTC(2027, 9, 1) - ERA), 'autumn'); });
 const home = [[92, 8, 0, 'sell', 60], [92.7, 8, 0, 'fold', 18], [-8, 245, 0, 'hang', 20]];
 ok('Tyre: everybody has somewhere to be at every hour, on dry land, and a word for it that Argaman knows', () => {

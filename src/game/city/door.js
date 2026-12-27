@@ -1,6 +1,11 @@
 // door.js: the way to the city for view.js: nothing of it is fetched until somebody goes there.
 import { yearWords, when } from '../solar/clock.js';
 import { frameOf } from '../earth/lay.mjs';
+// the time of the year asked for in the game's menu: [month, day]. The hour, the Sun, the stars, the river, the crops and the people go by it (year.mjs)
+export const TIMES = { today: null, harvest: [3, 8], 'low river': [5, 6], 'the flood': [8, 12] };
+let time = 'today';
+export const timeOfYear = () => time;
+export const askTime = (name) => (time = Object.hasOwn(TIMES, name) ? name : 'today');
 let stage = null, world = null;
 // where on the Earth it stands (plan.js CITY, earth/door.js OWN); past LEAVE m of the temple its own fields end and the wild country
 // begins: cityEdge says where on the Earth one is by then, or null while one is still here
@@ -9,7 +14,7 @@ const frame = frameOf(CITY_AT.lat, CITY_AT.lon);
 export const cityEdge = (p) => { if (Math.hypot(p[0], p[2]) < LEAVE) return null; const [lat, lon] = frame.from(p[0], p[2]); return { lat, lon }; };
 // all the code it is drawn with, asked for together: found one file inside another it came in five rounds, each as long as the line is
 // (test/city.test.mjs holds this list to what stage.js and world.js bring)
-export const CODE = ['./stage.js', './plan.js', '../giants/air.mjs', './land.js', './stone.js', './build.js', './statues.js', './figure.js', './around.js', './noise.js', './flames.js', './underfoot.js', './town.js', './pack.js', './light.js', './maps.js', './light-code.js', './arrive.js', './gods.js', '../../shapes.mjs', './ways.js', './blows.js', './nedjem.js', './geru.js', './geru-shape.js', './geru-life.js', './seshem.js', './seshem-life.js', './remet-town.js', './remet.js', './remet-life.js', './remet-things.js', './hearth.js', './paths.js', './water.js', './rig.js', './medjat.js', './ashat.js', './world.js', './night.js', './overhead.js', '../space/heavens.js', '../space/events.mjs', '../space/sol.mjs', '../space/way.mjs',
+export const CODE = ['./stage.js', './plan.js', '../giants/air.mjs', './land.js', './stone.js', './build.js', './statues.js', './figure.js', './around.js', './noise.js', './flames.js', './underfoot.js', './town.js', './pack.js', './light.js', './maps.js', './light-code.js', './arrive.js', './gods.js', '../../shapes.mjs', './ways.js', './blows.js', './nedjem.js', './geru.js', './geru-shape.js', './geru-life.js', './seshem.js', './seshem-life.js', './remet-town.js', './remet.js', './remet-life.js', './remet-things.js', './hearth.js', './paths.js', './day.mjs', './year.mjs', './water.js', './rig.js', './medjat.js', './ashat.js', './world.js', './night.js', './overhead.js', '../space/heavens.js', '../space/events.mjs', '../space/sol.mjs', '../space/way.mjs',
   '../sky.js', '../solar/air.js', '../solar/daylight.js', '../solar/ephemeris.js', '../solar/vsop87b.js', '../solar/elp2000.js', '../solar/orbits.js', '../solar/globes.js', '../solar/globemaps.js', '../solar/ringmaps.js', '../solar/night.js', '../solar/milkyway.js', '../solar/moon.js', '../solar/moonmaps.js', '../solar/stars.js'];
 // and with it what the first look needs: the rams beside the way, every wall's paint in small, and at night the fires' light on the gate.
 // The rest comes in its turn (arrive.js)
@@ -25,7 +30,7 @@ let tabled = null;
 const tables = () => (tabled ||= new Promise((done) => {
   try { const w = new Worker(new URL('../solar/air-worker.js', import.meta.url).href, { type: 'module' }), end = () => { w.terminate(); done(); }; w.onerror = end; setTimeout(end, 9000); w.onmessage = async (e) => { try { (await import('../solar/air.js')).giveTables(e.data); } finally { end(); } }; } catch { done(); }
 }));
-export const openCity = async (o) => { const already = ahead(o.light); stage ||= import('./stage.js').catch((e) => { stage = null; throw e; }); return (await stage).createCity({ ...o, already }); };
+export const openCity = async (o) => { const already = ahead(o.light); stage ||= import('./stage.js').catch((e) => { stage = null; throw e; }); return (await stage).createCity({ ...o, on: TIMES[time], already }); };
 export const cityWorld = async () => { const m = await (world ||= import('./world.js').catch((e) => { world = null; throw e; })); return m.createCityWorld(); };
 // where one comes in: on foot off the landing; aboard, `over` the far bank, a mile out, the river and the gate ahead
 export const cityArrival = async () => { const { ARRIVE, toWorld, yawOf } = await import('./plan.js'), [x, z] = toWorld(ARRIVE.a, ARRIVE.c), [ox, oz] = toWorld(-1650, 0); return { p: [x, 0, z], yaw: yawOf(1, 0), over: [ox, 260, oz] }; };
