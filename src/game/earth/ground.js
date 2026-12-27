@@ -15,9 +15,24 @@ export const FINE = 4;
 // it knows nothing of, and there the floor is read from depth 9.
 export const SEAZ = 9;
 export function blanksOf(h, z) { if (z < 10) return null; let n = 0; for (let k = 0; k < h.length; k++) if (h[k] === 0) n++; if (n < 24) return null; const o = new Uint8Array(h.length), wild = n > h.length * 0.2; for (let k = 0; k < h.length; k++) o[k] = h[k] === 0 || (wild && h[k] < -40) ? 1 : 0; return o; }
+// what lies level and is no lake: the shelves of ice about Antarctica, and the ice inland, where no water stands open the whole year
+export const frozen = (la, up) => la < -62 || warmth(la, up) < -17;
+// WHERE THE SURVEY IS TORN. Down the meridian of nought through Antarctica its pictures were sewn together badly, and a strip a hundred metres
+// wide falls eight kilometres into the ice. No ice stands so steep: what lies between two such falls is laid level from the one side to the other.
+export function sewn(h, z, y) {
+  const lat = Math.atan(Math.sinh(Math.PI * (1 - 2 * (y + 0.5) / 2 ** z))) * 180 / Math.PI; if (lat > -60 || z < 6) return h; const m = 40075017 * Math.cos(lat * Math.PI / 180) / 2 ** z / SIDE, T = Math.min(450, 5 * m + 60);
+  for (let j = 0; j < SIDE; j++) {
+    const o = j * SIDE; for (let i = 1; i < SIDE; i++) {
+      if (Math.abs(h[o + i] - h[o + i - 1]) <= T) continue; let b = i; for (let k = i + 1; k < Math.min(SIDE, b + 14); k++) if (Math.abs(h[o + k] - h[o + k - 1]) > T) b = k;          // from the first fall to the last of the climb
+      let p = Math.max(0, i - 4), q = Math.min(SIDE - 1, b + 3); if (p < 12) p = -1; if (q > SIDE - 13) q = SIDE; if (p < 0 && q >= SIDE) break; const u = p < 0 ? h[o + q] : h[o + p], v = q >= SIDE ? u : h[o + q];
+      for (let k = Math.max(0, p); k < q; k++) h[o + k] = u + (v - u) * (k - p) / (q - p); i = q;
+    }
+  }
+  return h;
+}
 const inflate = async (u) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
 
-export function createEarthGround({ lat, lon, get = (key) => fetch(`/api/earth/${key}`), open = inflate, onCome = () => {} }) {
+export function createEarthGround({ lat, lon, get = (key) => fetch(`/api/earth/${key}`, { signal: AbortSignal.timeout(15000) }), open = inflate, onCome = () => {} }) {
   const F = frameOf(lat, lon), deep = depthOf(0, lat), dry = dryAt(lat, lon), town = cityBy(F), lift = dry ? LIFT : town?.lift || 0, squares = new Map(), asked = new Map(), ll = [0, 0]; let failed = 0, version = 0;
   const id = (z, x, y) => z * 1e10 + x * 1e5 + y;
   // a square, or null (it is asked for, and onCome says when it is there)
@@ -29,7 +44,7 @@ export function createEarthGround({ lat, lon, get = (key) => fetch(`/api/earth/$
       const go = async () => {
         try {
           const r = await get(`${z}/${xx}/${y}`); if (!r.ok) throw new Error(String(r.status)); const b = new Uint8Array(await r.arrayBuffer()); if (b[0] !== 89 || b[1] !== 51) throw new Error('not a square');
-          const q = unpackRaw(await open(b.subarray(HEAD)), new DataView(b.buffer, b.byteOffset, HEAD).getFloat32(4, true)); q.t = version; if (!dry) q.none = blanksOf(q.h, z); squares.set(k, q); asked.delete(k); version++;
+          const q = unpackRaw(await open(b.subarray(HEAD)), new DataView(b.buffer, b.byteOffset, HEAD).getFloat32(4, true)); q.t = version; sewn(q.h, z, y); if (!dry) q.none = blanksOf(q.h, z); squares.set(k, q); asked.delete(k); version++;
           if (squares.size > 160) { const old = [...squares].sort((a, c) => a[1].t - c[1].t).slice(0, 40); for (const [o] of old) squares.delete(o); }
           onCome(z, xx, y);
         } catch (e) { failed++; if (++job.tries < 6) setTimeout(go, 700 * 2 ** job.tries); else setTimeout(() => asked.delete(k), 30000); }
@@ -75,7 +90,7 @@ export function createEarthGround({ lat, lon, get = (key) => fetch(`/api/earth/$
       }
       // some coasts were measured from the air, with the sea's own face written down as a metre or two of land: where the coarser squares know deep water, it is water
       if (s > 0 && s < 2.8 && z >= 11 && !dry) { const bed = floorOf(la, lo), k = clamp01((-bed - 2) / 2.5) * clamp01((2.8 - s) / 0.6); if (k > 0) { out[0] = s + (Math.min(bed, -1.6) - s) * k; out[1] = 0; out[2] = z; return out; } }
-      if (s === s) { out[0] = s; out[1] = z >= 9 ? lakeIn(z, i, j) : 0; out[2] = z; return out; }
+      if (s === s) { out[0] = s; out[1] = z >= 9 && !frozen(la, s) ? lakeIn(z, i, j) : 0; out[2] = z; return out; }
     }
     out[0] = -30; out[1] = 0; out[2] = -1; return out;
   }

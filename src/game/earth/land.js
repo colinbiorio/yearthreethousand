@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { DROPS, createDrops } from '../rings.js';
 import { ISLAND_LIGHTS } from '../island/island.js';
 import { loadArrays, MEAN } from '../island/terrain.js';
-import { RE, RINGS, countryAt, forestAt, warmth } from './lay.mjs';
+import { RE, RINGS, countryAt, forestAt, warmth, waterRound } from './lay.mjs';
 import { createTrees } from './trees.js';
 import { CLOUDS, cloudUniforms, createVeil, hazed, tintClouds } from '../weather-art.js';
 import { under } from '../weather.js';
@@ -14,6 +14,7 @@ import { SEA } from '../sea/glsl.js';
 import { when } from '../solar/clock.js';
 import { everOver } from './aurora.mjs';
 import { named, karst } from '../caves/hollow.mjs';
+import { within } from './patience.mjs';
 
 export const FAR_EARTH = 260000, RIM = new THREE.Color(0.075, 0.038, 0.016);          // (RIM: past the edge of an eclipse's shadow it is day still: a sunset all the way round)
 const BEND = (1 / (2 * RE)) * 0.86;                    // the Earth's curve, less what the air bends the light round it
@@ -21,7 +22,7 @@ const TILE = 240;                                      // m: every surface's sid
 const PICTURE = '../space/maps/earth.jpg', pictures = new Map();
 /** the picture of the Earth round a place, as numbers (lay.mjs tintAt) */
 export async function tintFor(lat, lon, url = PICTURE, half = 3.4) {
-  let p = pictures.get(url); if (!p) pictures.set(url, p = new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { pictures.delete(url); no(new Error('the picture of the world did not arrive')); }; i.src = new URL(url, import.meta.url).href; }));
+  let p = pictures.get(url); if (!p) { pictures.set(url, p = within(new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { pictures.delete(url); no(new Error('the picture of the world did not arrive')); }; i.src = new URL(url, import.meta.url).href; }), 25000, 'the picture of the world')); p.catch(() => pictures.delete(url)); }
   const img = await p, per = img.naturalWidth / 360, wide = Math.min(180, half / Math.max(0.03, Math.cos(lat * Math.PI / 180))), x0 = Math.floor((lon + 180 - wide) * per), w = Math.min(img.naturalWidth, Math.ceil(wide * 2 * per) + 2), y0 = Math.max(0, Math.floor((90 - lat - half) * per)), h = Math.min(img.naturalHeight - y0, Math.ceil(half * 2 * per) + 2);
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
   for (const o of [0, img.naturalWidth, -img.naturalWidth]) g.drawImage(img, -x0 + o, -y0);
@@ -107,6 +108,8 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       varying vec3 vP; varying vec3 vN; varying vec4 vCover; varying vec3 vHue; varying float vFar; varying float vY; uniform mediump sampler2DArray uCol; uniform mediump sampler2DArray uSurf; uniform float uMaps, uWarm, uLift, uCut; ${SEA} vec3 eNor; float eRough; float eAo;
       ${NOISE} ${WATER}
+      // snow as the wind leaves it: long drifts, the carved ridges between them, and a fine ripple; each goes where it is too small to see
+      float drift(vec2 q, vec3 k) { float a = k.x > 0.0 ? en(q / vec2(19.0, 6.5)) * k.x : 0.0, b = 0.0, c = 0.0; if (k.y > 0.001) { b = 1.0 - abs(2.0 * en(q / vec2(3.6, 0.95) + 17.0) - 1.0); b *= b * k.y; } if (k.z > 0.0001) c = en(q / vec2(0.62, 0.19) + 41.0) * k.z; return a + b + c; }
       const vec3 EM[6] = vec3[6](${mean.slice(0, 6).join(', ')}); const float EF[6] = float[6](${FINE.map((x) => x.toFixed(2)).join(', ')}); const float EW[6] = float[6](${WIDE.map((x) => x.toFixed(2)).join(', ')});
       void eRead(int i, vec2 uv, vec2 gx, vec2 gy, float wide, out vec4 c, out vec4 s) { float a = EF[i], b = EW[i], l = float(i);
         if (wide < 0.999) { c = textureGrad(uCol, vec3(uv / a, l), gx / a, gy / a); s = textureGrad(uSurf, vec3(uv / a, l), gx / a, gy / a); }
@@ -117,6 +120,8 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
 
       vec2 P = vP.xz; float n1 = en(P / 61.0), n2 = en(P / 9.0), n3 = en(P / 430.0), wide = smoothstep(26.0, 60.0, vFar), px = length(fwidth(P));
       float green = vCover.r, bare = vCover.g, wood = vCover.b, warm = uWarm - 0.0062 * high;
+      // snow lies where the year is cold enough for it to stay, not on what is too steep to hold it
+      float snow = smoothstep(-1.5, -5.5, warm + (n1 - 0.5) * 3.0 + (n3 - 0.5) * 3.0 + steep * 2.5) * (1.0 - smoothstep(0.75, 1.25, steep + (n2 - 0.5) * 0.3)); snow = max(snow, smoothstep(0.34, 0.6, min(vHue.r, vHue.b)) * (1.0 - smoothstep(0.9, 1.4, steep)) * step(warm, 6.0)); if (high <= 0.3) snow = 0.0;
       // which stuff: two at most are read, the one most there and the next
       float w[6]; float rock = smoothstep(0.62, 0.9, steep + (n1 - 0.5) * 0.3 + (n2 - 0.5) * 0.16), beach = (uLift < 1.0 ? 1.0 : 0.0) * (1.0 - smoothstep(2.2, 4.6, high + (n1 - 0.5) * 2.4)) * smoothstep(-8.0, 4.0, warm + 12.0), soil = 1.0 - rock;
       float cool = 1.0 - smoothstep(3.0, 11.0, warm);
@@ -126,7 +131,8 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
       int a = 0, b = 1; for (int i = 0; i < 6; i++) if (w[i] > w[a]) a = i; if (a == b) b = 0; for (int i = 0; i < 6; i++) if (i != a && w[i] > w[b]) b = i;
       vec4 ca, sa, cb, sb; vec3 dx = dFdx(vP), dy = dFdy(vP); bool side = N0.y < 0.72; vec2 uv = P, gx = dx.xz, gy = dy.xz; if (side) { bool ax = abs(N0.x) > abs(N0.z); uv = ax ? vP.zy : vP.xy; gx = ax ? dx.zy : dx.xy; gy = ax ? dy.zy : dy.xy; }
       float close = 0.0; vec3 alb; eNor = N0; eRough = 0.92; eAo = 1.0;
-      if (uMaps > 0.5 && vFar < 2600.0) {
+      if (uMaps > 0.5 && vFar < 2600.0 && snow < 0.985) {          // (nothing is read of what the snow covers)
+
         eRead(a, a == 3 || a == 4 ? uv : P, a == 3 || a == 4 ? gx : dx.xz, a == 3 || a == 4 ? gy : dy.xz, wide, ca, sa); cb = ca; sb = sa; float t = w[b] / (w[a] + w[b] + 1e-4);
         if (t > 0.04) { eRead(b, b == 3 || b == 4 ? uv : P, b == 3 || b == 4 ? gx : dx.xz, b == 3 || b == 4 ? gy : dy.xz, wide, cb, sb); t = smoothstep(-0.18, 0.18, t - 0.5 + (cb.a - ca.a) * 0.45); } else t = 0.0;
         vec4 c = mix(ca, cb, t), sf = mix(sa, sb, t); alb = c.rgb; vec3 m = mix(EM[a], EM[b], t); vec2 nn = (sf.xy * 2.0 - 1.0) * (1.0 - smoothstep(300.0, 1400.0, vFar)); eRough = clamp(sf.z, 0.6, 1.0); eAo = mix(1.0, sf.w, 0.8);
@@ -139,9 +145,9 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
       vec3 afar = vHue * (0.82 + 0.5 * en(P / 170.0)) * mix(1.0, 0.72, wood * 0.8); afar = mix(afar, mix(EM[3], afar, 0.45), rock); afar = mix(afar, vec3(0.42, 0.37, 0.28), beach * 0.7);
       alb = mix(afar, alb, close); alb *= mix(1.0, 0.86 + 0.28 * n1, 1.0 - wide * 0.4);
       if (high < 0.5 && uLift < 1.0) { float wet = 1.0 - smoothstep(-0.1, 0.5, high); alb *= mix(1.0, 0.55, wet * (1.0 - uUnder)); eRough = mix(eRough, 0.35, wet * step(0.0, high)); }
-      // snow lies where the year is cold enough for it to stay, not on what is too steep to hold it
-      float snow = smoothstep(-1.5, -5.5, warm + (n1 - 0.5) * 3.0 + (n3 - 0.5) * 3.0 + steep * 2.5) * (1.0 - smoothstep(0.75, 1.25, steep + (n2 - 0.5) * 0.3)); snow = max(snow, smoothstep(0.34, 0.6, min(vHue.r, vHue.b)) * (1.0 - smoothstep(0.9, 1.4, steep)) * step(warm, 6.0));
-      if (high > 0.3) { alb = mix(alb, vec3(0.80, 0.84, 0.90), snow); eNor = normalize(mix(eNor, N0, snow * 0.75)); eRough = mix(eRough, 0.75, snow); eAo = mix(eAo, 1.0, snow); }
+      { if (snow > 0.02) { float e = 0.05 + px, bend = en(P / 23.0); vec2 q = vec2(dot(P, vec2(0.83, 0.56)), dot(P, vec2(-0.56, 0.83)) + 2.4 * bend); vec3 k = vec3(0.85, 0.17, 0.014) * vec3(1.0 - smoothstep(1.0, 4.0, px), smoothstep(0.3, 0.75, n2) * (1.0 - smoothstep(0.12, 0.6, px)), 1.0 - smoothstep(0.02, 0.1, px));
+          float d0 = drift(q, k), dA = (drift(q + vec2(e, 0.0), k) - d0) / e, dB = (drift(q + vec2(0.0, e), k) - d0) / e, dX = 0.83 * dA - 0.56 * dB, dZ = 0.56 * dA + 0.83 * dB, low = d0 / 1.03, crust = smoothstep(0.55, 0.75, en(P / 7.0 + 31.0)) * (1.0 - wide); vec3 sn = normalize(N0 - vec3(dX, 0.0, dZ) * 1.5);
+          alb = mix(alb, mix(vec3(0.60, 0.68, 0.80), vec3(0.79, 0.82, 0.86), smoothstep(0.25, 0.75, low)) * (0.95 + 0.05 * n2), snow); eNor = normalize(mix(eNor, sn, snow * 0.9)); eRough = mix(eRough, mix(0.8, 0.5, crust), snow); eAo = mix(eAo, 0.72 + 0.28 * smoothstep(0.2, 0.7, low), snow); } }
       diffuseColor.rgb = alb;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = eRough;').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(eNor, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= eAo; reflectedLight.indirectSpecular *= eAo;')
@@ -164,7 +170,7 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
     if (r.pos) {
       const P = new THREE.BufferAttribute(r.pos, 3); o.g.dispose(); o.sg.dispose(); o.g.setAttribute('position', P); o.sg.setAttribute('position', P);
       o.g.setAttribute('normal', new THREE.BufferAttribute(r.nor, 4, true)); o.g.setAttribute('aCover', new THREE.BufferAttribute(r.cover, 4, true)); o.g.setAttribute('aHue', new THREE.BufferAttribute(r.hue, 4, true));
-      o.x = r.ci * r.S; o.z = r.cj * r.S; o.own.uMid.value.set(mod(o.x), mod(o.z)); o.own.uShift.value.set(o.x - mod(o.x), 0, o.z - mod(o.z)); const R = r.S * RINGS.n * 0.75; o.g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, (r.lo + r.hi) / 2 - R * R * BEND / 2, 0), R + (r.hi - r.lo) / 2 + R * R * BEND); o.sg.boundingSphere = o.g.boundingSphere;
+      o.x = r.ci * r.S; o.z = r.cj * r.S; o.own.uMid.value.set(mod(o.x), mod(o.z)); o.own.uShift.value.set(o.x - mod(o.x), 0, o.z - mod(o.z)); const R = r.S * RINGS.n * 0.75; o.g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, (r.lo + r.hi) / 2 - R * R * BEND / 2, 0), R + (r.hi - r.lo) / 2 + R * R * BEND); const [wy, wr] = waterRound(r.S, BEND); o.sg.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, wy, 0), wr);
       o.land.position.set(o.x, 0, o.z); o.sea.position.set(o.x, 0, o.z); o.on = true; o.hi = r.hi;
     }
     o.g.setIndex(new THREE.BufferAttribute(r.land, 1)); o.sg.setIndex(new THREE.BufferAttribute(r.sea, 1)); o.land.visible = o.on && r.land.length > 0; o.sea.visible = o.on && r.sea.length > 0;

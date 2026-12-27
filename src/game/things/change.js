@@ -2,7 +2,8 @@
 // else, one side of a piece drawn out to where the eye rests, and the last change taken back, whoever made it: the hand or its AI.
 // No page and no three: the suite reads it. Looks and presses are ../byhand.js.
 import { MATTER, MAX_PIECES } from '../../build.mjs';
-import { add, dot, mul, mv, sub, tmv } from './hull.js';
+import { add, dot, mul, mv, nearest, sub, tmv } from './hull.js';
+import { carryAge, fresh, older } from './age.js';
 import { frameOf } from './hand.js';
 
 const DEEP = 24, r3 = (v) => Math.round(v * 1000) / 1000;
@@ -13,7 +14,7 @@ export function createPast() {
   const all = [];
   const see = (T) => ({ list: [...T.list], was: new Map(T.list.map((t) => [t.id, { ...t }])), bodies: T.physics.bodies.map((b) => ({ b, p: [...b.p], q: [...b.q], thing: b.thing })), hinges: [...T.physics.hinges], cords: T.physics.cords.map((k) => ({ k, l: k.l })), links: [...T.physics.links] });
   // which things are not as they were when `s` was seen
-  const other = (T, s) => { const now = new Map(T.list.map((t) => [t.id, t])), ids = new Set(); for (const [id, w] of s.was) if (!now.has(id) || now.get(id).design !== w.design) ids.add(id); for (const id of now.keys()) if (!s.was.has(id)) ids.add(id); return ids; };
+  const other = (T, s) => { const now = new Map(T.list.map((t) => [t.id, t])), ids = new Set(); for (const [id, w] of s.was) if (!now.has(id) || now.get(id).design !== w.design || now.get(id).aged !== w.aged) ids.add(id); for (const id of now.keys()) if (!s.was.has(id)) ids.add(id); return ids; };
   function put(T, s, ids) {
     const P = T.physics; for (const t of [...T.list]) if (ids.has(t.id)) T.remove(t);
     const back = s.bodies.filter((x) => ids.has(x.thing)), parts = new Set(back.flatMap((x) => x.b.parts.map((q) => q.uid)));
@@ -45,7 +46,7 @@ const another = (T, name) => { const root = name.replace(/ \d+$/, ''), used = ne
 /** put a whole thing where the eye rests, turned: `copy`, or it leaves where it stood. { did: 'up', t } or why not (asked through `past.of`, nothing has changed then) */
 export function setWhole(T, t, at, yaw, copy = false) {
   if (!T.list.includes(t)) return { did: 'nothing' }; const d = plainCopy(t.design, copy ? another(T, t.name) : t.name); if (!copy) T.remove(t);
-  const r = T.build(d, { p: [...at], yaw, spot: [at[0], at[2], yaw], byHand: /^my build\b/.test(t.name) }); if (r.did !== 'up') return r;
+  const was = { ...t }, r = T.build(d, { p: [...at], yaw, spot: [at[0], at[2], yaw], byHand: /^my build\b/.test(t.name) }); if (r.did !== 'up') return r; if (!copy) carryAge(r.t, was, r.t.design.pieces.map((_, i) => i));      // (moved, it is as old as it was; a copy is new)
   const b = T.bodies(r.t).reduce((a, x) => (x.m > a.m ? x : a)); return Math.hypot(b.p[0] - at[0], b.p[2] - at[2]) > b.r + 0.8 ? { did: 'full' } : r;
 }
 
@@ -77,8 +78,11 @@ export const wayOut = (side) => mul(mv(side.o.m, [0, 1, 2].map((k) => (k === sid
 export function change(T, t, c, yaw = 0) {
   let r = { did: 'nothing' };
   if (c.paint) { const sets = []; t.design.pieces.forEach((p, k) => { const of = c.paint.filter((q) => k + 1 >= q.from && k + 1 <= q.to).at(-1)?.of; if (of && of !== p.of) { const { turn, ...q } = p; sets.push({ from: k + 1, to: k + 1, by: { name: t.name, pieces: [{ ...q, of }] } }); } }); if (sets.length) { r = T.alter(t, { name: t.name, sets, add: null }); if (r.did !== 'up') return r; } }
-  const { paint, put, ...rest } = c; if (rest.sets?.length || rest.add || rest.cords || rest.ditches || rest.nook || rest.works) { r = T.alter(t, rest); if (r.did !== 'up') return r; }
+  if (c.age) { if (c.age.days) older(t, c.age.days); else fresh(t); r = { did: 'up', t }; }
+  const { paint, put, age, ...rest } = c; if (rest.sets?.length || rest.add || rest.cords || rest.ditches || rest.nook || rest.works) { r = T.alter(t, rest); if (r.did !== 'up') return r; }
   if (!put) return r; const w = whole(T, t); if (!w) return { did: 'nothing' };
   const f = [Math.sin(yaw), 0, Math.cos(yaw)], side = { left: [f[2], 0, -f[0]], right: [-f[2], 0, f[0]], farther: f, nearer: mul(f, -1) }[put.way], by = side ? mul(side, put.by[0]) : mv(w.F.R, put.by), at = add(add(w.F.o, mv(w.F.R, w.foot)), by);
   return setWhole(T, t, at, w.F.yaw + put.turn * Math.PI / 180, put.copy);
 }
+/** brushed clean where the eye rests: every piece of it within `near` metres of there. How many */
+export function brush(T, t, at, near = 1.1) { const on = []; for (const b of T.bodies(t)) b.parts.forEach((x, i) => { const n = nearest(b.at[i], at); if (Math.hypot(n.p[0] - at[0], n.p[1] - at[1], n.p[2] - at[2]) < near) on.push(x.i); }); if (on.length) fresh(t, on); return on.length; }

@@ -92,7 +92,7 @@ export function dig(G, c) {
     /** the ground is open there, or by the edge of it: nothing grows in the way */
     gapes(px, pz) { for (let k = 0; k <= sOpen + 1; k++) if (Math.hypot(way[k].x - px, way[k].z - pz) < way[k].w + 3) return true; return skies.some((p) => Math.hypot(p.x - px, p.z - pz) < p.sky + 2); },
     /** is a point in the hollow of it? (`by`: m kept from floor and roof) */
-    in(px, py, pz, by9 = 0) { const o = field(px, pz); if (!o || o[1] - o[0] < 0.05 || py < o[0] - 0.8 + by9) return false; const g = G.height(px, pz); return g < o[1] ? g > o[0] - 0.05 && py < g + 0.4 : py < o[1] - by9; },
+    in(px, py, pz, by9 = 0) { const o = field(px, pz); if (!o || o[1] - o[0] < 0.05 || py < o[0] - 0.8 + by9 * 4) return false; const g = G.height(px, pz); return g < o[1] ? g > o[0] - 0.05 && py < g + 0.4 : py < o[1] - by9; },
     /** a body in it, or stepping into it: null where the ground's own face is what it stands on; else [floor, roof], and it is held off the walls */
     solve(p, tall, rad) {
       for (let k = 0; k < 5; k++) {

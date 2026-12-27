@@ -60,7 +60,7 @@ import { createWaitChip } from './wait-chip.js';
 import { createHoloPlayer } from './holo-player.js';
 import { askedStill } from './motion.js';
 import { whatWasTyped } from './notice.mjs';
-import { createQuietLife } from './quiet-life.mjs';
+import { createQuietLife, createRecall } from './quiet-life.mjs';
 import { asksForSky, createHoloFlow } from './holo-flow.js';
 import { createBegins, saysStop } from './begin.mjs';
 import { readySound } from './sound-ready.js';
@@ -2426,7 +2426,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
   const beats = beatSplitter();
   // …ON THE WORD, AS IT IS SAID (26 December 2026; tone.mjs): the text of a mark comes well before the voice does
   let written = '';
-  handsNow?.end(false); const onWord = handsNow = createOnTheWord({ reached: () => speaker.reached(), play: (b) => { if (!stale()) body.beat(b.beat, b.n); } });
+  handsNow?.end(false); const onWord = handsNow = createOnTheWord({ reached: () => speaker.reached(), play: (b) => { if (stale()) return; body.beat(b.beat, b.n); if (b.beat === 'show') recalls.showed(b.n); } });
   const moveOn = (r) => { for (const b of r.beats) onWord.add(b, wordsIn(scrubTags(written + r.text.slice(0, b.at)))); written += r.text; };
   const feed = (t) => {
     if (!t) return;
@@ -2634,6 +2634,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   const offered = browse && handsHere();
   // (a picture they send with nothing beside it is a word of theirs too)
   const theirs = !priv && (!!said || (!!attachedImage && !unasked));
+  if (theirs && said) recalls.heard(said);
   // WHERE THE TWO OF THEM ARE IN THE GAME (there.mjs), and, asked what it sees there, one picture from its own eyes. A picture
   // they gave, or the camera they opened, comes first.
   const there = hosting && browse ? thereOf(social.there()) : null;
@@ -3065,7 +3066,9 @@ const leftWord = createLeftWord({
 });
 document.addEventListener('visibilitychange', () => leftWord.seen(!document.hidden));
 
+const recalls = createRecall();      // what was talked about, for a quiet spell: in this page only
 const quietLife = createQuietLife({
+  recall: recalls, dream: (pic) => body.dream(pic), wake: () => body.wake(), drowse: (v) => body.drowse(v), hour: () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; },
   stage: body.stage, colorOf, moves: () => holos.moves, greet: () => body.greet(),
   free: () => { const b = document.body.classList; return b.contains('in-home') && !['in-code', 'gated', 'panel-open', 'in-world', 'dancing'].some((c) => b.contains(c)) && !viewing() && !!$('wake')?.hidden && holos.state !== 'playing' && !flow.on && !mirrorOn && !meetWanted && !askedStill() && !body.walk.here?.moving; },
   thinking: () => busy && wondering && !currentSpeak && !holos.playing,
@@ -3377,7 +3380,7 @@ function sendChat() {
   // is not a turn, so none of those may see it. A refused one stays in the box
   // to be fixed, with the image beside it: wiping it lost what was typed.
   // a new conversation, when they want one: the last is kept across a reload now
-  if (/^\/(?:new|clear)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (busy) { toast('it is still answering — once it is done, say /new again.'); return; } newThread(); history.clear(); clearCaption(); toast('a new conversation. What it remembers, it still remembers.'); return; }
+  if (/^\/(?:new|clear)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (busy) { toast('it is still answering — once it is done, say /new again.'); return; } newThread(); recalls.forget(); history.clear(); clearCaption(); toast('a new conversation. What it remembers, it still remembers.'); return; }
   if (/^\/name(?:\s|$)/i.test(text) && !viewing() && naming.typed(text)) { chatInput.value = ''; collapseTyping(); return; }
   if (/^\/(?:face|mirror)$/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); askFace(text); return; }
   if (/^\/(?:flow$|again$|duet(?:\s|$)|place(?:\s|$))/i.test(text) && !viewing()) { chatInput.value = ''; collapseTyping(); if (/^.flow/i.test(text)) flow.start(); else if (/^.duet/i.test(text)) flow.two(text.slice(5)); else if (/^.again/i.test(text)) flow.again(); else placed(text); return; }
