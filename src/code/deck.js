@@ -233,13 +233,15 @@ export function createDeck({ root, main, kinds, wide = () => false, store = null
   }
   const toggle = (id, o) => (isOpen(id) ? close(id) : open(id, o));
   function setFold(id, on) { if (!desk) return; st.p[id].fold = !!on; save(); moved(lay); onChange(id); }
-  function float(id) {
+  // (`box`: where its window is to stand, for a panel that asks for room to read; without it, beside its column)
+  function float(id, box = null) {
     const p = st.p[id], m = make(id);
     if (!desk) return;
     if (p.side === 'float') p.side = p.home;
     else {
       const r = m.el.getBoundingClientRect?.() || { left: 200, top: 120, width: 380, height: 420 };
       p.home = p.side; p.side = 'float'; p.x = r.left + (p.home === 'right' ? -60 : 60); p.y = r.top + 24; p.w = Math.max(FLOAT_MIN_W, r.width); p.h = clamp(r.height, 260, 560);
+      if (box) Object.assign(p, box);
     }
     moved(lay); raise(m); save(); onChange(id);
   }
@@ -399,6 +401,7 @@ export function createDeck({ root, main, kinds, wide = () => false, store = null
   return {
     open, close, toggle, isOpen, setFold, float, setDesk, fit, flush,
     light,
+    floats: (id) => desk && st.p[id].side === 'float',
     get desk() { return desk; }, get wants() { return st.desk; },
     body: (id) => make(id).body,
     acts: (id) => make(id).acts,

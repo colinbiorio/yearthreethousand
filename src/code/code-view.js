@@ -39,6 +39,7 @@ import { listText, itemText } from '../checklist-ops.mjs';
 import { createDeck, DECK_KEY } from './deck.js';
 import { createSteps } from './steps.js';
 import { noteKode, kodeWas } from '../ship.js';
+import { createRemarks } from './remarks.js';
 import { createSolids } from './solids.js';
 import { askedStill } from '../motion.js';
 import { rgbOf } from './orrery.js';
@@ -1279,7 +1280,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (S.sessions.get(e.sid)?.thread && /^(session\.(started|ended|title)|turn\.ended)$/.test(e.type)) panels.threads.soon();
     if (e.type === 'turn.ended' && e.sid === currentSession()?.sid) { panels.files.changed(); panels.pr.changed(); panels.memory.changed(); panels.preview.changed(); panels.kit.changed(); }
     if (e.type === 'usage.context' && e.memory && e.sid === currentSession()?.sid) { deskDirty = true; frame(); }   // (Claude Code has said which memory files it loaded)
-    if (e.type === 'git.status' && e.sid === currentSession()?.sid && isUp('changes') && !deck.body('changes').querySelector?.('.cv-diffs')) renderChanges();
+    if (e.type === 'git.status' && e.sid === currentSession()?.sid && isUp('changes') && !remarks?.writing) { if (openFile) openFile = { path: openFile.path, files: null, key: openFile.key }; renderChanges(); }   // (never under somebody writing on a line)
   }
   let deskFor = null;
   function drawDesk() {
@@ -5775,38 +5776,104 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     const rows = branchWork.commits.map((c) => {
       const b = h('button.cv-histrow.cv-commit', { type: 'button', 'aria-expanded': String(openCommit?.id === c.id), title: `${c.said}\n${c.id.slice(0, 9)} · ${c.by}` },
         h('span.cm-said', c.said), h('span.cm-stat', `${c.files} file${c.files === 1 ? '' : 's'} `, h('i.add', `+${c.added}`), ' ', h('i.del', `−${c.removed}`), c.at ? ` · ${timeAgo(c.at)}` : ''));
-      b.addEventListener('click', async () => {
+      b.addEventListener('click', () => {
         if (openCommit?.id === c.id) { openCommit = null; renderChanges(null, true); return; }
-        openCommit = { id: c.id, files: null }; renderChanges(null, true);
-        const r = await cmd({ cmd: 'git.diff', cwd: s.cwd, commit: c.id });
-        if (openCommit?.id !== c.id) return;
-        openCommit = { id: c.id, files: r.ok ? r.files || [] : [], error: r.ok ? null : r.error }; renderChanges(null, true);
+        readCommit(s, c.id);
       });
       if (openCommit?.id !== c.id) return b;
       const fs = openCommit.files;
-      return [b, h('div.cv-diffs', !fs ? h('div.muted.cv-small', 'Reading it…') : openCommit.error ? h('div.muted.cv-small', openCommit.error) : fs.slice(0, 40).map((d) => renderDiff({ ...d, ...countOf(d.hunks) }, { header: true })),
+      return [b, h('div.cv-diffs', !fs ? h('div.muted.cv-small', 'Reading it…') : openCommit.error ? h('div.muted.cv-small', openCommit.error) : fs.slice(0, 40).map((d) => drawChange(d, c.id)),
         fs?.length > 40 ? h('div.muted.cv-small', `and ${fs.length - 40} more files`) : null)];
     });
     return [h('div.cm-head', 'Committed on this branch'), h('div.cv-hist', rows.flat()), branchWork.more ? h('div.muted.cv-small', 'and more before these') : null].filter(Boolean);
   }
+  // WHAT IS SAID OF A LINE (remarks.js): every change in this panel takes remarks, and they go to the coder together, with
+  // whatever stands in the message box after them.
+  let remarks = null;
+  const theRemarks = () => (remarks ||= createRemarks({ who: () => getAccount?.()?.id || null, name: () => AGENT_NAME[currentSession()?.provider] || 'the coder', send: sendRemarks,
+    go: (r) => { if (r.commit) { if (openCommit?.id !== r.commit) readCommit(currentSession(), r.commit); } else if (openFile?.path !== r.path && openFile?.path !== '*') renderChanges(r.path); } }));
+  async function sendRemarks(words) {
+    const s = currentSession(), ta = dockUi?.ta;
+    if (!s || !ta || viewingSid) { toast('Open a conversation first.'); return false; }
+    const was = draft, to = talkTo;
+    talkTo = 'coder';   // (what is said of the code is for the one who wrote it)
+    setDraft(was.trim() ? `${words}\n\n${was.trim()}` : words);
+    await send(s, ta);
+    talkTo = to;
+    if (!draft.trim()) {
+      renderDock();
+      if (openFile?.path === '*') closeReview();   // (said: what the coder does with it is what there is to see now)
+      return true;
+    }
+    setDraft(was); renderDock();   // (it did not go: the reason has been said, the box is as it was, and the remarks stay)
+    return false;
+  }
+  const drawChange = (d, commit = null) => {
+    const rows = [], el = renderDiff({ ...d, ...countOf(d.hunks), path: d.staged ? `${d.path} · staged` : d.path }, { header: true, maxLines: 1500, rows });
+    return viewingSid ? el : theRemarks().dress(el, rows, { path: d.path, commit });
+  };
+  async function readCommit(s, id) {
+    if (!s) return;
+    openCommit = { id, files: null }; renderChanges(null, true);
+    const r = await cmd({ cmd: 'git.diff', cwd: s.cwd, commit: id });
+    if (openCommit?.id !== id) return;
+    openCommit = { id, files: r.ok ? r.files || [] : [], error: r.ok ? null : r.error }; renderChanges(null, true);
+  }
+  // One file's change, or every one's ('*'): what is staged and what is not, and a file git does not know yet as all new.
+  let openFile = null, readingFile = 0;
+  const OUT_KEY = 'y3k-code:review-out';   // (kept, so that a reload in the middle of a review does not leave its window over the conversation)
+  function closeReview() { if (pref(OUT_KEY) === '1' && deck.floats('changes')) deck.float('changes'); pref(OUT_KEY, '0'); openFile = null; renderChanges(null, true); }
+  const roomToRead = () => {
+    const r = ui.desk?.getBoundingClientRect?.() || { left: 60, top: 60, width: 1000, height: 700 }, w = Math.min(860, r.width - 80), h = Math.max(320, r.height - 40);
+    return { w, h, x: r.left + (r.width - w) / 2, y: r.top + 20 };
+  };
+  async function readFile(s, path) {
+    const n = ++readingFile, one = path === '*' ? {} : { path };
+    const [a, b] = [await cmd({ cmd: 'git.diff', cwd: s.cwd, ...one, staged: true }), await cmd({ cmd: 'git.diff', cwd: s.cwd, ...one })];
+    const files = [...(a.ok ? a.files || [] : []).map((d) => ({ ...d, staged: true })), ...(b.ok ? b.files || [] : [])];
+    const fresh = (s.git?.files || []).filter((f) => f.work === '?' && !f.path.endsWith('/') && (path === '*' || f.path === path)).slice(0, 20);
+    for (const f of fresh) {
+      const r = await cmd({ cmd: 'workspace.read', cwd: s.cwd, path: f.path }).catch(() => null);
+      if (!r?.ok || r.binary || !r.text) continue;
+      const lines = r.text.replace(/\n$/, '').split('\n').map((l) => '+' + l);
+      files.push({ path: f.path, created: true, hunks: [{ oldStart: 0, oldLines: 0, newStart: 1, newLines: lines.length, lines }] });
+    }
+    if (n !== readingFile || openFile?.path !== path) return;
+    openFile = { path, files, error: files.length ? null : !b.ok ? b.error : 'There is nothing here to show line by line.' };
+    if (isUp('changes') && currentSession() === s) renderChanges(null, true);
+  }
   async function renderChanges(path, asRead = false) {
     const s = currentSession();
     if (!s) { fill('changes', 'Changes', '', h('div.muted.cv-small', 'The changes in the conversation\'s folder are listed here.')); return; }
-    const files = s.git?.files || [];
+    const files = s.git?.files || [], key = `${s.sid}:${s.cwd}`;
+    if (openFile && openFile.key && openFile.key !== key) openFile = null;
+    if (path) { openFile = openFile?.path === path ? null : { path, files: null }; readingFile++; }
+    if (openFile) openFile.key = key;
+    if (openFile && openFile.path !== '*' && !files.some((f) => f.path === openFile.path)) openFile = null;   // (committed since, or put back)
+    theRemarks().begin(viewingSid ? null : s.sid);
+    const change = () => h('div.cv-diffs', !openFile.files ? h('div.muted.cv-small', 'Reading it…') : openFile.error ? h('div.muted.cv-small', openFile.error) : openFile.files.slice(0, 40).map((d) => drawChange(d)),
+      openFile.files?.length > 40 ? h('div.muted.cv-small', `and ${openFile.files.length - 40} more files`) : null);
     const list = h('div.cv-hist', files.map((f) => {
-      const b = h('button.cv-histrow.cv-change', { type: 'button' }, h('span', h('code.cm.cv-st.st-' + (f.conflict ? 'conflict' : f.work === '?' ? 'new' : f.work === 'D' || f.index === 'D' ? 'del' : 'mod'), f.conflict ? 'conflict' : f.work === '?' ? 'new' : (f.index !== '.' ? f.index : f.work)), ' ', f.path));
+      const b = h('button.cv-histrow.cv-change', { type: 'button', 'aria-expanded': String(openFile?.path === f.path) }, h('span', h('code.cm.cv-st.st-' + (f.conflict ? 'conflict' : f.work === '?' ? 'new' : f.work === 'D' || f.index === 'D' ? 'del' : 'mod'), f.conflict ? 'conflict' : f.work === '?' ? 'new' : (f.index !== '.' ? f.index : f.work)), ' ', f.path));
       b.addEventListener('click', () => renderChanges(f.path));
-      return b;
-    }));
+      return openFile?.path === f.path ? [b, change()] : b;
+    }).flat());
+    const everyone = files.length ? h('button.btn.cv-review', { type: 'button' }, openFile?.path === '*' ? 'Close the review' : files.length > 1 ? `Review all ${files.length}` : 'Review it') : null;
+    everyone?.addEventListener('click', () => {
+      // (a change is not read in the corner of a column: the panel takes the middle for as long as it is, and goes back)
+      if (openFile?.path === '*') { closeReview(); return; }
+      if (deck.desk && !deck.floats('changes')) { pref(OUT_KEY, '1'); deck.float('changes', roomToRead()); }
+      renderChanges('*');
+    });
     // (no git status at all: not a repository, or git could not read it)
-    const said = s.branch || folderName(s.cwd), body = [files.length ? list : h('div.muted.cv-small', s.git ? 'Nothing uncommitted.' : 'There is no git status for this folder, so there are no changes to list.')];
+    const said = s.branch || folderName(s.cwd), body = [files.length ? [everyone, list, openFile?.path === '*' ? change() : null] : h('div.muted.cv-small', s.git ? 'Nothing uncommitted.' : 'There is no git status for this folder, so there are no changes to list.')];
     body.push(...commitRows(s));
-    fill('changes', 'Changes', said, body);
-    if (!path) { if (!asRead && (await readBranch(s)) && isUp('changes') && currentSession() === s) renderChanges(null, true); return; }
-    const r = await cmd({ cmd: 'git.diff', cwd: s.cwd, path });
-    if (!isUp('changes')) return;
-    const shown = r.ok && r.files?.length ? r.files.map((d) => renderDiff({ ...d, ...countOf(d.hunks) }, { header: true })) : [h('div.muted.cv-small', r.ok ? 'New file — not tracked yet, so there is nothing to compare it with.' : r.error)];
-    fill('changes', 'Changes', said, ...body, h('div.cv-diffs', shown));
+    const pane = deck.body('changes'), top = pane.scrollTop;
+    fill('changes', 'Changes', said, body, theRemarks().tray);
+    theRemarks().ready();
+    if (top && pane.scrollTop !== top) pane.scrollTop = top;
+    if (openFile && !openFile.files) readFile(s, openFile.path);
+    if (!path && !asRead && (await readBranch(s)) && isUp('changes') && currentSession() === s) renderChanges(null, true);
   }
   const countOf = (hunks = []) => { let added = 0; let removed = 0; for (const hk of hunks) for (const l of hk.lines) { if (l[0] === '+') added++; else if (l[0] === '-') removed++; } return { added, removed }; };
 
