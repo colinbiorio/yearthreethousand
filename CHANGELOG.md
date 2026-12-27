@@ -6,7 +6,7 @@ day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why
 top, and move "(latest)" to it.*
 
 - **2026-12-27** (latest) — **It draws better** (`server.mjs` "MAKE YOURSELF ANYTHING"). A real Claude was asked to become things the body does not know by heart, under four versions of the advice, and what it drew was looked at side by side. Told that
-  dark parts vanish, it used black no more (51 times in twelve drawings before, never after). But "a person running" stood still every time, three times out of three; told that someone doing something is seen from the side with their limbs flung
+  dark parts vanish, it all but stopped using black (51 times in twelve drawings before, once in thirty-two after). But "a person running" stood still every time, three times out of three; told that someone doing something is seen from the side with their limbs flung
   wide, it ran, both times, and a footballer kicked and a dancer leapt. And a patch is a thin ball lying on the surface: a football had bulged. One drawing of each is not a measurement; the runner is the one asked most often. No other model was tried.
 - **2026-12-27** — **It holds a picture up on the word, not after it** (`server.mjs` "YOU CAN HOLD SOMETHING UP", `src/tags.mjs` `PICTURED`; `test/hands.test.mjs`). The first talks with a real Claude choosing its own
   pictures: it chose well (a bee, "11" for eleven hives, a comet, a baby), about once in a reply, and held up nothing for a dog that had died or for a letter it was asked to write. But it put the mark after its word, as the one example it was
