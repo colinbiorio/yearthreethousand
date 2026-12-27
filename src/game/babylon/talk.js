@@ -5,7 +5,7 @@ import { groundAt, partOf, xz } from './plan.js';
 const A = { lion: 'a lion', panther: 'a panther', wolf: 'a wolf', deer: 'a deer', badger: 'a badger' };
 export const ABOUT = {
   massartu: { first: 'it goes through her, as through the night · a star falls in her', more: 'through her again · another star', fire: 'the flame is small beside the ones she has', bell: 'she has stopped writing, to listen' },
-  libittu: { first: 'he falls to a heap of bricks · it will stack itself again', more: 'a heap again · the others have stopped to look', fire: 'fire only makes a better brick', bell: 'all of them in sight have stopped, and turned', bind: 'the thread holds a brick', over: 'the bricks lay themselves down over the river · it bears', again: 'they are people again', lion: 'they are a lion', tower: 'they are a tower' },
+  libittu: { first: 'he falls to a heap of bricks · it will stack itself again', more: 'a heap again · the others have stopped to look', fire: 'fire only makes a better brick', bell: 'all of them in sight have stopped, and turned', bind: 'the thread holds a brick', over: 'the bricks lay themselves down over the river · it bears', up: 'the bricks reach down, and lift you out of the water', again: 'they are people again', lion: 'they are a lion', tower: 'they are a tower' },
   umamu: { seen: (e) => `${A[e.kind]} · nobody saw it come in`, first: 'there is nothing where it stood', more: 'nothing, again', bell: 'it has put its ears up' },
 };
 export const DID = {
