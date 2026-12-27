@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **A smoother page, and Firefox first of all** (`src/mercury-buttons.js` THE ATLAS, `src/game/ready.js`, `src/game/view.js` `lookBar`, `gotReady`, `warm`; `test/smooth.test.mjs`). Colin said the site was sometimes slow. It was
+- **2026-12-27** (latest) — **The old cities, smoother** (`src/game/city/mix.mjs`, `aside.mjs`, `light.js`, `stage.js`; `babylon/plan.js`, `zhou/plan.js`; CITY.md "What a picture costs"; `test/city-smooth.test.mjs`).
+  All four were measured first, on an M2 Air with 8 GB that was busy with other work: Tyre kept sixty pictures a second, Babylon and Zhouyuan nearly always, and Karnak was the heavy one. What costs the most there
+  is the light on each dot of its stone. Stone turned away from the Sun no longer asks what stands between, nor are grains too fine to be seen, or fields that lie under the town, worked out: drawing it takes 9 to 18
+  percent less, and set beside the old picture dot by dot it is the same but for a few hundredths of a percent of its dots. By night the light in the stone, which flickers with the fires, was added up whole eleven times a
+  second; now it is added up a sixth at a time. The shadows of whatever moves are drawn from a list, not by going through the whole city. The ground's height, asked for hundreds of times a picture, is
+  found about seven times quicker in Zhouyuan and three times in Babylon, and is the same height. And in a browser that cannot make shaders beside the page, Firefox among them, a statue's or a god's are made
+  one at a time with a picture between them. Not tried on a real phone.
+- **2026-12-27** — **A smoother page, and Firefox first of all** (`src/mercury-buttons.js` THE ATLAS, `src/game/ready.js`, `src/game/view.js` `lookBar`, `gotReady`, `warm`; `test/smooth.test.mjs`). Colin said the site was sometimes slow. It was
   measured before anything was changed, in Chrome and in Firefox, on a busy M2 Air with 8 GB; no picture is any plainer for it. (1) Firefox copies the whole of the liquid's canvas each time a glyph is read from it, thirteen times
   a frame: 158 ms of every frame on the front page there. It is read once, and is only as large as its glyphs need. (2) In the game the bar's glyphs were looked at by their pixels every second, which held the page 13 to 150 ms each time;
   now that is done once, and again only when one seems gone. (3) A new place's shaders were all made in its first frame. Now they are made beside the page, or one at a time with a picture between them where a browser cannot (Firefox),

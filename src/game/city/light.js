@@ -34,7 +34,7 @@ float cityTap( highp sampler2DShadow s, mat4 m, vec3 w, float texel, float bias,
   float z = c.z - bias, o = texel * r;
   float a = texture( s, vec3( c.xy, z ) ) * 2.0;
   a += texture( s, vec3( c.xy + vec2( o, o ), z ) ) + texture( s, vec3( c.xy + vec2( - o, o ), z ) ) + texture( s, vec3( c.xy + vec2( o, - o ), z ) ) + texture( s, vec3( c.xy - vec2( o, o ), z ) );
-  if ( a <= 0.0 || a >= 6.0 ) return a > 0.0 ? 1.0 : 0.0;          // (all in shadow, or all in the light: the four between them say the same)
+  if ( r < 1.4 && ( a <= 0.0 || a >= 6.0 ) ) return a > 0.0 ? 1.0 : 0.0;          // (all in shadow, or all in the light: the four between them say the same. Not in the hall, where an eye that has opened sees the last tenth of a shaft's edge)
   o *= 1.4142;
   a += texture( s, vec3( c.xy + vec2( o, 0.0 ), z ) ) + texture( s, vec3( c.xy - vec2( o, 0.0 ), z ) ) + texture( s, vec3( c.xy + vec2( 0.0, o ), z ) ) + texture( s, vec3( c.xy - vec2( 0.0, o ), z ) );
   return a * 0.1;
