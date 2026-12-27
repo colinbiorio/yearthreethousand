@@ -11,12 +11,13 @@
    drawn again until the panel is put somewhere else. */
 .code-root { --t1: #d9ecff; --t2: #ffd9ec; }
 .code-root .dk-panel {
-  --dk-light: radial-gradient(620px circle at var(--lx, 50%) var(--ly, -80px), color-mix(in srgb, var(--t1) 24%, transparent), color-mix(in srgb, var(--t2) 8%, transparent) 46%, transparent 74%); }
+  --dk-rim: radial-gradient(520px circle at var(--lx, 50%) var(--ly, -80px), color-mix(in srgb, var(--t1) 90%, white), color-mix(in srgb, var(--t2) 42%, transparent) 48%, transparent 82%), linear-gradient(150deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1) 24%, rgba(255, 255, 255, 0.04) 52%, rgba(255, 255, 255, 0.1) 78%, rgba(255, 255, 255, 0.26));
+  --dk-light: radial-gradient(620px circle at var(--lx, 50%) var(--ly, -80px), color-mix(in srgb, var(--t1) 36%, transparent), color-mix(in srgb, var(--t2) 13%, transparent) 46%, transparent 74%); }
 .dk-panel::after { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none; z-index: 3;
-  background: radial-gradient(520px circle at var(--lx, 50%) var(--ly, -80px), color-mix(in srgb, var(--t1) 90%, white), color-mix(in srgb, var(--t2) 42%, transparent) 48%, transparent 82%), linear-gradient(150deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.1) 24%, rgba(255, 255, 255, 0.04) 52%, rgba(255, 255, 255, 0.1) 78%, rgba(255, 255, 255, 0.26));
+  background: var(--dk-rim);
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-.dk-col.over > .dk-panel::after { display: none; }
+.dk-col.over > .dk-panel::after, .dk-layer > .dk-panel::after { display: none; }   /* (a window has its edge as a border under solid glass: cut out of a mask, it was cut again for every frame of a drag) */
 .dk-panel > .dk-head, .dk-panel > .dk-body { position: relative; z-index: 1; }
 .dk-glint { position: absolute; left: 0; top: 0; width: 340px; height: 340px; pointer-events: none; z-index: 0; will-change: transform; animation: dk-lit 0.3s ease;
   background: radial-gradient(circle closest-side, color-mix(in srgb, var(--t1) 15%, transparent), color-mix(in srgb, var(--t1) 5%, transparent) 52%, transparent); }
@@ -95,7 +96,7 @@ body.kode-desk .cv-slashwrap, body.kode-desk .cv-keys { left: 50%; margin-left: 
 /* --- a window pulled out --- */
 .dk-layer { position: fixed; inset: 0; z-index: 40; pointer-events: none !important; }
 .dk-layer > .dk-panel { pointer-events: auto; position: absolute; left: 0; top: 0; will-change: transform; transform-origin: 50% 20px;
-  background: var(--dk-light), linear-gradient(178deg, rgba(41, 44, 56, 0.95), rgba(18, 19, 26, 0.97)); box-shadow: 0 26px 70px rgba(0, 0, 0, 0.55), 0 4px 16px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.13); transition: box-shadow 0.25s ease, scale 0.25s cubic-bezier(0.2, 0.9, 0.3, 1); }
+  border: 1px solid transparent; background: var(--dk-light) padding-box, linear-gradient(178deg, #292c38, #12131a) padding-box, var(--dk-rim) border-box; box-shadow: 0 26px 70px rgba(0, 0, 0, 0.55), 0 4px 16px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.13); transition: box-shadow 0.25s ease, scale 0.25s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .dk-layer > .dk-panel.in { animation: dk-rise 0.3s cubic-bezier(0.18, 0.9, 0.24, 1); }
 @keyframes dk-rise { from { opacity: 0; scale: 0.96; } }
 /* (held, it moves and turns, and Firefox draws a turning shadow anew for every frame: with the wide one, 22 frames a second for
@@ -115,7 +116,7 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 .dk-tab[aria-pressed="true"] { color: #fff; }
 .dk-tab .cv-g { display: grid; place-items: center; transition: transform 0.45s cubic-bezier(0.2, 1.3, 0.35, 1), opacity 0.18s ease; }
 .dk-tab .cv-g svg { width: 21px; height: 21px; } .dk-tab .cv-g path { stroke: url(#merc-ink); stroke-width: 1.7; }
-.dk-tab[aria-pressed="false"] .cv-g { opacity: 0.66; } .dk-tab[aria-pressed="true"] .cv-g { filter: drop-shadow(0 0 5px rgba(178, 206, 255, 0.5)); }
+.dk-tab[aria-pressed="false"] .cv-g { opacity: 0.66; } .dk-tab .cv-g { width: 34px; height: 32px; } .dk-tab[aria-pressed="true"] .cv-g { background: radial-gradient(closest-side, color-mix(in srgb, var(--t1) 24%, transparent), transparent); }
 .dk-tab:hover .cv-g { opacity: 1; transform: perspective(90px) rotateY(24deg) rotateX(-9deg); }
 .dk-lamp { position: absolute; left: -1px; top: 50%; width: 3px; height: 0; border-radius: 3px; background: #dbe6fb; box-shadow: 0 0 9px rgba(160, 195, 255, 0.85); transition: height 0.26s cubic-bezier(0.2, 1.3, 0.4, 1), top 0.26s cubic-bezier(0.2, 1.3, 0.4, 1); }
 .dk-tab[aria-pressed="true"] .dk-lamp { height: 16px; top: calc(50% - 8px); }
@@ -289,5 +290,5 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 .dk-tab:focus-visible, .dk-btn:focus-visible, .th-open:focus-visible, .th-act:focus-visible, .th-new:focus-visible, .fl-row:focus-visible, .th-group:focus-visible { outline: 1.5px solid rgba(214, 224, 244, 0.85); outline-offset: -1.5px; }
 @media (max-width: 900px) { .fd-row.deep { flex-wrap: wrap; row-gap: 2px; } .fd-row.deep .fd-name { flex: 1 1 60%; } .fd-row.deep .fd-note { display: block; flex: 1 1 100%; padding-left: 26px; } }
 @media (hover: none) { .dk-btn, .th-acts, .tm-acts .cv-link { opacity: 1; } .th-acts { position: static; transform: none; pointer-events: auto; background: none; padding: 0; } .th-row { display: flex; align-items: center; } .th-open { min-width: 0; min-height: 48px; } .th-act, .dk-btn { width: 40px; height: 40px; } .fl-row { min-height: 40px; } .tm-in, .th-brief, .fd-in, .sd-in { font-size: 16px; } .sd-acts .th-act { min-height: 40px; padding: 8px 14px; } }
-:root[data-motion="less"] :is(.dk-panel, .dk-panel *, .dk-tab, .dk-tab *, .dk-tab.landed::before, .nw, .dk-tip, .fd-wrap, .fd, .dk-seat, .thr-mark::before, .tm-wait i, .sd-one, .pr-turn, .pr-bead) { animation: none !important; transition: none !important; }
+:root[data-still="yes"] :is(.dk-panel, .dk-panel *, .dk-tab, .dk-tab *, .dk-tab.landed::before, .nw, .dk-tip, .fd-wrap, .fd, .dk-seat, .thr-mark::before, .tm-wait i, .sd-one, .pr-turn, .pr-bead) { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { :is(.dk-panel, .dk-panel *, .dk-tab, .dk-tab *, .dk-tab.landed::before, .nw, .dk-tip, .fd-wrap, .fd, .dk-seat, .thr-mark::before, .tm-wait i, .sd-one, .pr-turn, .pr-bead) { animation: none !important; transition: none !important; } }

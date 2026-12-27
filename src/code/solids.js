@@ -103,8 +103,10 @@ export function createSolids({ still = () => false, dpr = () => Math.min(2, glob
   const all = new Map();   // canvas → { kind, state, a, b, v, seen }
   let timer = 0, last = 0;
   const seen = typeof IntersectionObserver === 'function' ? new IntersectionObserver((es) => { for (const e of es) { const o = all.get(e.target) || stages.get(e.target); if (o) o.seen = e.isIntersecting; } wake(); }) : null;
+  // (willReadFrequently: a picture this small is kept in plain memory. On the graphics card, each was a surface of its own
+  // to lay down again for every frame of a drag: a window with ten of them went at 28 to 39 frames a second for 45 to 50.)
   function draw(el, o) {
-    const g = el.getContext?.('2d'); if (!g) return;
+    const g = el.getContext?.('2d', { willReadFrequently: true }); if (!g) return;
     const s = el.width, c = COLOUR[o.state] || COLOUR.rest;
     g.clearRect(0, 0, s, s);
     drawSolid(g, o.kind, o.a, o.b, s, c, o.state === 'ask' ? 0.75 + 0.25 * Math.sin(o.t * 4.2) : o.state === 'off' ? 0.75 : 1);

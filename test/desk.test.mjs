@@ -107,7 +107,7 @@ await ok('nothing of it at the front door; less motion stills it; the conversati
   const view = read('src/code/code-view.js'), css = read('src/code/desk.css');
   assert.doesNotMatch(read('index.html') + read('src/main.js'), /desk\.css|code\/(deck|panels|finder|solids)\.js/);
   assert.match(view, /new URL\('\.\/desk\.css', import\.meta\.url\)/);
-  assert.match(css, /:root\[data-motion="less"\] :is\(\.dk-panel/); assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+  assert.match(css, /:root\[data-still="yes"\] :is\(\.dk-panel/); assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
   assert.doesNotMatch(css, /backdrop-filter: blur/, 'no live blur under a panel that moves');
   assert.match(view, /!x\.closing && !x\.hands && !x\.thread\); if \(l\.length\) S\.active/);
   assert.match(view, /!x\.live && !x\.aside && !x\.hands && !x\.thread/);

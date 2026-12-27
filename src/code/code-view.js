@@ -38,6 +38,8 @@ import { createChecklist, WHY_AI } from './checklist.js';
 import { listText, itemText } from '../checklist-ops.mjs';
 import { createDeck, DECK_KEY } from './deck.js';
 import { createSolids } from './solids.js';
+import { askedStill } from '../motion.js';
+import { rgbOf } from './orrery.js';
 import { settle } from './settle.js';
 import { openFinder } from './finder.js';
 import { createThreads, createJobs, createFiles, createTerm, createPr, createMemory, createSide, createPreview, createKit, titleOf } from './panels.js';
@@ -1144,7 +1146,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     ['activity', 'Activity', 'activity', 'right', false, 'what y3kode did on this computer'],
     ['providers', 'Coding tools', 'key', 'right', false, 'the tools, their keys, your presence here'],
   ];
-  const isLess = () => document.documentElement?.dataset?.motion === 'less' || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+  // Still for whoever ASKED for less motion (their computer's setting, or Motion: less in Settings), and not for the Smooth
+  // tier, which a slow browser reaches by itself: what moves here is a few small pictures, transforms and opacity, and
+  // with Smooth's frame there was room for all of it (measured in Firefox, drawing without a graphics card, 27 Dec 2026).
+  const isLess = askedStill;
   const wideEnough = () => globalThis.matchMedia?.('(min-width: 901px)')?.matches === true;
   function layDesk() {
     deskStyles();
@@ -1198,11 +1203,13 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // THE DESK IS LIT BY THE ORB (27 Dec 2026): the colours it wears now, asked of it every few seconds (it tells nobody when
   // they change), are the light on the panels (desk.css --t1, --t2) and the sun of the Jobs panel (orrery.js).
   let tints = [], tintTimer = 0;
+  // (light spread over dark glass loses most of its colour: it is given twice what the orb's own small points have)
+  const vivid = (hex) => { const c = rgbOf(hex), mid = (c[0] + c[1] + c[2]) / 3; return `rgb(${c.map((x) => Math.round(Math.min(255, Math.max(0, mid + (x - mid) * 2.2)))).join()})`; };
   function wearLight() {
     clearTimeout(tintTimer); tintTimer = 0;
     if (!deck) return;
     const l = window.Y3K?.body?.heart?.()?.tints;
-    if (Array.isArray(l) && l.length > 2 && l.join() !== tints.join()) { tints = l; for (const [k, c] of [['--t1', l[1]], ['--t2', l[2]]]) root?.style?.setProperty?.(k, c); }
+    if (Array.isArray(l) && l.length > 2 && l.join() !== tints.join()) { tints = l; for (const [k, c] of [['--t1', vivid(l[1])], ['--t2', vivid(l[2])]]) root?.style?.setProperty?.(k, c); }
     tintTimer = setTimeout(wearLight, 3000); tintTimer.unref?.();
   }
   function clearDesk() {

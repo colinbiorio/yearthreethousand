@@ -11,7 +11,7 @@
 import { h } from './dom.js';
 import { drawSolid, kindFor, COLOUR } from './solids.js';
 
-export const HIGH = 148, ORBITS = 5;
+export const HIGH = 148, LOW = 92, ORBITS = 5;
 const TAU = Math.PI * 2, TILT = 0.36;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const rgbOf = (hex) => { const m = /^#([0-9a-f]{6})$/i.exec(String(hex || '')); return m ? [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)) : [190, 210, 255]; };
@@ -20,7 +20,7 @@ const css = (c, a) => `rgba(${c.map(Math.round).join()},${clamp(a, 0, 1).toFixed
 // Where a body stands on the glass, `w` by `t` across: on the orbit `n` (0 the inmost), at the angle `a`, the view leaned
 // by (lx, ly) from -1 to 1. `z` is how near: 0 behind the sun, 1 before it. (Pure, for its test.)
 export function seatOf(n, a, w, t, lx = 0, ly = 0) {
-  const most = Math.min(w / 2 - 20, 210), r = most * (0.36 + 0.13 * clamp(n, 0, ORBITS)), tilt = TILT + ly * 0.12;
+  const most = Math.min(w / 2 - 20, 210), r = most * (0.4 + 0.12 * clamp(n, 0, ORBITS)), tilt = TILT + ly * 0.12;
   const x = Math.cos(a) * r, y = Math.sin(a) * r * tilt, lean = lx * 0.16;
   return { x: w / 2 + x * Math.cos(lean) - y * Math.sin(lean), y: clamp(t / 2 + x * Math.sin(lean) + y * Math.cos(lean), 4, t - 4), z: (Math.sin(a) + 1) / 2 };
 }
@@ -30,15 +30,22 @@ export function createOrrery({ solids, tints = () => [], press = () => {} }) {
   const cv = h('canvas.or-sky'), tip = h('span.or-tip', { hidden: true });
   const el = h('div.or', { 'aria-hidden': 'true' }, cv, tip);
   const bodies = new Map();   // id → { id, name, kind, n, a, v, spin, come, state: run | fall | out, k }
-  let steps = [], working = false, W = 0, flare = 0, beat = 0, warm = 0, calm = 0, over = null, turn = 0;
+  let steps = [], working = false, W = 0, H = 0, looked = 0, flare = 0, beat = 0, warm = 0, calm = 0, over = null, turn = 0;
   let lx = 0, ly = 0, tx = 0, ty = 0;
   const dust = Array.from({ length: 34 }, (_, i) => [(i * 0.6180339) % 1, (i * 0.7548776 + 0.13) % 1, 0.3 + ((i * 37) % 10) / 14]);
   const dpr = solids.dpr?.() || 1;
 
-  function size() { const w = Math.round(el.clientWidth || 0); if (w > 0 && w !== W) { W = w; cv.width = Math.round(w * dpr); cv.height = Math.round(HIGH * dpr); cv.style.height = HIGH + 'px'; } return W > 0; }
+  // (as tall as leaves the rows under it their room: asked for now and then, not at every picture)
+  function size() {
+    if (W && looked-- > 0) return true;
+    looked = 20;
+    const w = Math.round(el.clientWidth || 0), t = Math.round(clamp((el.parentNode?.clientHeight || 0) * 0.42, LOW, HIGH));
+    if (w > 0 && (w !== W || t !== H)) { W = w; H = t; cv.width = Math.round(w * dpr); cv.height = Math.round(t * dpr); cv.style.height = el.style.height = t + 'px'; }
+    return W > 0;
+  }
   function step(dt) {
     if (!size()) return false;
-    const g = cv.getContext?.('2d'); if (!g) return false;
+    const g = cv.getContext?.('2d', { willReadFrequently: true }); if (!g) return false;
     const live = working || [...bodies.values()].some((b) => b.state !== 'run' || b.come < 1) || bodies.size > 0;
     calm = live || over || flare > 0 ? 0 : calm + dt;
     // (it winds down as the solids do: what was moving comes to rest, and then nothing is drawn)
@@ -53,7 +60,7 @@ export function createOrrery({ solids, tints = () => [], press = () => {} }) {
     return live || flare > 0 || warm > 0.02 || Math.abs(tx - lx) + Math.abs(ty - ly) > 0.01;
   }
   function paint(g) {
-    const c1 = rgbOf(tints()[1]), c2 = rgbOf(tints()[2]), t = HIGH, mx = W / 2, my = t / 2;
+    const c1 = rgbOf(tints()[1]), c2 = rgbOf(tints()[2]), t = H, mx = W / 2, my = t / 2;
     g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, t);
     for (const [x, y, k] of dust) { g.fillStyle = css([220, 230, 250], k * 0.34); const s = k * 1.3; g.fillRect((x * W + lx * k * -7 + W) % W, y * t + ly * k * -4, s, s); }
     const used = Math.max(0, ...[...bodies.values()].map((b) => b.n));
@@ -74,13 +81,13 @@ export function createOrrery({ solids, tints = () => [], press = () => {} }) {
       g.fillStyle = css(now ? COLOUR.run : COLOUR.done, 0.5 + z * 0.5); g.fill();
     };
     const body = (b) => {
-      const s = (17 + b.z * 13) * (0.4 + 0.6 * b.come) * (b.state === 'fall' ? 1 - b.k * 0.8 : 1) * (b === over ? 1.25 : 1), al = b.come * (b.state === 'out' ? 1 - b.k : 1);
+      const s = (17 + b.z * 13) * (0.72 + 0.28 * t / HIGH) * (0.4 + 0.6 * b.come) * (b.state === 'fall' ? 1 - b.k * 0.8 : 1) * (b === over ? 1.25 : 1), al = b.come * (b.state === 'out' ? 1 - b.k : 1);
       if (b.state === 'run') { g.beginPath(); for (let i = 0; i <= 9; i++) { const p = seatOf(b.n, b.a - i * 0.075, W, t, lx, ly); if (i) g.lineTo(p.x, p.y); else g.moveTo(p.x, p.y); } g.strokeStyle = css(COLOUR.run, 0.28 * al); g.lineWidth = 1.6; g.stroke(); }
       g.save(); g.translate(b.x - s / 2, b.y - s / 2); drawSolid(g, b.kind, b.spin, 0.42 + Math.sin(b.spin * 0.6) * 0.35, s, b.state === 'fall' ? COLOUR.done : b.state === 'out' ? COLOUR.off : COLOUR.run, al); g.restore();
     };
     beads.filter((p) => p.z < 0.5).forEach(bead); all.filter((p) => p.z < 0.5).forEach(body);
     // the sun: its light, then its body
-    const r = 13 + Math.sin(beat) * 0.9 * warm + flare * 5, far = 34 + warm * 18 + flare * 46;
+    const r = 13 * (0.72 + 0.28 * t / HIGH) + Math.sin(beat) * 0.9 * warm + flare * 5, far = Math.min(my - 2, 34 + warm * 18 + flare * 46);   // (never to the glass's edge, where it would be cut straight)
     let sun = g.createRadialGradient(mx, my, r * 0.4, mx, my, far);
     sun.addColorStop(0, css(c1, 0.34 + warm * 0.2 + flare * 0.4)); sun.addColorStop(0.45, css(c2, 0.1 + warm * 0.08 + flare * 0.18)); sun.addColorStop(1, css(c2, 0));
     g.fillStyle = sun; g.fillRect(mx - far, my - far, far * 2, far * 2);
@@ -114,7 +121,7 @@ export function createOrrery({ solids, tints = () => [], press = () => {} }) {
         bodies.set(x.id, { id: x.id, name: x.name, kind: kindFor(x.id), n, a: (bodies.size * 2.4 + 0.6) % TAU, v: 0.62 - n * 0.085, spin: bodies.size, come: solids.still?.() ? 1 : 0, state: 'run', k: 0, x: 0, y: 0, z: 0 });
       }
       steps = todo.slice(0, 40); working = !!on;
-      clock.go();
+      looked = 0; clock.go();
     },
   };
 }
