@@ -255,6 +255,7 @@ export async function createGods({ root, line, warm = async () => {}, lite = fal
     },
     remet: { greet: (k) => L6?.does.greet(k), fold: (k) => L6?.does.fold(k), bring: (k) => L6?.does.bring(k), stop: () => L6?.does.stop(), gather: () => L6?.does.gather(), go: () => L6?.does.go() },
   };
+  G.lead = (place) => { const far = flat(H.S.p, who.p) > 9; if (!L5.lead(place)) return false; if (far && L5.g.mode === 'lead') L5.g.back = 1; return true; };          // (asked for on the map: he fetches them first)
   G.does = Object.fromEntries(Object.entries(DOES).map(([k, v]) => [k, Object.keys(v)])); void night01; void time;
   return G;
 }

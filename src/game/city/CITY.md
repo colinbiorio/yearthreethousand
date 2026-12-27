@@ -254,3 +254,11 @@ city's stuffs is about 25: the painted sheets are nearly nothing, the ground and
 - `light.js` `follow` is told what moves (`stage.js` `adoptAll`, every ten pictures); its small shadow map is drawn from that list.
 - With the browser's own edge smoothing on, the graphics chip there works out what is hidden behind other things in full, in whatever order it is drawn. So a stuff's cost counts even where a wall stands before it.
 - What comes in is dressed (`sky.js` `dress`, `lightOn`) and only then made ready (`warm`): a program made without the air or the city's light is not the one a thing is drawn with, and is made again when it is first seen.
+
+## Being shown the way
+
+- `src/leads.mjs` says who leads in each city and to where, in words; the page, the map and the gods' own choices all read it. Where a place is on the ground is in `guide.js` of each city (`at`, and `see`: what they turn to when they are there).
+- `lead.js` is the going: `fetch` (to whoever asked), `lead`, `show`, `home`. `afoot.js` finds the way, a few milliseconds a picture. `trail.js` is the lights.
+- A place needs ground to stand on and a way from every other one: `test/leads.test.mjs` walks them all. What stands in water and is walked on is named in `highOf`'s `deck`.
+- A mind that says "lead" and "go" in one breath leads (`readGod`).
+- That they do this is made up, as they are. The places are the city's own, and each city's notes say what is known of them.

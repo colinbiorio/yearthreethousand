@@ -57,3 +57,5 @@ no road went so far. A visitor may tell them, and carry a letter (`src/word-betw
 `plan.js` the numbers · `town.js` what stands where, and the ways · `build.js`, `things.js`, `vessels.js` the shapes · `stuff.js` what things are made of ·
 `scrub.js`, `beasts.js`, `herds.js` what lives · `stage.js` puts it up · `feast.js` a feast day · `gods.js` the four together · `talk.js`, `sounds.js`. All of it is fetched
 only when somebody comes near. `test/zhou.test.mjs`.
+
+**Being led.** A pair of Ji's footprints takes people to seven places (`guide.js`; ../city/CITY.md).
