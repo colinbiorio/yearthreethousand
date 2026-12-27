@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **Changing what stands** (`src/game/things/change.js`, `src/game/byhand.js`, `src/build.mjs`; GAME.md "Changing what stands"). Whatever has been built in the game, by hand or by
+- **2026-12-26** (latest) — **The hard ones: a hug, a galloping horse, a city at night** (`src/wardrobe.mjs`; `test/wardrobe.test.mjs`). Said by name, with no account and no mind, the body could become about forty things, most of them
+  standing still. Thirty-one more join them, most of them chosen for being hard: two hands held, two friends, a hug, a horse at full gallop, a peacock, an octopus, a skull, a waterfall, a storm. The surfer has a real wave over them now. A few words together
+  are understood ("a hand holding a hand", "a horse running"). Nine older ones that were only a hint of the thing (heart, moon, galaxy, star, fire, ring, shell, DNA, infinity) are drawn anew.
+  On an upright screen every made form is drawn with larger lights (`src/body.js` `made`): all of them were faint on a phone. Each was drawn, looked at on the body at a computer's size and a phone's, and drawn again until it read at a glance. Two lessons from it are now told to every mind that shapes its
+  body: light has no dark, so an eye socket or a stripe is a gap or a deeper colour; and a leg that bends is one tube, or it comes apart at the knee. No request, no cost. Not tried on a real phone.
+- **2026-12-26** — **Changing what stands** (`src/game/things/change.js`, `src/game/byhand.js`, `src/build.mjs`; GAME.md "Changing what stands"). Whatever has been built in the game, by hand or by
   your AI, can be moved, copied, stretched by a side, or made of something else, one piece or all of it, by looking at it and pressing. Undo takes back the last change, your AI's too. Asked, your AI does the same
   in one line without drawing the thing again. A thing called by its exact name is now the one that is changed, not a later one with a longer name. Not tried on a real phone. Test: `test/change.test.mjs`.
 - **2026-12-26** — **"Done" is whole again on a phone** (`styles.css`). In the panel for building with your own hands, the last button hung over the edge.
