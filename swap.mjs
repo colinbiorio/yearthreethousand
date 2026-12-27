@@ -1,5 +1,5 @@
-// THE SITE CHANGED WITHOUT BEING AWAY (27 December 2026). SWITCHED OFF: nothing starts this file. `npm start` is
-// `node server.mjs`, as ever, and Render updates the site as ever. SWAP.md says how it is switched on, and off again.
+// THE SITE CHANGED WITHOUT BEING AWAY (27 December 2026). ON since that day: Render starts this file, and updates nothing by
+// itself. `npm start` is `node server.mjs`, as ever. SWAP.md says how it is switched off, and on again.
 //
 // WHY. The site's data is files on one disk, and Render stops the old machine before it brings up the new one, so that two
 // versions never write to them at once: 36 seconds away at an update, 27 of them before the new server had even begun

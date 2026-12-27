@@ -10,9 +10,9 @@ services:
     runtime: node
     plan: starter            # always-on. Use "free" to trial (sleeps when idle → ~30s cold start).
     buildCommand: npm install # no real deps; just produces a lockfile
-    startCommand: npm start
+    startCommand: node swap.mjs # holds the door and changes the program behind it (SWAP.md); npm start is the server alone
     healthCheckPath: /api/health
-    autoDeploy: true
+    autoDeploy: false        # swap.mjs takes main itself, once every test has passed (.github/workflows/live.yml)
     # Persistent disk: account data + the session-signing secret live here, OUTSIDE
     # the app directory — the app dir is rebuilt from git on every deploy, which is
     # what kept wiping accounts. (Trade-off: disks make deploys briefly non-zero-
