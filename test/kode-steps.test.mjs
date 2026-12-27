@@ -2,7 +2,7 @@
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { rankOf, runsOf, saysOf } from '../src/code/steps.js';
-import { noteKode, kodeWas, WAS_MS } from '../src/ship.js';
+import { noteKode, kodeWas, forgetKode, KODE_WAS, WAS_MS } from '../src/ship.js';
 let passed = 0; const ok = (n, f) => { f(); passed += 1; console.log('  ✓ ' + n); };
 let uid = 0;
 const tool = (tkind, o = {}) => ({ uid: ++uid, kind: 'tool', tkind, status: 'ok', input: {}, children: [], ms: 1000, ...o });
@@ -45,5 +45,14 @@ ok('a reload in kode comes back to kode, with what was being written; never for 
   assert.equal(kodeWas('me', { store, now: 1000 + WAS_MS }), null); assert.equal(kodeWas('me', { store, now: 2000 }).draft, 'half a mess');
   kodeWas('me', { store, now: 2000, take: true }); assert.equal(kodeWas('me', { store, now: 2000 }), null, 'once');
   noteKode(null, 'x', { store }); assert.equal(m.size, 0); noteKode('me', 'x', { store: null }); assert.equal(kodeWas('me', { store: null }), null);
+});
+ok('those words do not stay in the tab: gone after their minutes, and with the account', () => {
+  const m = new Map(), store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
+  noteKode('me', 'half', { store, now: 1000 });
+  forgetKode({ store, now: 2000 }); assert.equal(m.size, 1, 'fresh words were thrown away');
+  forgetKode({ store, now: 1000 + WAS_MS }); assert.equal(m.size, 0);
+  m.set(KODE_WAS, 'not json'); forgetKode({ store }); assert.equal(m.size, 0);
+  const brain = readFileSync(new URL('../src/brain.js', import.meta.url), 'utf8');
+  assert.match(brain, new RegExp(`function forgetWait\\(\\) \\{[^\\n]*removeItem\\('${KODE_WAS}'\\)`), 'a sign-out leaves them');
 });
 console.log(`\n${passed} passed`);

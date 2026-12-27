@@ -699,6 +699,10 @@ time over the edge.
   repository's main line (`git.commits`, 0.3.78), each commit's own change read when pressed.
 - A reload in kode comes back to kode with what was being written (`ship.js`, WHERE THE
   PAGE WAS): noted as the page goes, read by `main.js revealCode`, taken by `open()`.
+- The desk comes with the first word (`bareRoom`, `deskMet`): until something has been said to a
+  coder on this device there is the card alone, and an empty conversation with three beginnings.
+- A new folder (`workspace.make`, 0.3.79): `workspace.mjs newFolder` says where it may stand, and the
+  engine makes and trusts it on one yes at the computer. The desktop app's own picker makes one itself.
 - Measured and left as it is (27 Dec 2026: why a panel's opening loses its
   first 100 ms and a drag runs at 45 to 50; a Firefox that draws without a graphics
   card, a busy Mac, old and new by turns). Opening: the press and the layout take
