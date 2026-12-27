@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **Villages in the flood, and gods who know the season** (`src/game/city/land.js` HAMLETS, `town.js` farms, `around.js`, `underfoot.js`; `src/land-year.mjs`, `src/gods.mjs`; CITY.md; `test/city-flood.test.mjs`).
+- **2026-12-27** (latest) — **People in the villages of Karnak** (`src/game/city/farm-life.js`, `strips.mjs`, and lines in `remet-life.js`, `remet-town.js`, `remet-things.js`, `remet.js`; `src/gods.mjs`; CITY.md; `test/farm-life.test.mjs`).
+  Whoever goes out to one of the eight villages finds eight more of Remet at work there, by the date: breaking the ground with hoes in winter, cutting corn in spring with two behind them who gather, cleaning grain in the wind in summer, out in a
+  boat of reeds with a net while the Nile is over the fields, sowing in October and November; and toward evening round one fire. They work where the picture has the crop, stop when they are spoken to, and answer as Remet, who is told what
+  that one was doing. Bodies are drawn in one village at a time, the one that is near. What is known and what is made is in CITY.md. Not tried on a real phone.
+- **2026-12-27** — **Villages in the flood, and gods who know the season** (`src/game/city/land.js` HAMLETS, `town.js` farms, `around.js`, `underfoot.js`; `src/land-year.mjs`, `src/gods.mjs`; CITY.md; `test/city-flood.test.mjs`).
   Eight small villages stand on mounds of their own in the fields round Karnak: among green corn in winter, and out of the water like islands when the Nile is over the land, each with its palms, a boat and a fire in the evening. Where they
   lie is ours; that people lived so is known. And the gods of all four cities are now told, in fixed words, what month it is and how the river, the fields or the sea stand then. Real Claudes were listened to first, and some had made
   things up: ripe millet in January, a height for the flood, a morning star. She of the sky now says that she has to look first when nobody has told her what is up. Nobody is seen in the villages yet. Not tried on a real phone.
