@@ -842,7 +842,7 @@ const pointerAt = { x: 0, y: 0, ok: false };
 const pointerSeen = (e) => { pointerAt.x = e.clientX; pointerAt.y = e.clientY; pointerAt.ok = true; };
 window.addEventListener('pointermove', pointerSeen, { passive: true });
 window.addEventListener('pointerdown', pointerSeen, { passive: true });
-for (const on of ['pointerdown', 'keydown']) window.addEventListener(on, () => readySound(), { once: true, passive: true, capture: true });      // before there is any sound (sound-ready.js)
+for (const on of ['pointerdown', 'keydown', 'click', 'keyup']) window.addEventListener(on, () => readySound(), { once: true, passive: true, capture: true });      // before there is any sound (sound-ready.js)
 window.addEventListener('pointerout', (e) => { if (!e.relatedTarget) pointerAt.ok = false; }, { passive: true });   // out of the window, not merely off an element
 window.addEventListener('blur', () => { pointerAt.ok = false; });
 body.setFollowSource('pointer', () => pointerAt);
