@@ -12,7 +12,7 @@ import { WICK, carried, isBag, liftOf, skinOf, under, warm, wickOf } from './hot
 import { abeam, hold, sailOf, slips } from './sail.js';
 import { aloft, bears as strung, ends, lies, madeFast, fly, hold as holds, runs, taut, wound } from './rope.js';
 import { after, bite, engage, geared, mesh } from './gear.js';
-import { asks, isWing, leans, pushOn, rises, RUN, UNDER } from './wing.js';
+import { asks, isWing, leans, pushOn, rises, shelter, RUN, UNDER } from './wing.js';
 import { asked, hang, hingeOf, ready, turn } from './hinge.js';
 import { add, cross, dot, few, inv, len, mm, mul, mv, placed, qaxis, qmul, qnorm, quatM, solidOf, sub, tmv, touch, tr, unit } from './hull.js';
 
@@ -297,7 +297,7 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
   // a bag of warm air: lifted at its middle by what the air in it lacks, and carried by the wind it is in (hot-air.js)
   function floats(b, h) {
     if (!AIR) return; const moored = b.lo < P.floor(b.p[0], b.p[2]) + 0.15 && b.parts.reduce((n, x) => n + (x.bag ? liftOf(x.d.n[3], x.over, AIR) : 0), 0) < b.m * 0.9;      // (on the ground and too cool to lift it is staked, as crews do, and a lantern is held in two hands: else the wind tips it before it can go)
-    b.parts.forEach((x, i) => { if (!x.bag) return; const o = b.at[i], r = x.d.n[3], W = moored ? [0, 0, 0] : aloft(P.wind, Math.max(0, o.p[1] - P.floor(o.p[0], o.p[2]))), F = add(carried(speedAt(b, o.p), W, r, AIR, b.m, h), [0, liftOf(r, x.over, AIR) * G, 0]); b.v = add(b.v, F, b.im * h); b.w = add(b.w, mv(b.W, cross(sub(o.p, b.p), F)), h); evenly(b, i, F, [0, 0, 0]); });
+    b.parts.forEach((x, i) => { if (!x.bag) return; const o = b.at[i], r = x.d.n[3], W = moored ? [0, 0, 0] : aloft(P.wind, Math.max(0, o.p[1] - P.floor(o.p[0], o.p[2]))), F = add(carried(speedAt(b, o.p), P.lift && !moored ? [W[0], W[1] + P.lift(...o.p), W[2]] : W, r, AIR, b.m, h), [0, liftOf(r, x.over, AIR) * G, 0]); b.v = add(b.v, F, b.im * h); b.w = add(b.w, mv(b.W, cross(sub(o.p, b.p), F)), h); evenly(b, i, F, [0, 0, 0]); });
     // (upright: the warmest air is at its top, and what hangs under its mouth is what weighs)
     b.w = add(mul(b.w, 1 - Math.min(0.5, 1.2 * h)), cross(mv(b.R, [0, 1, 0]), [0, 1, 0]), 3 * h * Math.min(1, Math.max(0, ...b.parts.map((x) => x.over || 0)) / 40));
   }
@@ -311,14 +311,15 @@ export function createPhysics({ floor = () => 0, sea = null, rub = 0.75, most = 
   }
   // a wing with somebody under it (wing.js): `b.glide` { ahead, side } is what they ask of it. Their legs hold it off the ground, and run
   function glides(b, h) {
-    const wings = b.parts.map((x, i) => [x, i]).filter(([x]) => isWing(x.d)); if (!wings.length) return; const g = b.glide, X = mv(b.R, [1, 0, 0]), U = mv(b.R, [0, 1, 0]), nose = mv(b.R, [0, 0, -1]), floor = P.floor(b.p[0], b.p[2]), high = b.p[1] - floor, W = aloft(P.wind, Math.max(0, high)), wind = [W[0], W[1] + rises(W, P.floor, b.p[0], b.p[2], high), W[2]], v = sub(b.v, wind); let a = 0, s = 0;
+    const wings = b.parts.map((x, i) => [x, i]).filter(([x]) => isWing(x.d)); if (!wings.length) return; const g = b.glide, X = mv(b.R, [1, 0, 0]), U = mv(b.R, [0, 1, 0]), nose = mv(b.R, [0, 0, -1]), floor = P.floor(b.p[0], b.p[2]), high = b.p[1] - floor, W = mul(aloft(P.wind, Math.max(0, high)), shelter(P.wind, P.floor, ...b.p)), wind = [W[0], W[1] + rises(W, P.floor, b.p[0], b.p[2], high) + (P.lift ? P.lift(...b.p) : 0), W[2]], v = sub(b.v, wind); let a = 0, s = 0;
     for (const [x, i] of wings) { const o = b.at[i], n = [o.m[1], o.m[4], o.m[7]], [w, , d] = x.d.n.slice(3, 6), r = pushOn(v, n, w * d, w / d, AIR, i === wings[0][1]); b.v = add(b.v, r.F, b.im * h); evenly(b, i, r.F, [0, 0, 0]); a = r.a; s = r.s; }
     const w0 = b.at[wings[0][1]].p, foot = add(w0, U, -UNDER), low = foot[1] - P.floor(foot[0], foot[2]), legs = low < 0.12; g.foot = foot; g.on = legs; g.speed = s; g.angle = a; g.high = low;
     if (legs) { const up = Math.min(1.2, Math.max(0, (0.04 - low) * 6)); if (b.v[1] < up) b.v[1] += Math.min(up - b.v[1], (45 + G) * h); const f = unit([nose[0], 0, nose[2]]), go = b.v[0] * f[0] + b.v[2] * f[2]; if (g.ahead > 0.2) { if (go < RUN) b.v = add(b.v, f, 6 * h); } else { const k = Math.max(0, 1 - 1.6 * h); b.v[0] *= k; b.v[2] *= k; } }
     // turned to what its rider asks: as fast as the air it meets lets it; on the ground they hold it up in their hands
     // (left alone a glider swoops, fast and slow by turns: whoever flies it feels it begin, and eases it out)
     g.mean = legs || g.mean === undefined ? v[1] : g.mean + (v[1] - g.mean) * h / 6; const even = legs ? 0 : Math.max(-0.1, Math.min(0.1, (v[1] - g.mean) * 0.05));
-    const u = s > 1 ? mul(v, 1 / s) : nose, k = legs ? 1 : Math.min(1, s / 9), want = legs && g.ahead > 0.2 && s < 9 ? 0.2 : asks(legs ? 0 : g.ahead), bank = leans(g.side) * (legs ? 0.15 : 1), pitch = legs ? want - Math.asin(Math.max(-1, Math.min(1, nose[1]))) : want - even - a, roll = -(bank + Math.asin(Math.max(-1, Math.min(1, X[1])))), yaw = legs ? -g.side * 0.9 : -dot(u, X) * 2.2;
+    const u = s > 1 ? mul(v, 1 / s) : nose, k = legs ? 1 : Math.min(1, s / 9), want = legs && g.ahead > 0.2 && s < 9 ? 0.2 : asks(legs ? 0 : g.ahead), span = Math.max(...wings.map(([x]) => x.d.n[3])) / 2, lean = (to) => { const x = w0[0] + X[0] * span * to, z = w0[2] + X[2] * span * to; return Math.asin(Math.max(-0.5, Math.min(1, (w0[1] - P.floor(x, z) - 0.7) / span))); }, bank = Math.max(-Math.max(-0.4, lean(-1)), Math.min(Math.max(-0.4, lean(1)), leans(g.side) * (legs ? 0.15 : 1))),          // (never so far that the lower tip meets the ground)
+      pitch = legs ? want - Math.asin(Math.max(-1, Math.min(1, nose[1]))) : want - even - a, roll = -(bank + Math.asin(Math.max(-1, Math.min(1, X[1])))), yaw = legs ? -g.side * 0.9 : -dot(u, X) * 2.2 * Math.min(1, Math.max(0, low - 0.1) / 1.5);          // (skipping along the ground their hands hold its nose where they run)
     b.w = add(b.w, sub(add(add(mul(X, pitch * 2.4 * k), mul(nose, -roll * 2 * k)), [0, 1, 0], yaw * k), b.w), Math.min(1, 6 * h));
   }
   function warms(dt) { for (const b of P.bodies) { b.bags = b.parts.some((x) => x.bag); b.winged = !b.bags && b.parts.some((x) => isWing(x.d)); if (b.bags) b.parts.forEach((x, i) => { if (!x.bag) return; x.over = AIR ? warm(x.over, x.d.n[3], under(b, i) + wickOf(x, dt) + (b.burner || 0), AIR, dt, b.vent || 0) : 0; if (b.asleep && liftOf(x.d.n[3], x.over, AIR) > b.m * 0.9) wake(b); }); } }
