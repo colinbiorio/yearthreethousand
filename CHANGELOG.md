@@ -5,7 +5,14 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **No stray notice in the old cities** (`src/game/view.js`; `test/shared-sky.test.mjs`). The ring where a world was first lit asks the place one stands in for a line to show. The old cities answer the same name with
+- **2026-12-27** (latest) — **y3kode is a desk, and work can have a thread of its own** (y3kode 0.3.71; `src/code/deck.js`, `panels.js`, `finder.js`, `solids.js`, `settle.js`, `desk.css`, `code-view.js`; `y3k-code/threads.mjs`,
+  `engine.mjs`, `orb.mjs`; CODE.md "the desk" and "threads"; `test/desk.test.mjs`, `test/threads.test.mjs`). Asked for: kode as a beautiful dashboard with panels to open and close, and the reason the coder loses its way there. The reason,
+  measured: everything ever asked went into one conversation, so one memory held every job at once and had been made shorter hundreds of times, and it stood in the folder of the first job while it worked on others. So a piece of work can now
+  be a thread: a fresh memory, one goal, its own folder and, where asked, a copy of the repository on a branch of its own. The coder may offer one; only the person starts it; what it came to is told to the conversation with their next line.
+  And the room is a desk where there is width for it: the conversation in the middle, panels on either side of it (threads, jobs, checklist, files, a terminal, changes, context, agents, connectors, activity, tools), each opened from a shelf of
+  glyphs, pulled out into a window, moved, sized, folded and remembered on the device; a small solid of light turns beside what is working; ⌘K finds a panel, a thread, a file or a command. One press gives the orb the room back. Threads and
+  the Files panel come with "update y3kode". Sixty frames a second on an M2 Air while a panel is dragged and the coder writes. Not tried on a real phone.
+- **2026-12-27** — **No stray notice in the old cities** (`src/game/view.js`; `test/shared-sky.test.mjs`). The ring where a world was first lit asks the place one stands in for a line to show. The old cities answer the same name with
   what their gods are told, which is no line, so "[object Object]" stood on the screen in Karnak. Only words are shown now.
 - **2026-12-27** — **Shorter arrivals on the Earth, nothing kept of a place that was left, and a message that waits for the site** (`src/game/view.js` `putAway`, `src/game/figures/bones.js`, `src/brain.js` `askSite`; `test/smooth.test.mjs`).
   Lighting a new ground changed the kind of shadow for the whole renderer, so every shader of the place still on screen was made again, in one frame, just before that place was put away: arriving in the Alps froze Firefox for 5.4 s, and now for 1.7 s at most.

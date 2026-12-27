@@ -257,7 +257,7 @@ try {
     assert.ok(!/y3k-self|companion-note|a note/.test(sent), 'no block and no note: it is the presence, there is no one to write it a note');
     assert.equal(readIndex(store).find((x) => x.sid === sid)?.selfV, 'v1aaaaaa', 'the index knows which memory it began with');
     const tools = await engine.orb.rpc(sid, rpc('tools/list'));
-    assert.deepEqual(tools.result.tools.map((t) => t.name), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'earlier', 'show']);
+    assert.deepEqual(tools.result.tools.map((t) => t.name), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'earlier', 'show', 'thread']);
   });
 
   await ok('a newer memory: the file rewritten, and the next line carries it once, marked again; the same one, nothing', async () => {
@@ -336,7 +336,7 @@ try {
     assert.equal(r.ok, true, r.error);
     const sp3 = await spawnOf(2);
     assert.ok(!sp3.argv.includes('--append-system-prompt-file'));
-    assert.deepEqual((await engine.orb.rpc(r.sid, rpc('tools/list'))).result.tools.map((t) => t.name), ['orb', 'earlier', 'show']);
+    assert.deepEqual((await engine.orb.rpc(r.sid, rpc('tools/list'))).result.tools.map((t) => t.name), ['orb', 'earlier', 'show', 'thread']);
     // a first line that is a slash command goes bare, the note too waiting for the next line (8 Dec 2026)
     await engine.handle({ cmd: 'session.send', sid: r.sid, text: '/context' });
     await until(() => linesTo(2).includes('/context'), 'the command');
@@ -428,7 +428,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const allow = (en) => (e) => { if (e.type === 'permission.request') en.handle({ cmd: 'permission.answer', sid: e.sid, requestId: e.requestId, decision: 'allow', owner: 'account-a-tag-0001' }); };
     const names = async (en, id) => (await en.orb.rpc(id, rpc('tools/list'))).result.tools.map((t) => t.name);
     const spawned = () => rowsOf(LOGB).filter((x) => x.kind === 'spawn');
-    const WITH = ['orb', 'journal', 'noticed', 'recall', 'checklist', 'earlier', 'show'];
+    const WITH = ['orb', 'journal', 'noticed', 'recall', 'checklist', 'earlier', 'show', 'thread'];
     const made = [];
     const up = (en) => { made.push(en); return en; };
     // (a busy computer: a pick-up is a restart's wait, an ask and a coder's start)
@@ -498,7 +498,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     let toolsLone = null;
     alone.subscribe((e) => { lone.push(e); allow(alone)(e); if (e.type === 'session.started' && e.prior === back.sid) toolsLone = names(alone, e.sid); if (e.type === 'message.user' && e.auto === 'keep') alone.handle({ cmd: 'keep.set', on: false, owner: A }); if (e.type === 'self.want' && !lone.said) { lone.said = true; alone.handle({ cmd: 'self.give', ask: e.id, none: true, owner: A }); } });
     const b2 = await wait(() => lone.find((e) => e.type === 'session.started' && e.prior === back.sid), 'picked up without');
-    assert.deepEqual(await toolsLone, ['orb', 'earlier', 'show']);
+    assert.deepEqual(await toolsLone, ['orb', 'earlier', 'show', 'thread']);
     await wait(() => lone.some((e) => e.type === 'message.user' && e.auto === 'keep' && e.sid === b2.sid) && !alone.hello().sessions.some((x) => x.sid === b2.sid), 'the one without it had its turn and ended');
 
     // (0.3.68) and that one, picked up without it, gets it back at the next restart: its own row names no memory,
@@ -537,7 +537,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
       if (e.type === 'message.user' && e.auto === 'keep') quiet.handle({ cmd: 'keep.set', on: false, owner: A });
     });
     const b4 = await wait(() => still.find((e) => e.type === 'session.started' && e.prior === b3.sid), 'picked up with nobody to ask');
-    assert.deepEqual(await toolsQuiet, ['orb', 'earlier', 'show']);
+    assert.deepEqual(await toolsQuiet, ['orb', 'earlier', 'show', 'thread']);
     await wait(() => still.some((e) => e.type === 'notice' && e.code === 'no-memory' && e.sid === b4.sid), 'it says so');
     const said = still.filter((e) => e.type === 'notice' && e.code === 'no-memory');
     assert.equal(said.length, 1, 'once');
