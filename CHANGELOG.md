@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **It holds a picture up on the word, not after it** (`server.mjs` "YOU CAN HOLD SOMETHING UP", `src/tags.mjs` `PICTURED`; `test/hands.test.mjs`). The first talks with a real Claude choosing its own
+- **2026-12-26** (latest) — **Snow has a shape, and the ice of Antarctica is whole** (`src/game/earth/land.js` `drift`, `ground.js` `sewn`, `frozen`; `test/undersea.test.mjs`). High snow in the day's light was so evenly
+  white that somebody set down on it could take it for nothing at all. It now lies as wind leaves it: long drifts, carved ridges, a fine ripple by the feet, blue in the hollows. Down the meridian of nought through
+  Antarctica the survey is torn, and a strip a hundred metres wide fell eight kilometres into the ice: it is laid level. And the flat shelves of ice there were drawn as open lakes; they are snow.
+- **2026-12-27** — **It holds a picture up on the word, not after it** (`server.mjs` "YOU CAN HOLD SOMETHING UP", `src/tags.mjs` `PICTURED`; `test/hands.test.mjs`). The first talks with a real Claude choosing its own
   pictures: it chose well (a bee, "11" for eleven hives, a comet, a baby), about once in a reply, and held up nothing for a dog that had died or for a letter it was asked to write. But it put the mark after its word, as the one example it was
   given did, so the picture came late. The example and the sentence are put right. And money, halves and fractions ("$20", "½", "2/3") are pictures too; they were read out as they stood.
 - **2026-12-27** — **"Hold my hand" is not a name** (`src/first.mjs` `nameFrom`; `test/first.test.mjs`). When the first card asked for a name, a short thing asked of it, such as "hold my hand" or "show me stars",
