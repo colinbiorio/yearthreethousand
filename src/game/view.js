@@ -1667,6 +1667,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     thingsDraw(paused ? 0 : dt); livingStep(paused ? 0 : dt); weatherStep(paused ? 0 : dt, now);
     hear(now, paused, pos, dt);
     if (V.live && !paused) V.live(dt, K.clock, body, K.world);   // the island's palms, birds, woodhens and turtles
+    if (V.tell && !paused && !K.aboard) { const l = V.tell(K.body.p); if (l) say(l, 8); }          // the ring where another world's country was first lit (stars/mark.js)
     // the fist, from the body's own bones: what is in hand is drawn in it, and leaves from it (combat.js handOf)
     let fist = null;
     if (figure.grip && figure.group.visible && !K.aboard) {

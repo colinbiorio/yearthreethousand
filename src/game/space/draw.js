@@ -289,7 +289,7 @@ const RING_F = `precision highp float; in float vA, vR; out vec4 outC; void main
 // where somebody has stood, on the world it is by: a small warm light on its ground
 const STOOD_V = `
 in float aK; uniform mat3 uEye; uniform vec2 uLens; uniform float uDpr; out vec3 vC; out float vR;
-void main() { vec3 v = uEye * position; if (aK <= 0.0 || v.z > -0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; } vC = vec3(1.0, 0.72, 0.34) * aK; vR = 7.0; gl_PointSize = 9.0 * uDpr; gl_Position = vec4(v.xy / -v.z / uLens, 0.0, 1.0); }`;
+void main() { vec3 v = uEye * position; if (aK <= 0.0 || v.z > -0.02) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 1.0; return; } vC = vec3(1.0, 0.72, 0.34) * aK; vR = 9.0; gl_PointSize = 17.0 * uDpr; gl_Position = vec4(v.xy / -v.z / uLens, 0.0, 1.0); }`;
 const POINT_F = `precision highp float; in vec3 vC; in float vR; out vec4 outC; void main() { float r = length(gl_PointCoord * 2.0 - 1.0); float a = exp(-r * r * 4.5) + 0.12 * exp(-r * 3.0) * step(4.0, vR); a *= 1.0 - smoothstep(0.8, 1.0, r); outC = vec4(pow(vC, vec3(0.8)) * a, 0.0); }`;
 const GLARE_F = `precision highp float; out vec4 outC; uniform vec2 uPx, uLens; uniform vec3 uTo, uHue; uniform float uAmt, uDisc;
 void main() { vec2 q = (gl_FragCoord.xy * uPx * 2.0 - 1.0) * uLens; vec3 v = normalize(vec3(q, -1.0)); float an = max(length(v - uTo) , uDisc * 0.9), x = an / 0.0047;

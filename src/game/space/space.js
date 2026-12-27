@@ -136,7 +136,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   }
   // on the world it is by: where somebody has stood already, to come down at the same place
   const stoodHere = () => (X || wait || F.journey || !groundKey() || stood.id !== sys.id ? [] : stood.by[F.near] || []);
-  const stoodRows = () => stoodHere().slice(0, 4).map((g, i) => `<button type="button" class="space-row home" data-to="stood:${i}"><b>down where somebody has stood</b><small>${spotWords(g)} · ${dayWords(g.day)}</small></button>`).join('');
+  const stoodRows = () => stoodHere().slice(0, 4).map((g, i) => `<button type="button" class="space-row home" data-to="stood:${i}"><b>somebody's ring</b><small>${spotWords(g)} · ${dayWords(g.day)}</small></button>`).join('');
   // the great sights; at one that has places in it, those first
   function greatRows() {
     const inside = !X && sys.sight ? Object.entries(PLACES_IN[sys.id] || {}).map(([k, v]) => [`${sys.id}:${k}`, v.name]) : [], one = ([id, name]) => { const s = sight(id), d = offTo(s); return `<button type="button" class="space-row great${'*' + id === target ? ' on' : ''}" data-to="*${id}"><b>${esc(name)}</b><small>${d < 1e-3 ? 'you are here' : `${id.includes(':') ? '' : `${esc(s.name)} · `}${lyWords(d)}`}</small></button>`; };
@@ -168,7 +168,7 @@ export function createSpace({ renderer, root, storage, arts, look = () => null, 
   const goKey = () => key('build_hall');
   /** a place chosen: on the way already, the way bends to it; else it is marked, and the light key goes */
   function choose(id) {
-    if (id.startsWith('stood:')) { const g = stoodHere()[+id.slice(6)]; if (g) homeward({ lat: g.lat, lon: g.lon, on: sys.by[F.near], say: `down to where somebody has stood, ${dayWords(g.day)}` }); return; }
+    if (id.startsWith('stood:')) { const g = stoodHere()[+id.slice(6)]; if (g) homeward({ lat: g.lat, lon: g.lon, on: sys.by[F.near], say: `down to the ring somebody left on ${dayWords(g.day)}` }); return; }
     if (id === 'down') { if (!X && !F.journey && sys.by[F.near]?.deep) sink(sys.by[F.near]); return; }
     if (id === 'home' && (sys !== sol || X)) { if (X?.id === 'sol') return; target = '*sol'; go(); onward = 'home'; return; }
     const s = starOf(id); if (s) { if (s.id === sys.id && !X && offTo(s) < 1e-3) return; target = id; if (X) return go(); say(`${s.name} · ${lyWords(offTo(s))} · ${s.sight ? s.what : litWords(s.id, told, mine9) || 'nobody has been there: its worlds form while you fly'}${touch ? '' : ` · ${goKey()} goes`}`, 9); keep(); return; }

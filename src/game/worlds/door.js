@@ -9,6 +9,7 @@ export async function lightWorld({ body, lat, lon, high = 0 }, { renderer, lite,
   const down = isMade(body) ? await import('../stars/down.js') : null, recipe = down && await down.recipeOf(body), over = down && down.skyOf(body);
   const a = anchorIn(body, lat, lon), [{ createWorldLand, groundTint }, survey] = await Promise.all([import('./land.js'), surveyed(body) ? surveyOf(body) : null]), { tint, rho } = recipe ? { tint: null, rho: 1 } : await groundTint(body, a.lat, a.lon); if (!alive()) return null;
   const ground = createWorldGround({ world: body, lat: a.lat, lon: a.lon, survey, tint, rho, recipe }), [x, z] = ground.frame.to(lat, lon), make = (o) => createWorldLand({ ...o, ground, survey, tint, rho, over }), land = make({ renderer, lite, light });
+  Promise.resolve(lit).then((k) => { if (Number.isFinite(k?.at) && k.at > 1e6) ground.lit = { first: k.first === true, at: k.at }; }).catch(() => {});
   try {
     const eye = { x, y: 0, z }, t0 = performance.now();
     for (;;) { if (!alive()) { land.dispose(); return null; } land.look(eye, Math.max(2, high)); if (land.has(high > 400 ? 5 : 0)) break; if (performance.now() - t0 > 40000) throw new Error('the ground did not come'); await new Promise((r) => setTimeout(r, 90)); }
