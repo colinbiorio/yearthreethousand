@@ -7,8 +7,8 @@ top, and move "(latest)" to it.*
 
 - **2026-12-27** (latest) — **The old cities, smoother** (`src/game/city/mix.mjs`, `aside.mjs`, `light.js`, `stage.js`; `babylon/plan.js`, `zhou/plan.js`; CITY.md "What a picture costs"; `test/city-smooth.test.mjs`).
   All four were measured first, on an M2 Air with 8 GB that was busy with other work: Tyre kept sixty pictures a second, Babylon and Zhouyuan nearly always, and Karnak was the heavy one. What costs the most there
-  is the light on each dot of its stone. Stone turned away from the Sun no longer asks what stands between, nor are grains too fine to be seen, or fields that lie under the town, worked out: drawing it takes 9 to 18
-  percent less, and set beside the old picture dot by dot it is the same but for a few hundredths of a percent of its dots. By night the light in the stone, which flickers with the fires, was added up whole eleven times a
+  is the light on each dot of its stone. Stone turned away from the Sun no longer asks what stands between, nor are grains too fine to be seen, or fields that lie under the town, worked out: by day it is drawn about a tenth
+  quicker, and set beside the old picture dot by dot it is the same but for a few hundredths of a percent of its dots. By night the light in the stone, which flickers with the fires, was added up whole eleven times a
   second; now it is added up a sixth at a time. The shadows of whatever moves are drawn from a list, not by going through the whole city. The ground's height, asked for hundreds of times a picture, is
   found about seven times quicker in Zhouyuan and three times in Babylon, and is the same height. And in a browser that cannot make shaders beside the page, Firefox among them, a statue's or a god's are made
   one at a time with a picture between them. Not tried on a real phone.
