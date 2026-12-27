@@ -5,7 +5,13 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **On a phone, one button for the hands** (`src/game/thumbs.mjs` `handOf`, `view.js`; `test/thumbs.test.mjs`). What is built could be used with one key: a door opened, a swing sat on, a
+- **2026-12-27** (latest) — **A smoother page, and Firefox first of all** (`src/mercury-buttons.js` THE ATLAS, `src/game/ready.js`, `src/game/view.js` `lookBar`, `gotReady`, `warm`; `test/smooth.test.mjs`). Colin said the site was sometimes slow. It was
+  measured before anything was changed, in Chrome and in Firefox, on a busy M2 Air with 8 GB; no picture is any plainer for it. (1) Firefox copies the whole of the liquid's canvas each time a glyph is read from it, thirteen times
+  a frame: 158 ms of every frame on the front page there. It is read once, and is only as large as its glyphs need. (2) In the game the bar's glyphs were looked at by their pixels every second, which held the page 13 to 150 ms each time;
+  now that is done once, and again only when one seems gone. (3) A new place's shaders were all made in its first frame. Now they are made beside the page, or one at a time with a picture between them where a browser cannot (Firefox),
+  while the last place is still flown: opening the world froze the page for 1.7 s and now for 0.5 s, and going to the island in Firefox for 7.2 s and now for 0.8 s. (4) The watch that makes a place plainer on a slow machine froze it
+  while doing so; it makes the plainer one beside it too. Not tried on a real phone.
+- **2026-12-27** — **On a phone, one button for the hands** (`src/game/thumbs.mjs` `handOf`, `view.js`; `test/thumbs.test.mjs`). What is built could be used with one key: a door opened, a swing sat on, a
   wheel turned, the balloon's burner taken. On a phone that key was a row in the ships menu, and the hint sent people there. The wide button under the right thumb now says what the hand can do where they stand ("take
   the burner", "open the door"), and the same button lets go again. A ship that stands near still comes first. Also: on a slope
   a balloon's basket was given a foot of solid wood down to the ground (`things/things.js`), too heavy to lift; it has none now. Not tried on a real phone.
