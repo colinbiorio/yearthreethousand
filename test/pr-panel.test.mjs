@@ -1,4 +1,4 @@
-// THE PULL REQUEST PANEL (y3k-code/github.mjs, src/code/panels.js; y3kode 0.3.72). Run:  node test/pr-panel.test.mjs
+// THE PULL REQUEST PANEL (y3k-code/github.mjs, src/code/panels.js; y3kode 0.3.73). Run:  node test/pr-panel.test.mjs
 //   What GitHub says of the branch's pull request, bounded and told as one of four for each check; a check run again
 //   counts once, as its newest. Only in a folder that is trusted, only by the person's own gh, and reading only.
 //   The panel asks while it is open and no longer; what a check is called is drawn as text; to have one mended, the
@@ -55,7 +55,7 @@ await ok('the engine reads it in a trusted folder only, and does nothing but rea
 });
 await ok('open, it is drawn, says once when the last check has answered, and shut it asks no more', async () => {
   let pr = readPr(said([run('<b>one</b>', null), run('two', 'SUCCESS')])), up = true, asked = 0; const body = h('div'), toasts = [], put = [];
-  const p = createPr({ cmd: async (c) => { asked++; assert.deepEqual(c, { cmd: 'github.pr', cwd: '/r' }); return { ok: true, pr }; }, body: () => body, say() {}, up: () => up, session: () => ({ cwd: '/r' }), toast: (t) => toasts.push(t), ask: (t) => put.push(t) });
+  const p = createPr({ cmd: async (c) => { asked++; assert.deepEqual(c, { cmd: 'github.pr', cwd: '/r' }); return { ok: true, pr }; }, body: () => body, say() {}, up: () => up, least: () => true, version: () => '1', session: () => ({ cwd: '/r' }), toast: (t) => toasts.push(t), ask: (t) => put.push(t) });
   const settle = () => new Promise((r) => setTimeout(r, 5));
   p.show(); await settle(); assert.equal(asked, 1); assert.match(body.textContent, /1 of 2 done/); assert.match(body.textContent, /<b>one<\/b>/); assert.equal(body.querySelectorAll('.pr-bead').length, 2); assert.equal(body.querySelectorAll('.pr-ring').length, 1);
   assert.deepEqual(toasts, []);

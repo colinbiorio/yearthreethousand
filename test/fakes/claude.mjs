@@ -538,6 +538,13 @@ function heardLine(line) {
         mode = r.mode;
         ok(m.request_id, { mode });
         return out({ type: 'system', subtype: 'status', status: null, permissionMode: mode, session_id: sessionId });
+      // (stop_task, as 2.1.332 answers it: yes, then the task's own notification says it was stopped; FAKE_CLAUDE_NO_STOP
+      // refuses, as it does for a task it no longer has)
+      case 'stop_task':
+        log({ kind: 'stop-task', pid: process.pid, task: r.task_id });
+        if (process.env.FAKE_CLAUDE_NO_STOP) return out({ type: 'control_response', response: { subtype: 'error', request_id: m.request_id, error: `No task found with ID: ${r.task_id}` } });
+        ok(m.request_id);
+        return out({ type: 'system', subtype: 'task_notification', task_id: r.task_id, tool_use_id: { abg1: 'toolu_bga', bsh1: 'toolu_bgs' }[r.task_id], status: 'stopped', summary: 'Task stopped', session_id: sessionId });
       case 'interrupt':
         interrupted = true;
         if (waiting) { out({ type: 'control_cancel_request', request_id: waiting.id }); waiting.resolve({ behavior: 'deny' }); waiting = null; }

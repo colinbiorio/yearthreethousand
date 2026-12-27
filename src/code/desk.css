@@ -130,6 +130,7 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 .th-row:hover .th-acts, .th-row:focus-within .th-acts { opacity: 1; pointer-events: auto; }
 .th-act { width: 27px; height: 27px; display: grid; place-items: center; border: 0; border-radius: 9px; background: none; color: #aab3c1; cursor: pointer; }
 .th-act:hover { background: rgba(255, 255, 255, 0.1); color: #fff; } .th-act .ic { width: 14px; height: 14px; }
+.th-act:disabled { opacity: 0.45; cursor: default; }   /* (a job's stop, once asked: 27 Dec 2026) */
 .th-group { display: flex; align-items: center; gap: 5px; margin: 9px 0 2px 8px; padding: 0; font: inherit; font-size: 0.715rem; font-weight: 500; color: #858e9d; background: none; border: 0; text-align: left; }
 .dk-body button.th-group.th-group { cursor: pointer; font-size: 0.715rem; color: #858e9d; } .th-group .ic { width: 11px; height: 11px; transition: transform 0.2s ease; } .th-group[aria-expanded="true"] .ic { transform: rotate(90deg); }
 .th-new { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; padding: 9px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 13px; background: rgba(255, 255, 255, 0.03); color: #dfe4ec; font: inherit; font-size: 0.85rem; cursor: pointer; transition: background 0.18s ease, border-color 0.18s ease; }

@@ -108,6 +108,7 @@ export const COMMANDS = {
   'session.start': { provider: S(40), cwd: S(4096), model: S(120, false), effort: S(20, false), mode: S(20, false), title: S(200, false), handoff: O(), aside: B(), self: O(), hands: B(), thread: O() },   // (thread, 0.3.71: { title, copy, offer }: a piece of work with a memory of its own)
   'session.send': { sid: S(64), text: S(200000), attachments: A(), handoff: O(), self: O(), from: S(20, false) },
   'session.interrupt': { sid: S(64) },
+  'session.stopTask': { sid: S(64), taskId: S(200) },   // (0.3.73: one job of a conversation, stopped from its row in the Jobs panel; the turn goes on)
   'session.stop': { sid: S(64) },
   'session.setMode': { sid: S(64), mode: S(20) },
   // keep going (0.3.11): the switch; on keeps the conversation on the screen

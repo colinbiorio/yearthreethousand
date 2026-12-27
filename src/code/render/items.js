@@ -57,15 +57,22 @@ const taskTime = (ms, running) => {
 };
 // How far it has come: "4 tool uses · 14.1k tokens · 10.5s". While it runs,
 // the time counts on from when it started.
-export function taskStats(a, now = Date.now()) {
+export function taskStats(a, now = Date.now(), { time = true } = {}) {
   if (!a) return '';
   const parts = [];
   if (a.tools != null && taskName(a) !== 'shell') parts.push(`${a.tools} tool use${a.tools === 1 ? '' : 's'}`);
   if (a.tokens != null) parts.push(`${fmtTokens(a.tokens)} tokens`);
   const running = a.status === 'running';
   const ms = running ? (a.at ? now - a.at : a.ms) : (a.ms ?? (a.end && a.at ? a.end - a.at : null));
-  if (ms != null) parts.push(taskTime(ms, running));
+  if (ms != null && time) parts.push(taskTime(ms, running));
   return parts.join(' · ');
+}
+// How long one that is over took, alone ("1m 05s"); '' where nobody timed it (a conversation read back from before
+// its events carried their times). The Jobs panel says it in words (27 Dec 2026).
+export function taskTook(a) {
+  if (!a || a.status === 'running') return '';
+  const ms = a.ms ?? (a.end && a.at ? a.end - a.at : null);
+  return ms != null && ms >= 0 ? taskTime(ms, false) : '';
 }
 
 // Collapsible block: a head that toggles a body. It follows its default (which

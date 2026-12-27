@@ -796,6 +796,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   const blockOrder = new Map();    // message id → { starts: [index…], next }
   const partial = new Map();       // 'id:block' → streamed text not yet finished
   const taskAlias = new Map();     // the CLI's task id → the Task call's id
+  const taskReal = new Map();      // and back, for as long as it runs: what stop_task must be given (stopTask, 0.3.73)
   // BACKGROUND TASKS (a subagent or a shell sent off with run_in_background,
   // which is the CLI's default for agents): the call's result comes back at
   // once ("launched"), and the task goes on working. Its card stays running
@@ -936,6 +937,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       case 'task_started': {
         const tid = e.tool_use_id || e.task_id;
         taskAlias.set(e.task_id, tid);
+        taskReal.set(tid, e.task_id);
         agentsSeen.add(tid);
         if (e.is_backgrounded && e.tool_use_id) bgCalls.add(e.tool_use_id);
         emit({ type: 'subagent.started', taskId: tid, callId: e.tool_use_id || null, description: String(e.description || '').slice(0, 300),
@@ -950,6 +952,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       case 'task_notification': {
         const tid = taskAlias.get(e.task_id) || e.tool_use_id || e.task_id;
         const summary = String(e.summary || '').slice(0, 4000);
+        taskReal.delete(tid);
         emit({ type: 'subagent.ended', taskId: tid, status: e.status || 'completed', summary, ...taskUsage(e.usage) });
         if (e.tool_use_id) {
           tasksDone.add(e.tool_use_id);
@@ -1414,6 +1417,19 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   }
 
+  // ONE JOB, STOPPED (0.3.73; Colin, 27 Dec 2026: "the jobs panel should let me stop a job from its row"). Claude Code's
+  // own `stop_task` (seen in 2.1.332): a helper or a command left running is ended and the turn goes on, where Esc ends
+  // the whole turn. It is asked by the CLI's own id for the task, which the page never holds: the page names the job as
+  // the conversation drew it. A job the CLI has not announced yet, or one that is over, has no such id, and that is said.
+  // What became of it is Claude Code's word (its task_notification), never this answer's.
+  async function stopTask(taskId) {
+    const real = taskReal.get(String(taskId || ''));
+    if (!real) return { ok: false, code: 'gone', error: 'That job is not running any more.' };
+    const r = await control({ subtype: 'stop_task', task_id: real }, 10_000);
+    audit?.write('task.stop', { sid, ok: r.ok });
+    return r.ok ? { ok: true } : { ok: false, code: 'not-stopped', error: 'Claude Code did not stop that job. Esc stops the whole turn.' };
+  }
+
   function stop() {
     if (!child) return { ok: true };
     stopping = true;
@@ -1593,7 +1609,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   }
 
   return {
-    caps: CAPS, start, send, interrupt, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
+    caps: CAPS, start, send, interrupt, stopTask, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
     contextUsage, limits, mcpToggle, mcpReconnect, up, carriesSystem, setSystemAppend,
     get state() { return state; }, get providerSessionId() { return sessionId; },
     get background() { return bgCalls.size; },   // (0.3.52) commands and helpers still working in the background: the computer stays awake for them

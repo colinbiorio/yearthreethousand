@@ -5,13 +5,19 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **What a real Claude at work in y3kode showed** (y3kode 0.3.72; `y3k-code/adapters/claude.mjs`, `engine.mjs`, `github.mjs`; `src/code/code-view.js`, `state.js`, `panels.js`, `desk.css`; `test/threads.test.mjs`,
+- **2026-12-27** (latest) — **What a real Claude at work in y3kode showed** (y3kode 0.3.73; `y3k-code/adapters/claude.mjs`, `engine.mjs`, `github.mjs`; `src/code/code-view.js`, `state.js`, `panels.js`, `desk.css`; `test/threads.test.mjs`,
   `test/kode-moves-in.test.mjs`, `test/pr-panel.test.mjs`, `test/desk-remembers.test.mjs`). One was given three real jobs in a scratch copy, in a y3kode of its own, and watched. It began all three in one memory and lost it twice in three minutes; and the room said it was at
   rest for four minutes while it worked. Mended: a line sent as a turn is ending begins a turn, and the room says so, with its stop; the conversation is told with its first line, and when room is made, to offer long work as threads (asked again
   the same way, it kept the small job and offered the two large ones, each with its whole brief); a brief may be twice as long; how full its memory is moves as it works, and making room is said as it begins; a conversation picked up keeps
   its name; the view follows the newest line when the layout moves it, and there is a button back to it; a page loaded again shows its threads. New on the desk: the pull request of the branch in hand, its checks as beads on a ring that
   turns until all have answered, through the person's own `gh`, reading only; and the Files panel and the terminal remember where one was, on the device. Those last two were written by that Claude. The engine's half comes with
   "update y3kode". Not tried on a real phone.
+- **2026-12-27** — **A job is stopped from its row, and each says how long it took** (y3kode 0.3.73; `src/code/panels.js` `createJobs`, `jobEnded`; `src/code/render/items.js` `taskTook`; `y3k-code/engine.mjs` and
+  `protocol.mjs` `session.stopTask`; `y3k-code/adapters/claude.mjs` `stopTask`; `test/desk-jobs.test.mjs`). Asked for: "the jobs panel should let me stop a job from its row, and say how long each took". Until now the only stop was Esc, which
+  ends the whole turn. A running job's row in the Jobs panel now has a stop of its own, which asks Claude Code to end that one helper or command (its `stop_task`, by Claude Code's own id for it, which the engine keeps beside the id the page
+  knows) while the rest goes on. It is offered only where it can be done (this engine, Claude Code, a job still running), is asked once, and a no is said in the engine's words. The row says "stopping…" and changes only when Claude Code says the
+  job ended. One that is over says how long it took in its own line ("Took 1m 05s", "Stopped after 4.0s", "Failed after 2.6s"), where a narrow panel still shows it; one from before times were kept says none. Reaches people when they press
+  "update y3kode"; an older engine shows the rows as they were, with no stop.
 - **2026-12-27** — **y3kode is a desk, and work can have a thread of its own** (y3kode 0.3.71; `src/code/deck.js`, `panels.js`, `finder.js`, `solids.js`, `settle.js`, `desk.css`, `code-view.js`; `y3k-code/threads.mjs`,
   `engine.mjs`, `orb.mjs`; CODE.md "the desk" and "threads"; `test/desk.test.mjs`, `test/threads.test.mjs`). Asked for: kode as a beautiful dashboard with panels to open and close, and the reason the coder loses its way there. The reason,
   measured: everything ever asked went into one conversation, so one memory held every job at once and had been made shorter hundreds of times, and it stood in the folder of the first job while it worked on others. So a piece of work can now

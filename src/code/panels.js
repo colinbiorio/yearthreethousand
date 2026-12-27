@@ -7,13 +7,14 @@
 //   solids, folderName, ago, recent(), ... } and, for each panel, what only the room can do.
 
 import { h, s as svg, icon, swap } from './dom.js';
-import { taskName, taskStats, todoList } from './render/items.js';
+import { taskName, taskStats, taskTook, todoList } from './render/items.js';
 import { highlight, langOf } from './render/highlight.js';
 import { copyText } from './render/markdown.js';
 import { holdsSecret } from './hide.js';
 
 export const THREADS_ENGINE = '0.3.71';
-export const PR_ENGINE = '0.3.72';
+export const PR_ENGINE = '0.3.73';
+export const JOBS_STOP_ENGINE = '0.3.73';   // the first y3kode that can stop one job (session.stopTask)
 const btn = (cls, title, kids, fn) => { const b = h('button.' + cls, { type: 'button', title }, kids); b.addEventListener('click', (e) => { e.stopPropagation(); fn(b); }); return b; };
 const plain = (s, n) => String(s || '').replace(/[`*_#>]+/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 // the first few words of what is asked: a thread's name until it is given another
@@ -164,8 +165,31 @@ export function createThreads(d) {
 }
 
 // ---- JOBS: what this conversation has in hand, and what runs beside it ----------------------------------------------------
+// A JOB IS STOPPED FROM ITS ROW, AND ONE THAT IS OVER SAYS HOW LONG IT TOOK (27 Dec 2026; Colin: "the jobs panel should
+// let me stop a job from its row, and say how long each took"). The stop is Claude Code's own for one task (the engine's
+// session.stopTask, y3kode 0.3.73): the helper or the command ends and the turn goes on, where Esc ends the turn. It is
+// offered only where it can be done (that engine, Claude Code, a job still running), is not asked twice of one job, and
+// a no is said in the engine's own words. The row changes when Claude Code says the job ended, never on the press alone.
+// How long: "Took 1m 05s" before what it came to, in the line and not only at the row's end, which a narrow panel hides.
+const ENDED_WELL = new Set(['completed', 'done', 'success']), STOPPED = new Set(['stopped', 'killed', 'cancelled', 'canceled', 'interrupted']);
+export function jobEnded(a) {
+  const took = taskTook(a), how = ENDED_WELL.has(a.status) ? 'Took' : STOPPED.has(a.status) ? 'Stopped after' : 'Failed after';
+  const head = took ? `${how} ${took}` : ENDED_WELL.has(a.status) ? '' : STOPPED.has(a.status) ? 'Stopped' : 'Failed';
+  return [head, plain(a.summary, 160)].filter(Boolean).join(' · ') || 'Done';
+}
 export function createJobs(d) {
   let timer = 0, was = '', rows = new Map();
+  const stopping = new Set();   // the jobs a stop is out for: asked once each
+  const canStop = (s) => !!s && (s.provider || 'claude') === 'claude' && d.least(d.version(), JOBS_STOP_ENGINE);
+  async function stop(s, a, b) {
+    if (stopping.has(a.taskId)) return;
+    stopping.add(a.taskId); b.disabled = true; draw();
+    const r = await Promise.resolve(d.cmd({ cmd: 'session.stopTask', sid: s.sid, taskId: a.taskId })).catch(() => null);
+    if (r?.ok) return;   // (it stays "stopping…" until Claude Code says it ended)
+    stopping.delete(a.taskId); b.disabled = false;
+    d.toast?.(r?.error || 'That job could not be stopped.');
+    draw();
+  }
   function draw() {
     if (!d.up('jobs')) return;
     clearTimeout(timer); timer = 0;
@@ -173,17 +197,21 @@ export function createJobs(d) {
     const todos = s?.todos || [], all = s ? [...s.agents.values()] : [];
     const run = all.filter((a) => a.status === 'running'), over = all.filter((a) => a.status !== 'running').slice(-8).reverse();
     const done = todos.filter((t) => t.status === 'completed').length;
+    for (const id of stopping) if (!run.some((a) => a.taskId === id)) stopping.delete(id);
     d.say('jobs', 'Jobs', run.length ? `${run.length} running` : todos.length ? `${done} of ${todos.length}` : '');
-    const sig = JSON.stringify([s?.sid, todos.map((t) => [t.text || t.content, t.status]), run.map((a) => a.taskId), over.map((a) => [a.taskId, a.status])]);
+    const able = canStop(s);
+    const sig = JSON.stringify([s?.sid, able, todos.map((t) => [t.text || t.content, t.status]), run.map((a) => a.taskId), over.map((a) => [a.taskId, a.status])]);
     if (sig !== was) {
       was = sig; rows = new Map();
       const job = (a, live) => {
-        const state = live ? 'run' : a.status === 'completed' || a.status === 'done' || a.status === 'success' ? 'done' : 'off';
-        const line = h('span.th-line'), when = h('span.th-when');
-        const el = h('button.th-open.jb', { type: 'button', title: 'Show it in the conversation' }, d.solids.solid(a.taskId, state, 28), h('span.th-what', h('b.th-name', a.description || taskName(a)), line), when);
+        const state = live ? 'run' : ENDED_WELL.has(a.status) ? 'done' : 'off';
+        const line = h('span.th-line'), when = h('span.th-when'), name = a.description || taskName(a);
+        const el = h('button.th-open.jb', { type: 'button', title: 'Show it in the conversation' }, d.solids.solid(a.taskId, state, 28), h('span.th-what', h('b.th-name', name), line), when);
         el.addEventListener('click', () => d.reveal(s, a));
         rows.set(a.taskId, { a, line, when, live });
-        return h('div.th-row.t-' + state, el);
+        const halt = live && able ? btn('th-act.jb-stop', 'Stop this job', icon('stop'), (b) => stop(s, a, b)) : null;
+        if (halt) { halt.setAttribute('aria-label', `Stop this job: ${plain(name, 80)}`); halt.disabled = stopping.has(a.taskId); }
+        return h('div.th-row.t-' + state, el, halt ? h('span.th-acts', halt) : null);
       };
       swap(body, !s ? h('div.muted.cv-small', 'What the coder has in hand is listed here once it begins.') : [
         todos.length ? [h('div.jb-bar', { role: 'img', 'aria-label': `${done} of ${todos.length} done` }, todos.map((t) => h('i.' + (t.status === 'completed' ? 'done' : t.status === 'in_progress' ? 'on' : 'to')))),
@@ -193,7 +221,8 @@ export function createJobs(d) {
         !todos.length && !all.length ? h('div.muted.cv-small', 'Nothing in hand. Its steps, its helpers and what it leaves running are listed here as it works.') : null]);
     }
     for (const r of rows.values()) {
-      const line = r.live ? r.a.text || 'working' : plain(r.a.summary, 160) || r.a.status, when = taskStats(r.a, now);
+      // (one that is over: how long it took is in its line, so the row's end keeps only its tool uses and tokens)
+      const line = r.live ? (stopping.has(r.a.taskId) ? 'stopping…' : r.a.text || 'working') : jobEnded(r.a), when = taskStats(r.a, now, { time: r.live });
       if (r.line.textContent !== line) r.line.textContent = line;
       if (r.when.textContent !== when) r.when.textContent = when;
     }
@@ -427,6 +456,7 @@ export function createPr(d) {
   async function look() {
     const c = cwd, n = ++asked;
     if (!c || !d.up('pr')) return;
+    if (!d.least(d.version(), PR_ENGINE)) { said = { text: d.version() === '0' ? 'Looking…' : 'This comes with a newer y3kode: press “update y3kode”.' }; paint(); later(); return; }
     const r = await d.cmd({ cmd: 'github.pr', cwd: c }).catch(() => null);
     if (n !== asked || c !== cwd) return;
     said = r?.ok ? null : { text: r?.error || 'GitHub did not answer.', code: r?.code, install: r?.install };
