@@ -417,6 +417,19 @@ Under build, "with your own hands". A shape is chosen (post, beam, wall, floor, 
 - **Keys:** 1 to 6 the shapes, Enter or a click puts it, R turns, E takes up, M is done. On a phone the view aims and one large round button puts it.
 - **Where:** `things/hand.js` (places, joins, holds; no page, tested by `test/hand.test.mjs`) and `byhand.js` (the light, the panel; fetched the first time it is chosen).
 
+### Changing what stands (26 December 2026)
+
+In the same place, "change" (7) turns the row of shapes into a row of things to do to what stands, whoever built it.
+
+- **Take up, move, copy, stretch, make of something else, undo.** Look at it and press. A whole thing is carried as light to where the eye rests, and turned with R; a copy
+  gets a name of its own ("a table 2"). Stretching draws the side they look at out, or in, and the other side stays. A material goes on one piece or on all of it, and its weight and
+  strength go with it: an oak table made of iron weighs what iron weighs.
+- **Undo takes back the last change, whoever made it**, its AI's as well (also ⌘Z or Ctrl Z), up to 24 of them while the page is open. The same bodies are put back where they stood. What else happened since stays. A village
+  put up by one answer goes back at once. A change that cannot be made leaves all as it was.
+- **Its AI does the same in a line**, inside `<<change: name ...>>`: "all of brick", "3-5 of oak", "move left 3", "copy right 4 turn 90"; and `<<undo>>`. Left and right are as its person looks.
+- **Where:** `things/change.js` (no page; `test/change.test.mjs`), the panel in `byhand.js`, the words in `src/build.mjs`.
+- **Not there:** something fallen over cannot be moved whole, only taken up piece by piece; what turns cannot be stretched; undo is forgotten when the page closes.
+
 ### Machines that do a job (25 December 2026)
 
 Gears, pulleys, a windlass, a gate on a rope, a catapult, a clock: each works from its parts, by the same physics as the rest. Nothing is played back.

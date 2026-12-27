@@ -6758,7 +6758,7 @@ body.in-void:not(.airden) .chat-air { visibility: hidden; }
 @media (pointer: coarse) { .by-hand .game-plan-btn { min-height: 40px; } }
 .by-thumb #game-t-jump, .by-thumb #game-t-dash, .by-thumb .game-tfight { display: none; }
 @media (max-width: 560px) { .by-hand.game-plan { padding: 6px; gap: 5px; } .by-hand .game-plan-row { gap: 4px; } .by-hand .game-plan-btn { padding: 4px 8px; font-size: 0.7rem; }
-  .hand-does [data-hand="of"] span, .hand-does [data-hand="take"] span, .hand-does [data-hand="finish"] span { display: none; } .hand-shapes > span .game-plan-btn { min-width: 38px; } }
+  .hand-does [data-hand="other"] span, .hand-does [data-hand="of"] span, .hand-does [data-hand="take"] span, .hand-does [data-hand="finish"] span { display: none; } .hand-shapes > span .game-plan-btn { min-width: 38px; } }
 .game-plan-btn kbd { font: inherit; font-size: 0.68rem; padding: 1px 6px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.2); color: #c9d2dc; background: rgba(0, 0, 0, 0.2); }
 @media (pointer: coarse) { .game-plan-btn { min-height: 44px; } }
 /* the thumb's buttons stand inside the panel's hole (on a phone its edge and the rail's glyphs are 58px in) */
