@@ -77,7 +77,7 @@ try {
       two.subscribe((e) => seen.push(e)); const until = async (f) => { for (let i = 0; i < 400; i++) { const x = seen.find(f); if (x) return x; await new Promise((r) => setTimeout(r, 20)); } throw new Error('timed out'); };
       try {
         const repo = folder(); writeFileSync(join(repo, 'hello.txt'), 'hello\n'); await two.handle({ cmd: 'workspace.open', path: repo });
-        const { sid } = await two.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask' }); await two.handle({ cmd: 'session.send', sid, text: 'hello' });
+        let { sid } = await two.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask' }); await two.handle({ cmd: 'session.send', sid, text: 'hello' });
         const card = await until((e) => e.type === 'permission.request'); assert.equal(card.suggestions.length, 2);
         assert.equal((await two.handle({ cmd: 'permission.answer', sid, requestId: card.requestId, decision: 'allow', scope, ...(pick === undefined ? {} : { pick }) })).ok, true);
         assert.equal((await until((e) => e.type === 'permission.resolved')).scope, said);
@@ -85,6 +85,9 @@ try {
         if (pick === 0) {   // the conversation goes on accepting edits; the folder does not begin the next one so
           await until((e) => e.type === 'mode.changed' && e.mode === 'acceptEdits');
           assert.equal((await two.handle({ cmd: 'session.allowed', sid })).begins, 'ask');
+          await until((e) => e.type === 'turn.ended');
+          const again = await two.handle({ cmd: 'session.rewind', sid, cut: 0 }); assert.equal(again.mode, 'acceptEdits', again.error); sid = again.sid;
+          assert.equal((await two.handle({ cmd: 'session.allowed', sid })).begins, 'ask', 'nor when it goes back to an earlier message');
           assert.equal((await two.handle({ cmd: 'session.setMode', sid, mode: 'acceptEdits' })).ok, true);
           assert.equal((await two.handle({ cmd: 'session.allowed', sid })).begins, 'acceptEdits', 'the switch is the person\'s own word');
           const undone = await two.handle({ cmd: 'session.takeBack', sid, rule: 'begins' }); assert.equal(undone.now.begins, 'ask');

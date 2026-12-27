@@ -1116,7 +1116,8 @@ export function createEngine({ store, consent, withdraw = null, env = process.en
     // beside the one the person is working in) is not what they chose for the
     // folder, and leaves what it remembers alone. Nor does the presence's hands
     // (0.3.27): kode's choice for the folder stays the person's.
-    if (!aside && !s.hands && !s.thread) store.setFolder(t.real, { mode: chosen, provider, lastUsed: now() });
+    // (going back to an earlier message goes on in the mode the conversation has, which a card may have given it: not the folder's)
+    if (!aside && !s.hands && !s.thread) store.setFolder(t.real, { ...(back ? {} : { mode: chosen }), provider, lastUsed: now() });
     audit.write('session.start', { sid, provider, cwd: t.real, mode: chosen, model, effort, auth: auth.method, resumeId, fork: !!fork, ...(resumeAt ? { resumeAt } : {}), handoff: !!s.handoff, ...(aside ? { aside: true } : {}), ...(s.hands ? { hands: true } : {}) });
     try {
       const r = await s.adapter.start();
