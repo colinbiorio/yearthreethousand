@@ -1209,7 +1209,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     kinds.context.show = () => { if (!deck.desk) return; if (panel.open && !panel.docked) closePanel(); panel.docked = true; panel.el = null; panel.key = null; openPanel(); };
     kinds.context.hide = () => { if (panel.docked) { closePanel(); panel.docked = false; } };
     Object.assign(kinds.term, { w: 520, h: 340 }); Object.assign(kinds.files, { w: 460, h: 520 }); Object.assign(kinds.changes, { w: 560, h: 520 }); Object.assign(kinds.memory, { w: 460, h: 520 }); Object.assign(kinds.pr, { w: 420, h: 480 }); Object.assign(kinds.kit, { w: 420, h: 560, grow: 2.4 }); Object.assign(kinds.preview, { w: 380, h: 340 }); const wide = globalThis.innerWidth || 1200, room = Math.min(720, Math.max(380, Math.round(wide * 0.36)));
-    Object.assign(kinds.pages, { floats: true, w: room, h: 580, x: wide - room - 104, y: 192, grow: 3.4 });   // (to the right, off the conversation: in its middle it lay over the card that asked) Object.assign(kinds.side, { w: 420, h: 460, grow: 2.4 });
+    Object.assign(kinds.pages, { floats: true, w: room, h: 580, x: wide - room - 104, y: 192, grow: 3.4 });   // (to the right, off the conversation: in its middle it lay over the card that asked)
+    Object.assign(kinds.side, { w: 420, h: 460, grow: 2.4 });
     deck = createDeck({ root, main: ui.desk, kinds, wide: () => wideEnough() && deskMet(), less: isLess, onWell: seatOrb, onChange: () => paintShelf(), from: (id) => tabs.get(id)?.getBoundingClientRect?.(),
       store: { get: () => pref(DECK_KEY), set: (v) => pref(DECK_KEY, v) } });
     // the shelf: a glyph for each panel, lit while it is open

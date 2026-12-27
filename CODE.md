@@ -685,8 +685,9 @@ time over the edge.
 - Pictures and files in the message box survive a reload (`kept-files.js`): one row each in this browser's database, locked;
   the key goes into the tab's own note (`ship.js` noteKode) as the page goes, and nowhere else. Never write one unlocked.
 - The Pages panel (`pages.js`, 0.3.84) shows a page, a document, a drawing or a picture made in the conversation. A page
-  goes into a `sandbox=""` frame by `srcdoc`, never to an address, with `LOCK` as its first element, after `shutIn` has
-  taken out what acts or points outward. Give the frame no leave and add no source to `LOCK` or to `frame-src`: a page
+  goes into a `sandbox=""` frame by `srcdoc`, never to an address, with its policy (`FIRST`) as text ahead of it, after
+  `shutIn` has taken out what acts or points outward. In `shutIn` touch the page's document only through `ownDom`: an
+  element's name can stand in for a property of a document or a form. Give the frame no leave and add no source to `LOCK` or to `frame-src`: a page
   that needs more is served from the folder and opened by Preview. `workspace.picture` reads a picture under the Files
   panel's rule. It is the one file here that parses HTML (`test/code-client.test.mjs` says how much of it).
 - The Allowed panel (`session.allowed`, `session.takeBack`, `y3k-code/allowed.mjs`, 0.3.80) lists

@@ -5,10 +5,14 @@
 // A PAGE IS CODE NOBODY HAS READ YET, SO IT IS SHOWN SHUT IN, by four things that do not lean on one another:
 //   - its frame is `sandbox=""`: an origin of its own, no scripts, no forms, no windows, nothing of this page in reach;
 //   - it is written into the frame (srcdoc), so this site's own policy holds in it as well, and frame-src is as it was;
-//   - its first element is a policy of its own (LOCK): styles written in it, pictures and letters written in it, and
+//   - the first words in it are a policy of its own (LOCK): styles written in it, pictures and letters written in it, and
 //     nothing from anywhere, this site and this computer included;
 //   - what could act or point outward is taken out of a copy first (shutIn), among it what a policy does not cover: a
 //     link that only makes a connection ready, a refresh, a base, the address of a link a hand might press.
+// NOTHING IN THE PAGE MAY STAND IN FOR WHAT SHUTS IT IN (27 Dec 2026, found by a second reader in Safari's engine). An
+// element's name can take the place of a document's or a form's own property: <img name="head"> answered for doc.head, and
+// the policy, put in there, was lost without a word. So the policy is text, ahead of everything the page says; and the copy
+// is read and changed through the browser's own functions (own), never through a name the page could have taken.
 // Its own stylesheets and pictures come from its folder by the engine, under the Files panel's rule, and are written in.
 // A page that needs its scripts has to be served from the folder and opened by the Preview panel, in a window of its own.
 // Nothing here leaves the computer: the engine reads the file, and this page draws it.
@@ -59,15 +63,29 @@ export function besideIt(from, ref) {
 }
 const isOut = (ref) => /^\s*(?:https?:)?\/\//i.test(String(ref || ''));
 const URLS = /url\(\s*(?:"([^"]*)"|'([^']*)'|([^)"'\s]*))\s*\)/gi;
-// (a stylesheet is written in raw: words in it must not end it)
-const rawCss = (css) => String(css).replace(/<\/(?=style)/gi, '<\\/');
+// CSS may spell a letter by its number (\75rl is url). Letters, digits and hyphens are written out before anything is looked for.
+const spelled = (css) => String(css).replace(/\\(?:([0-9a-f]{1,6})(?:\r\n|[ \t\r\n\f])?|([\s\S]))/gi, (m, n, c) => { const x = n ? String.fromCodePoint(Math.min(parseInt(n, 16), 0x10ffff)) : c; return /^[a-z0-9-]$/i.test(x) ? x : m; });
+// What is left that could name a thing elsewhere, once each url() has been answered: made a word that means nothing, so that
+// the line it is in is dropped. (url() left open to the end, image-set("…"), an import however it is written.)
+const dulled = (css) => css.replace(/@(?=import|namespace|charset)/gi, '@gone-').replace(/(?:-webkit-|-moz-)?(?:image-set|cross-fade|image|src|element|paint)(?=\()/gi, 'gone')
+  .replace(/url(?:-prefix)?\((?!"(?:data:(?:image|font)\/|#))/gi, 'gone(').replace(/<\/(?=style)/gi, '<\\/');   // (raw in its element: words in it must not end it)
 
 const GONE = new Set(['script', 'base', 'meta', 'link', 'iframe', 'frame', 'frameset', 'object', 'embed', 'applet', 'portal', 'fencedframe', 'template']);
 const POINTS = new Set(['href', 'xlink:href', 'src', 'srcset', 'imagesrcset', 'data', 'action', 'formaction', 'ping', 'background', 'poster', 'manifest', 'cite', 'longdesc', 'lowsrc', 'dynsrc', 'target', 'attributionsrc']);
+// The browser's own functions for reading and changing a document, taken from where a page cannot reach.
+function ownDom() {
+  const call = (P, k) => { const f = P.prototype[k]; return (o, ...a) => f.apply(o, a); }, read = (P, k) => { const { get } = Object.getOwnPropertyDescriptor(P.prototype, k); return (o) => get.call(o); };
+  const words = Object.getOwnPropertyDescriptor(Node.prototype, 'textContent');
+  return { all: call(Document, 'querySelectorAll'), make: call(Document, 'createElement'), root: read(Document, 'documentElement'), written: read(Element, 'outerHTML'), tag: read(Element, 'localName'),
+    names: call(Element, 'getAttributeNames'), get: call(Element, 'getAttribute'), set: call(Element, 'setAttribute'), cut: call(Element, 'removeAttribute'), remove: call(Element, 'remove'), swap: call(Element, 'replaceWith'),
+    text: (o) => words.get.call(o), say: (o, t) => words.set.call(o, t) };
+}
+export const FIRST = `<!doctype html><meta http-equiv="Content-Security-Policy" content="${LOCK}"><meta charset="utf-8"><meta name="referrer" content="no-referrer"><style>:where(a[data-was-link]){cursor:pointer;color:LinkText;text-decoration:underline}</style>`;
+const SAID = new Set(['alt', 'title', 'placeholder', 'value', 'content', 'summary', 'label', 'id', 'class']);   // (words, never looked at as style)
 // A page's words → the same page with nothing in it that acts or points outward: { html, scripts, out }.
 //   read(path) → its text or null; picture(path) → a data: address or null; both for a file of its own folder only.
-export async function shutIn(text, path, { read, picture, parse = (t) => new DOMParser().parseFromString(t, 'text/html') }) {
-  const doc = parse(String(text)), all = [...doc.querySelectorAll('*')];   // (a parsed document runs nothing and fetches nothing)
+export async function shutIn(text, path, { read, picture, parse = (t) => new DOMParser().parseFromString(t, 'text/html'), own = ownDom() }) {
+  const doc = parse(String(text)), all = [...own.all(doc, '*')];   // (a parsed document runs nothing and fetches nothing)
   let scripts = 0, out = 0, sheets = 0;
   const pics = new Map();
   const pic = (from, ref) => {
@@ -76,37 +94,33 @@ export async function shutIn(text, path, { read, picture, parse = (t) => new DOM
     if (!pics.has(p)) { if (pics.size >= PICS_MOST) return null; pics.set(p, Promise.resolve(picture(p)).catch(() => null)); }
     return pics.get(p);
   };
-  const style = async (css, from) => {
-    const got = new Map();
-    for (const m of css.matchAll(URLS)) if (!got.has(m[0])) got.set(m[0], await pic(from, m[1] ?? m[2] ?? m[3] ?? ''));
-    return rawCss(css.replace(URLS, (m) => (got.get(m) ? `url("${got.get(m).replace(/["\\\n]/g, '')}")` : 'none')).replace(/@import[^;]*;?/gi, ''));
+  const style = async (raw, from) => {
+    const css = spelled(raw), got = new Map();
+    for (const m of css.matchAll(URLS)) { const ref = m[1] ?? m[2] ?? m[3] ?? ''; if (!got.has(m[0])) got.set(m[0], /^#[\w.-]+$/.test(ref) ? ref : await pic(from, ref)); }
+    return dulled(css.replace(URLS, (m) => (got.get(m) ? `url("${got.get(m).replace(/["\\\n\r\f]/g, '')}")` : 'none')));
   };
   for (const el of all) {
-    const tag = el.localName;
-    if (tag === 'link' && /(^|\s)stylesheet(\s|$)/i.test(el.getAttribute('rel') || '')) {
-      const ref = el.getAttribute('href') || '', p = besideIt(path, ref), css = p && sheets < SHEETS_MOST ? (sheets++, await Promise.resolve(read(p)).catch(() => null)) : null;
-      if (css != null) { const st = doc.createElement('style'); st.textContent = await style(css, p); if (el.getAttribute('media')) st.setAttribute('media', el.getAttribute('media')); el.replaceWith(st); continue; }
+    const tag = own.tag(el);
+    if (tag === 'link' && /(^|\s)stylesheet(\s|$)/i.test(own.get(el, 'rel') || '')) {
+      const ref = own.get(el, 'href') || '', p = besideIt(path, ref), css = p && sheets < SHEETS_MOST ? (sheets++, await Promise.resolve(read(p)).catch(() => null)) : null;
+      if (css != null) { const st = own.make(doc, 'style'); own.say(st, await style(css, p)); if (own.get(el, 'media')) own.set(st, 'media', own.get(el, 'media')); own.swap(el, st); continue; }
       if (isOut(ref)) out++;
     }
-    if (tag === 'script' && !/^(application\/(ld\+)?json|text\/(plain|template))$/i.test(el.getAttribute('type') || '')) scripts++;
-    if (GONE.has(tag) || (/^(set|animate)/i.test(tag) && /href$/i.test(el.getAttribute('attributeName') || ''))) { el.remove(); continue; }
-    if (tag === 'style') { el.textContent = await style(el.textContent, path); }
-    for (const { name, value } of [...el.attributes]) {
-      const n = name.toLowerCase();
-      if (n.startsWith('on')) { scripts++; el.removeAttribute(name); continue; }
-      if (n === 'style') { if (/url\(/i.test(value)) el.setAttribute(name, await style(value, path)); continue; }
-      if (!POINTS.has(n)) continue;
-      el.removeAttribute(name);
-      if ((n === 'href' || n === 'xlink:href') && /^#/.test(value) && tag !== 'a') el.setAttribute(name, value);   // (a drawing's own parts)
-      else if (tag === 'a' && n === 'href') { if (!el.getAttribute('title')) el.setAttribute('title', value.slice(0, 200)); el.setAttribute('data-was-link', ''); }
-      else if ((tag === 'img' && n === 'src') || (tag === 'image' && (n === 'href' || n === 'xlink:href'))) { const d = await pic(path, value); if (d) el.setAttribute(name, d); }
+    if (tag === 'script' && !/^(application\/(ld\+)?json|text\/(plain|template))$/i.test(own.get(el, 'type') || '')) scripts++;
+    if (GONE.has(tag) || (/^(set|animate)/i.test(tag) && /href$/i.test((own.get(el, 'attributeName') || '').trim()))) { own.remove(el); continue; }
+    if (tag === 'style') own.say(el, await style(own.text(el), path));
+    for (const name of own.names(el)) {
+      const n = name.toLowerCase(), value = own.get(el, name) || '';
+      if (n.startsWith('on')) { scripts++; own.cut(el, name); continue; }
+      if (!POINTS.has(n)) { if (!SAID.has(n) && /[(\\]/.test(value)) own.set(el, name, await style(value, path)); continue; }   // (a style, and a drawing's fill, mask or filter)
+      own.cut(el, name);
+      if ((n === 'href' || n === 'xlink:href') && /^#/.test(value) && tag !== 'a') own.set(el, name, value);   // (a drawing's own parts)
+      else if (tag === 'a' && n === 'href') { if (!own.get(el, 'title')) own.set(el, 'title', value.slice(0, 200)); own.set(el, 'data-was-link', ''); }
+      else if ((tag === 'img' && n === 'src') || (tag === 'image' && (n === 'href' || n === 'xlink:href'))) { const d = await pic(path, value); if (d) own.set(el, name, d); }
       else if (isOut(value) && n !== 'cite') out++;
     }
   }
-  const put = (tag, at) => { const el = doc.createElement(tag); for (const [k, v] of Object.entries(at)) el.setAttribute(k, v); return el; };
-  const own = doc.createElement('style'); own.textContent = ':where(a[data-was-link]){cursor:pointer;color:LinkText;text-decoration:underline}';
-  doc.head.prepend(put('meta', { 'http-equiv': 'Content-Security-Policy', content: LOCK }), put('meta', { charset: 'utf-8' }), put('meta', { name: 'referrer', content: 'no-referrer' }), own);
-  return { html: '<!doctype html>' + doc.documentElement.outerHTML, scripts, out };
+  return { html: FIRST + own.written(own.root(doc)), scripts, out };   // (the policy ahead of the page's first word)
 }
 // The frame it is shown in. What shuts it in is set before it is given a word to show.
 export function shutFrame(html, title) {
