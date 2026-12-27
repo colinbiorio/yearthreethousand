@@ -1936,7 +1936,8 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     // 2026-10-30: the coder's four, and the room's own twelve beside them
     // (the two the coder has too — /context, /usage — are listed once, as its);
     // 2026-11-02: and /rename, the room's always
-    assert.equal(names().length, 17, 'a bare slash lists them all');
+    // 27 Dec 2026: and the desk's six (/threads, /thread, /files, /terminal, /jobs, /btw)
+    assert.equal(names().length, 23, 'a bare slash lists them all');
     assert.ok(names().includes('/status') && names().includes('/export') && names().includes('/rename') && !names().includes('/connectors'), 'the room\'s own, by name');
     press(ta, 'Escape');
     await settle();

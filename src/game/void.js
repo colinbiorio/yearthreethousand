@@ -299,7 +299,7 @@ export function createVoid({ renderer, lite = false, light = 'pale' } = {}) {
     // the same sky, wrapped round whatever stands in it
     const envScene = new THREE.Scene();
     const d2 = new THREE.Mesh(dome.geometry, dome.material);
-    d2.frustumCulled = false; envScene.add(d2);
+    d2.frustumCulled = false; envScene.add(d2); envScene.background = {};          // (the dome hides three.js's own backdrop, and each wrapping made and threw away a shader for it: with something here that is no colour it is left out, and the result is the same)
     const next = pmrem.fromScene(envScene, 0, 0.1, 10);
     envRT?.dispose(); envRT = next;
     scene.environment = envRT.texture;

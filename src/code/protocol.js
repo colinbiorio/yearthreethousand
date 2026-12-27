@@ -15,17 +15,17 @@ export const EVENTS = [
   'message.end', 'tool.call', 'tool.progress', 'tool.result', 'permission.request', 'permission.resolved',
   'question.request', 'question.resolved', 'plan.proposed', 'todo.update', 'subagent.started', 'subagent.progress',
   'subagent.ended', 'usage.turn', 'usage.context', 'usage.limits', 'usage.cost', 'mode.changed',
-  'model.changed', 'model.is', 'effort.changed', 'mcp.status', 'fast.changed', 'ultracode.changed', 'files.changed', 'git.status', 'compact',
+  'model.changed', 'model.is', 'effort.changed', 'mcp.status', 'fast.changed', 'ultracode.changed', 'files.changed', 'git.status', 'compact', 'compact.started',
   'orb.move', 'self.ask', 'self.kept', 'self.want', 'computer.action', 'computer.stopped', 'computer.acted', 'computer.asking', 'browser.opened', 'look.shot', 'keep.changed', 'wake.changed', 'compact.changed', 'awake.changed', 'helpers.changed', 'raw',
 ];
 
 export const COMMANDS = [
   'engine.hello', 'provider.list', 'provider.refresh', 'provider.install', 'provider.login',
   'provider.setKey', 'provider.clearKey', 'models.list', 'workspace.pick', 'workspace.browse',
-  'workspace.open', 'workspace.recent', 'workspace.forget', 'workspace.files', 'git.status', 'git.diff',
-  'github.repos', 'github.clone', 'session.start', 'session.send', 'session.interrupt',
-  'session.stop', 'session.setMode', 'keep.set', 'wake.status', 'wake.set', 'wake.arm', 'wake.cancel', 'compact.set', 'awake.set', 'helpers.set', 'burn.set', 'burn.status', 'agents.list', 'session.setModel', 'session.setEffort', 'session.setFast', 'session.setUltracode', 'session.contextUsage',
-  'session.limits', 'session.list', 'session.load', 'session.resume', 'session.fork', 'session.rename', 'files.put', 'session.rewind',
+  'workspace.open', 'workspace.recent', 'workspace.forget', 'workspace.files', 'workspace.tree', 'workspace.read', 'workspace.search', 'workspace.serving', 'workspace.memory', 'thread.list', 'thread.set', 'git.status', 'git.diff',
+  'github.pr', 'github.repos', 'github.clone', 'session.start', 'session.send', 'session.interrupt', 'session.stopTask', 'session.side', 'session.sideStop',
+  'session.stop', 'session.setMode', 'keep.set', 'wake.status', 'wake.set', 'wake.arm', 'wake.cancel', 'compact.set', 'awake.set', 'helpers.set', 'burn.set', 'burn.status', 'agents.list', 'session.setModel', 'session.kit', 'session.style', 'session.setEffort', 'session.setFast', 'session.setUltracode', 'session.contextUsage',
+  'session.limits', 'session.list', 'session.search', 'session.load', 'session.resume', 'session.fork', 'session.rename', 'files.put', 'session.rewind',
   'session.toolOutput', 'shell.run', 'permission.answer', 'question.answer', 'mcp.list', 'mcp.add',
   'mcp.remove', 'mcp.toggle', 'mcp.reconnect', 'cloud.check', 'cloud.bring',
   'audit.tail', 'orb.done', 'self.claim', 'self.give', 'self.done', 'brain.complete', 'brain.partial', 'hours.set', 'hours.off', 'hours.status', 'computer.status', 'computer.look', 'computer.act', 'computer.stop',

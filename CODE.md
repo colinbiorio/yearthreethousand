@@ -630,6 +630,85 @@ when its element leaves the page, and every pour when the room closes.
   same glass, its own tint over it, with the world glass's soft shadow round its words so they hold over a bright sky.
   Smooth still makes them solid.
 
+## the desk (27 Dec 2026)
+
+Where there is width for it (above 900 px) kode is a desk (`src/code/deck.js`,
+`desk.css`): the conversation has the middle, panels stand in a column on either
+side, and the orb sits in a well at the top of the right one. A shelf of glyphs
+opens and closes them; what each is lives in `code-view.js` `PANELS`. A panel is
+one element for as long as the room is open, so what is half written in it is
+kept when it is shut. Taken by its head it is a window: moved, sized, folded,
+put back (Enter on its head takes it out or puts it back, arrow keys move it). What stands where is kept on
+the device (`y3k-code:deck`). One press (the desk glyph in the bar) gives the
+orb the whole room back, and there, as on a narrow screen, panels open one at a
+time over the edge.
+
+- ⌘K (Ctrl K) finds a panel, a thread, a file or a command (`finder.js`).
+- The Files panel only looks (`workspace.tree`, `workspace.read`), inside a
+  trusted folder; what may hold a secret is named and not opened.
+- The Terminal panel runs a line exactly as `!` does, in the person's own name.
+- The Files panel keeps, for each folder, what stood open and what was being
+  read; the terminal its last sixty lines, never one that looks as if it holds a
+  password or a key. On the device, each account its own.
+- The Pull request panel (0.3.73, `github.pr`, `y3k-code/github.mjs`) shows the
+  branch's pull request and its checks, read by the person's own `gh` while the
+  panel is open. It only reads: to have a check mended, the words are put in the
+  box for the person to send.
+- ⌘K also finds words inside files (`workspace.search`, 0.3.73): plain words, only
+  in files the Files panel would show, bounded in time, never handed to a program.
+- The Memory panel (`workspace.memory`, `y3k-code/memory.mjs`, 0.3.73) shows the
+  memory files the folder keeps and which of them this conversation has loaded, by
+  Claude Code's own word where it has given it. What stands outside the folder is
+  named and never opened.
+- The Jobs panel stops one job from its row (`session.stopTask`, y3kode 0.3.73:
+  Claude Code's own `stop_task`, so the turn goes on where Esc would end it) and
+  one that is over says how long it took. The stop is shown only where it can be
+  done, and the row changes when Claude Code says the job ended, not on the press.
+- The Beside it panel and `/btw` (`session.side`, 0.3.74) ask Claude Code's own side
+  question: answered from what the conversation holds, two at once at most, while the
+  turn goes on. The conversation never sees it. Each counts toward the person's plan.
+- ⌘K finds what was said before (`session.search`, `earlier.mjs` searchPast, 0.3.75),
+  in the account's own conversations and no other's, never a command's output or the
+  presence's hands. It reads for a bounded time and is asked on from where it stopped.
+- The Preview panel (`workspace.serving`, `y3k-code/serving.mjs`, 0.3.76) lists the
+  programs listening on this computer that were started inside the trusted folder, and
+  opens one in a window of its own, its opener taken away first. Nothing is framed:
+  the site's `frame-src` stays as it is.
+- The Skills panel (`session.kit`, `session.style`, 0.3.77) shows Claude Code's skills,
+  plugins and output styles as it says them. A style is kept for the folder by Claude
+  Code's own writer (`.claude/settings.local.json`). The page never turns a plugin on or
+  off: it lays the line in the Terminal panel, and the person runs it.
+- Rules that keep it smooth: nothing blurs what is behind it, what moves moves by
+  transform alone, the solids are drawn on one shared clock and rest when unseen,
+  and less motion stills all of it: `motion.js askedStill`, `:root[data-still]`,
+  which is what the person asked for and not the Smooth tier. None of it is fetched
+  at the front door.
+- What it looks like: the solids are drawn filled, lit as chrome (`solids.js drawSolid`);
+  the Jobs panel's orrery (`orrery.js`) is drawn by their clock and says nothing the
+  rows under it do not; the orb's colours (`heart().tints`, asked every three seconds)
+  are `--t1` and `--t2`, and `--lx`, `--ly` are where the orb is from each panel, written
+  when the desk is laid and never during a drag. New words are wrapped in `.nw` for half
+  a second (`markdown.js lightEnd`): colour only, no letter hidden or moved. A window has
+  its edge as a border, not a mask, and small canvases stay in plain memory
+  (`willReadFrequently`): both cost frames in Firefox when a window was dragged.
+
+## threads (27 Dec 2026; 0.3.71)
+
+The one conversation (line 8) held every job at once, in one memory that was
+summarized again and again; that is how the coder lost its way. A thread
+(`y3k-code/threads.mjs`) is a piece of work beside it: its own session, a memory
+that begins fresh, one goal, a brief, a trusted folder.
+
+- Only the person starts one. The coder may offer one (the `thread` tool), and
+  the offer is a card with the whole brief on it. It is told to with the
+  conversation's first line and again when room is made in its memory (0.3.72):
+  a real Claude with only the tool's description took three jobs at once.
+- It may work in a copy: a git worktree in `.y3k/threads/` on a branch
+  `kode/…`. Nothing here merges, pushes or deletes a branch.
+- What it came to is told to the conversation once, with the person's next line.
+- Keep going keeps the conversation and never a thread. When as many sessions
+  run as may, the thread longest at rest is let go, and goes on when spoken to.
+
 ## more of what the coding tools offer
 
 Colin, 29 Nov 2026: "there's a couple other options that are available from the

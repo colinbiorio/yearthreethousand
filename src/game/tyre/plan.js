@@ -90,7 +90,7 @@ const box = (x, z, yaw, hx, hz, y0, y1, of = '') => ({ x, z, yaw, hx, hz, y0, y1
 const run = (p, q, hz, y0, y1, of, over = 0) => box((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, -Math.atan2(q[1] - p[1], q[0] - p[0]), Math.hypot(q[0] - p[0], q[1] - p[1]) / 2 + over, hz, y0, y1, of);
 export const walls = [], towers = [], moles = [];
 { const n = 128; let since = 9; for (let i = 0; i < n; i++) { const a = -PI + (i / n) * 2 * PI, b = a + 2 * PI / n, m = (a + b) / 2, in2 = WALL.thick / 2 + 0.5; if (bite(m) > 0.02) { since = 9; continue; } const p = at(a, edgeAt(a) - in2), q = at(b, edgeAt(b) - in2); walls.push(run(p, q, WALL.thick / 2, -5, 3 + WALL.tall, 'wall', 0.35)); const last = bite(b + PI / n) > 0.02; if (++since >= 5 || last) { const e = last ? q : p; towers.push(box(e[0], e[1], -m + PI / 2, 3.7, 3.4, -5, 3 + WALL.tower + (last || since > 9 ? 2.5 : 0), 'tower')); since = 0; } } }
-for (const h of HB) for (const [a, b] of [[h.at - h.half * 0.93, h.gap[0]], [h.gap[1], h.at + h.half * 0.93]]) { const n = 5; for (let i = 0; i < n; i++) { const p = a + (b - a) * i / n, q = a + (b - a) * (i + 1) / n; moles.push(run(at(p, outerAt(p) - 7), at(q, outerAt(q) - 7), 3.6, -7, 1.75, 'mole', 0.8)); } const e = Math.abs(a - h.at) > Math.abs(b - h.at) ? b : a; const [x, z] = at(e, outerAt(e) - 7); moles.push(box(x, z, -e, 4.4, 4.4, -7, 2.1, 'head')); towers.push(box(x, z, -e, 2.5, 2.5, 2.1, 8.6, 'light')); }
+for (const h of HB) for (const [a, b] of [[h.at - h.half * 0.93, h.gap[0]], [h.gap[1], h.at + h.half * 0.93]]) { const n = 5; for (let i = 0; i < n; i++) { const p = a + (b - a) * i / n, q = a + (b - a) * (i + 1) / n; moles.push(run(at(p, outerAt(p) - 7), at(q, outerAt(q) - 7), 3.6, -7, 1.75, 'mole', 0.8)); } { /* and it comes ashore, inside the wall's last tower */ const r = Math.abs(a - h.at) > Math.abs(b - h.at) ? a : b, w = r > h.at ? -1 : 1; moles.push(run(at(r + w * 1.1 * D, outerAt(r + w * 1.1 * D) - 7), at(r + w * 3.4 * D, edgeAt(r + w * 3.4 * D) - 1.5), 2.2, -7, 1.75, 'mole', 0.4)); } const e = Math.abs(a - h.at) > Math.abs(b - h.at) ? b : a; const [x, z] = at(e, outerAt(e) - 7); moles.push(box(x, z, -e, 4.4, 4.4, -7, 2.1, 'head')); towers.push(box(x, z, -e, 2.5, 2.5, 2.1, 8.6, 'light')); }
 
 // ---- the great buildings, as boxes; build.js gives them their doors and colours
 const part = (b, u, v, hu, hv, y0, y1, of) => { const [x, z] = from(b, u, v); return box(x, z, b.yaw, hu, hv, y0, y1, of); };
@@ -155,7 +155,8 @@ export const COURSES = (() => {
 export const ACROSS = 0.47;          // (how far along `over` she lies by the shore)
 
 // ---- who comes, and where they stand: on the north mole, the ships before them and the city behind
-export const ARRIVE = (() => { const t = HARBOUR.north.at + HARBOUR.north.half * 0.62, [x, z] = at(t, outerAt(t) - 7); return { x, z, y: 1.75, yaw: Math.atan2(20 - x, -70 - z) }; })();
+/** where somebody is set down: on the quay of the northern harbour, among its jars and timber, the ships on their left, and a hundred metres of dry ground straight ahead */
+export const ARRIVE = { x: 75, z: -128, y: landAt(75, -128), yaw: -0.2 };
 /** which part of the city a place is in (../../there.mjs TYRE_PARTS; gods.mjs has the same names) */
 export function partOf(x, y, z) {
   const d = inland(x, z), t = Math.atan2(z, x); if (d < -420 || Math.hypot(x, z) > 900) return x > SHORE(z) - 60 ? 'shore' : 'sea'; if (y > 26) return 'above';

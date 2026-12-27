@@ -5232,6 +5232,11 @@ body.in-code .home-panel-head { display: none; }
 .cv-link:hover { color: #fff; }
 
 /* --- the transcript --- */
+/* (the conversation and its dock stand in the middle of the desk, src/code/desk.css) */
+.cv-desk { position: relative; flex: 1; min-height: 0; display: flex; }
+.cv-mid { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.cv-below { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 4; display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px 6px 10px; border: 0; border-radius: 999px; font: inherit; font-size: 0.78rem; color: #eef1f6; background: linear-gradient(180deg, #343844, #20232c); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16); cursor: pointer; transition: background 0.16s ease; }
+.cv-below[hidden] { display: none; } .cv-below:hover { background: linear-gradient(180deg, #434857, #2a2e39); } .cv-below .ic { width: 13px; height: 13px; } .cv-below:focus-visible { outline: 1.5px solid rgba(214, 224, 244, 0.85); outline-offset: 2px; }
 .cv-main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .cv-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.14) transparent; }
 .cv-scroll[hidden], .cv-home[hidden] { display: none; }
@@ -5656,7 +5661,7 @@ body.in-code .home-panel-head { display: none; }
 .cv-modecard.m-plan::before { background: #8fb8ff; } .cv-modecard.m-acceptEdits::before { background: #c9a2ff; } .cv-modecard.m-auto::before { background: #ffbd2e; }
 .cv-modecard:hover { transform: translateY(-2px); border-color: rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.055); }
 .cv-modecard span { font-size: 0.84rem; color: #9aa2af; line-height: 1.45; }
-.cv-rec { position: absolute; top: 12px; right: 12px; font-style: normal; font-size: 0.66rem; padding: 2px 8px; border-radius: 999px; background: rgba(155, 232, 160, 0.12); color: #9be8a0; }
+.cv-rec { align-self: flex-start; font-style: normal; font-size: 0.66rem; padding: 2px 8px; border-radius: 999px; background: rgba(155, 232, 160, 0.12); color: #9be8a0; }
 .cv-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 12vh 20px 0; }
 .cv-emptytitle { font-size: 1.1rem; font-weight: 600; color: #fff; }
 
@@ -6235,7 +6240,9 @@ body { --cv-gap: clamp(180px, calc(var(--orb-px, 40vh) + 48px), 50vw); }
    room (below: THE CONVERSATION SCROLLS NATIVELY) */
 .code-root { right: 0; }
 .code-root, .cv-pane, .cv-main, .cv-list { pointer-events: none; }
+.cv-pane > .cv-desk.cv-desk, .cv-mid { pointer-events: none; }
 .code-root > :not(.cv-pane), .cv-pane > :not(.cv-main), .cv-main > *, .cv-list > * { pointer-events: auto; }
+.cv-mid > .cv-dock { pointer-events: auto; }
 /* THE CONVERSATION SCROLLS NATIVELY, WHEREVER THE HAND IS (Colin, 4 Dec 2026: "once you scroll up past like 10
    messages, it gets almost impossible to scroll the kode conversation. let's fix that once and for good"). The scroller
    (.cv-scroll) takes the pointer over the whole room, so every wheel and trackpad gesture scrolls on the compositor. It
@@ -7372,7 +7379,7 @@ body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game
    bar wraps (measured, 1440x900: the scroll's top at the bar's bottom, 179 px). It starts below the line's whole width,
    and what scrolls up dissolves before it reaches the line instead of being cut at it; at rest the first bubble is
    clear of the fade. */
-.cv-pane > .cv-main { margin-top: 3px; }
+.cv-pane > .cv-desk { margin-top: 3px; }
 .cv-scroll { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px); mask-image: linear-gradient(to bottom, transparent 0, #000 22px); }
 .cv-list { padding-top: 24px; }
 

@@ -1583,7 +1583,7 @@ ok('the bar is glyphs, each word its name and shown on hover, focus or a long pr
   assert.match(css, /\.game-bar \{ backdrop-filter: var\(--wg-see\); -webkit-backdrop-filter: var\(--wg-see\); \}/);
   assert.match(css, /\.game-bar:has\(\.game-build:not\(\[hidden\]\)\) \{ backdrop-filter: var\(--wg-see-ink\);/);
   // the bar is never blank: a glyph whose pour cannot be seen twice running wears its own drawing until it is seen again
-  for (const piece of ['lookT = setInterval(lookBar, 1000)', "b.classList.toggle('bare', n >= 2)", 'clearInterval(lookT)', "getContext('2d', { willReadFrequently: true })", "if (!g.classList.contains('mercury')) { b.classList.remove('bare');"]) assert.ok(view.includes(piece), piece);
+  for (const piece of ['lookT = setInterval(lookBar, 1000)', "b.classList.toggle('bare', n >= 2)", 'clearInterval(lookT)', 'h.shows()', "if (!g.classList.contains('mercury')) { b.classList.remove('bare');"]) assert.ok(view.includes(piece), piece);
   assert.ok(css.includes('.game-bar .game-barb.bare .game-barg > svg { display: block !important; }') && css.includes('.game-bar .game-barb.bare .game-barg > canvas { visibility: hidden; }'));
   // the word is said under the bar, and a line it would stand on gives way for its moment
   assert.ok(view.includes("el.classList.toggle('under-tip',") && css.includes('.game-root .under-tip { opacity: 0; }'));

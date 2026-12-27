@@ -39,7 +39,7 @@ function stuff(U) {
 
 // ---- how each thing they do is done, on a body that stands with its soles at 0 and faces +z: where the hips are and how they lean, how
 // the back bends, where the feet and the hands are, all at a time t of its own. [x to the left, y up, z ahead]
-const foot = (x, y, z, pitch = 0) => ({ x, y, z, pitch }), sw = Math.sin, up01 = (v) => 0.5 + 0.5 * v;
+const PI_ = Math.PI, foot = (x, y, z, pitch = 0) => ({ x, y, z, pitch }), sw = Math.sin, up01 = (v) => 0.5 + 0.5 * v;
 const DOWN = { l: [0.225, 0.82, 0.05], r: [-0.225, 0.82, 0.05] }, STAND = { y: 0.935, z: 0, lean: 0, bend: 0, l: foot(0.10, 0.08, 0.03), r: foot(-0.10, 0.08, -0.02) }, KNEEL = { y: 0.315, z: -0.12, lean: 0.05, bend: 0.06, l: foot(0.10, 0.075, -0.235, 1.15), r: foot(-0.10, 0.075, -0.235, 1.15), knee: [0.12, -0.35, 1] };
 export const POSES = {
   stand: (t, o) => ({ ...STAND, lean: 0.01, turn: 0.10 * sw(t * 0.31), sway: 0.02 * sw(t * 0.42), hl: [0.215, 0.83 + 0.004 * sw(t), 0.045], hr: [-0.215, 0.83, 0.045], ...o }),
@@ -66,6 +66,18 @@ export const POSES = {
   heat: (t) => ({ ...KNEEL, lean: 0.12, bend: 0.12, turn: 0.07 * sw(t * 0.19), hl: [0.13, 0.62 + 0.01 * sw(t * 1.3), 0.40], hr: [-0.13, 0.62, 0.40], palm: 0.7 }),
   // a pole down to the bed of the river, and the whole weight walked along it
   pole: (t) => { const u = (t * 0.22) % 1, k = u < 0.7 ? smooth01(u / 0.7) : 1 - smooth01((u - 0.7) / 0.3); return { ...STAND, y: 0.90, lean: 0.06 + 0.16 * k, bend: 0.05 + 0.12 * k, turn: -0.35, l: foot(0.13, 0.08, 0.16), r: foot(-0.13, 0.08, -0.18), hl: [-0.10, 1.34 - 0.30 * k, 0.36 - 0.05 * k], hr: [-0.24, 1.02 - 0.24 * k, 0.24 - 0.10 * k], held: 1, tilt: k }; },
+  // THE FIELDS (farm-life.js): a short hoe lifted and brought down, the back bent to it
+  hoe: (t) => { const u = (t * 0.55) % 1, k = u < 0.55 ? smooth01(u / 0.55) : 1 - smooth01((u - 0.55) / 0.16) * (u < 0.71 ? 1 : 0) - (u >= 0.71 ? 1 : 0); return { ...STAND, y: 0.87, z: -0.06, lean: 0.52 - 0.22 * k, bend: 0.30 - 0.12 * k, l: foot(0.13, 0.08, 0.20), r: foot(-0.12, 0.08, -0.16), hl: [0.05, 0.66 + 0.42 * k, 0.52 + 0.02 * k], hr: [-0.05, 0.86 + 0.30 * k, 0.36 - 0.02 * k], held: 1, down: 0.7 }; },
+  // a handful of ears held in one hand, and the sickle drawn through under it
+  reap: (t) => { const u = sw(t * 2.3), k = up01(u); return { ...STAND, y: 0.86, z: -0.08, lean: 0.46, bend: 0.28, turn: 0.16 * u, l: foot(0.14, 0.08, 0.18), r: foot(-0.13, 0.08, -0.14), hl: [0.12, 0.80, 0.55], hr: [-0.26 + 0.30 * k, 0.70, 0.42 + 0.14 * Math.sin(PI_ * k)], held: 1, down: 0.7 }; },
+  // seed out of the bag at the hip, and thrown wide
+  sow: (t) => { const u = (t * 0.45) % 1, k = smooth01(clamp((u - 0.35) / 0.25, 0, 1)) * (1 - smooth01(clamp((u - 0.78) / 0.2, 0, 1))); return { ...STAND, bend: 0.08 + 0.05 * k, turn: 0.22 - 0.5 * k, hl: [0.20, 0.96, 0.17], hr: [0.10 - 0.62 * k, 1.00 + 0.18 * Math.sin(PI_ * k), 0.24 + 0.24 * Math.sin(PI_ * Math.min(1, k + 0.2))], open: k > 0.3 ? 1 : 0 }; },
+  // bent down for what the reapers let fall
+  glean: (t) => { const k = smooth01(clamp(sw(t * 1.1) * 1.6, 0, 1)); return { ...STAND, y: 0.84, z: -0.10, lean: 0.62 - 0.1 * k, bend: 0.36, l: foot(0.12, 0.08, 0.16), r: foot(-0.12, 0.08, -0.10), hl: [0.20, 0.62, 0.26], hr: [-0.14 + 0.18 * k, 0.24 + 0.36 * k, 0.56 - 0.22 * k], held: 0.7, down: 0.8 }; },
+  // a tray of grain thrown up, for the wind to take the chaff
+  winnow: (t) => { const u = (t * 0.6) % 1, k = Math.sin(PI_ * clamp(u / 0.5, 0, 1)); return { ...STAND, lean: -0.03 * k, bend: 0.10 - 0.05 * k, hl: [0.20, 0.98 + 0.36 * k, 0.40], hr: [-0.20, 0.98 + 0.36 * k, 0.40], held: 0.8 }; },
+  // on the knees over a net, drawing a cord through it
+  mend: (t) => { const u = sw(t * 1.7); return { ...KNEEL, lean: 0.14, bend: 0.20, turn: 0.05 * u, hl: [0.11, 0.44, 0.34], hr: [-0.06 - 0.16 * up01(u), 0.46 + 0.14 * up01(u), 0.34 + 0.05 * u], held: 0.8, down: 0.6 }; },
   // a rope, hand over hand
   haul: (t) => { const u = sw(t * 2.2); return { ...STAND, y: 0.88, z: -0.08, lean: -0.10 - 0.05 * u, bend: 0.12, l: foot(0.12, 0.08, 0.22), r: foot(-0.12, 0.08, -0.14), hl: [0.03, 1.05 + 0.02 * u, 0.42 + 0.14 * u], hr: [-0.05, 1.02 - 0.02 * u, 0.42 - 0.14 * u], held: 1 }; },
 };

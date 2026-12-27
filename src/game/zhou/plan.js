@@ -12,7 +12,7 @@ export const dice = (seed) => () => { seed = (seed + 0x6d2b79f5) | 0; let t = Ma
 const H = (i, j) => { let h = Math.imul(i, 374761393) + Math.imul(j, 668265263) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 /** a smooth chance, 0..1 */
 export const chance = (x, y) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g), p = H(i, j), q = H(i + 1, j), r = H(i, j + 1), s = H(i + 1, j + 1); return p + (q - p) * a + (r - p) * b + (p - q - r + s) * a * b; };
-const off = (u, v, l) => { let b = Infinity; for (let i = 0; i + 1 < l.length; i++) { const [p, q] = l[i], [r, s] = l[i + 1], du = r - p, dv = s - q, k = clamp(((u - p) * du + (v - q) * dv) / (du * du + dv * dv), 0, 1); b = Math.min(b, Math.hypot(u - p - du * k, v - q - dv * k)); } return b; };
+const off = (u, v, l) => { let b = Infinity; for (let i = 0; i + 1 < l.length; i++) { const p = l[i][0], q = l[i][1], du = l[i + 1][0] - p, dv = l[i + 1][1] - q, k = clamp(((u - p) * du + (v - q) * dv) / (du * du + dv * dv), 0, 1), x = u - p - du * k, y = v - q - dv * k; b = Math.min(b, x * x + y * y); } return Math.sqrt(b); };
 
 // ---- the walls, as measured: 1480 by 1065 metres, and the palace city, 800 by 600, in the middle of its northern half, with the north wall in common.
 // (How tall they stood nobody can say: 8 and 6 metres are ours.)
@@ -26,18 +26,22 @@ export const outside = (u, v) => Math.max(WALL.w - u, u - WALL.e, WALL.n - v, v 
 // ---- the water. The moat was measured on the east: fifteen metres out from the wall, twenty-one wide, near four deep. In the west a gully did for it
 export const MOAT = { off: 15, wide: 21, deep: 3.75 };
 /** metres from the moat's edge (less than nought: in it). There was none on the north, where the ground is higher */
+// (the ground is asked for hundreds of times in every picture, and tens of thousands when a field is planted: what is too far off to matter is passed over by its corners)
 export function offMoat(u, v) {
   if (v < WALL.n - 40) return 99; const d = outside(u, v); if (d < MOAT.off - 30 || d > MOAT.off + MOAT.wide + 90) return 99; const west = WALL.w - u > Math.max(u - WALL.e, v - WALL.s), wob = west ? 9 * (chance(v / 70, 3) - 0.3) : 0;
   let k = Math.abs(d - MOAT.off - MOAT.wide / 2 - wob) - MOAT.wide / 2 - wob * 0.6; for (const g of GATES) if (g.side === 's' ? v > 0 && Math.abs(u) < 600 : (g.side === 'e') === (u > 0) && Math.abs(v) < 500) k = Math.max(k, g.side === 's' ? 9 - Math.abs(u - g.at) : 8 - Math.abs(v - g.at)); return k;
 }
 export const POOLS = [{ u: 625, v: 445, ru: 62, rv: 44 }, { u: 905, v: 610, ru: 120, rv: 72 }];
-export const offPool = (u, v) => Math.min(...POOLS.map((p) => { const a = Math.hypot((u - p.u) / p.ru, (v - p.v) / p.rv) || 1e-6; return (a - 1 - 0.12 * (chance(u / 24, v / 24) - 0.5)) * Math.min(p.ru, p.rv); }));
+export const offPool = (u, v) => { let b = Infinity; const c = 0.12 * (chance(u / 24, v / 24) - 0.5); for (const p of POOLS) { const x = (u - p.u) / p.ru, y = (v - p.v) / p.rv; b = Math.min(b, ((Math.sqrt(x * x + y * y) || 1e-6) - 1 - c) * Math.min(p.ru, p.rv)); } return b; };
+const byPool = (u, v) => u > 480 && v > 330;          // (nowhere else is it within 26 m of one)
 export const offWater = (u, v) => Math.min(offMoat(u, v), offPool(u, v));
 
 // ---- the ways: [half its width, from, to]. In the palace city they were drilled for, and lay in a rough grid
 export const WAYS = [[5.2, [0, 1100], [0, 68]], [6, [-1000, 160], [1000, 160]], [4, [-560, -470], [-560, 500]], [4, [560, -470], [560, 380]], [3.5, [-290, 160], [-290, 500]], [3.5, [290, 160], [290, 500]], [3.5, [-700, 335], [560, 335]], [3.5, [-700, -190], [-440, -190]], [3.5, [440, -190], [700, -190]],
   [5.5, [0, 68], [0, -318]], [4, [-350, -40], [350, -40]], [4, [-350, -280], [350, -280]], [4, [-350, -40], [-350, -280]], [4, [350, -40], [350, -280]], [3, [-230, -280], [-230, -480]], [3, [230, -280], [230, -480]]];
-export const offWay = (u, v) => Math.min(...WAYS.map(([w, a, b]) => off(u, v, [a, b]) - w));
+const LINES = WAYS.map(([w, a, b]) => ({ w, l: [a, b], u0: Math.min(a[0], b[0]) - w, u1: Math.max(a[0], b[0]) + w, v0: Math.min(a[1], b[1]) - w, v1: Math.max(a[1], b[1]) + w }));
+/** metres off the nearest way; past `most`, no more than that it is past it */
+export const offWay = (u, v, most = Infinity) => { let b = Infinity; for (const q of LINES) if (u > q.u0 - most && u < q.u1 + most && v > q.v0 - most && v < q.v1 + most) b = Math.min(b, off(u, v, q.l) - q.w); return b; };
 // ---- the courts, in the city's frame: { u, v, hu, hv }. `kind`: 'court', the plan dug at Fengchu; 'she', the open one with the standing stone; 'great', ours
 export const PLACES = {
   great: { u: 0, v: -402, hu: 62, hv: 76, kind: 'great' }, she: { u: -148, v: -212, hu: 28, hv: 23.5, kind: 'she' }, fengchu: { u: -148, v: -342, hu: 16.25, hv: 21.6, kind: 'court' },
@@ -52,12 +56,12 @@ export function lived(u, v) {
 
 // ---- the ground: a plain of loess that rises to the north, toward the mountain
 const plain = (u, v) => 6.6 - 0.0062 * clamp(v, -1500, 560) + 0.7 * (chance(u / 90, v / 90 + 5) - 0.5) + 0.25 * (chance(u / 21, v / 21) - 0.5);
-const levels = new Map(), levelAt = (b) => { if (!levels.has(b)) levels.set(b, 6.6 - 0.0062 * b.v); return levels.get(b); };
+const COURTS = Object.values(PLACES), levels = new Map(), levelAt = (b) => { if (!levels.has(b)) levels.set(b, 6.6 - 0.0062 * b.v); return levels.get(b); };
 export const levelOf = (k) => levelAt(PLACES[k]);
 export function groundAt(u, v) {
-  let h = plain(u, v), w = offWay(u, v); if (w < 3) h += (6.6 - 0.0062 * clamp(v, -1500, 560) - 0.05 - h) * ss(3, 0, w);
-  for (const b of Object.values(PLACES)) { const d = Math.max(Math.abs(u - b.u) - b.hu, Math.abs(v - b.v) - b.hv); if (d < 14) h += (levelAt(b) - h) * ss(14, 1.5, d); }
-  const m = offMoat(u, v), p = offPool(u, v); if (m < 3) h = Math.min(h, m < 0 ? h - MOAT.deep * ss(0, -7.6, m) : h); if (p < 26) { const deep = p < 0 ? Math.max(-2.2, p * 0.16) : p * 0.21; h = Math.min(h, deep); } return h;
+  let h = plain(u, v), w = offWay(u, v, 3); if (w < 3) h += (6.6 - 0.0062 * clamp(v, -1500, 560) - 0.05 - h) * ss(3, 0, w);
+  for (const b of COURTS) { const d = Math.max(Math.abs(u - b.u) - b.hu, Math.abs(v - b.v) - b.hv); if (d < 14) h += (levelAt(b) - h) * ss(14, 1.5, d); }
+  const m = offMoat(u, v), p = byPool(u, v) ? offPool(u, v) : 99; if (m < 3) h = Math.min(h, m < 0 ? h - MOAT.deep * ss(0, -7.6, m) : h); if (p < 26) { const deep = p < 0 ? Math.max(-2.2, p * 0.16) : p * 0.21; h = Math.min(h, deep); } return h;
 }
 export const landAt = (x, z) => groundAt(...uv(x, z));
 
@@ -75,7 +79,7 @@ export function layOver(x, z, h) {
 export const inLot = (x, z) => x * x + z * z < 1650 * 1650;
 
 // ---- who comes, and where they stand: on the way before the southern gate, and the mountain beyond it all
-export const ARRIVE = (() => { const [x, z] = xz(5, 668), [a, b] = xz(0, 0); return { x, z, y: 3.1, yaw: Math.atan2(a - x, b - z) }; })();
+export const ARRIVE = (() => { const [x, z] = xz(0, 668), [a, b] = xz(0, 0); return { x, z, y: 3.1, yaw: Math.atan2(a - x, b - z) }; })();
 export const PARTS = ['zhou way', 'zhou gate', 'zhou moat', 'zhou wall', 'zhou lanes', 'foundry', 'deep gate', 'palace city', 'zhou court', 'standing stone', 'great court', 'millet', 'zhou pool', 'zhou fields', 'zhou over'];
 /** which part of the city a place is in (../../there.mjs ZHOU_PARTS; gods.mjs has the same names) */
 export function partOf(x, y, z) {

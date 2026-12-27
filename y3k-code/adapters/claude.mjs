@@ -31,7 +31,7 @@ import { homedir, platform as osPlatform, networkInterfaces } from 'node:os';
 import { spawnChild, killTree, stopChild, childEnv, ndjson, resolveBin, run, versionOf, tempFile } from '../proc.mjs';
 import { editPreview, writePreview, fromStructuredPatch, countChanges, parseUnified, previewable } from '../diff.mjs';
 import { toolKind, riskOf, resultText, capOutput, toolTitle } from './base.mjs';
-import { ORB_TOOL_ID, SELF_TOOL_IDS, EARLIER_TOOL_ID, SHOW_TOOL_ID, LOOK_TOOL_ID, PUSH_TOOL_ID } from '../orb.mjs';
+import { ORB_TOOL_ID, SELF_TOOL_IDS, EARLIER_TOOL_ID, SHOW_TOOL_ID, THREAD_TOOL_ID, LOOK_TOOL_ID, PUSH_TOOL_ID } from '../orb.mjs';
 import { PROVIDERS } from '../providers.mjs';
 import { HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_MIN, HANDS_HOOK_SOURCE, HANDS_WEB_TOOLS, HANDS_OUTWARD_TOOLS, HOOK_FILE, HOOK_TIMEOUT_S, HANDS_SANDBOX_MIN, HANDS_SANDBOX_PLATFORMS, HANDS_SANDBOX_NEARBY, versionAtLeast, hookCommand, webVerdict } from '../hands.mjs';
 import { playwrightCaches, SECRETISH, checkLookUrl } from '../look.mjs';
@@ -157,7 +157,7 @@ export function denyRules(configDir, { hands = null, compact = null, look = null
   // (and kode's look at this conversation's own record, 0.3.53: it only reads what y3kode wrote of it)
   // (and the picture it shows its person, 0.3.64: only a picture is read, a copy is kept in y3kode's own folder for
   // their page to draw, and nothing of it is handed back to the coder)
-  const allow = [ORB_TOOL_ID, ...SELF_TOOL_IDS, ...(hands ? [] : [EARLIER_TOOL_ID, SHOW_TOOL_ID])];
+  const allow = [ORB_TOOL_ID, ...SELF_TOOL_IDS, ...(hands ? [] : [EARLIER_TOOL_ID, SHOW_TOOL_ID, THREAD_TOOL_ID])];
   const keeping = keepHook(compact);
   const looking = lookHook(look);
   if (!hands) return { permissions: { deny: rules, allow }, ...(keeping || looking ? { hooks: { ...(keeping ? { PreCompact: keeping } : {}), ...(looking ? { SessionStart: looking } : {}) } } : {}) };
@@ -563,7 +563,9 @@ export const keepHook = (run) => (run?.command ? [{ matcher: 'auto', hooks: [{ t
 // exact detail, so that is where a coder went, with scripts of its own, tens of thousands of tokens at a time. What a
 // SessionStart hook prints after a compaction (`compact`: automatic, or asked for) is given to the model beside that
 // summary, and this names the shorter way. Not for the hands, who do not have the tool.
-export const LOOK_BACK = `For an exact thing from before this summary (a number, an error, a command, what someone said), use the ${EARLIER_TOOL_ID} tool: a few words that stood together there bring back short passages in about a second, and a passage's mark opens it whole. It holds the same conversation as the transcript file the summary names. Reading that file yourself takes many times more of your room; keep it for what the tool does not find. Look before you guess, and before you run something again only to learn what it said.`;
+export const LOOK_BACK = `For an exact thing from before this summary (a number, an error, a command, what someone said), use the ${EARLIER_TOOL_ID} tool: a few words that stood together there bring back short passages in about a second, and a passage's mark opens it whole. It holds the same conversation as the transcript file the summary names. Reading that file yourself takes many times more of your room; keep it for what the tool does not find. Look before you guess, and before you run something again only to learn what it said.
+
+If this is the conversation and not a thread: your memory was just made smaller because the work here outgrew it. Where more than one separate piece of work is left, finish the one in hand and offer each of the others with the thread tool, its whole brief written out while you still know it.`;
 export const LOOK_HOOK_FILE = 'compact-look.mjs';
 export const LOOK_HOOK_SOURCE = `// y3kode: where to look for what a summary lost (written by the engine; gone with the session).\nprocess.stdout.write(${JSON.stringify(LOOK_BACK)});\n`;
 export const lookHook = (run) => (run?.command ? [{ matcher: 'compact', hooks: [{ type: 'command', command: run.command, args: run.args || [], timeout: KEEP_HOOK_TIMEOUT_S }] }] : null);
@@ -669,6 +671,30 @@ export const SIGNED_OUT_TEXT = `Claude Code's sign-in on this computer has expir
 // The slash commands Claude Code reports at initialize, bounded: a name, its
 // argument hint, a line of description, its aliases, and whether it is one of
 // Claude Code's own. Anything that is not a plain name is dropped.
+// SKILLS, PLUGINS AND THE STYLE IT SPEAKS IN (0.3.77, 27 Dec 2026; the page's Skills panel): from what Claude Code says
+// itself. Its init line names the skills and plugins this conversation loaded; the answer to `initialize` describes them
+// and lists the output styles; `claude plugin list --json` says which plugins stand here, on or off. No paths go to the
+// page, and nothing here turns a plugin on or off: the page puts that line in the person's own terminal.
+const STYLE = /^[^\u0000-\u001f\u007f]{1,60}$/;
+export const stylesOf = (r) => (Array.isArray(r?.available_output_styles) ? r.available_output_styles.map(String).filter((x) => STYLE.test(x)).slice(0, 60) : []);
+export function skillsOf(names, commands) {
+  if (!Array.isArray(names)) return null;
+  const by = new Map((commands || []).map((c) => [c.name, c]));
+  return names.map(String).filter((n) => /^[\w:.-]{1,80}$/.test(n) && !n.startsWith('__')).slice(0, 400).map((name) => {
+    // ("(clay) …" and "… (user)" are Claude Code's own marks of where one comes from)
+    const said = by.get(name)?.description || '', at = name.indexOf(':'), mark = /\s\((user|project|local|managed)\)$/.exec(said);
+    return { name, from: at > 0 ? name.slice(0, at) : mark ? (mark[1] === 'user' ? 'yours' : mark[1] === 'managed' ? 'your organization' : 'this folder') : '', what: said.replace(/\s\((user|project|local|managed)\)$/, '').replace(at > 0 ? `(${name.slice(0, at)}) ` : /^$/, '') };
+  });
+}
+export function pluginsOf(stood, loaded) {
+  const here = new Set((Array.isArray(loaded) ? loaded : []).map((p) => String(p?.source || p?.name || '')));
+  const all = Array.isArray(stood) ? stood : (Array.isArray(loaded) ? loaded : []).map((p) => ({ id: p?.source || p?.name, version: p?.version, enabled: true }));
+  return all.filter((p) => /^[\w.-]{1,80}(@[\w.-]{1,80})?$/.test(String(p?.id || ''))).slice(0, 200).map((p) => {
+    const [name, shop = ''] = String(p.id).split('@');
+    return { id: String(p.id), name: shop === 'builtin' ? name.replace(/^cc-plugin-/, '') : name, shop, version: /^[\w.+-]{1,40}$/.test(String(p.version || '')) && p.version !== 'unknown' ? String(p.version) : '', on: p.enabled !== false, here: here.has(String(p.id)) };
+  });
+}
+
 export function commandsOf(list) {
   if (!Array.isArray(list)) return [];
   const out = [];
@@ -721,6 +747,7 @@ export function creditsOf(rl) {
   return { on, why: on === false ? why : null, used: money(sp?.used) ?? cents(x?.used_credits), cap: money(sp?.limit) ?? cents(x?.monthly_limit), currency };
 }
 
+const SIDES_AT_ONCE = 2, SIDE_MS = 120_000;   // side questions (sideAsk): how many at once, and how long one is waited for
 export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, configDir, opts = {} }) {
   if (opts.resumeId && !isSessionId(opts.resumeId)) throw new Error('bad session id');
   const sessionId = opts.fork || !opts.resumeId ? randomUUID() : opts.resumeId;
@@ -774,6 +801,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   // Ultracode is read back from get_settings' `applied` after each ask.
   const fast = { asked: false, state: null, why: null };
   let fastTurnRefused = false;      // this turn: "out of usage credits", so it ran at standard speed
+  const kitSaid = { styles: [], commands: [], skills: null, plugins: null };   // (0.3.77: what it has said it has)
   const ultra = { on: false, requested: false, available: null };
   const fastSaid = () => emit({ type: 'fast.changed', asked: fast.asked, state: fast.state, why: fast.why });
   function fastFrom(e) {
@@ -794,6 +822,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   const blockOrder = new Map();    // message id → { starts: [index…], next }
   const partial = new Map();       // 'id:block' → streamed text not yet finished
   const taskAlias = new Map();     // the CLI's task id → the Task call's id
+  const taskReal = new Map();      // and back, for as long as it runs: what stop_task must be given (stopTask, 0.3.73)
   // BACKGROUND TASKS (a subagent or a shell sent off with run_in_background,
   // which is the CLI's default for agents): the call's result comes back at
   // once ("launched"), and the task goes on working. Its card stays running
@@ -831,8 +860,9 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     try { child.stdin.write(JSON.stringify(obj) + '\n'); return true; } catch { return false; }
   }
 
-  function control(request, timeoutMs = 15000) {
+  function control(request, timeoutMs = 15000, named = null) {   // (`named` is told the ask's id, for one that may be called off: sideAsk)
     const request_id = `y3k-${++reqNo}`;
+    named?.(request_id);
     return new Promise((resolve) => {
       const t = setTimeout(() => { pendingOurs.delete(request_id); resolve({ ok: false, error: 'timeout' }); }, timeoutMs);
       t.unref?.();
@@ -897,6 +927,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
         mode = fromClaude(e.permissionMode) || mode;
         model = e.model || model;
         fastFrom(e);
+        kitSaid.skills = Array.isArray(e.skills) ? e.skills : null; kitSaid.plugins = Array.isArray(e.plugins) ? e.plugins : null;
         emit({ type: 'session.ready', providerSessionId: e.session_id || sessionId, tools: e.tools || [], mcp: e.mcp_servers || [], model: e.model, mode, cwd: e.cwd, version: e.claude_code_version, auth: e.apiKeySource || null });
         emit({ type: 'mcp.status', servers: (e.mcp_servers || []).map((s) => ({ name: s.name, status: s.status, source: s.source || null })) });
         // a turn the CLI began itself, to tell the main agent a background
@@ -904,6 +935,8 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
         if (state === 'idle' && toldWhileIdle) { toldWhileIdle = false; turnNo++; emit({ type: 'turn.started', turnId: turnNo, by: 'task' }); setState('running'); }
         return;
       case 'status':
+        // (0.3.72) making room takes a minute, and nothing on the stream moved meanwhile: it is said as it begins
+        if (e.status === 'compacting') emit({ type: 'compact.started' });
         if (e.permissionMode) { const m = fromClaude(e.permissionMode) || mode; if (m !== mode) { mode = m; emit({ type: 'mode.changed', mode }); } }
         return;
       // Claude Code's own notices on the stream: "Fast mode disabled · Out of
@@ -918,6 +951,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       }
       case 'compact_boundary':
         emit({ type: 'compact', trigger: e.compact_metadata?.trigger || null, preTokens: e.compact_metadata?.pre_tokens || null });
+        roomSaid = 0; contextUsage();
         return;
       case 'api_retry':
         if (AUTH_FAIL.test(String(e.error || ''))) { signedOut(); return; }   // retrying will not sign anyone in
@@ -931,6 +965,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       case 'task_started': {
         const tid = e.tool_use_id || e.task_id;
         taskAlias.set(e.task_id, tid);
+        taskReal.set(tid, e.task_id);
         agentsSeen.add(tid);
         if (e.is_backgrounded && e.tool_use_id) bgCalls.add(e.tool_use_id);
         emit({ type: 'subagent.started', taskId: tid, callId: e.tool_use_id || null, description: String(e.description || '').slice(0, 300),
@@ -945,6 +980,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       case 'task_notification': {
         const tid = taskAlias.get(e.task_id) || e.tool_use_id || e.task_id;
         const summary = String(e.summary || '').slice(0, 4000);
+        taskReal.delete(tid);
         emit({ type: 'subagent.ended', taskId: tid, status: e.status || 'completed', summary, ...taskUsage(e.usage) });
         if (e.tool_use_id) {
           tasksDone.add(e.tool_use_id);
@@ -972,6 +1008,10 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     const key = parentCallId || '';
     const id = streaming.get(key);
     if (ev.type === 'message_start') {
+      // (0.3.72) A line sent as a turn was ending is a turn of its own, and Claude Code begins it by itself: the end of
+      // the turn before it had been said, so the room showed a coder at rest, with no way to stop it, while it worked.
+      // What the main agent begins to say while it is thought to be idle is a turn under way.
+      if (!parentCallId && state === 'idle' && !owed && !ended) { turnNo++; emit({ type: 'turn.started', turnId: turnNo, by: 'queue' }); setState('running'); }
       const mid = ev.message?.id || `m-${Date.now()}`;
       streaming.set(key, mid);
       emit({ type: 'message.start', id: mid, model: ev.message?.model || model, parentCallId });
@@ -1010,6 +1050,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     }
     const parentCallId = e.parent_tool_use_id || null;
     if (!parentCallId && isSessionId(e.uuid) && msg.model !== '<synthetic>') lastMain = e.uuid;
+    if (!parentCallId && msg.model !== '<synthetic>') stepUsage(msg.usage);
     const bo = blockOrder.get(msg.id) || { starts: [], next: 0, count: 0 };
     blockOrder.set(msg.id, bo);
     for (const b of msg.content || []) {
@@ -1146,7 +1187,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       const name = r.tool_name;
       const input = r.input || {};
       const call = calls.get(r.tool_use_id) || { name, input, kind: toolKind(name), preview: previewFor(name, input) };
-      if (name === ORB_TOOL_ID || SELF_TOOL_IDS.includes(name) || (!opts.hands && (name === EARLIER_TOOL_ID || name === SHOW_TOOL_ID)) || (opts.hands && name === LOOK_TOOL_ID && ownPage(input.url)) || (opts.hands && name === PUSH_TOOL_ID)) {
+      if (name === ORB_TOOL_ID || SELF_TOOL_IDS.includes(name) || (!opts.hands && (name === EARLIER_TOOL_ID || name === SHOW_TOOL_ID || name === THREAD_TOOL_ID)) || (opts.hands && name === LOOK_TOOL_ID && ownPage(input.url)) || (opts.hands && name === PUSH_TOOL_ID)) {
         // the orb, and its own memory: nothing to ask (and the allow rule above usually means Claude never does)
         // (and the hands' look at a page of the site's own, 0.3.27, by a short address. A look at any other host, or
         // by an address long enough to carry something out with it, gets the card below like any other tool: no
@@ -1325,7 +1366,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
       });
     };
     const initialize = () => control({ subtype: 'initialize' }, 20000).then((r) => {
-      if (r.ok) fastFrom(r.response);
+      if (r.ok) { fastFrom(r.response); kitSaid.styles = stylesOf(r.response); kitSaid.commands = commandsOf(r.response?.commands); }
       if (r.ok && r.response?.models) emit({ type: 'provider.status', provider: 'claude', models: r.response.models.map((m) => ({ id: m.value, label: m.displayName, description: m.description, efforts: m.supportedEffortLevels || [], autoMode: !!m.supportsAutoMode, resolved: m.resolvedModel || '', ...(m.supportsFastMode ? { fast: true } : {}) })), account: r.response.account ? { type: r.response.account.subscriptionType || null } : null,
         // THE SLASH COMMANDS this Claude Code has here — its built-ins, the
         // person's own commands and skills, the project's — for the composer's
@@ -1404,6 +1445,51 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   }
 
+  // ONE JOB, STOPPED (0.3.73). Claude Code's
+  // own `stop_task` (seen in 2.1.332): a helper or a command left running is ended and the turn goes on, where Esc ends
+  // the whole turn. It is asked by the CLI's own id for the task, which the page never holds: the page names the job as
+  // the conversation drew it. A job the CLI has not announced yet, or one that is over, has no such id, and that is said.
+  // What became of it is Claude Code's word (its task_notification), never this answer's.
+  async function stopTask(taskId) {
+    const real = taskReal.get(String(taskId || ''));
+    if (!real) return { ok: false, code: 'gone', error: 'That job is not running any more.' };
+    const r = await control({ subtype: 'stop_task', task_id: real }, 10_000);
+    audit?.write('task.stop', { sid, ok: r.ok });
+    return r.ok ? { ok: true } : { ok: false, code: 'not-stopped', error: 'Claude Code did not stop that job. Esc stops the whole turn.' };
+  }
+
+  // A SIDE QUESTION (0.3.74, 27 Dec 2026): Claude Code's own `side_question` (its terminal's /btw; seen in 2.1.332 and tried
+  // on a real one mid-turn). It is answered from what the conversation holds, at once, while the turn goes on; it has no
+  // tools, and neither the question nor the answer enters the conversation. What was asked beside it before goes along
+  // (`history`), so one can follow another. Nothing of it is written down here: it is the page's, while the page is open.
+  const sides = new Map();   // the page's id for it → Claude Code's
+  async function sideAsk(askId, question, history = []) {
+    if (sides.has(askId)) return { ok: false, code: 'busy', error: 'That question is already being answered.' };
+    if (sides.size >= SIDES_AT_ONCE) return { ok: false, code: 'busy', error: 'Two side questions are being answered already. Ask again when one has ended.' };
+    const before = (Array.isArray(history) ? history : []).filter((x) => typeof x?.question === 'string' && typeof x?.response === 'string').slice(-8)
+      .map((x) => ({ question: x.question.slice(0, 4000), response: x.response.slice(0, 12000) }));
+    sides.set(askId, null);
+    let r;
+    try { r = await control({ subtype: 'side_question', question, ...(before.length ? { history: before } : {}) }, SIDE_MS, (id) => sides.set(askId, id)); }
+    finally { const id = sides.get(askId); sides.delete(askId); if (r?.error === 'timeout' && id) write({ type: 'control_cancel_request', request_id: id }); }
+    audit?.write('side.ask', { sid, ok: r.ok });   // (that one was asked, never its words)
+    if (!r.ok) return /cancelled/i.test(r.error || '') ? { ok: false, code: 'stopped', error: 'Stopped.' }
+      : r.error === 'timeout' ? { ok: false, code: 'timeout', error: 'No answer came in two minutes.' }
+      : r.error === 'not running' ? { ok: false, code: 'not-running', error: 'This conversation is not open just now. Send it a message, and it can be asked beside it.' }
+      : /unsupported|unknown|not supported/i.test(r.error || '') ? { ok: false, code: 'unsupported', error: 'This Claude Code cannot be asked a side question yet. Update Claude Code to have it.' }
+      : { ok: false, code: 'refused', error: String(r.error || 'No answer came.').slice(0, 300) };
+    const text = typeof r.response?.response === 'string' ? r.response.response.trim() : '';
+    // (`synthetic`: words of Claude Code's own about why there is no answer, a limit reached for one, and not the model's)
+    if (!text || r.response.synthetic === true) return { ok: false, code: 'refused', error: text.slice(0, 300) || 'No answer came.' };
+    return { ok: true, text: text.slice(0, 40000) };
+  }
+  function sideStop(askId) {
+    const id = sides.get(askId);
+    if (!id) return { ok: false, code: 'gone', error: 'That question is not being answered any more.' };
+    write({ type: 'control_cancel_request', request_id: id });
+    return { ok: true };
+  }
+
   function stop() {
     if (!child) return { ok: true };
     stopping = true;
@@ -1475,6 +1561,27 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     return { ok: true, ...a };
   }
 
+  // THE KIT (0.3.77; skillsOf, above). `skills` is null until its first reply has begun: only then has it said them.
+  const styleNow = async () => { const g = await control({ subtype: 'get_settings' }); const v = g.ok ? g.response?.effective?.outputStyle : null; return typeof v === 'string' && STYLE.test(v) ? v : 'default'; };
+  async function kit() {
+    const again = await control({ subtype: 'reload_output_styles' });   // (one written since it began; an older one does not know the question)
+    if (again.ok && stylesOf(again.response).length) kitSaid.styles = stylesOf(again.response);
+    const [style, listed] = await Promise.all([styleNow(), run(bin, ['plugin', 'list', '--json'], { cwd, env, timeout: 12000 })]);
+    let stood = null; try { stood = JSON.parse(listed.stdout); } catch { /* an older one: what it loaded is what is known */ }
+    return { ok: true, style, styles: kitSaid.styles, skills: skillsOf(kitSaid.skills, kitSaid.commands), plugins: pluginsOf(stood, kitSaid.plugins) };
+  }
+  // THE STYLE, kept for the folder as Claude Code's own /config keeps it (its update_settings: outputStyle, in the folder's
+  // .claude/settings.local.json), in effect from its next step. It says yes to any name, so only one it listed is sent, and
+  // what is in effect is read back.
+  async function setStyle(style) {
+    if (!kitSaid.styles.includes(style)) return { ok: false, error: 'Claude Code has no style by that name here.' };
+    const r = await control({ subtype: 'update_settings', source: 'localSettings', settings: { outputStyle: style } });
+    const now = r.ok ? await styleNow() : null;
+    audit?.write('style.set', { sid, style, ok: r.ok, took: now === style });
+    if (!r.ok) return { ok: false, error: /unknown|unsupported|not supported/i.test(String(r.error || '')) ? 'This Claude Code cannot change its style from here yet: run claude update in Terminal.' : r.error };
+    return now === style ? { ok: true, style: now } : { ok: false, style: now, error: `Another of your settings keeps it at ${now}.` };
+  }
+
   async function setEffort(eff) {
     if (!EFFORTS.includes(eff)) return { ok: false, error: 'unknown effort' };
     const r = await control({ subtype: 'apply_flag_settings', settings: { effortLevel: eff } });
@@ -1522,14 +1629,32 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     return { ok: true };
   }
 
+  // HOW FULL ITS MEMORY IS, WHILE IT WORKS (0.3.72). It was asked at the end of a turn, and a turn can last an hour and
+  // make room several times: the meter said "after the first reply" all through one. Now the first step of a
+  // conversation asks, and after that each step's own count is said when it has moved by a fiftieth of the room.
+  let roomLimit = 0, roomSaid = 0, roomAsked = 0;
+  function stepUsage(u) {
+    const used = (u?.input_tokens | 0) + (u?.cache_read_input_tokens | 0) + (u?.cache_creation_input_tokens | 0) + (u?.output_tokens | 0);
+    if (!used) return;
+    // (Claude Code may be too busy to answer at once: seen with two threads of three begun together. Asked again then.)
+    if (!roomLimit) { if (Date.now() - roomAsked > 20000) { roomAsked = Date.now(); contextUsage(); } return; }
+    if (Math.abs(used - roomSaid) < roomLimit / 50) return;
+    roomSaid = used;
+    emit({ type: 'usage.context', used, limit: roomLimit, percent: Math.min(100, Math.round((100 * used) / roomLimit)), source: 'step' });
+  }
   async function contextUsage() {
     const r = await control({ subtype: 'get_context_usage' });
     if (r.ok && r.response) {
       const c = r.response;
+      if (c.maxTokens > 0) roomLimit = c.maxTokens;
+      if (c.totalTokens > 0) roomSaid = c.totalTokens;
       // (`threshold`, 0.3.28: where Claude Code makes room by itself, a little before the room is full; the page asks
       // first, between turns, with what to keep said)
       emit({ type: 'usage.context', used: c.totalTokens ?? null, limit: c.maxTokens ?? null, percent: c.percentage ?? null, breakdown: (c.categories || []).map((x) => ({ name: x.name, tokens: x.tokens, kind: x.kind })),
-        ...(c.isAutoCompactEnabled !== false && Number.isFinite(c.autoCompactThreshold) && c.autoCompactThreshold > 0 ? { threshold: c.autoCompactThreshold } : {}), source: 'context' });
+        ...(c.isAutoCompactEnabled !== false && Number.isFinite(c.autoCompactThreshold) && c.autoCompactThreshold > 0 ? { threshold: c.autoCompactThreshold } : {}),
+        // (0.3.73, the Memory panel) the memory files Claude Code says it has loaded, in its own words: where each is and
+        // which kind. Names only. The panel takes this over its own reading of the rules.
+        ...(Array.isArray(c.memoryFiles) ? { memory: c.memoryFiles.filter((m) => typeof m?.path === 'string').slice(0, 200).map((m) => ({ path: m.path.slice(0, 1024), type: String(m.type || '').slice(0, 24), tokens: m.tokens | 0 })) } : {}), source: 'context' });
     }
     return r.ok ? { ok: true } : { ok: false, error: r.error };
   }
@@ -1568,7 +1693,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   }
 
   return {
-    caps: CAPS, start, send, interrupt, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
+    caps: CAPS, start, send, interrupt, stopTask, sideAsk, sideStop, kit, setStyle, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
     contextUsage, limits, mcpToggle, mcpReconnect, up, carriesSystem, setSystemAppend,
     get state() { return state; }, get providerSessionId() { return sessionId; },
     get background() { return bgCalls.size; },   // (0.3.52) commands and helpers still working in the background: the computer stays awake for them

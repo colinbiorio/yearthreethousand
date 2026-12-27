@@ -16,6 +16,7 @@ import { BUMP_GLSL, NOISE_GLSL } from './noise.js';
 import { palms, figs, GARDENS } from './town.js';
 import { createUnderfoot, FIELD_GLSL, SEASON } from './underfoot.js';
 import { adopt, createShades, createFill, rest, SHARED, LAYER, STEPS } from './light.js';
+import { aside } from './aside.mjs';
 import { at as fileAt, loadSheets, blankSheets, loadLight } from './maps.js';
 import { createLine } from './arrive.js';
 import { createWater } from './water.js';
@@ -43,8 +44,8 @@ const FIRE = 2600;                                        // candela, a bowl of 
 const PAINT_PARS = `
 uniform highp sampler2DArray uSheets; uniform highp sampler2DArray uRelief; varying vec2 vPaint; flat varying float vSheet; varying vec3 vCityAt;
 ${NOISE_GLSL}
-vec4 cityStars( vec2 p ) {
-  vec2 q = p / 0.62, f = fract( q ) - 0.5; float w = max( length( fwidth( q ) ), 1.0e-4 ), r = length( f ), a = atan( f.x, f.y ), k = abs( mod( a + 0.62832, 1.25664 ) - 0.62832 );
+vec4 cityStars( vec2 p, float w ) {          // (w: how wide a dot of the picture is there, taken outside: no such thing is asked for within a branch)
+  vec2 f = fract( p / 0.62 ) - 0.5; float r = length( f ), a = atan( f.x, f.y ), k = abs( mod( a + 0.62832, 1.25664 ) - 0.62832 );
   float arm = r * sin( k ) - 0.085 * ( 1.0 - r / 0.44 ), in5 = ( 1.0 - smoothstep( - w * 0.5, w * 0.5, arm ) ) * ( 1.0 - smoothstep( 0.44 - w, 0.44, r ) ), dot5 = 1.0 - smoothstep( 0.06 - w * 0.5, 0.06 + w * 0.5, r );
   in5 = mix( in5, 0.17, smoothstep( 0.35, 1.1, w ) );
   vec3 c = mix( vec3( 0.022, 0.075, 0.26 ) * ( 0.8 + 0.4 * cN( p * 1.3 ) ), vec3( 0.62, 0.38, 0.06 ), in5 ); return vec4( mix( c, vec3( 0.35, 0.06, 0.03 ), dot5 * ( 1.0 - smoothstep( 0.2, 0.5, w ) ) ), 1.0 );
@@ -73,9 +74,9 @@ function paintMaterial(U) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + PAINT_PARS)
       .replace('#include <color_fragment>', `
       vec3 sheet3 = vec3( vPaint, vSheet + 0.001 ), paint3 = texture( uSheets, sheet3 ).rgb; float cut0 = texture( uRelief, sheet3 ).r, px3 = max( length( dFdx( vCityAt ) ), length( dFdy( vCityAt ) ) ), deep3 = 0.0;
-      vec4 star4 = cityStars( vCityAt.xz ); vec2 grain2 = vCityAt.xz + vCityAt.y * vec2( 0.73, 1.19 );
+      float wide4 = max( length( fwidth( vCityAt.xz / 0.62 ) ), 1.0e-4 ); vec2 grain2 = vCityAt.xz + vCityAt.y * vec2( 0.73, 1.19 );
       // (close to, the stone's own grain, finer than the sheets can hold)
-      float grain3 = ( cN( grain2 * 31.0 ) - 0.5 ) * ( 1.0 - smoothstep( 0.006, 0.022, px3 ) ) + ( cN( grain2 * 97.0 ) - 0.5 ) * ( 1.0 - smoothstep( 0.002, 0.008, px3 ) );
+      float grain3 = 0.0; if ( px3 < 0.022 ) grain3 = ( cN( grain2 * 31.0 ) - 0.5 ) * ( 1.0 - smoothstep( 0.006, 0.022, px3 ) ); if ( px3 < 0.008 ) grain3 += ( cN( grain2 * 97.0 ) - 0.5 ) * ( 1.0 - smoothstep( 0.002, 0.008, px3 ) );
       if ( vSheet > 11.5 && vSheet < 12.5 ) {          // a window: a grille of clay, dark by day, and at night a lamp behind it
         float bars = smoothstep( 0.012, 0.03, abs( fract( vPaint.x / 0.14 ) - 0.5 ) * 0.14 ); diffuseColor.rgb = vec3( 0.05, 0.037, 0.028 ) + vec3( 0.12, 0.085, 0.05 ) * ( 1.0 - bars ); totalEmissiveRadiance += vec3( 1.0, 0.43, 0.13 ) * uLamp * bars;
       } else if ( vSheet > 13.5 ) {   // sandstone under a white wash: its courses just seen, rain down it, the wash gone here and there
@@ -84,7 +85,8 @@ function paintMaterial(U) {
       } else if ( vSheet > 12.5 ) {   // leaves: light and dark among them, down to where one leaf is a dot
         float l1 = cN( grain2 * 5.3 ), l2 = mix( 0.5, cN( grain2 * 17.0 + 3.0 ), 1.0 - smoothstep( 0.025, 0.08, px3 ) ); diffuseColor.rgb = vColor.rgb * ( 0.36 + 0.72 * l1 + 0.86 * l2 * l2 );
       } else if ( vSheet > 9.5 ) { vec4 mud4 = cityMud( vPaint, vCityAt, vColor.rgb, vSheet > 10.5 ? 0.46 : 0.60, px3 ); diffuseColor.rgb = mud4.rgb * ( 1.0 + 0.2 * grain3 ); deep3 = mud4.a; }
-      else diffuseColor.rgb = vColor.r < -0.5 ? star4.rgb : paint3 * vColor.rgb * ( 0.93 + 0.14 * cN( vCityAt.xz * 0.23 + vCityAt.y * 0.31 ) ) * mix( 0.62, 1.0, smoothstep( 0.35, 0.78, cut0 ) ) * ( 1.0 + 0.17 * grain3 );`)
+      else if ( vColor.r < -0.5 ) diffuseColor.rgb = cityStars( vCityAt.xz, wide4 ).rgb;
+      else diffuseColor.rgb = paint3 * vColor.rgb * ( 0.93 + 0.14 * cN( vCityAt.xz * 0.23 + vCityAt.y * 0.31 ) ) * mix( 0.62, 1.0, smoothstep( 0.35, 0.78, cut0 ) ) * ( 1.0 + 0.17 * grain3 );`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       if ( vColor.r > -0.5 && vSheet < 9.5 ) {
         vec2 px = dFdx( vPaint ), py = dFdy( vPaint ); float hx = texture( uRelief, vec3( vPaint + px, sheet3.z ) ).r - cut0, hy = texture( uRelief, vec3( vPaint + py, sheet3.z ) ).r - cut0;
@@ -114,18 +116,19 @@ function groundMaterial(time, lite) {
     far3(s); s.uniforms.uSeason = SEASON; s.uniforms.uTime = time;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aBend; varying float vBend; varying vec3 vCityAt;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCityAt = position; vBend = aBend;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vBend; varying vec3 vCityAt;\n' + NOISE_GLSL + FIELD_GLSL + BUMP_GLSL + `#define CITY_GARDENS ${GARDENS.length}\nconst vec4 cityGardens[ CITY_GARDENS ] = vec4[ CITY_GARDENS ]( ${GARDENS.map((g) => `vec4( ${g.map((v) => v.toFixed(2)).join(', ')} )`).join(', ')} );\n`).replace('#include <color_fragment>', `
-      vec2 g = vCityAt.xz; float bk = g.x - vBend, px = max( length( dFdx( g ) ), length( dFdy( g ) ) ), n0 = mix( cF( g * 0.05 ), 0.47, smoothstep( 14.0, 60.0, px ) ), n1 = mix( cF( g * 0.9 ), 0.47, smoothstep( 1.5, 6.0, px ) ), n2 = mix( 0.5, cN( g * 9.0 ), 1.0 - smoothstep( 0.05, 0.16, px ) ), n3 = mix( 0.5, cN( g * 61.0 ), 1.0 - smoothstep( 0.005, 0.02, px ) );
+      vec2 g = vCityAt.xz; float bk = g.x - vBend, px = max( length( dFdx( g ) ), length( dFdy( g ) ) ), n0 = 0.47, n1 = 0.47, n2 = 0.5, n3 = 0.5;          // (what is too fine to be seen from here is not reckoned; nor, below, are the fields under the town)
+      if ( px < 60.0 ) n0 = mix( cF( g * 0.05 ), 0.47, smoothstep( 14.0, 60.0, px ) ); if ( px < 6.0 ) n1 = mix( cF( g * 0.9 ), 0.47, smoothstep( 1.5, 6.0, px ) ); if ( px < 0.16 ) n2 = mix( 0.5, cN( g * 9.0 ), 1.0 - smoothstep( 0.05, 0.16, px ) ); if ( px < 0.02 ) n3 = mix( 0.5, cN( g * 61.0 ), 1.0 - smoothstep( 0.005, 0.02, px ) );
       vec3 dust = mix( vec3( 0.43, 0.315, 0.195 ), vec3( 0.575, 0.445, 0.29 ), n0 + 0.35 * n1 ) * ( 0.88 + 0.16 * n2 ) * ( 0.9 + 0.2 * n3 );
       // the land behind the flood (underfoot.js says where each strip lies and what is in it; near the eye the leaves themselves stand on it, and this is what shows between them)
-      CityStrip f = cityStrip( g ); vec2 bi = f.bi, e = f.e, ed = f.ed; vec3 crop = cityCrop( f.kind, f.shade ) * ( 1.0 + 0.16 * uSeason.x * ( cityGust( g ) - 0.5 ) * step( f.kind, 0.8 ) * ( 1.0 - smoothstep( 3.0, 9.0, px ) ) ); float close3 = 1.0 - smoothstep( 9.0, 42.0, length( vViewPosition ) );
+      float town = cityTown( g, n0 ); vec3 crop = vec3( 0.0 ); if ( town < 1.0 ) {
+      CityStrip f = cityStrip( g ); vec2 bi = f.bi, e = f.e, ed = f.ed; crop = cityCrop( f.kind, f.shade ) * ( 1.0 + 0.16 * uSeason.x * ( cityGust( g ) - 0.5 ) * step( f.kind, 0.8 ) * ( 1.0 - smoothstep( 3.0, 9.0, px ) ) ); float close3 = 1.0 - smoothstep( 9.0, 42.0, length( vViewPosition ) );
       crop = mix( crop, mix( vec3( 0.105, 0.078, 0.046 ), crop, 0.42 ), close3 * step( f.kind, 0.8 ) );
       float rows = mix( 0.5, cN( vec2( e.x * 0.35, e.y * 4.2 ) ), 1.0 - smoothstep( 0.08, 0.3, px ) ); crop *= ( 0.72 + 0.34 * n0 + 0.34 * n1 ) * ( 0.8 + 0.4 * rows ) * ( 0.86 + 0.28 * n3 );
       float wideDot = smoothstep( 4.0, 22.0, px ); crop = mix( crop, vec3( 0.19, 0.145, 0.085 ), mix( ( 1.0 - smoothstep( 0.25, 0.75 + min( px, 4.0 ), min( ed.x, ed.y ) ) ) * 0.75, 0.07, wideDot ) );
       float dike = f.dike; crop = mix( crop, vec3( 0.060, 0.074, 0.050 ), mix( ( 1.0 - smoothstep( 1.0, 1.6 + min( px, 5.0 ), abs( dike - 5.0 ) ) ) * 0.85, 0.03, wideDot ) ); crop = mix( crop, dust * vec3( 0.72, 0.69, 0.64 ), mix( 1.0 - smoothstep( 1.9, 2.7 + min( px, 6.0 ), dike ), 0.05, wideDot ) );
       // from a ship, miles off, a dot of the picture holds many strips, then many basins: what they come to together (it glittered as one flew)
-      vec3 many3 = vec3( 0.125, 0.140, 0.052 ) * mix( vec3( 0.80, 0.94, 0.86 ), vec3( 1.24, 1.05, 1.16 ), mix( cH( bi + 5.5 ), 0.5, smoothstep( 260.0, 900.0, px ) ) ); crop = mix( crop, many3, smoothstep( 45.0, 260.0, px ) );
+      vec3 many3 = vec3( 0.125, 0.140, 0.052 ) * mix( vec3( 0.80, 0.94, 0.86 ), vec3( 1.24, 1.05, 1.16 ), mix( cH( bi + 5.5 ), 0.5, smoothstep( 260.0, 900.0, px ) ) ); crop = mix( crop, many3, smoothstep( 45.0, 260.0, px ) ); }
       // the town and the temple's ground: trodden earth; gardens by the lake and here and there inside the wall
-      float town = cityTown( g, n0 );
       float garden = 0.0; for ( int i = 0; i < CITY_GARDENS; i ++ ) { vec2 gm = max( cityGardens[ i ].xz - g, g - cityGardens[ i ].yw ); garden = max( garden, 1.0 - smoothstep( -0.3, 0.3 + px, max( gm.x, gm.y ) + 2.2 * ( n1 - 0.47 ) ) ); }
       vec2 pg = g / vec2( 7.1, 4.6 ), pi2 = floor( pg ), pl = ( 0.5 - abs( fract( pg ) - 0.5 ) ) * vec2( 7.1, 4.6 ); float sort = cH( pi2 + 2.2 ), furrow = mix( 0.5, cN( vec2( g.x * 0.8, g.y * 7.5 ) ), 1.0 - smoothstep( 0.04, 0.16, px ) );
       vec3 bed3 = ( sort < 0.55 ? mix( vec3( 0.105, 0.150, 0.045 ), vec3( 0.160, 0.200, 0.068 ), cH( pi2 * 1.9 ) ) : sort < 0.8 ? vec3( 0.075, 0.115, 0.040 ) : vec3( 0.185, 0.128, 0.078 ) ) * ( 0.62 + 0.4 * n1 + 0.5 * furrow ) * ( 0.8 + 0.4 * n3 );
@@ -174,7 +177,6 @@ function banners(at) {
 }
 
 // whether programs can be made ready aside (has(): three's own check warns in the console wherever they cannot)
-const ASIDE = (r) => typeof r.compileAsync === 'function' && !!r.extensions?.has?.('KHR_parallel_shader_compile'), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // `already`: what was asked for before this file had come (door.js): the first files of the line, and the air's tables
 export async function createCity({ renderer, lite = false, light = 'pale', own = false, page = null, on = null, already = {} }) {
   const scene = new THREE.Scene(), root = new THREE.Group(), geos = [], mats = [], time = { value: 0 }, drops = createDrops(DROPS); root.rotation.y = -AXIS; scene.add(root); root.updateMatrixWorld(true);
@@ -216,7 +218,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   const lost = (what) => (e) => { if (!gone) console.error(`[city] ${what} could not be fetched`, e); };
   let hour = name; const line = createLine({ at: fileAt, already: already.files, by: { 'milky-way': () => air.pictures('milkyWay'), moon: () => air.pictures('moon') }, now: () => { const [a] = bodyAt ? toCity(bodyAt[0], bodyAt[2]) : [-160]; return { hour, inside: a > -14 && a < 90 }; } });
   // (a program is made for the scene as it is lit: so not before the first update has lit it)
-  let begin = null, held = false, seenIt = false; const begun = new Promise((r) => { begin = r; }), warm = async (o) => { if (!ASIDE(renderer)) return; await begun; if (!gone) await Promise.race([renderer.compileAsync(o, seer, scene), wait(6000)]).catch(() => {}); };
+  let begin = null, held = false, seenIt = false; const begun = new Promise((r) => { begin = r; }), warm = async (o) => { await begun; if (gone) return; air?.dress(o); o.traverse(lightOn); await aside(renderer, o, seer, scene, { gone: () => gone }); };
   const statues = createStatues({ root, lite, line, warm, on: () => shades.again() }); statues.ready.catch(lost('the statues'));
   // (the Milky Way and the Moon's face, a third of all there is, wait for the night, or for a quick line with nothing left to bring)
   const now = { light: name, S3: [0.6, 0.7, 0.9], K3: [2.4, 2.1, 1.7], x: 1, dir: [0.5, 0.5, 0.5] };          // the light just now, for the people's things (remet-town.js)
@@ -229,7 +231,10 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
   const lum = (v) => 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
   // at night the eye goes by the fires it is turned to, each by how large its lit wall stands in the view: or a gate with fires before it would be white from the river
   const way = new THREE.Vector3(), seen = (camera, a, c, under) => { camera.getWorldDirection(way); const [da, dc] = toCity(way.x, way.z); let sum = 0; for (const [fa, fy, fc] of fires) { if ((fa > 14 && Math.abs(fc) < 52) !== under > 0.5) continue; const x = fa - a, y = fy - camera.position.y, z = fc - c, d = Math.hypot(x, y, z) || 1, on = (x * da + y * way.y + z * dc) / d; if (on > 0.8) sum += Math.min(1, (14 / d) ** 2) * Math.min(1, (on - 0.8) / 0.1); } return sum * (FIRE / 25) * 0.12; };
-  function adoptAll() { scene.traverse((o) => { if (!o.isMesh || o.userData.city || o.userData.citySeen) return; let lit = false; for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && !m.transparent && m.blending === THREE.NormalBlending && (adopt(m) || m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) lit = true; if (lit) { o.userData.citySeen = true; o.layers.enable(LAYER.moving); } }); }
+  const moves = new THREE.Layers(); moves.set(LAYER.moving);
+  // whatever has come in takes the city's light, and is of what moves: said of one thing, before its programs are made ready (warm) or once it is in the scene
+  function lightOn(o) { if (!o.isMesh || o.userData.city || o.userData.citySeen) return false; let lit = false; for (const m of Array.isArray(o.material) ? o.material : [o.material]) if (m && !m.transparent && m.blending === THREE.NormalBlending && (adopt(m) || m.isMeshStandardMaterial || m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshToonMaterial)) lit = true; if (lit) { o.userData.citySeen = true; o.layers.enable(LAYER.moving); } return lit; }
+  function adoptAll() { const list = []; scene.traverse((o) => { lightOn(o); if ((o.isMesh || o.isPoints || o.isLine) && o.layers.test(moves)) list.push(o); }); shades.follow(list); }
 
   const V = {
     scene, drops, place: 'city', root, parts, U,
@@ -250,7 +255,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
       const flick = 0.92 + 0.08 * Math.sin(t * 7.3) * Math.sin(t * 3.1 + 1), burn = night > 0.05 ? night * FIRE * x * flick : 0, F3 = [burn, burn * 0.55, burn * 0.21]; glow.value = night > 0.05 ? night * 14000 * x : 0; U.uLamp.value = night * 3200 * x; parts.flames.visible = glow.value > 0;
       // which way the Sun stood when its light off the stone was reckoned: the nearer of the two. (Low in the east it was not reckoned: a plain share of it, light.js)
       const part = alt > 12 ? 'pale' : dir.x > 0 ? 'dawn' : 'dusk'; hour = !own && name === 'dawn' ? 'dawn' : night > 0.5 ? 'night' : part; now.light = hour; now.S3 = S3; now.K3 = K3; now.x = x; { const [da, dc] = toCity(dir.x, dir.z); now.dir = [da, dir.y, dc]; } if (night > 0) skies(); const sig = [...S3, ...K3, ...F3].map((v) => v.toPrecision(3)).join() + part;
-      if (sig !== mixed && t - mixAt > (burn ? 0.09 : 0.25)) { light3.mix({ sky: S3, [part]: K3, fire: F3 }); mixed = sig; mixAt = t; }
+      if (sig !== mixed && t - mixAt > (burn ? 0.09 : 0.25)) { light3.mix({ sky: S3, [part]: K3, fire: F3 }, mixAt < 0); mixed = sig; mixAt = t; } light3.step();
       if (feast) { const [a, c] = toCity(camera.position.x, camera.position.z); feast.step(dt, t, { x: a, y: camera.position.y, z: c }, night); }
       SHARED.uCityOn.value = 1; SHARED.uCityV2W.value.copy(camera.matrixWorld); SHARED.uCityOpen.value = Math.max(1e-6, lum(S3));
       if (adoptN++ % 10 === 0) adoptAll();
@@ -259,7 +264,7 @@ export async function createCity({ renderer, lite = false, light = 'pale', own =
       // the eye: under the roof it opens, by fires at night it closes; it takes a second or two
       if (air) { const [a, c] = toCity(camera.position.x, camera.position.z), k = underRoof(a, camera.position.y, c), open = (lum(S3) + lum(K3) * Math.max(0, dir.y)) / x, ahead = night > 0.05 ? night * seen(camera, a, c, k) : 0, here = Math.max(1e-7, ahead, firelight(a, camera.position.y, c) * 0.5 / x, light3.level(a, camera.position.y, c, k > 0.5) / x + (1 - k) * (lum(K3) / x) * Math.max(0, dir.y) * 0.8); level = { at: here, open, k }; const want = Math.max(-9, Math.min(7.5, -Math.log2(here / Math.max(1e-7, open)) * (here < open ? 0.72 : 0.62))) - 0.6 * night * k; bias = seenIt ? bias + (want - bias) * Math.min(1, dt * 1.6) : want; air.bias = bias; }
       seenIt ||= !held && !begin;          // (whoever has just come has eyes that are used to it)
-      if (begin) { if (ASIDE(renderer)) { held = true; Promise.race([renderer.compileAsync(scene, camera), wait(8000)]).catch(() => {}).then(() => { held = false; }); } begin(); begin = null; }
+      if (begin) { held = true; aside(renderer, scene, camera, scene, { gone: () => gone, most: 8000 }).finally(() => { held = false; }); begin(); begin = null; }
     },
     live(dt, t, body) { bodyAt = body.p; if (!gods) return; const e = gods.update(dt, t, body, seer, dark, now); talk?.step(dt, e, page.can?.() ?? true); heard?.step(dt, e, gods, body, page.yaw?.() ?? 0); },
     /** Somebody asks to speak to whoever is near: true when there is one, and the field is open. */
