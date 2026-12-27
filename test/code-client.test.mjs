@@ -41,7 +41,7 @@ await ok('nothing under src/code parses a string as HTML', () => {
   // ONE EXCEPTION, AND ONLY THIS MUCH OF IT (27 Dec 2026, pages.js: a page a coder made is shown as a page). It is read by a
   // parser that runs and fetches nothing, and its words go to one place, a frame with no leave to do anything: never into
   // this page. Each of the three words is there once; the rest of the rule holds in that file too (test/pages.test.mjs).
-  const PAGES = 'src/code/pages.js', once = [/new DOMParser\(\)\.parseFromString\(t, 'text\/html'\)/, /doc\.documentElement\.outerHTML/, /f\.setAttribute\('sandbox', ''\);.*f\.setAttribute\('srcdoc', html\)/];
+  const PAGES = 'src/code/pages.js', once = [/new DOMParser\(\)\.parseFromString\(t, 'text\/html'\)/, /written: read\(Element, 'outerHTML'\)/, /f\.setAttribute\('sandbox', ''\);.*f\.setAttribute\('srcdoc', html\)/];
   for (const f of CODE_FILES) {
     let src = read(f).replace(/^\s*\/\/.*$/gm, '');
     if (f === PAGES) for (const re of once) { assert.match(src, re); src = src.replace(re, ''); }
