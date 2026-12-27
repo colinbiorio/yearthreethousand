@@ -270,12 +270,12 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     thumbing();
   }
   // ---- UNDER THE THUMB (thumbs.mjs): the buttons on the glass say what they do where the body is now; asked every frame, touched when it changes
-  let thumbed = '', climbing = 0, settling = null, hand = '', handT = 0;
+  let thumbed = '', climbing = 0, settling = null, does = '', doesT = 0;
   const overLand = (p) => !!K.world.ground && K.world.ground.height(p[0], p[2]) > 0.5;
   function thumbing() {
     if (!touch || !root || !K) return; const S = K.space, near = !S && !K.aboard && K.body.grounded !== false ? nearShip(K.world.ships, K.body.p) : null;
-    if (S || K.aboard || K.body.light) hand = ''; else { const now = performance.now(); if (now > handT) { handT = now + 200; hand = handOf(K.world.things, K.body.p, K.eye.yaw + Math.PI); } }          // (looked for five times a second)
-    const T = thumbs({ hand, inSpace: !!S, space: S?.deed, still: !!S?.still, aboard: !!K.aboard, climbing: climbing > 0, settling: !!settling, ...(K.aboard && !S ? { high: K.aboard.p[1] - floorAt(K.aboard.p[0], K.aboard.p[2]) - SHIP_KIND[K.aboard.kind].hover, under: sunk() ? 'the sea floor' : overLand(K.aboard.p) ? 'the ground' : K.place === 'island' ? 'the island' : 'the water' } : {}), light: !!K.aboard?.light, sky: K.place !== 'town', near: near?.kind, ours: S || K.aboard || K.place === 'city' || K.place === 'road' ? '' : K.world.ships[0]?.kind, flying: K.body.flying, ...(S || K.aboard ? {} : { under: K.body.under, swims: K.body.swim && K.world.ground?.deep }) });
+    if (S || K.aboard || K.body.light) does = ''; else { const now = performance.now(); if (now > doesT) { doesT = now + 200; does = handOf(K.world.things, K.body.p, K.eye.yaw + Math.PI); } }          // (looked for five times a second)
+    const T = thumbs({ hand: does, inSpace: !!S, space: S?.deed, still: !!S?.still, aboard: !!K.aboard, climbing: climbing > 0, settling: !!settling, ...(K.aboard && !S ? { high: K.aboard.p[1] - floorAt(K.aboard.p[0], K.aboard.p[2]) - SHIP_KIND[K.aboard.kind].hover, under: sunk() ? 'the sea floor' : overLand(K.aboard.p) ? 'the ground' : K.place === 'island' ? 'the island' : 'the water' } : {}), light: !!K.aboard?.light, sky: K.place !== 'town', near: near?.kind, ours: S || K.aboard || K.place === 'city' || K.place === 'road' ? '' : K.world.ships[0]?.kind, flying: K.body.flying, ...(S || K.aboard ? {} : { under: K.body.under, swims: K.body.swim && K.world.ground?.deep }) });
     const key = `${T.up}|${T.down}|${T.dash}|${T.off?.text}|${T.deed?.id}|${T.deed?.text}`; if (key === thumbed) return; thumbed = key;
     const set = (id, text, label) => { const el = $(id); if (!el) return; el.hidden = !text; if (!text) { if (label) input.hold(label, false); return; } if (el.textContent !== text) { el.textContent = text; el.setAttribute('aria-label', text[0].toUpperCase() + text.slice(1)); } };
     set('#game-t-jump', T.up, 'jump'); set('#game-t-sink', T.down, 'down'); set('#game-t-dash', T.dash ? 'dash' : '', 'dash'); set('#game-t-deed', T.deed?.text || ''); set('#game-off', T.off?.text || ''); $('#game-off').dataset.deed = T.off?.id || '';
@@ -295,7 +295,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   function deed(id) {
     if (!K || menu.isOpen() || chooser.isOpen()) return;
     if (id === 'climb') { climbing = K.aboard ? 1e-3 : 0; if (climbing) say('up through the air · the stick takes it back', 4); } else if (id === 'level') { climbing = 0; settling = null; if (K.aboard) { setThrottle(K.aboard, 0); K.aboard.v = [0, 0, 0]; } } else if (id === 'settle') settle(); else if (id === 'call') { const s = K.world.ships[0]; if (s) putShip(s.kind); } else if (id === 'board' || id === 'off') boardOrLeave(); else K.space?.act(id);
-    handT = 0; thumbing();
+    doesT = 0; thumbing();
   }
   function modeTo(mode, tell = true) {
     st.mode = setMode(K.body, mode); save(); showMode(); menu?.render();
