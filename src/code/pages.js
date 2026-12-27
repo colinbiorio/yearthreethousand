@@ -116,7 +116,7 @@ export function shutFrame(html, title) {
 }
 
 export function createPages(d) {
-  let sid = null, made = [], on = null, shown = '', view = 'desk', asked = 0, timer = 0, listWas = '', eye = null;
+  let sid = null, made = [], on = null, shown = '', drew = '', view = 'desk', asked = 0, timer = 0, listWas = '', eye = null;
   let picked = null;   // one chosen by hand is held to; else the newest is shown
   const list = h('div.pg-list', { role: 'toolbar', 'aria-label': 'Pages and documents' }), stage = h('div.pg-stage'), notes = h('div.pg-notes'), bar = h('div.pg-bar');
   const key = (x) => (x ? x.cwd + '\n' + x.path : '');
@@ -139,7 +139,7 @@ export function createPages(d) {
   async function look() {
     const x = on, n = ++asked; if (!x || !d.up('pages')) return;
     const late = () => n !== asked || !d.up('pages');
-    let el = null, note = [], bad = '';
+    let el = null, note = [], bad = '', words0 = '';
     if (!able()) bad = d.version() === '0' ? 'Looking…' : 'This comes with a newer y3kode: press “update y3kode”.';
     else if (x.kind === 'picture') { const src = await picture(x.cwd, x.path); if (src) el = h('img.pg-pic', { src, alt: name(x) }); else bad = d.least(d.version(), PICTURE_ENGINE) ? 'That picture could not be read.' : 'Pictures come with a newer y3kode: press “update y3kode”.'; }
     else {
@@ -150,14 +150,14 @@ export function createPages(d) {
       else {
         let room = PIC_CHARS;
         const got = await shutIn(r.text, x.path, { read: async (p) => (await words(x.cwd, p)).text ?? null, picture: async (p) => { const s = await picture(x.cwd, p); return s && (room -= s.length) > 0 ? s : null; } }).catch(() => null);
-        if (got) { el = shutFrame(got.html, name(x)); if (got.scripts) note.push('scripts'); if (got.out) note.push('out'); } else bad = 'That page could not be drawn.';
+        if (got) { words0 = got.html; el = shutFrame(got.html, name(x)); if (got.scripts) note.push('scripts'); if (got.out) note.push('out'); } else bad = 'That page could not be drawn.';
       }
       if (r.cut) note.push('cut');
     }
     if (late()) return;
     // the one before stays until the new one has come, so that a change is seen as a change and not as a blink
     const was = [...stage.children];
-    const same = !bad && shown === key(x) && was.length === 1 && el.classList.contains('pg-frame') && was[0].getAttribute('srcdoc') === el.getAttribute('srcdoc');   // (nothing in it changed: it stays, and where it was read to with it)
+    const same = !bad && shown === key(x) && was.length === 1 && el.classList.contains('pg-frame') && words0 === drew;   // (nothing in it changed: it stays, and where it was read to with it)
     if (same) el = was[0];
     else if (bad) swap(stage, h('div.muted.cv-small', bad));
     else if (shown === key(x) && was.length && el.classList.contains('pg-frame')) {
@@ -165,7 +165,7 @@ export function createPages(d) {
       const done = () => { el.classList.remove('new'); was.forEach((o) => o.remove()); };
       el.addEventListener('load', done, { once: true }); setTimeout(done, 1500);
     } else { const top = shown === key(x) ? stage.scrollTop : 0; swap(stage, el); stage.scrollTop = top; }
-    shown = bad ? '' : key(x);
+    drew = words0; shown = bad ? '' : key(x);
     stage.classList.toggle('is-page', !bad && x.kind === 'page');
     swap(notes, note.includes('scripts') ? h('div.pg-note', h('span', 'Its scripts do not run here. To use it as it is meant, have it served, and open it from Preview.'),
       btn('btn', 'Puts the words in the box for you to send', 'Ask the coder to serve it', () => d.ask(`Serve ${x.cwd === d.session()?.cwd ? x.path : x.cwd.replace(/[\\/]$/, '') + '/' + x.path} on localhost only, leave it running in the background, and tell me when it is up.`))) : null,
