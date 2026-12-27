@@ -5,7 +5,15 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **A Skills panel in y3kode, and the desk tried in Firefox** (y3kode 0.3.77; `y3k-code/adapters/claude.mjs`, `engine.mjs`; `src/code/panels.js`, `code-view.js`, `desk.css`; `test/kit.test.mjs`, `test/preview.test.mjs`).
+- **2026-12-27** (latest) — **The desk made beautiful** (`src/code/orrery.js`, `solids.js`, `deck.js`, `desk.css`, `panels.js`, `code-view.js`, `render/markdown.js`, `render/items.js`; `test/desk.test.mjs`).
+  The page only: nothing of it waits for "update y3kode". The solids are liquid metal now and not lines, each face lit as chrome is. The Jobs panel begins with an orrery: the coder is the sun, in the orb's colours; each job that runs is a
+  body on an orbit of its own, and the steps of the plan are beads on the outermost ring; a job that ends well falls into the sun, one that failed goes out. The panels are lit by the orb, from where it is and in what it wears. A panel comes
+  out of its glyph and goes back into it, the others slide over, a window let go of while it moves glides on, comes to rest whole inside the frame, and stands to the edges of it and of other windows. New words are lit and cool to the page's
+  own colour; a reply that came in one piece arrives paragraph by paragraph. Found on the way: the Smooth tier, which a slow browser reaches by itself, had been stilling the desk as if the person had asked for it. The desk is now still for
+  whoever asked for less motion (their computer's setting, or Motion: less), and for nobody else. Measured with a real Claude at work: 60 frames a second at rest and with the orrery turning, in Firefox drawing without a graphics card; 45 to
+  50 there while a window is dragged on a busy computer (50 with none of the small pictures), after they were moved off the graphics card and the window's edge was no longer cut from a mask; about 100 ms is still lost as a panel opens. In
+  Chrome, 55 to 57 while it was being filmed. Not tried on a real phone, in Safari, or in a Firefox window on a real screen.
+- **2026-12-27** — **A Skills panel in y3kode, and the desk tried in Firefox** (y3kode 0.3.77; `y3k-code/adapters/claude.mjs`, `engine.mjs`; `src/code/panels.js`, `code-view.js`, `desk.css`; `test/kit.test.mjs`, `test/preview.test.mjs`).
   The Skills panel shows, in Claude Code's own words, how it speaks (as it comes, Concise, Explanatory and the rest, and styles of the person's own), its plugins, and every skill it has. A style is chosen by a press, takes effect from its next
   step, and is kept for the folder as Claude Code itself keeps it; Claude Code says yes to any name, so only one it listed is sent, and what is in effect is read back. A skill pressed goes into the message box. A plugin is code that runs on the
   computer, so the page turns none on or off: it lays the line in the Terminal panel for the person to run. In a real Firefox: a panel being dragged ran at 22 to 28 frames a second, because its wide shadow was drawn anew for every frame as it

@@ -680,7 +680,17 @@ time over the edge.
   off: it lays the line in the Terminal panel, and the person runs it.
 - Rules that keep it smooth: nothing blurs what is behind it, what moves moves by
   transform alone, the solids are drawn on one shared clock and rest when unseen,
-  and less motion stills all of it. None of it is fetched at the front door.
+  and less motion stills all of it: `motion.js askedStill`, `:root[data-still]`,
+  which is what the person asked for and not the Smooth tier. None of it is fetched
+  at the front door.
+- What it looks like: the solids are drawn filled, lit as chrome (`solids.js drawSolid`);
+  the Jobs panel's orrery (`orrery.js`) is drawn by their clock and says nothing the
+  rows under it do not; the orb's colours (`heart().tints`, asked every three seconds)
+  are `--t1` and `--t2`, and `--lx`, `--ly` are where the orb is from each panel, written
+  when the desk is laid and never during a drag. New words are wrapped in `.nw` for half
+  a second (`markdown.js lightEnd`): colour only, no letter hidden or moved. A window has
+  its edge as a border, not a mask, and small canvases stay in plain memory
+  (`willReadFrequently`): both cost frames in Firefox when a window was dragged.
 
 ## threads (27 Dec 2026; 0.3.71)
 
