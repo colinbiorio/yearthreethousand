@@ -24,6 +24,9 @@ export function placesOn(d, w, h, n = PICTURE) {
     all += 1 + 2.5 * edge; at.push(x, y); upTo.push(all);
   }
   const out = new Float32Array(n * 4), size = Math.max(x1 - x0, y1 - y0, 1); let j = 0;
+  // as many lights for a bee as for "$20", which is a third as much to cover: so the more there is to cover the larger each is,
+  // or the bee is a faint one (27 Dec 2026, a real Claude's own picture, looked at on a phone's glass)
+  const grain = Math.max(1, Math.min(1.8, Math.sqrt(at.length / 2 / (size * size) / 0.18)));
   for (let k = 0; k < n; k++) {
     const want = ((k + 0.5) / n) * all; while (upTo[j] < want) j++;
     const x = at[j * 2], y = at[j * 2 + 1], i = (y * w + x) * 4, jx = (k * 0.7548777) % 1 - 0.5, jy = (k * 0.5698403) % 1 - 0.5;
@@ -31,7 +34,7 @@ export function placesOn(d, w, h, n = PICTURE) {
     const c = [d[i], d[i + 1], d[i + 2]], lum = (0.21 * c[0] + 0.72 * c[1] + 0.07 * c[2]) / 255, up = Math.max(0, 0.3 - lum) * 255;
     const [r, g, b] = c.map((v) => Math.min(255, Math.round(v + up)));
     const o = ((k * 1597) % n) * 4;      // told out of order, so that it fills everywhere at once
-    out[o] = (x + jx - (x0 + x1) / 2) / size; out[o + 1] = -(y + jy - (y0 + y1) / 2) / size; out[o + 2] = r * 65536 + g * 256 + b; out[o + 3] = 1;
+    out[o] = (x + jx - (x0 + x1) / 2) / size; out[o + 1] = -(y + jy - (y0 + y1) / 2) / size; out[o + 2] = r * 65536 + g * 256 + b; out[o + 3] = grain;
   }
   return out;
 }

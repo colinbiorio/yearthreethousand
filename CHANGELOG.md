@@ -5,7 +5,9 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **The Nile floods** (`src/game/city/year.mjs`, `land.js` `setRiver`, `around.js`, `stage.js`, `door.js` `TIMES`; CITY.md "The flood"; `test/city-flood.test.mjs`). At Karnak the river goes by the date:
+- **2026-12-27** (latest) — **What it holds up is as bright as it is big** (`src/held-up.js` `placesOn`, `src/body.js`; `test/hands.test.mjs`). A real Claude's own pictures, looked at in a browser at a phone's size: "$20" read at a glance and a bee
+  hardly did. Every picture has the same number of lights, and a bee has about three times as much to cover as a number. Now each picture says how large its lights are, from how much of it there is; thin things are as they were.
+- **2026-12-27** — **The Nile floods** (`src/game/city/year.mjs`, `land.js` `setRiver`, `around.js`, `stage.js`, `door.js` `TIMES`; CITY.md "The flood"; `test/city-flood.test.mjs`). At Karnak the river goes by the date:
   lowest in June, brown with silt from July, over all the fields from August into October, when the city stands in it like an island and boats go over the land. The ship at the landing, her plank, the porters, the skiff and Geru rise
   and sink with it. Whoever cannot wait for September finds "the time of the year" in the game's menu while in Karnak: today, harvest, low river or the flood; the Sun, the stars, the fields and what people do go by it. The gods there
   know when the river is over the fields. Mended on the way: evening and night in Karnak come when the Sun is low, in every season, not at one fixed hour; and the visitor's AI is told of Karnak's dawn in its own words. How high the
