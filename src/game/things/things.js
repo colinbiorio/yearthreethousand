@@ -17,7 +17,7 @@ import { aheads, linksOf } from './gear.js';
 import { carryAge, inWords, keepAge, readAge } from './age.js';
 import { afloatAt, hullOf, off, rigged, RUDDER } from './sail.js';
 import { voiceOf } from './voice.js';
-import { add, cross, dot, len, mul, mv, nearest, placed, qaxis, quatM as quatRow, ray, sub, tmv, touch } from './hull.js';
+import { add, cross, dot, len, mul, mv, nearest, placed, qaxis, qmul, quatM as quatRow, ray, sub, tmv, touch } from './hull.js';
 
 export const PERSON = 75, SHOVE = 320, PADDLE = 260, PUMP = 70, CRANK = 90, WIND = 240, TURNS = 2.2, HAND = 1.5;            // kg; N, with the whole body; N, with a paddle, hard
 export const MOST = 120, GROW = 0.9, REACH = 60;                 // things in a place; s it takes to be put together; m it looks for water
@@ -97,6 +97,8 @@ export function createThings({ most = 2400, trunks = null, wind = [0, 0, 0], sit
     // a stream is led to it only where there is higher ground for it to come from
     if (d.streams) { const o = originOf(up[0]), at = list.map((x) => placed(x.hull, x.p, x.q)), n = d.streams.length; d.streams = here?.burns === false ? [] : d.streams.filter((s) => { const w = add(o, mv(up[0].R, s.a)); return s.pump || source(floor, w[0], w[2], w[1]); }).map((s) => ({ ...s, on: holderOf(s, d.pieces, at) })); if (d.streams.length < n) t.noWater = true; if (!d.streams.length) delete d.streams; }
     if (lot) t.lot = lot; P.dig(up); stand(t, up); if (lot) { const by = P.bodies.filter((b) => b.thing !== t.id && T.at(b.thing)?.lot === lot && up.some((u) => len(sub(u.p, b.p)) < u.r + b.r)); if (by.length) P.lap([...up, ...by]); } P.hinges.push(...hinges); string(t, list); setHands(t); if (kite) { line = t.id; for (const b of up) b.v = [0, 3, 0]; }
+    // (a glider is laid along the ground it is set on, a hand's breadth clear of it at its lowest)
+    if (t.design.pieces.some(isWing)) for (const b of bodies(t)) { const n = P.lie(b.p[0], b.p[2]), ax = cross([0, 1, 0], n), s = len(ax); if (s < 0.01) continue; const u = mul(ax, 1 / s), a = Math.asin(Math.min(1, s)), k = Math.sin(a / 2); b.q = qmul([u[0] * k, u[1] * k, u[2] * k, Math.cos(a / 2)], b.q); P.put(b); const gap = Math.min(...b.at.flatMap((o) => o.v.map((v) => v[1] - floor(v[0], v[2])))); b.p = [b.p[0], b.p[1] + 0.03 - gap, b.p[2]]; P.put(b); }
     return { did: 'up', t };
   };
   /** What stands there, made otherwise where it is (../../build.mjs changed): it keeps its place and its heading, a boat its way
@@ -262,7 +264,8 @@ export function createThings({ most = 2400, trunks = null, wind = [0, 0, 0], sit
   /** a glider on the ground that they stand by; and the one they hang under: how high, how fast through the air */
   T.gliderNear = (p, far = 3) => { if (!P.here.air || paddle) return null; let best = null; for (const b of P.bodies) if (b.parts.some((x) => isWing(x.d)) && b.m < 80 && b.wetness < 0.2) { const d = Math.hypot(b.p[0] - p[0], b.p[2] - p[2]); if (d < far && Math.abs(b.lo - p[1]) < 2) { far = d; best = b; } } return best; };
   T.gliding = () => (paddle?.glide ? { b: paddle, high: Math.max(0, paddle.glide.high || 0), speed: paddle.glide.speed || 0, on: !!paddle.glide.on, rise: paddle.v[1] } : null);
-  T.takeGlider = (p) => { const b = T.gliderNear(p); if (!b) return false; T.paddle(false); held = null; line = null; const i = b.parts.findIndex((x) => isWing(x.d)); seat = { b, i, x: [...p], local: tmv(b.R, sub(add(b.at[i].p, mv(b.R, [0, 1, 0]), -UNDER), b.p)), face: [0, 0, -1] }; stood = seat; paddle = b; b.glide = { ahead: 0, side: 0 }; wake(b); return true; };
+  T.takeGlider = (p, yaw = null) => { const b = T.gliderNear(p); if (!b) return false; T.paddle(false); held = null; line = null; const i = b.parts.findIndex((x) => isWing(x.d)); { const n = mv(b.R, [0, 0, -1]), a = (yaw ?? Math.atan2(n[0], n[2])) + Math.PI, q = P.floor(p[0], p[2]); b.q = [0, Math.sin(a / 2), 0, Math.cos(a / 2)]; b.v = [0, 0, 0]; b.w = [0, 0, 0]; b.p = [p[0], b.p[1], p[2]]; P.put(b); const w = b.at[i].p; b.p = add(b.p, [p[0] - w[0], q + UNDER - w[1], p[2] - w[2]]); P.put(b); }      // (lifted level onto their shoulders, its nose the way they look)
+     seat = { b, i, x: [...p], local: tmv(b.R, sub(add(b.at[i].p, mv(b.R, [0, 1, 0]), -UNDER), b.p)), face: [0, 0, -1] }; stood = seat; paddle = b; b.glide = { ahead: 0, side: 0 }; wake(b); return true; };
   T.afloat = () => (stood && stood.b.wetness > 0.02 ? stood.b : null);
   let lost = 0;
   T.paddling = () => !!paddle || !!crank;

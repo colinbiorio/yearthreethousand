@@ -474,7 +474,7 @@ A wing (`things/wing.js`; "canvas box x y z span .02 depth wing" in a design, it
   (faster), back pushes out (slower). Near the ground their legs take over and stop it.
 - **Wind goes up a slope** it meets, and down behind it, less the higher over the ground, so a glider kept before a hill in the wind climbs. No thermals yet.
 - **Simpler than life**: it is turned toward the angle and the lean its rider asks for, as fast as the air it meets allows, rather than by where their
-  weight hangs; its legs forgive a hard landing. No air, no flight.
+  weight hangs; the swoops a glider makes when it is left alone are eased out for them (`even`); left on the ground it is pegged where it lies, along the slope; its legs forgive a hard landing. No air, no flight.
 
 ### Machines that do a job (25 December 2026)
 
