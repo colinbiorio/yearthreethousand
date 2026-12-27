@@ -21,11 +21,11 @@ const how = ${JSON.stringify(how)}, dir = process.env.DATA_DIR, me = process.env
 if (how === 'broken') process.exit(1);
 if (how === 'broken on the data' && real) process.exit(1);
 if (!real && process.env.SECRET) fs.writeFileSync(process.env.TOLD_TO, 'a secret was told');
+process.once('SIGTERM', () => { if (how === 'stubborn') return; setTimeout(() => { log('off'); if (real) fs.rmSync(lock, { force: true }); process.exit(0); }, 60); });
 if (real) { try { fs.writeFileSync(lock, me, { flag: 'wx' }); } catch { log('TWO'); } }
 log('on'); let work = 0;
 const s = http.createServer((q, r) => { if (q.url === '/die') { process.exit(3); } if (q.url === '/think') { process.send?.({ atWork: ++work }); setTimeout(() => { r.end('thought ' + me[0]); process.send?.({ atWork: --work }); }, 700); return; } if (q.url === '/slow') { setTimeout(() => r.end('slow ' + me[0]), 150); return; }
   r.setHeader('content-type', 'application/json'); r.end(JSON.stringify({ ok: !(how === 'dumb'), commit: me })); });
-process.once('SIGTERM', () => { if (how === 'stubborn') return; setTimeout(() => { log('off'); if (real) fs.rmSync(lock, { force: true }); process.exit(0); }, 60); });
 process.once('exit', (c) => { if (c && real) { log('died'); fs.rmSync(lock, { force: true }); } });
 setTimeout(() => s.listen(process.env.PORT, '127.0.0.1', () => { if (how === 'falls' && real) setTimeout(() => process.exit(4), 120); }), 60);
 `;
