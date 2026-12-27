@@ -523,7 +523,10 @@ function heardLine(line) {
         const U = process.env.FAKE_CLAUDE_ULTRA || '';
         const asked = flags.ultracode === true;
         return ok(m.request_id, { effective: { ...(process.env.FAKE_CLAUDE_STYLE || flags.outputStyle ? { outputStyle: process.env.FAKE_CLAUDE_STYLE || flags.outputStyle } : {}) }, applied: { model: 'claude-haiku-4-5-20251001', effort: flags.effortLevel || null, advisor: null,
-          ...(U === 'absent' ? {} : { ultracode: asked && U !== 'unavailable', ultracodeRequested: asked, ultracodeAvailable: U !== 'unavailable' }) } });
+          ...(U === 'absent' ? {} : { ultracode: asked && U !== 'unavailable', ultracodeRequested: asked, ultracodeAvailable: U !== 'unavailable' }) },
+          // (as 2.1.332: each source with its settings, read from the files as they stand; the person's own is made up here)
+          sources: [{ source: 'userSettings', settings: { permissions: { allow: ['Bash(mine:*)'] }, hooks: { Stop: [{ hooks: [{ type: 'command', command: 'say mine' }] }] } } },
+            ...[['projectSettings', 'settings.json'], ['localSettings', 'settings.local.json']].flatMap(([source, name]) => { try { return [{ source, settings: JSON.parse(readFileSync(`${process.cwd()}/.claude/${name}`, 'utf8')) }]; } catch { return []; } })] });
       }
       // (as 2.1.332: it says yes to any style; FAKE_CLAUDE_STYLE is one that another setting holds)
       case 'reload_output_styles': return ok(m.request_id, { available_output_styles: ['default', 'Concise', 'Mine'] });

@@ -7,6 +7,9 @@ import { groundAt, uv, xz } from './plan.js';
 import { NODES, route } from './town.js';
 import { own } from './own.js';
 import { GOLD, face } from './vessels.js';
+import { createScore } from './score.js';
+import { tuneAt } from '../../day-tune.mjs';
+import { when } from '../solar/clock.js';
 
 const DARK = [0.33, 0.20, 0.07], TAU = Math.PI * 2, wrap = (v) => v - TAU * Math.round(v / TAU), ease = (dt, s) => 1 - Math.exp(-dt / s);
 export const NOTES = ['la', 'do', 'mi', 'sol', 'LA', 'DO'], SIZE = [1.7, 1.38, 1.1];
@@ -29,22 +32,27 @@ export function createZhong({ root, S, lite, who, tell, rand }) {
   const [x0, z0] = xz(0, 262), p = { x: x0, z: z0, y: groundAt(0, 262), yaw: 0 }, B = SIZE.map((s, i) => ({ s, i, amp: 0, ph: 0, x: 0, y: 0, z: 0 })), g = { at: 'mid', path: [], to: 'cross', wait: 6, heed: 0, talk: 0, low: 0, act: null, actT: 0, hits: 0, calm: 99, queue: [], idle: 20, met: false, v: 0, ring: 0 }, M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(0, 0, 0, 'YXZ'), V = new THREE.Vector3(), Z = new THREE.Vector3(); let clock = 0;
   const dist = () => Math.hypot(p.x - who.p.x, p.z - who.p.z), play = (l, gap = 0.44) => { let t = Math.max(0.05, g.queue.length ? g.queue[g.queue.length - 1].t + gap : 0.05); for (const n of l) { if (n >= 0) g.queue.push({ n, t }); t += gap; } };
   function strike(n, power = 1) { const b = B[n >> 1]; b.amp = Math.min(1.4, b.amp + power); b.ph = 0; g.ring = 3; tell({ type: 'bell', of: n, power, at: { x: b.x, y: b.y + 0.5 * b.s, z: b.z } }); const w = waves[wave++ % 6]; w.t = 0; w.m.position.set(b.x, b.y + 0.05, b.z); }
+  // the tune of the days, as far as it has come (../../day-tune.mjs): each note leaves its light in the air (score.js), and today's is last and longest
+  const score = createScore({ root }), BEAT = 0.34, hush = () => { if (!g.tune) return; g.queue = g.queue.filter((q) => q.day === undefined); g.tune = null; score.end(); };
+  function tune() { hush(); g.queue.length = 0; const T = g.tune = tuneAt(when()); g.heard = true; let t = 0.7; T.notes.forEach(([n, beats], i) => { const last = i === T.notes.length - 1; if (last) t += BEAT; g.queue.push({ n, t, day: i, last }); t += beats * BEAT; }); score.begin(T, p, who.p); }
   return {
-    g, p, B, dist, play, strike,
+    g, p, B, dist, play, strike, tune, score,
     update(dt, t) {
       clock += dt; g.heed = Math.max(0, g.heed - dt); g.talk = Math.max(0, g.talk - dt); g.ring = Math.max(0, g.ring - dt); g.calm += dt; if (g.calm > 40) g.hits = 0; if ((g.actT -= dt) < 0) g.act = null; const d = dist(), held = g.heed > 0 || g.talk > 0 || d < 5;
       // they go about the city in no hurry, along its ways, and stop for whoever comes near
-      let to = null; if (g.act === 'come' || g.act === 'follow') { if (d > 4.2) to = [who.p.x, who.p.z, d > 14 ? 3.2 : 1.5]; } else if (g.act === 'stay') to = null; else if (!held) { if (g.path.length) to = [...xz(...NODES[g.path[0]]), 0.95]; else if ((g.wait -= dt) < 0) { let k = g.at; while (k === g.at) k = WALK[Math.floor(rand(WALK.length))]; const near = Object.keys(NODES).reduce((a, b) => { const q = (n) => { const [x, z] = xz(...NODES[n]); return Math.hypot(x - p.x, z - p.z); }; return q(b) < q(a) ? b : a; }); g.path = route(near, k) || []; g.at = k; g.wait = rand(14, 34); } }
+      let to = null; if (g.act === 'come' || g.act === 'follow') { if (d > 4.2) to = [who.p.x, who.p.z, d > 14 ? 3.2 : 1.5]; } else if (g.act === 'stay' || g.tune) to = null; else if (!held) { if (g.path.length) to = [...xz(...NODES[g.path[0]]), 0.95]; else if ((g.wait -= dt) < 0) { let k = g.at; while (k === g.at) k = WALK[Math.floor(rand(WALK.length))]; const near = Object.keys(NODES).reduce((a, b) => { const q = (n) => { const [x, z] = xz(...NODES[n]); return Math.hypot(x - p.x, z - p.z); }; return q(b) < q(a) ? b : a; }); g.path = route(near, k) || []; g.at = k; g.wait = rand(14, 34); } }
       let v = 0; if (to) { const dx = to[0] - p.x, dz = to[1] - p.z, l = Math.hypot(dx, dz); if (l < 0.6) g.path.shift(); else { v = to[2]; p.yaw += Math.max(-1.1 * dt, Math.min(1.1 * dt, wrap(Math.atan2(dx, dz) - p.yaw))); p.x += dx / l * g.v * dt; p.z += dz / l * g.v * dt; } } else if (held && d < 14) p.yaw += Math.max(-0.9 * dt, Math.min(0.9 * dt, wrap(Math.atan2(who.p.x - p.x, who.p.z - p.z) - p.yaw))); g.v += (v - g.v) * ease(dt, 0.6); const h = groundAt(...uv(p.x, p.z)); p.y += (h - p.y) * ease(dt, 0.3); g.low += ((g.act === 'low' ? 1 : 0) - g.low) * ease(dt, 1.2);
-      for (const q of g.queue) q.t -= dt; while (g.queue.length && g.queue[0].t <= 0) strike(g.queue.shift().n, 0.8);
-      if (d < 16 && !g.met) { g.met = true; play([0, 2, 3]); tell({ type: 'line', id: 'zhong', of: 'met' }); } if ((g.idle -= dt) < 0) { g.idle = rand(24, 60); if (!g.queue.length && !held) strike(rand() < 0.7 ? 0 : 1, 0.6); }
+      for (const q of g.queue) q.t -= dt; while (g.queue.length && g.queue[0].t <= 0) { const q = g.queue.shift(); strike(q.n, q.last ? 1.4 : 0.8); if (q.day !== undefined) { score.note(q.day); if (q.last) { const T = g.tune; g.tune = null; score.end(9); tell({ type: 'line', id: 'zhong', of: 'tune', day: T.day, whole: T.whole, secs: 8 }); } } } if (g.tune && d > 70) hush(); score.step(dt);
+      // unasked, once, for whoever stays by them a while and is quiet
+      if (!g.heard && g.met && d < 14 && who.still > 5 && !g.queue.length && !g.heed && !g.talk) tune();
+      if (d < 16 && !g.met) { g.met = true; play([0, 2, 3]); tell({ type: 'line', id: 'zhong', of: 'met' }); } if ((g.idle -= dt) < 0) { g.idle = rand(24, 60); if (!g.queue.length && !g.tune && !held) strike(rand() < 0.7 ? 0 : 1, 0.6); }
       const c = Math.cos(p.yaw), s = Math.sin(p.yaw), round = g.act === 'round'; if (round) g.turn = (g.turn || 0) + dt * 0.7; B.forEach((b, i) => { let ox = [-1.55, 0.1, 1.5][i], oz = 0, x = p.x + ox * c + oz * s, z = p.z - ox * s + oz * c, yaw = p.yaw; if (round) { const a = g.turn + i * TAU / 3; x = who.p.x + Math.sin(a) * 3.1; z = who.p.z + Math.cos(a) * 3.1; yaw = a + Math.PI; } const y = p.y + 1.0 + 0.09 * Math.sin(t * 0.7 + i * 1.9) - 0.98 * g.low; const k = b.x ? ease(dt, 0.35) : 1; b.x += (x - b.x) * k; b.z += (z - b.z) * k; b.y = y; b.amp *= Math.exp(-dt / 1.5); b.ph += dt * 5.2; rung.setX(i, b.amp); const lean = 0.05 * g.v, sw = 0.075 * b.amp * Math.sin(b.ph); o.setMatrixAt(i, M.compose(V.set(b.x, b.y, b.z), Q.setFromEuler(E.set(sw - lean, yaw, 0.02 * Math.sin(t * 0.5 + i))), Z.setScalar(b.s))); }); o.instanceMatrix.needsUpdate = rung.needsUpdate = true;
       for (const w of waves) { w.t += dt; const on = w.t < 1.7; w.m.visible = on; if (on) { w.m.scale.setScalar(0.5 + w.t * 7); w.m.material.opacity = 0.5 * (1 - w.t / 1.7) ** 2; } }
     },
     marks(l) { if (dist() < 60) B.forEach((b, i) => { const m = (b.mark ||= { id: 'zhong', r: 0.42 * b.s, bell: i }); m.a = [b.x, b.y + 0.3 * b.s, b.z]; m.b = [b.x, b.y + 1.0 * b.s, b.z]; l.push(m); }); },
     struck(b) { g.hits++; g.calm = 0; const k = B.reduce((a, q) => (Math.hypot(q.x - b.at[0], q.z - b.at[2]) < Math.hypot(a.x - b.at[0], a.z - b.at[2]) ? q : a)); strike(k.i * 2 + (Math.abs((b.at[0] - k.x) * Math.cos(p.yaw) - (b.at[2] - k.z) * Math.sin(p.yaw)) > 0.18 * k.s ? 1 : 0), 0.6 + 0.6 * b.power); tell({ type: 'line', id: 'zhong', of: b.kind === 'tone' ? 'bell' : g.hits > 1 ? 'more' : 'first' }); if (b.kind === 'tone') play([4, 5, 2]); },
-    heed(secs) { g.heed = secs; }, speak(secs) { g.talk = secs; g.heed = Math.min(g.heed, secs + 2); },
-    does: { ring: () => play([0, 2, 4]), come: () => { g.act = 'come'; g.actT = 12; }, round: () => { g.act = 'round'; g.actT = 11; g.turn = Math.atan2(p.x - who.p.x, p.z - who.p.z); }, low: () => { g.act = 'low'; g.actT = 14; }, follow: () => { g.act = 'follow'; g.actT = 90; }, still: () => { g.queue.length = 0; g.act = 'stay'; g.actT = 25; for (const b of B) b.amp = 0; }, go: () => { g.heed = g.talk = 0; g.act = null; g.wait = 0; } },
-    dispose() { root.remove(o); geo.dispose(); mat.dispose(); o.dispose(); rg.dispose(); for (const w of waves) { root.remove(w.m); w.m.material.dispose(); } },
+    heed(secs) { g.heed = secs; }, speak(secs) { hush(); g.talk = secs; g.heed = Math.min(g.heed, secs + 2); },
+    does: { tune: () => { tune(); }, ring: () => { hush(); play([0, 2, 4]); }, come: () => { g.act = 'come'; g.actT = 12; }, round: () => { g.act = 'round'; g.actT = 11; g.turn = Math.atan2(p.x - who.p.x, p.z - who.p.z); }, low: () => { g.act = 'low'; g.actT = 14; }, follow: () => { g.act = 'follow'; g.actT = 90; }, still: () => { hush(); g.queue.length = 0; g.act = 'stay'; g.actT = 25; for (const b of B) b.amp = 0; }, go: () => { g.heed = g.talk = 0; g.act = null; g.wait = 0; } },
+    dispose() { score.dispose(); root.remove(o); geo.dispose(); mat.dispose(); o.dispose(); rg.dispose(); for (const w of waves) { root.remove(w.m); w.m.material.dispose(); } },
   };
 }
