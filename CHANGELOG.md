@@ -5,9 +5,28 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **Time passing over what is built** (`src/game/things/age.js`, `foot-art.js`, `things-art.js`; GAME.md "Time passing over what is built"). What people build in the game grows old by
+- **2026-12-27** (latest) — **What rises by warm air** (`src/game/things/hot-air.js`, `bag-art.js`, `physics.js`, `things.js`, `view.js`, `src/build.mjs`; GAME.md "What rises by warm air"). Its AI can build a paper
+  lantern that is let go into the sky, and a hot air balloon a person rides over the island. Nothing is scripted: the flame warms the air in the bag, the skin loses the heat, and the bag is lifted by the weight of the
+  air it no longer holds, so it takes a while to leave the ground, goes where the wind goes, sinks as it cools, and does nothing where there is no air. The board key takes the burner: ahead burns, back lets warm air
+  out at the top. Also: a machine that hauls on cords (a drawbridge) is given a base by itself, since one a real mind drew pulled down its own gate. Not tried on a real phone. Test: `test/hot-air.test.mjs`.
+- **2026-12-26** — **The open ocean is an ocean** (`src/game/earth/lay.mjs` `waterRound`, `earth/land.js`, `worlds/land.js`; `test/earth.test.mjs`). Somebody who chose a random place on the
+  Earth stood in a white nothing. The water there was never drawn: each ring of it was given the sea floor's bounds, and over deep sea the floor is kilometres down, so the page took the
+  water for out of sight. The sea has its own bounds now, at its own level, on the Earth and on the other worlds that have one.
+- **2026-12-26** — **Nobody is left waiting for a ground that never comes** (`src/game/earth/patience.mjs`, `door.js`, `view.js` `placeTo`, `space/space.js`; `test/patience.test.mjs`).
+  Coming down somewhere on the Earth waited on two things on the side, the note that somebody had come and the picture of the Earth, and if either went unanswered they stood in the void
+  for good with the ground ready. The note is now waited for a moment only, everything else has its time, and a ground that does not come puts the ship back up over it. While it is being lit
+  they can turn back (S, or the wide button on a phone) or choose another place on the map, which did nothing until then. A page older than the site is told to open again.
+- **2026-12-26** — **Time passing over what is built** (`src/game/things/age.js`, `foot-art.js`, `things-art.js`; GAME.md "Time passing over what is built"). What people build in the game grows old by
   real days: silver wood, moss, rust, green copper, grass and small flowers at its foot, and snow that lies on roofs. It is looks only, so nothing made is lost to it. A new tool, a brush, makes fresh what they look
   at, and their AI can do the same or make a thing old at once. Undo now leaves the tool in the hand as it was. Not tried on a real phone. Test: `test/age.test.mjs`.
+- **2026-12-26** — **A day in the old cities** (`src/game/city/day.mjs`, `src/game/tyre/hours.js`, `src/game/babylon/hours.js`, `src/game/zhou/ji.js`; CITY.md "The parts of a day"; `test/city-day.test.mjs`).
+  Karnak had its market by day and its fires at dusk; in Tyre, Babylon and Zhouyuan people did the same at every hour. Now Tyre's garments fold up their stalls at dusk and look at the sea, and at night hang themselves by
+  the sleeves on the dyers' frames; Babylon's people of brick sit round fires, and sleep as neat stacks; in Zhouyuan fewer footprints come at night, with lamps, and rope is twisted by the houses. The true season shows in
+  the work: no bricks are moulded in winter, most who carry from the ships mend sailcloth, and long grass is carried in for the roofs. A god who is spoken to is told what that one of them was doing.
+- **2026-12-26** — **Under the sea, and the northern lights** (`src/game/sea/`, `src/game/earth/aurora.js`; GAME.md; `test/undersea.test.mjs`).
+  The wild Earth's sea can be gone down into, on foot or by ship, to its true floor: coral reefs, kelp forests, eighteen kinds of creature by their depth, the light going red first, and seven
+  real fields of hot springs in the dark. By night in the far north and south the northern lights hang where their ring is thought to have stood in 974 BC. Their own AI can take somebody to
+  the Great Barrier Reef, a kelp forest, the hot springs or the lights. Coasts the survey had written down as a metre of land over the water are water again. Not tried on a real phone.
 - **2026-12-26** — **The quiet between words** (`src/quiet-life.mjs` `lateness`, `createRecall`; `src/held-up.js`, `src/body.js` `dream`, `drowse`; `test/quiet-life.test.mjs`). It had one rest for noon and for three in
   the morning, and nothing that had been said left a mark on it. Now, late, it breathes slowly, its light is low and it stirs less than half as often, with a piece of its own for the night and one for early morning. And in a quiet
   spell something from the conversation comes back to it for a few seconds, faint, inside its own lights: a bee, the sea, whatever its AI held up on a word. Each comes twice and no more, turn about with its own pieces, and goes at a

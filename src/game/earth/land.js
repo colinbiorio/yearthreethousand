@@ -6,10 +6,14 @@ import * as THREE from 'three';
 import { DROPS, createDrops } from '../rings.js';
 import { ISLAND_LIGHTS } from '../island/island.js';
 import { loadArrays, MEAN } from '../island/terrain.js';
-import { RE, RINGS, countryAt, forestAt, warmth } from './lay.mjs';
+import { RE, RINGS, countryAt, forestAt, warmth, waterRound } from './lay.mjs';
 import { createTrees } from './trees.js';
 import { CLOUDS, cloudUniforms, createVeil, hazed, tintClouds } from '../weather-art.js';
 import { under } from '../weather.js';
+import { SEA } from '../sea/glsl.js';
+import { when } from '../solar/clock.js';
+import { everOver } from './aurora.mjs';
+import { within } from './patience.mjs';
 
 export const FAR_EARTH = 260000, RIM = new THREE.Color(0.075, 0.038, 0.016);          // (RIM: past the edge of an eclipse's shadow it is day still: a sunset all the way round)
 const BEND = (1 / (2 * RE)) * 0.86;                    // the Earth's curve, less what the air bends the light round it
@@ -17,7 +21,7 @@ const TILE = 240;                                      // m: every surface's sid
 const PICTURE = '../space/maps/earth.jpg', pictures = new Map();
 /** the picture of the Earth round a place, as numbers (lay.mjs tintAt) */
 export async function tintFor(lat, lon, url = PICTURE, half = 3.4) {
-  let p = pictures.get(url); if (!p) pictures.set(url, p = new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { pictures.delete(url); no(new Error('the picture of the world did not arrive')); }; i.src = new URL(url, import.meta.url).href; }));
+  let p = pictures.get(url); if (!p) { pictures.set(url, p = within(new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { pictures.delete(url); no(new Error('the picture of the world did not arrive')); }; i.src = new URL(url, import.meta.url).href; }), 25000, 'the picture of the world')); p.catch(() => pictures.delete(url)); }
   const img = await p, per = img.naturalWidth / 360, wide = Math.min(180, half / Math.max(0.03, Math.cos(lat * Math.PI / 180))), x0 = Math.floor((lon + 180 - wide) * per), w = Math.min(img.naturalWidth, Math.ceil(wide * 2 * per) + 2), y0 = Math.max(0, Math.floor((90 - lat - half) * per)), h = Math.min(img.naturalHeight - y0, Math.ceil(half * 2 * per) + 2);
   const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d', { willReadFrequently: true });
   for (const o of [0, img.naturalWidth, -img.naturalWidth]) g.drawImage(img, -x0 + o, -y0);
@@ -79,6 +83,8 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
   const U = { uTime: time, uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color() }, ...cloudUniforms(), uStars: { value: 0 }, uThin: { value: 1 }, uDip: { value: 0 }, uPaint: { value: new THREE.Vector3(1, 1, 1) }, uDay: { value: 1 }, uEye: { value: new THREE.Vector3() },
     uCol: { value: null }, uSurf: { value: null }, uMaps: { value: 0 }, uWarm: { value: ground.warm(0, 0) + 0.0062 * Math.max(0, ground.height(0, 0) - ground.lift) }, uLift: { value: ground.lift }, uSilt: { value: ground.town?.lift ? 1 : 0 } };
   U.uSunDir = U.uSun;
+  // SEA: what is under the water is lit by what comes down through it (../sea/): its numbers, moved by sea/under.js once somebody is there
+  const S = { uUnder: { value: 0 }, uSeaT: { value: 0 }, uClear: { value: 40 }, uSeaDay: { value: new THREE.Vector3(1, 1, 1) }, uSeaSun: { value: new THREE.Vector3(0, 1, 0) }, uWater: { value: new THREE.Color(0.01, 0.1, 0.15) }, uLamp: { value: new THREE.Vector4() } }, wild = !ground.dry && !ground.lift; let sea = null, seaAsked = false;
   const skyGeo = new THREE.IcosahedronGeometry(1, 5), skyMat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, side: THREE.BackSide, depthWrite: false, fog: false }); geos.push(skyGeo); mats.push(skyMat);
   const dome = new THREE.Mesh(skyGeo, skyMat); dome.frustumCulled = false; dome.renderOrder = -10; dome.scale.setScalar(1000); scene.add(dome);
   const veil = createVeil(skyGeo, U, { vert: SKY_VERT, toned: true, dip: 'uDip' }); mats.push(veil.material); dome.add(veil);          // (the clouds go before the stars and the Moon)
@@ -91,13 +97,13 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
   const mean = MEAN.map((m) => `vec3(${m.map((x) => x.toFixed(4)).join(', ')})`), FINE = [3.75, 2, 2.5, 1.5, 2, 2], WIDE = [30, 16, 20, 12, 16, 16];
   // (one for each ring, as each has numbers of its own; they share one program)
   const landMat = (own) => { const m = new THREE.MeshStandardMaterial({ roughness: 0.93, metalness: 0, envMapIntensity: 0.35 }); mats.push(m); m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, own);
+    Object.assign(s.uniforms, U, own, S);
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute vec4 aCover; attribute vec4 aHue; uniform vec2 uMid; uniform vec3 uEye; varying vec3 vP; varying vec3 vN; varying vec4 vCover; varying vec3 vHue; varying float vFar; varying float vY;`)
       .replace('#include <begin_vertex>', `vec3 transformed = position; vP = vec3(position.x + uMid.x, position.y, position.z + uMid.y); vN = normalize(normal); vCover = aCover; vHue = aHue.rgb * aHue.rgb; vY = position.y;
       { vec3 w = (modelMatrix * vec4(position, 1.0)).xyz; float d2 = dot(w.xz - uEye.xz, w.xz - uEye.xz); vFar = sqrt(d2); transformed.y -= d2 * ${BEND.toExponential(6)}; }`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying vec3 vP; varying vec3 vN; varying vec4 vCover; varying vec3 vHue; varying float vFar; varying float vY; uniform mediump sampler2DArray uCol; uniform mediump sampler2DArray uSurf; uniform float uMaps, uWarm, uLift, uCut; vec3 eNor; float eRough; float eAo;
+      varying vec3 vP; varying vec3 vN; varying vec4 vCover; varying vec3 vHue; varying float vFar; varying float vY; uniform mediump sampler2DArray uCol; uniform mediump sampler2DArray uSurf; uniform float uMaps, uWarm, uLift, uCut; ${SEA} vec3 eNor; float eRough; float eAo;
       ${NOISE} ${WATER}
       const vec3 EM[6] = vec3[6](${mean.slice(0, 6).join(', ')}); const float EF[6] = float[6](${FINE.map((x) => x.toFixed(2)).join(', ')}); const float EW[6] = float[6](${WIDE.map((x) => x.toFixed(2)).join(', ')});
       void eRead(int i, vec2 uv, vec2 gx, vec2 gy, float wide, out vec4 c, out vec4 s) { float a = EF[i], b = EW[i], l = float(i);
@@ -128,7 +134,7 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
       // from afar the country is the colour the picture of the Earth has it, broken by its own woods, rock and light
       vec3 afar = vHue * (0.82 + 0.5 * en(P / 170.0)) * mix(1.0, 0.72, wood * 0.8); afar = mix(afar, mix(EM[3], afar, 0.45), rock); afar = mix(afar, vec3(0.42, 0.37, 0.28), beach * 0.7);
       alb = mix(afar, alb, close); alb *= mix(1.0, 0.86 + 0.28 * n1, 1.0 - wide * 0.4);
-      if (high < 0.5 && uLift < 1.0) { float wet = 1.0 - smoothstep(-0.1, 0.5, high); alb *= mix(1.0, 0.55, wet); eRough = mix(eRough, 0.35, wet * step(0.0, high)); }
+      if (high < 0.5 && uLift < 1.0) { float wet = 1.0 - smoothstep(-0.1, 0.5, high); alb *= mix(1.0, 0.55, wet * (1.0 - uUnder)); eRough = mix(eRough, 0.35, wet * step(0.0, high)); }
       // snow lies where the year is cold enough for it to stay, not on what is too steep to hold it
       float snow = smoothstep(-1.5, -5.5, warm + (n1 - 0.5) * 3.0 + (n3 - 0.5) * 3.0 + steep * 2.5) * (1.0 - smoothstep(0.75, 1.25, steep + (n2 - 0.5) * 0.3)); snow = max(snow, smoothstep(0.34, 0.6, min(vHue.r, vHue.b)) * (1.0 - smoothstep(0.9, 1.4, steep)) * step(warm, 6.0));
       if (high > 0.3) { alb = mix(alb, vec3(0.80, 0.84, 0.90), snow); eNor = normalize(mix(eNor, N0, snow * 0.75)); eRough = mix(eRough, 0.75, snow); eAo = mix(eAo, 1.0, snow); }
@@ -136,7 +142,8 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = eRough;').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(eNor, 0.0)).xyz);')
       .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= eAo; reflectedLight.indirectSpecular *= eAo;')
       .replace('#include <opaque_fragment>', `if (vCover.a > 0.5) { vec3 view = normalize(vec3(uEyeW - vec3(vP.x, vY, vP.z) - uShift)); outgoingLight = waterCol(view, vP.xz, px, 6.0, vec3(0.05), 0.35); }
-      #include <opaque_fragment>`).replace('void main() {', 'uniform vec3 uEyeW, uShift;\nvoid main() {');
+      if (uUnder > 0.5) { vec3 at = vec3(vP.x, vY, vP.z) + uShift; float g = en(vP.xz / 1.7) * 0.6 + en(vP.xz / 0.5) * 0.4; vec3 bed = mix(diffuseColor.rgb, vec3(0.42, 0.38, 0.29) * (0.72 + 0.4 * g), (1.0 - rock) * smoothstep(1.0, 4.0, -vY)); bed = mix(bed, vec3(0.20, 0.17, 0.14) * (0.6 + 0.8 * g), smoothstep(120.0, 900.0, -vY) * 0.7); vec3 bn = normalize(eNor + vec3(en(vP.xz * vec2(2.1, 0.7)) - 0.5, 0.0, en(vP.zx * vec2(1.1, 2.3)) - 0.5) * 0.35 * (1.0 - rock)); outgoingLight = seaFar(seaLit(at, bn, bed), at, uEyeW); }
+      #include <opaque_fragment>`).replace('#include <fog_fragment>', 'if (uUnder < 0.5) {\n#include <fog_fragment>\n}').replace('void main() {', 'uniform vec3 uEyeW, uShift;\nvoid main() {');
   }; return m; };
   const PER = () => ({ uMid: { value: new THREE.Vector2() }, uCut: { value: 0 }, uEyeW: { value: new THREE.Vector3() }, uShift: { value: new THREE.Vector3() } });
   const seaMat = (own) => { const m = seaMaterial({ ...U, ...own }, BEND); mats.push(m); return m; };
@@ -153,7 +160,7 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
     if (r.pos) {
       const P = new THREE.BufferAttribute(r.pos, 3); o.g.dispose(); o.sg.dispose(); o.g.setAttribute('position', P); o.sg.setAttribute('position', P);
       o.g.setAttribute('normal', new THREE.BufferAttribute(r.nor, 4, true)); o.g.setAttribute('aCover', new THREE.BufferAttribute(r.cover, 4, true)); o.g.setAttribute('aHue', new THREE.BufferAttribute(r.hue, 4, true));
-      o.x = r.ci * r.S; o.z = r.cj * r.S; o.own.uMid.value.set(mod(o.x), mod(o.z)); o.own.uShift.value.set(o.x - mod(o.x), 0, o.z - mod(o.z)); const R = r.S * RINGS.n * 0.75; o.g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, (r.lo + r.hi) / 2 - R * R * BEND / 2, 0), R + (r.hi - r.lo) / 2 + R * R * BEND); o.sg.boundingSphere = o.g.boundingSphere;
+      o.x = r.ci * r.S; o.z = r.cj * r.S; o.own.uMid.value.set(mod(o.x), mod(o.z)); o.own.uShift.value.set(o.x - mod(o.x), 0, o.z - mod(o.z)); const R = r.S * RINGS.n * 0.75; o.g.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, (r.lo + r.hi) / 2 - R * R * BEND / 2, 0), R + (r.hi - r.lo) / 2 + R * R * BEND); const [wy, wr] = waterRound(r.S, BEND); o.sg.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, wy, 0), wr);
       o.land.position.set(o.x, 0, o.z); o.sea.position.set(o.x, 0, o.z); o.on = true; o.hi = r.hi;
     }
     o.g.setIndex(new THREE.BufferAttribute(r.land, 1)); o.sg.setIndex(new THREE.BufferAttribute(r.sea, 1)); o.land.visible = o.on && r.land.length > 0; o.sea.visible = o.on && r.sea.length > 0;
@@ -174,6 +181,13 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
   }
   // ---- what truly stands in that sky (../space/heavens.js): it comes when the ground is there, and nothing waits for it
   const behind = new THREE.Color();
+  // the northern lights, and the southern (aurora.js): fetched on a dark night in a country that can see them
+  let lights = null, lightsAsked = false, toPole = null; const canSee = !ground.dry && !ground.lift && everOver(ground.frame.lat, ground.frame.lon);
+  function shine(dt) {
+    if (!canSee) return; const dark = (lightName === 'night' ? 1 : lightName === 'dusk' ? 0.2 : 0) * (1 - 0.95 * cover);
+    if (!lights) { if (dark > 0.05 && !lightsAsked) { lightsAsked = true; import('./aurora.js').then((m) => { if (dead) return; const q = ground.frame.from(bodyAt[0], bodyAt[2]); toPole = m.poleWay(ground.frame, q[0], q[1]); lights = m.createAurora({ scene, lite }); }).catch((e) => { lightsAsked = false; console.error('[earth] the northern lights could not be hung', e); }); } return; }
+    const q = ground.frame.from(bodyAt[0], bodyAt[2]); lights.step({ dt, lat: q[0], lon: q[1], pole: toPole, dark: S.uUnder.value ? 0 : dark, ms: when() });
+  }
   import('../space/heavens.js').then((m) => { if (!dead) heavens = m.createHeavens({ scene, lat: ground.frame.lat, lon: ground.frame.lon, light: lightName }); }).catch((e) => console.error('[earth] the sky could not be hung', e));
   function hang(dt, camera, height) {
     if (!heavens) return; const s = U.uSun.value; behind.copy(U.uHorizon.value).lerp(U.uZenith.value, Math.pow(Math.max(0, s.y), 0.55)); for (const k of 'rgb') behind[k] += U.uSunCol.value[k] * 0.33 * thin;
@@ -201,19 +215,25 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
     country(p) { const h = ground.height(p[0], p[2]), up = h - ground.lift, [lat, lon] = ground.frame.from(p[0], p[2]), warm = warmth(lat, up), c = countryAt(tint, lat, lon, up, [0, 0, 0]), sea = !ground.dry && up < 0; return { up, warm, is: sea ? (up > -4 ? 'shore' : 'sea') : !ground.dry && up < 3 ? 'shore' : warm < -5 ? 'snow' : forestAt(p[0], p[2], c.wood, warm, Math.max(5, up), Math.hypot(...ground.slope(p[0], p[2], 2))) > 0.4 ? 'wood' : c.green > 0.3 ? 'grass' : 'bare' }; },
     /** the ground worked out for an eye not here yet; has: is ring k drawn, or as near one as that height asks for */
     look(p, high) { worker?.postMessage({ x: p.x, z: p.z, high }); }, has: (k) => rings.some((r) => r.on && r.k <= k),
-    read: () => ({ rings: rings.filter((r) => r.on).map((r) => r.k), waiting, squares: ground.squares(), failed: ground.failed, thin, trees: trees.read(), tris: rings.reduce((a, r) => a + (r.on ? ((r.g.index?.count || 0) + (r.sg.index?.count || 0)) / 3 : 0), 0) }),
+    /** under the sea (../sea/under.js): what is near there, or null */
+    get sea() { return sea; },
+    read: () => ({ rings: rings.filter((r) => r.on).map((r) => r.k), waiting, squares: ground.squares(), failed: ground.failed, thin, trees: trees.read(), sea: sea?.on ? sea.read() : null, tris: rings.reduce((a, r) => a + (r.on ? ((r.g.index?.count || 0) + (r.sg.index?.count || 0)) / 3 : 0), 0) }),
     update(t, camera) {
       const dt = Math.min(0.1, Math.max(0, t - time.value)); time.value = t; const p = camera.position, high = Math.max(1, p.y - (ground.dry ? ground.height(p.x, p.z) : Math.max(0, ground.height(p.x, p.z)))), over = Math.max(0, p.y - ground.lift), now = performance.now();
-      if (worker && now - sent > 120) { sent = now; worker.postMessage({ x: p.x, z: p.z, high }); }
+      const wet = wild && p.y < 0; if (wet !== (S.uUnder.value > 0.5)) { S.uUnder.value = wet ? 1 : 0; sent = 0; if (sea) sea.on = wet; if (!wet) dim(); }
+      if (worker && now - sent > 120) { sent = now; worker.postMessage({ x: p.x, z: p.z, high, under: wet }); }
       const k = Math.exp(-over / 8200); if (Math.abs(k - thin) > 0.01) { thin = k; dim(); } scene.fog.density = L.fog * 0.62 * (0.12 + 0.88 * Math.exp(-over / 5200)); U.uDip.value = Math.sqrt(2 * over / RE);
       // what is near is never cut, and what is far does not fight: the nearest the eye draws goes out with its height
       const near = high < 30 ? 0.1 : Math.min(2, 0.1 + (high - 30) * 0.004); if (Math.abs(near - camera.near) > 0.02) { camera.near = near; camera.updateProjectionMatrix(); }
-      U.uEye.value.copy(p); for (const r of rings) r.own.uEyeW.value.copy(p); dome.position.copy(p); hang(dt, camera, renderer.domElement.height);
+      U.uEye.value.copy(p); for (const r of rings) r.own.uEyeW.value.copy(p); dome.position.copy(p); hang(dt, camera, renderer.domElement.height); shine(dt);
       const b = bodyAt, tx = key.shadow.camera.right * 2 / key.shadow.mapSize.x, X = Math.round(b[0] / tx) * tx, Z = Math.round(b[2] / tx) * tx; key.target.position.set(X, b[1], Z); key.position.copy(U.uSun.value).multiplyScalar(450).add(key.target.position); key.castShadow = high < 260;
       trees.frame(camera, t); if (adoptN++ % 20 === 0) adopt();
+      if (wet) { dim(); const lit = sea ? sea.frame({ camera, dt, t, day: Math.max(0.05, U.uDay.value), sun: U.uSun.value, body: bodyAt, px: renderer.getPixelRatio() }) : 0, l = sea ? sea.light[1] / Math.max(0.05, U.uDay.value) : 1; scene.fog.density = 0; key.intensity *= l; fill.intensity = fill.intensity * l + 0.5 * lit; scene.environmentIntensity = Math.min(1, l + 0.12 * lit); }
     },
-    live(dt, t, body, world) { bodyAt = body.p; trees.live(body.p, Math.max(0, body.p[1] - ground.height(body.p[0], body.p[2])), world?.ships); },
+    live(dt, t, body, world) { bodyAt = body.p;
+      if (wild && !seaAsked && body.p[1] < 60 && ground.height(body.p[0], body.p[2]) < -1) { seaAsked = true; import('../sea/under.js').then((m) => { if (dead) return; sea = m.createUnder({ scene, ground, lite, S, U }); sea.on = S.uUnder.value > 0.5; }).catch((e) => { console.error('[sea] it could not be opened', e); setTimeout(() => { seaAsked = false; }, 5000); }); } trees.live(body.p, Math.max(0, body.p[1] - ground.height(body.p[0], body.p[2])), world?.ships); },
     get heavens() { return heavens; },
-    dispose() { dead = true; heavens?.dispose(); worker?.terminate(); trees.dispose(); envRT?.dispose(); pmrem.dispose(); key.shadow.map?.dispose(); key.dispose(); for (const r of rings) { r.g.dispose(); r.sg.dispose(); } for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); [renderer.shadowMap.enabled, renderer.shadowMap.type] = wasShadow; },
+    get lights() { return lights; },
+    dispose() { dead = true; sea?.dispose(); lights?.dispose(); heavens?.dispose(); worker?.terminate(); trees.dispose(); envRT?.dispose(); pmrem.dispose(); key.shadow.map?.dispose(); key.dispose(); for (const r of rings) { r.g.dispose(); r.sg.dispose(); } for (const g of geos) g.dispose(); for (const m of mats) m.dispose(); [renderer.shadowMap.enabled, renderer.shadowMap.type] = wasShadow; },
   };
 }

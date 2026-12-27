@@ -102,6 +102,9 @@ export function forestAt(x, z, green, warm, high, steep) {
 
 // ---- the rings of ground round the eye: ring k is N cells across, each 4 x 2^k m; a ring's middle is cut out for the one inside it
 export const RINGS = { n: 192, lite: 112, count: 10, first: 4, move: 8, blend: 14 };
+/** the round that holds a ring of water, [its middle's height, its radius], for a ring `S` metres a square on a globe that falls away by `bend`. The water's own, at its own
+ *  level: it once had the sea floor's, which over deep sea is kilometres down, so the sea was taken for out of sight and most of the Earth came up as a white nothing */
+export const waterRound = (S, bend) => { const R = S * RINGS.n * 0.75; return [-R * R * bend / 2, R + R * R * bend]; };
 /** the web map swells toward the poles: a square there is of less ground, and as much is known from a shallower one */
 export const swell = (lat) => Math.max(0, Math.floor(Math.log2(1 / Math.max(0.02, Math.cos(lat * D))) + 0.35));
 export const depthOf = (k, lat = 0) => Math.max(2, (k < 3 ? DEEPEST : 16 - k) - swell(lat));

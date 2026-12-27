@@ -447,7 +447,26 @@ In the same place, "change" (7) turns the row of shapes into a row of things to 
 - **Where:** `things/change.js` (no page; `test/change.test.mjs`), the panel in `byhand.js`, the words in `src/build.mjs`.
 - **Not there:** something fallen over cannot be moved whole, only taken up piece by piece; what turns cannot be stretched; undo is forgotten when the page closes.
 
+### What rises by warm air (27 December 2026)
+
+A bag (`things/hot-air.js`; "canvas ball x y z r bag" in a design) is a ball of cloth, open below. It weighs its cloth, by the square metre, and not
+the ball it is drawn as.
+
+- **Its air** is warmed by what burns under its mouth and cools through its skin, four times a second. Warm air is thinner, and the lift is the weight
+  of the air the bag no longer holds. It goes with the wind, a little faster higher up. No air, no lift.
+- **A paper lantern** (radius 1 or less, "lit") carries its own wick for six minutes, climbs at about 2 m/s, then cools and sinks. Its frame and wick
+  weigh nothing here, since a piece can be drawn no thinner than two centimetres and would be too heavy.
+- **A balloon** has its burner (3 MW, as real ones have) without its being drawn. The board key takes it in the basket: ahead burns, back opens the top.
+  A bag of radius 7 lifts some 380 kg at 80 degrees over the air about it.
+- **Simpler than life**: on the ground and too cool to lift, it stands staked, for the wind would tip it before anyone was in it; and it is turned
+  upright as it flies, where a real one hangs so by its weight. The air is no thinner higher up.
+
+`bag-art.js` draws it: cloth in gores, seen into from below, lit by its flame. `T.how` says "aloft", and its AI is told so.
+
 ### Machines that do a job (25 December 2026)
+
+(Since 27 December: `silled` in `physics.js` ties what stands loose of a machine that hauls on cords, a winch's posts, to its frame along the ground, and gives
+the frame feet toward what it lifts.)
 
 Gears, pulleys, a windlass, a gate on a rope, a catapult, a clock: each works from its parts, by the same physics as the rest. Nothing is played back.
 
@@ -2600,6 +2619,10 @@ true land and heights, no city, road or field of today, in the same year as the 
 - **Places made by hand keep their ground**: a line in `door.js` OWN, and a ship that comes near goes there instead.
 - **Not yet**: rivers are only as wide as the surveys show them, a lake is walked on, there are no animals and no weather.
 
+**Never stuck (`patience.mjs`)**: whatever the way to a place waits for has its time (`within`), what is only good to have is not waited for (`orElse`), and a ground being lit can be given up
+(`lighting.stop()`): S or the wide button in a ship, another place on the map on foot. If it does not come, the ship is put back up over it (`space.back`). A new request on that way needs a
+time of its own; the test reads for it.
+
 ### First light on the Moon and Mars (25 December 2026, `src/game/worlds/`)
 
 The same for the two worlds whose heights are known all over. A ship that comes low over either is let down to its ground, walks,
@@ -2741,6 +2764,23 @@ a known planet. `where to` lists the nearest and finds the rest by name, and a s
   there weighs what it would, and nothing burns. The server keeps only the day a country was first lit.
 - **Not yet**: nobody can name these worlds (a name is words a stranger reads). No weather, rivers or clouds are on them; the
   lava does not burn.
+
+### Under the sea, and the northern lights (26 December 2026, `src/game/sea/`, `src/game/earth/aurora.mjs`, `aurora.js`)
+
+The sea of the wild Earth has an inside. On foot, sink (C) goes under and jump comes up; between, a body goes where the eye looks. A ship sinks onto open
+water and keeps going, no faster than its third notch. Survival too: nobody runs out of breath. Only the Earth's own sea: not the lagoon's, nor a made world's.
+
+- **The floor** is the survey's. Its finer squares (depth 10 and on) mostly know the land alone, so where they say nought the floor is read from depth 9
+  (`ground.js` SEAZ), and coasts whose water had been written down as a metre of land are water again. The knolls of a reef are ours, smaller than the survey sees.
+- **What grows** (`bed.mjs`) goes by warmth, light and slope: coral in warm clear water down to where the light ends, giant kelp off the cold coasts that have it,
+  other weed and sea grass. A piece is worked out from its place, so it is the same for everyone. The warmth is a rule by latitude with the great cold currents, not a survey.
+- **Who passes** goes by depth: reef fish, sardines, tuna, turtles, dolphins, whales above; lanternfish, comb jellies, sperm whales, then anglerfish and rattails below.
+- **The light** loses red first and is gone by a thousand metres; then there is only a lamp that goes with the eye, and what is alive and shines.
+- **The hot springs**: seven real fields where they really are, among them the East Pacific Rise with its red worms and the white towers of the Lost City. How each chimney stands is ours.
+- **The northern lights** are hung in their true place, a hundred kilometres up, in a ring round the magnetic pole of 974 BC. That pole is only roughly known: `POLE` is a choice within what
+  the models say, and it is said so. How strong they are goes by the hour and is made up, the same for everyone. They sway and stream and never flicker.
+
+Everything here is fetched when it is wanted: the sea when somebody is over it, the lights on a dark night in a country that can see them. Test: `test/undersea.test.mjs`.
 
 ### The sound of the universe (25 December 2026, `src/game/ear.mjs`, `src/game/heard.js`)
 

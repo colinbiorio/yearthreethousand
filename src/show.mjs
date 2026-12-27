@@ -25,6 +25,11 @@ export const SHOWS = {
   island: { name: 'Lord Howe Island', place: 'island', is: 'a lagoon and two mountains out of the sea, where nobody has ever lived' },
   karnak: { name: 'Karnak, the great temple at Thebes', place: 'city', is: 'the temple of Amun, whole, with its people and the six who think for themselves there' },
   tyre: { name: 'Tyre, the city on an island', on: 'earth', lat: 33.262, lon: 35.196, to: 0, high: 260, pitch: -0.2, is: 'a city of tall houses on an island in the sea, with ships and purple cloth' },
+  // under its sea (the ship goes down by itself: `dive`, m), and a night of it (`night`: the light there is made night)
+  reef: { name: 'the Great Barrier Reef', on: 'earth', lat: -16.42, lon: 146.0, to: 0, high: 12, dive: 7, pitch: -0.2, is: 'a reef alive with corals and fish, a few metres down in warm clear water; they can step off the ship and swim' },
+  kelp: { name: 'a forest of giant kelp off California', on: 'earth', lat: 36.615, lon: -121.8948, to: 90, high: 12, dive: 6, pitch: 0.05, is: 'brown weed as tall as trees, from the sea floor up to the light, swaying with the swell' },
+  smokers: { name: 'the hot springs of the East Pacific Rise', on: 'earth', lat: 9.8402, lon: -104.2902, to: 45, high: 12, dive: 2540, pitch: -0.1, is: 'two and a half kilometres down in the dark, chimneys that smoke black, and red worms taller than some people' },
+  lights: { name: 'the northern lights over Iceland', on: 'earth', lat: 64.13, lon: -17.0, to: 0, high: 500, night: true, pitch: 0.3, is: 'curtains of green light a hundred kilometres up, over a country nobody has found yet; where the ring of them stood 3,000 years ago is only roughly known' },
   // the Earth and the Moon, from outside
   earthrise: { name: 'the Earth over the edge of the Moon', by: 'moon', rise: 'earth', high: 60, above: 6, is: 'the grey ground of the Moon below, and the Earth small and whole over it, as the first who went there saw it' },
   // worlds
