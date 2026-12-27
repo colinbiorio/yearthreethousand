@@ -7,7 +7,7 @@
 // two pictures, the one there was and the one there is, so a second thing shown is the first one turning into it.
 const ACROSS = 64, DOWN = 40;
 export const PICTURE = ACROSS * DOWN;
-const STAY_S = 2.4, COME_S = 0.7, TURN_S = 0.8;
+const STAY_S = 2.4, COME_S = 0.7, TURN_S = 0.8, SLOW = { stay: 6, come: 2.4, dim: 0.62 };      // SLOW: a thing that comes back to it by itself, in a quiet spell (quiet-life.mjs)
 
 /** Places on a picture: x and y from -0.5 to 0.5, its colour in one number, a size. d: rgba bytes, w by h. null: there is nothing on it. */
 export function placesOn(d, w, h, n = PICTURE) {
@@ -47,26 +47,28 @@ function drawnHere(text) {
 export function createHeldUp({ THREE, u, still = () => false, draw = drawnHere }) {
   const data = new Float32Array(PICTURE * 2 * 4), tex = new THREE.DataTexture(data, ACROSS, DOWN * 2, THREE.RGBAFormat, THREE.FloatType);
   tex.minFilter = tex.magFilter = THREE.NearestFilter; tex.needsUpdate = true; u.uHoldP.value = tex;
-  let here = 0, turn = 1, left = 0, side = -1, age = 0, next = null;
+  let here = 0, turn = 1, left = 0, side = -1, age = 0, next = null, slow = false;
   const kept = new Map(), ease = (v) => v * v * (3 - 2 * v);
   const put = (p) => { data.copyWithin(PICTURE * 4, 0, PICTURE * 4); data.set(p, 0); tex.needsUpdate = true; };
   return {
     get on() { return here > 0 || left > 0; },
     /** → false when this device has no picture for it */
-    show(text) {
+    show(text, dream = false) {
       let p = kept.get(text); if (p === undefined) { p = draw(text); if (kept.size > 40) kept.clear(); kept.set(text, p); }
       if (!p) return false;
+      if (dream) { if (here > 0.02) return false; p = p.slice(); for (let i = 2; i < p.length; i += 4) { const c = p[i], f = (v) => Math.floor(v * SLOW.dim); p[i] = f(Math.floor(c / 65536)) * 65536 + f(Math.floor(c / 256) % 256) * 256 + f(c % 256); } }
+      if (here <= 0.02) slow = dream;      // one that comes while a remembered thing is still going takes its place, inside
       if (here > 0.02 && turn < 1) { next = p; return true; }      // one is still becoming another: this one after it
       const fresh = here <= 0.02; put(p); if (fresh) { data.set(p, PICTURE * 4); side = -side; age = 0; }
-      turn = fresh ? 1 : 0; left = STAY_S + COME_S; return true;
+      turn = fresh ? 1 : 0; left = slow ? SLOW.stay : STAY_S + COME_S; return true;
     },
     away() { left = 0; next = null; },
     /** Once a frame. where: the body on the glass, seen from the eye: { x, y, z, r, halfW, halfH } */
     step(dt, where) {
-      age += dt; left = Math.max(0, left - dt); here = Math.max(0, Math.min(1, here + (left > 0 ? dt : -dt) / COME_S));
+      age += dt; left = Math.max(0, left - dt); here = Math.max(0, Math.min(1, here + (left > 0 ? dt : -dt) / (slow && left > 0 ? SLOW.come : slow ? 1.6 : COME_S)));
       if (turn < 1) { turn = Math.min(1, turn + dt / TURN_S); if (turn === 1 && next) { put(next); next = null; turn = 0; left = STAY_S + COME_S; } }
       u.uHold.value = ease(here); u.uHoldGo.value = ease(turn); if (!here) return;
-      const { x, y, z, r, halfW, halfH } = where, calm = still(), wide = halfW - r > r * 0.75, s = r * (wide ? 0.95 : 1);
+      const { x, y, z, r, halfW, halfH } = where, calm = still(), wide = !slow && halfW - r > r * 0.75, s = r * (wide ? 0.95 : 1);
       // beside it where there is room, one hand and then the other. On a phone its words are above it and theirs below, so there
       // it opens in the middle (uHoldIn), and what it shows is inside it
       const hx = wide ? x + side * Math.min(r * 1.45, halfW - s * 0.6 - side * x) : x;

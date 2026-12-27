@@ -5,10 +5,22 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **A day in the old cities** (`src/game/city/day.mjs`, `src/game/tyre/hours.js`, `src/game/babylon/hours.js`, `src/game/zhou/ji.js`; CITY.md "The parts of a day"; `test/city-day.test.mjs`).
+- **2026-12-26** (latest) — **Time passing over what is built** (`src/game/things/age.js`, `foot-art.js`, `things-art.js`; GAME.md "Time passing over what is built"). What people build in the game grows old by
+  real days: silver wood, moss, rust, green copper, grass and small flowers at its foot, and snow that lies on roofs. It is looks only, so nothing made is lost to it. A new tool, a brush, makes fresh what they look
+  at, and their AI can do the same or make a thing old at once. Undo now leaves the tool in the hand as it was. Not tried on a real phone. Test: `test/age.test.mjs`.
+- **2026-12-26** — **A day in the old cities** (`src/game/city/day.mjs`, `src/game/tyre/hours.js`, `src/game/babylon/hours.js`, `src/game/zhou/ji.js`; CITY.md "The parts of a day"; `test/city-day.test.mjs`).
   Karnak had its market by day and its fires at dusk; in Tyre, Babylon and Zhouyuan people did the same at every hour. Now Tyre's garments fold up their stalls at dusk and look at the sea, and at night hang themselves by
   the sleeves on the dyers' frames; Babylon's people of brick sit round fires, and sleep as neat stacks; in Zhouyuan fewer footprints come at night, with lamps, and rope is twisted by the houses. The true season shows in
   the work: no bricks are moulded in winter, most who carry from the ships mend sailcloth, and long grass is carried in for the roofs. A god who is spoken to is told what that one of them was doing.
+- **2026-12-26** — **Under the sea, and the northern lights** (`src/game/sea/`, `src/game/earth/aurora.js`; GAME.md; `test/undersea.test.mjs`).
+  The wild Earth's sea can be gone down into, on foot or by ship, to its true floor: coral reefs, kelp forests, eighteen kinds of creature by their depth, the light going red first, and seven
+  real fields of hot springs in the dark. By night in the far north and south the northern lights hang where their ring is thought to have stood in 974 BC. Their own AI can take somebody to
+  the Great Barrier Reef, a kelp forest, the hot springs or the lights. Coasts the survey had written down as a metre of land over the water are water again. Not tried on a real phone.
+- **2026-12-26** — **The quiet between words** (`src/quiet-life.mjs` `lateness`, `createRecall`; `src/held-up.js`, `src/body.js` `dream`, `drowse`; `test/quiet-life.test.mjs`). It had one rest for noon and for three in
+  the morning, and nothing that had been said left a mark on it. Now, late, it breathes slowly, its light is low and it stirs less than half as often, with a piece of its own for the night and one for early morning. And in a quiet
+  spell something from the conversation comes back to it for a few seconds, faint, inside its own lights: a bee, the sea, whatever its AI held up on a word. Each comes twice and no more, turn about with its own pieces, and goes at a
+  word or a touch. Which words have a picture is a short list in the page; after a line that carries something heavy, nothing comes back for the rest of that conversation. It is kept in the page, sent nowhere, and forgotten with the
+  conversation. No model is asked. None of it for less motion. A phone left alone still draws half as often.
 - **2026-12-26** — **Changing what stands** (`src/game/things/change.js`, `src/game/byhand.js`, `src/build.mjs`; GAME.md "Changing what stands"). Whatever has been built in the game, by hand or by
   your AI, can be moved, copied, stretched by a side, or made of something else, one piece or all of it, by looking at it and pressing. Undo takes back the last change, your AI's too. Asked, your AI does the same
   in one line without drawing the thing again. A thing called by its exact name is now the one that is changed, not a later one with a longer name. Not tried on a real phone. Test: `test/change.test.mjs`.
