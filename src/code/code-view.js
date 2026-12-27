@@ -3205,9 +3205,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     });
     // FOLLOW UP (slice 5; Colin, 1 Dec 2026: "a follow up button instead of only interrupt would be nice"): while the
     // coder works and there is something in the box, beside stop, a way to say it without stopping. It is what Enter
-    // does then: the line goes to the coder now, which takes it when its turn ends (Claude Code's own queue).
+    // does then: the line goes to the coder now, which takes it at its next step (Claude Code) or when its turn ends.
     const follow = h('button.cv-iconbtn.cv-glyphbtn.cv-follow', { type: 'button', hidden: true,
-      title: 'Follow up (Enter): this goes when its turn ends, without stopping it' }, glyph('follow'));
+      title: 'Follow up (Enter): Claude reads this at its next step, another coder when its turn ends; nothing is stopped' }, glyph('follow'));
     follow.addEventListener('click', () => { const s = currentSession(); if (s) send(s, ta); });
     // the running orbit: a layer turned by transform (see .cv-orbit)
     const orbit = h('i.cv-orbit', { 'aria-hidden': 'true' });

@@ -614,8 +614,8 @@ when its element leaves the page, and every pour when the room closes.
   turning. The camera and the microphone (the chat bar's and kode's) glow in their red with its blink, because what can
   see or hear you says so unmistakably, at least as plainly as the dot did, on a phone and on the lighter path too.
 - **Follow up**: while the coder works and the box has words, a poured arrow beside stop says them without stopping it
-  (what Enter does then: the line goes to Claude Code, which takes it when its turn ends). The line is drawn waiting
-  ("follows up: it goes when this turn ends") until that turn ends.
+  (what Enter does then: the line goes to Claude Code, which gives it to the coder with the next result of a tool: `state.js readBy`; another
+  coder takes it when its turn ends). The line is drawn waiting, and says which, until then.
 - **The orb at the room's centre**: wide, the orb's frame is the window itself, moved so that its centre is the
   room's, under the toolbar's line and between the rails. It is the same size as before. Measured on 1 Dec 2026 it had
   sat at the window's centre, 44px above the middle of the room that can be seen, and a folded rail moved the room

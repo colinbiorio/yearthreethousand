@@ -2381,7 +2381,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       ta.dispatch('input');
       tick();
       assert.ok(!follow().hidden, 'no follow up beside stop with words in the box');
-      assert.match(follow().title, /goes when its turn ends, without stopping it/);
+      assert.match(follow().title, /reads this at its next step.*nothing is stopped/);
       follow().click();
       await settle(); tick();
       assert.deepEqual(asked('session.send').map((o) => o.text), ['and then add the tests']);
@@ -2391,7 +2391,20 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       tick();
       const bubble = () => [...$$('div.it.us')].find((u) => u.querySelector('div.us-text').textContent === 'and then add the tests');
       assert.ok(bubble().classList.contains('queued'));
-      assert.match(bubble().textContent, /follows up: it goes when this turn ends/);
+      assert.match(bubble().textContent, /follows up: it reads this at its next step/);
+      // (Claude Code hands it over with the next result of a tool, and the coder's next words have heard it: 27 Dec 2026)
+      cv._feed({ sid, type: 'message.delta', id: 'fa', block: 0, kind: 'text', text: 'still on the first' }); tick();
+      assert.ok(bubble().classList.contains('queued'), 'words begun before any result have not heard it');
+      cv._feed({ sid, type: 'tool.call', callId: 'fc', name: 'Bash', kind: 'bash', input: { command: 'ls' } }); cv._feed({ sid, type: 'tool.result', callId: 'fc', status: 'ok' }); tick();
+      assert.ok(bubble().classList.contains('queued'), 'handed over, and nothing said yet');
+      cv._feed({ sid, type: 'message.delta', id: 'fb', block: 0, kind: 'text', text: 'Tests, then.' }); tick();
+      assert.ok(!bubble().classList.contains('queued'), 'read: it waits no more, though the turn goes on');
+      // another coder takes it when its turn ends, and says so
+      const T = createState(), other = (e) => apply(T, { sid: 'ox', ...e });
+      other({ type: 'session.started', provider: 'codex', cwd: '/w', mode: 'ask' }); other({ type: 'turn.started' }); other({ type: 'session.state', state: 'running' }); other({ type: 'message.user', text: 'and this' });
+      other({ type: 'tool.call', callId: 'c', name: 'x', kind: 'bash', input: {} }); other({ type: 'tool.result', callId: 'c', status: 'ok' }); other({ type: 'message.delta', id: 'm', block: 0, kind: 'text', text: 'a' });
+      const line = T.sessions.get('ox').items.find((x) => x.kind === 'user');
+      assert.deepEqual([line.queued, line.soon], [true, false]);
       cv._feed({ sid, type: 'turn.ended', status: 'success' });
       tick();
       assert.ok(!bubble().classList.contains('queued'), 'still waiting after its turn came');
