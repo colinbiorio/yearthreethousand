@@ -3,6 +3,7 @@
 // where the ground says that there is a city; every hook of the city hangs on the land's own object, so nothing else need know.
 import { solveBoxes, inBox, rayBox } from '../solids.js';
 import { BODY } from '../world.js';
+import { DARK } from '../city/day.mjs';
 
 // each city's own files. `world`: its walls and its parts, as numbers
 const FILES = {
@@ -13,7 +14,7 @@ const FILES = {
 // what somebody does with what is in their hand (../combat.js events)
 const LINES = { tyre: 'Tyre, 974 BC · an island in the sea · its gods are about, and one of them is a ship', babylon: 'Babylon, 974 BC · mud brick by the Euphrates, in lean years · its gods are about, and one of them is the bricks', zhou: 'Zhouyuan, 974 BC · the walled city of the Zhou under Mount Qi · its gods are about, and one of them is a field' };
 const HANDS = new Set(['cast', 'recall', 'whirl', 'dive', 'slam', 'guard', 'nock', 'loose', 'volley', 'toll', 'circle', 'lash', 'line', 'throw', 'flame', 'jet', 'bind', 'bind-miss']);
-const COME = 6500, GONE = 9000, WAIT = 2600, NIGHT = { dusk: 0.55, night: 1 };
+const COME = 6500, GONE = 9000, WAIT = 2600;
 const own = (b) => (b.own ||= { x0: -b.hx, x1: b.hx, z0: -b.hz, z1: b.hz, y0: b.y0, y1: b.y1 }), out = (b, u, v) => { const c = Math.cos(b.yaw), s = Math.sin(b.yaw); return [b.x + u * c + v * s, b.z - u * s + v * c]; };
 
 /** E: a country lit (door.js), with a city in it → the same, its land and its world to be told of the city */
@@ -38,7 +39,7 @@ export async function settled(E, { renderer, lite, page = null }) {
     L.onward = () => (gods?.O?.bound() ? 'road' : null); if (T.id === 'tyre') L.heads = 'karnak';          // ROAD: Oni, for Egypt
     L.speak = () => !!talk?.open(); L.talking = () => !!talk?.on(); L.busy = () => !!talk?.busy(); L.fought = (c, evs, b, aim) => { if (talk && evs.some((e) => HANDS.has(e.type))) talk.hands(); gods?.fought(c, evs, b, aim); };
     L.tell = (p) => (gods && far({ x: p[0], z: p[2] }) < WIDE + 100 ? { town: T.id, at: partOf(p[0] - T.x, p[1], p[2] - T.z), gods: gods.places() } : null);
-    L.update = (t, camera) => { update(t, camera); const d = far(camera.position); if (!stage && !coming && d < COME) come(L, o); else if (stage && d > GONE) leave(); night = NIGHT[L.light] || 0; stage?.update(t, camera, night); if (feast) { const p = camera.position; feast.step(Math.min(0.1, Math.max(0, t - feastT)), t, { x: p.x - T.x, y: p.y, z: p.z - T.z }, night); } feastT = t; gods?.see?.(camera); };
+    L.update = (t, camera) => { update(t, camera); const d = far(camera.position); if (!stage && !coming && d < COME) come(L, o); else if (stage && d > GONE) leave(); night = DARK[L.light] || 0; stage?.update(t, camera, night); if (feast) { const p = camera.position; feast.step(Math.min(0.1, Math.max(0, t - feastT)), t, { x: p.x - T.x, y: p.y, z: p.z - T.z }, night); } feastT = t; gods?.see?.(camera); };
     L.dispose = () => { if (land === L) { leave(); land = null; } dispose(); };
     return L;
   }

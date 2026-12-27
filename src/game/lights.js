@@ -1,4 +1,4 @@
-// lights.js — THE VOID'S THREE LIGHTS, as numbers (void.js draws them; the
+// lights.js — THE VOID'S FOUR LIGHTS, as numbers (void.js draws them; the
 // controls sheet names them). Each: the sky's top and its horizon, the light's
 // colour, how much of it and where it comes from, how wide the horizon's band
 // is, the floor an inch down and its lattice lines, how much of a mirror the
@@ -8,6 +8,8 @@
 // night a little of the sky's own colour on every side (fill), without which
 // a body between the eye and the glow is only its outline.
 export const LIGHTS = {
+  dawn: { zenith: '#4d6592', horizon: '#f6cfc2', glow: '#ffe3d2', glowAmt: 0.40, glowDir: [0.62, 0.10, -0.78], band: 3.0,
+    floor: '#a3a4b8', line: '#f0cfc8', lineAmt: 0.5, f0: 0.40, mote: '#ffe9dc', moteSolid: 0, stars: 0.18, key: '#ffd6bd', keyAmt: 1.6, env: 0.9, fill: ['#b4bddd', '#e6c2b8'], fillAmt: 0.45 },
   pale: { zenith: '#93adc6', horizon: '#f3f6f9', glow: '#ffffff', glowAmt: 0.30, glowDir: [0.32, 0.30, -0.9], band: 2.6,
     floor: '#dfe7ee', line: '#8fa5ba', lineAmt: 0.55, f0: 0.34, mote: '#ffffff', moteSolid: 1, stars: 0, key: '#ffffff', keyAmt: 1.5, env: 1.0, fill: ['#ffffff', '#dfe7ee'], fillAmt: 0 },
   dusk: { zenith: '#39406e', horizon: '#f2c3a0', glow: '#ffd9b0', glowAmt: 0.42, glowDir: [-0.5, 0.12, -0.86], band: 3.4,

@@ -61,12 +61,26 @@ export const FOLK = [
   { id: 'cook', look: { woman: 1, hair: 'bound', tone: 2, grey: 1 }, day: [{ ...round(H1, 0, 4), pose: 'fan' }], dusk: [{ ...round(H1, 0, 4), pose: 'fan' }], night: [{ ...round(H1, 0, 4), pose: 'heat' }] },
   { id: 'lamp', look: { hair: 'short', long: 1, tone: 1, band: 1 }, day: null, dusk: null, night: [at(-168, 13.2, W, 'stand', { secs: [6, 10], carry: 'lamp' }), at(-129.5, 13.0, E, 'stand', { secs: [5, 9], carry: 'lamp' }), at(-135.6, 32, W, 'stand', { secs: [4, 7], carry: 'lamp' }), at(-156.8, 56.4, N, 'stand', { secs: [5, 9], carry: 'lamp' })] },
 ];
-const PART = { pale: 'day', dusk: 'dusk', night: 'night' };
+/** What each does as the sun comes up. Whoever is not here is still indoors. KNOWN: the first rite in the temple was at first light, and what the god was
+ *  given had to be there for it; bread was made every day. IMAGINED: who stands about, and where. */
+export const DAWN = {
+  bread: sell('bread'), greens: sell('greens'), beer: [{ ...round(H2, 0, 4), pose: 'heat' }], linen: [{ ...round(H2, 1, 4), pose: 'warm' }], fish: [{ ...round(H0, 0, 5), pose: 'fan' }], figs: [{ ...round(H0, 1, 5), pose: 'warm' }], pots: [{ ...round(H0, 2, 5), pose: 'warm' }],
+  grinder: 'day', kneader: 'day', baker: 'day', loaves: 'day', water1: 'day', water2: 'day', bringer1: 'day', bringer2: 'day', cook: 'day', poler: 'day', netman: 'day', porter1: 'dusk', porter2: 'dusk', buyer3: 'dusk', lamp: 'night',
+  tally: [at(-166.5, 2.6, E, 'greet', { secs: [14, 22] }), at(-166.5, 2.6, E, 'stand', { secs: [20, 40] })], buyer1: [at(-149.5, -2.8, E, 'stand', { secs: [30, 60] }), at(-149.5, -2.8, E, 'greet', { secs: [10, 16] })], buyer2: [at(-145.2, 2.4, E, 'arms')],
+};
+/** What some of them do otherwise in one season: { season: { part of the day: { who: stops } } }. In the cold months two have a fire by day as well. */
+export const SEASONS = { winter: { day: { buyer3: [{ ...round(H2, 1, 4), pose: 'warm' }], buyer4: [{ ...round(H2, 2, 4), pose: 'warm', secs: [40, 70] }, { ...before(stall('figs')), pose: 'talk', secs: [10, 18], carry: 'basket' }] } } };
+/** What the year changes in what is sold and carried. KNOWN: grain went down to the boats and away by water in the harvest, in spring (the tomb of Paheri at
+ *  El Kab, where the men are hurried because the river will rise); figs and dates were dried and kept; grapes came in from late summer. */
+export const YEAR = { winter: { fruit: 'dry', cargo: 'jar' }, spring: { fruit: 'dry', cargo: 'grain' }, summer: { fruit: 'fresh', cargo: 'jar' }, autumn: { fruit: 'fresh', cargo: 'jar' } };
+const PART = { dawn: 'dawn', pale: 'day', dusk: 'dusk', night: 'night' };
+/** what somebody does at a part of the day, in a season (nothing: they are indoors) */
+export const stopsFor = (f, part, season = 'summer') => { const own = SEASONS[season]?.[part]?.[f.id]; if (own) return own; if (part !== 'dawn') return f[part] || null; const d = DAWN[f.id]; return typeof d === 'string' ? f[d] || null : d || null; };
 
 /** `D.add(look)`: a body (remet.js), or for the suite anything with an `S`, a `group` and `update`. `who`, `seen`, `tell`, `rand`: gods.js. */
 export function createRemetLife({ D, who, seen, tell = () => {}, rand, few = false }) {
   const list = FOLK.filter((f, i) => !few || i % 3 !== 1 || /poler|netman|baker|bread/.test(f.id)).map((f, i) => ({ f, id: f.id, k: i, body: D.add({ ...f.look, seed: i * 1.37 + 0.2 }), stops: null, at: 0, t: 0, way: [], going: false, on: null, wait: 0, y: 0, turned: 0, mode: '', hold: 0, last: '' }));
-  const g = { part: '', list, skiff: { p: [SKIFF.a, 0, 0], yaw: 0, dir: 1 }, heed: 0, with: null, hits: 0, calm: 99, hush: 0, ring: 0, ringN: 0, met: false, greet: 0, sent: 0 }; let clock = 0;
+  const g = { part: '', season: 'summer', list, skiff: { p: [SKIFF.a, 0, 0], yaw: 0, dir: 1 }, heed: 0, with: null, hits: 0, calm: 99, hush: 0, ring: 0, ringN: 0, met: false, greet: 0, sent: 0 }; let clock = 0;
   const line = (of, more) => tell({ type: 'line', id: 'remet', of, ...more }), S = (p) => p.body.S, far = (p) => Math.hypot(S(p).p.x - who.p.x, S(p).p.z - who.p.z), here = (p) => !!p.stops, low = (p) => Math.abs(S(p).p.y - who.p.y) < 2.2;
   const face = (s, yaw, dt, most = 2.6) => { s.yaw = wrap(s.yaw + clamp(wrap(yaw - s.yaw), -most * dt, most * dt)); };
   const shopStop = (p) => { let s; do { s = STALLS[Math.floor(rand(STALLS.length))]; } while (s.id === p.last || list.some((q) => q !== p && q.last === s.id)); p.last = s.id; const b = before(s, 1.7), o = rand(-0.35, 0.35), side = [Math.cos(s.yaw) * o, -Math.sin(s.yaw) * o]; return { at: [b.at[0] + side[0], b.at[1] + side[1]], yaw: b.yaw, pose: rand() < 0.5 ? 'talk' : rand() < 0.5 ? 'arms' : 'stand', secs: [8, 19], carry: 'basket' }; };
@@ -75,10 +89,10 @@ export function createRemetLife({ D, who, seen, tell = () => {}, rand, few = fal
   function ride(p, stop) { const k = g.skiff, s = S(p), f = [Math.sin(k.yaw), Math.cos(k.yaw)]; s.p.x = k.p[0] + f[0] * stop.on; s.p.z = k.p[2] + f[1] * stop.on; s.p.y = k.p[1] + 0.24; s.yaw = wrap(k.yaw + (stop.pose === 'pole' ? 0 : stop.yaw)); s.v = 0; }
   // the hour has changed: everybody is where that hour has them
   function hour(name) {
-    g.part = name; for (const p of list) { p.stops = p.f.shop && name === 'day' ? [shopStop(p)] : p.f[name] || null; p.at = p.stops ? (p.f.begin || 0) % p.stops.length : 0; p.hold = 0; p.mode = ''; p.body.group.visible = false; if (p.stops) lay(p, p.stops[p.at]); }
+    g.part = name; for (const p of list) { const s = stopsFor(p.f, name, g.season); p.shops = !!p.f.shop && name === 'day' && !s; p.stops = p.shops ? [shopStop(p)] : s; p.at = p.stops ? (p.f.begin || 0) % p.stops.length : 0; p.hold = 0; p.mode = ''; p.body.group.visible = false; if (p.stops) lay(p, p.stops[p.at]); }
     if (name === 'night') { g.skiff.p = [SKIFF.home[0], -4.1, SKIFF.home[1]]; g.skiff.yaw = 0.12; } else { g.skiff.p[0] = SKIFF.a; g.skiff.p[2] = clamp(who.p.z + 9, SKIFF.c0 + 3, SKIFF.c1 - 3); } g.hush = 0; g.ring = 0; g.with = null; tell({ type: 'people', of: 'hour', part: name });
   }
-  function next(p) { if (p.f.shop && g.part === 'day') p.stops = [shopStop(p)]; else p.at = (p.at + 1) % p.stops.length; const stop = p.stops[p.at], s = S(p); if (stop.on !== undefined) return; const via = stop.via ? stop.via.map((q) => [q[0], q[2], q[1]]) : []; const from = via.length ? [via[via.length - 1][0], via[via.length - 1][1]] : [s.p.x, s.p.z];
+  function next(p) { if (p.shops) p.stops = [shopStop(p)]; else p.at = (p.at + 1) % p.stops.length; const stop = p.stops[p.at], s = S(p); if (stop.on !== undefined) return; const via = stop.via ? stop.via.map((q) => [q[0], q[2], q[1]]) : []; const from = via.length ? [via[via.length - 1][0], via[via.length - 1][1]] : [s.p.x, s.p.z];
     // (up a plank and down it by the plank; over the ground by whatever way there is)
     if (stop.via === PLANK) p.way = [...(findWay([s.p.x, s.p.z], [via[0][0], via[0][1]]) || []).slice(0, -1), ...via, [...stop.at, stop.y]]; else if (stop.via) p.way = [...via, ...(findWay(from, stop.at) || [stop.at])]; else p.way = findWay(from, stop.at) || [stop.at]; if (!stop.via) p.way[p.way.length - 1] = stop.at; p.going = true; s.carry = stop.carry === 'jar' && stop.via ? 'shoulder' : stop.carry === 'lamp' ? 'lamp' : stop.carry ? 'head' : 'none'; p.held = stop.carry || null; }
   function walk(p, dt, top) {
@@ -96,9 +110,9 @@ export function createRemetLife({ D, who, seen, tell = () => {}, rand, few = fal
 
   return {
     g, list, hour, nearest,
-    /** `part`: 'pale', 'dusk' or 'night', the light the city stands in. */
-    update(dt, t, body, light = 'pale') {
-      clock = t; void clock; const name = PART[light] || 'day'; if (name !== g.part) hour(name); g.heed = Math.max(0, g.heed - dt); g.hush = Math.max(0, g.hush - dt); g.ring = Math.max(0, g.ring - dt); g.calm += dt; if (g.calm > 30) g.hits = 0; if (g.heed <= 0 && g.hush <= 0) g.with = null;
+    /** `light`: 'dawn', 'pale', 'dusk' or 'night', the light the city stands in; `season`: day.mjs seasonOf. */
+    update(dt, t, body, light = 'pale', season = 'summer') {
+      clock = t; void clock; const name = PART[light] || 'day'; if (name !== g.part || season !== g.season) { g.season = season; hour(name); } g.heed = Math.max(0, g.heed - dt); g.hush = Math.max(0, g.hush - dt); g.ring = Math.max(0, g.ring - dt); g.calm += dt; if (g.calm > 30) g.hits = 0; if (g.heed <= 0 && g.hush <= 0) g.with = null;
       // the skiff goes up the river and comes down it
       const k = g.skiff; if (name !== 'night') { if ((k.dir > 0 && k.p[2] > SKIFF.c1) || (k.dir < 0 && k.p[2] < SKIFF.c0)) k.dir *= -1; const still = g.hush > 0 ? 0 : 1; k.v = (k.v || 0) + (SKIFF.pace * (0.8 + 0.35 * Math.sin(t * 1.38)) * still - (k.v || 0)) * ease(dt, 0.9); k.yaw += clamp(wrap((k.dir > 0 ? 0 : PI) - k.yaw), -0.35 * dt, 0.35 * dt); k.p[0] += Math.sin(k.yaw) * k.v * dt; k.p[0] += (SKIFF.a - k.p[0]) * 0.02 * dt; k.p[2] += Math.cos(k.yaw) * k.v * dt; } k.p[1] = -4.12 + 0.025 * Math.sin(t * 1.1);
       const speaks = g.with;
@@ -107,7 +121,7 @@ export function createRemetLife({ D, who, seen, tell = () => {}, rand, few = fal
         const sees = d < 34 && low(p) || d < 12; let looks = p === speaks || (g.hush > 0 && sees) || (d < 3.4 && low(p) && !(p.going && d > 1.8));
         if (stop.on !== undefined) { ride(p, stop); s.pose = stop.pose; if (g.hush > 0 && d < 50) s.look = who.head; continue; }
         if (p.mode === 'ring') {          // round whoever it is, and quite quiet
-          if (g.ring <= 0) { p.mode = ''; p.going = false; p.way = []; p.at = (p.at + p.stops.length - 1) % p.stops.length; if (p.f.shop && g.part === 'day') p.last = ''; next(p); s.carry = 'none'; p.held = null; } else {
+          if (g.ring <= 0) { p.mode = ''; p.going = false; p.way = []; p.at = (p.at + p.stops.length - 1) % p.stops.length; if (p.shops) p.last = ''; next(p); s.carry = 'none'; p.held = null; } else {
             const a = (p.slot / g.ringN) * 2 * PI + 0.3; let to = null; for (const r of [3.1, 2.5, 3.9]) { const q = [who.p.x + Math.sin(a) * r, who.p.z + Math.cos(a) * r]; if (roomAt(...q)) { to = q; break; } } to ||= [s.p.x, s.p.z]; const m = Math.hypot(to[0] - s.p.x, to[1] - s.p.z); s.carry = 'none'; p.held = null; p.sent -= dt;
             if (m > 0.5 && p.sent <= 0) { p.sent = 0.8; p.way = straight([s.p.x, s.p.z], to) ? [to] : findWay([s.p.x, s.p.z], to) || []; } if (m > 0.3 && p.way.length) walk(p, dt, 3.4); else { s.v += (0 - s.v) * ease(dt, 0.12); s.pose = 'stand'; face(s, Math.atan2(who.p.x - s.p.x, who.p.z - s.p.z), dt, 4); } s.look = who.head; continue; } }
         if (p === speaks || (g.hush > 0 && sees)) { s.v += (0 - s.v) * ease(dt, 0.12); if (s.v < 0.05) s.v = 0; s.look = who.head; const sits = /sell|grind|knead|fan|sit|warm|heat/.test(s.pose); if (!sits) { face(s, Math.atan2(who.p.x - s.p.x, who.p.z - s.p.z), dt, 3); s.pose = p === speaks && p.act ? p.act : 'stand'; } else { if (!p.was) p.was = s.pose; if (/grind|knead|fan/.test(s.pose)) s.pose = 'sell'; } continue; }
@@ -138,7 +152,7 @@ export function createRemetLife({ D, who, seen, tell = () => {}, rand, few = fal
       stop: () => hush(6), gather: () => { if (gather()) line('ring'); }, bring: () => { const p = g.with || nearest(20)?.p; if (!p) return; g.heed = Math.max(g.heed, 8); p.gift = 9; act('talk', 8); line('gift', { does: p.id }); },
     },
     /** What the one spoken to was doing, in the words their mind is told it with (gods.mjs). */
-    doing() { const p = g.with || nearest(9)?.p; return p ? p.id.replace(/\d$/, '') : ''; },
+    doing() { const p = g.with || nearest(9)?.p; if (!p) return ''; const k = p.id.replace(/\d$/, ''), y = YEAR[g.season]; return k === 'figs' && y.fruit === 'dry' ? 'figs dry' : /^(porter|tally)$/.test(k) && y.cargo === 'grain' ? `${k} grain` : k; },
   };
   function act(pose, secs) { const p = g.with || nearest(9)?.p; if (!p) return; g.with = p; p.act = pose; g.heed = Math.max(Math.min(g.heed, secs + 1), secs * 0.8); }
 }

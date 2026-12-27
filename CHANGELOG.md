@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **The open ocean is an ocean** (`src/game/earth/lay.mjs` `waterRound`, `earth/land.js`, `worlds/land.js`; `test/earth.test.mjs`). Somebody who chose a random place on the
+- **2026-12-26** (latest) — **Dawn** (`src/game/lights.js`, `island/island.js`, `space/events.mjs` `sunAt`, `city/stage.js`, `city/remet-life.js`, `tyre/hours.js`, `babylon/hours.js`, `zhou/ji.js`; CITY.md "The parts of a day";
+  `test/city-day.test.mjs`). The game had three lights and now has four: dawn is the first of them in the menu, in every place. In Karnak it is the true one: the Sun comes up a few minutes after you arrive, and near midwinter
+  it does so over the line the temple is built on, behind the gap in the great gate. The four old cities have a morning: bread is set out and offerings are carried to the temple; in Tyre cloth is laid out; in Babylon the stacks of
+  brick get up, and the watcher looks for what rises just before the Sun; in Zhouyuan a cock crows. Karnak has its seasons too: dates and dried figs and a fire by day in winter, sacks of grain at the boats in spring. Mended on the
+  way: on a slow machine, when Karnak was drawn anew in fewer details, the light that had been chosen could be lost. The other three lights are as they were. Not tried on a real phone.
+- **2026-12-26** — **The open ocean is an ocean** (`src/game/earth/lay.mjs` `waterRound`, `earth/land.js`, `worlds/land.js`; `test/earth.test.mjs`). Somebody who chose a random place on the
   Earth stood in a white nothing. The water there was never drawn: each ring of it was given the sea floor's bounds, and over deep sea the floor is kilometres down, so the page took the
   water for out of sight. The sea has its own bounds now, at its own level, on the Earth and on the other worlds that have one.
 - **2026-12-26** — **Nobody is left waiting for a ground that never comes** (`src/game/earth/patience.mjs`, `door.js`, `view.js` `placeTo`, `space/space.js`; `test/patience.test.mjs`).

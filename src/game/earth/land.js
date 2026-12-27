@@ -184,7 +184,7 @@ export function createLand({ renderer, lite = false, light = 'pale', ground, tin
   // the northern lights, and the southern (aurora.js): fetched on a dark night in a country that can see them
   let lights = null, lightsAsked = false, toPole = null; const canSee = !ground.dry && !ground.lift && everOver(ground.frame.lat, ground.frame.lon);
   function shine(dt) {
-    if (!canSee) return; const dark = (lightName === 'night' ? 1 : lightName === 'dusk' ? 0.2 : 0) * (1 - 0.95 * cover);
+    if (!canSee) return; const dark = (lightName === 'night' ? 1 : lightName === 'dusk' || lightName === 'dawn' ? 0.2 : 0) * (1 - 0.95 * cover);
     if (!lights) { if (dark > 0.05 && !lightsAsked) { lightsAsked = true; import('./aurora.js').then((m) => { if (dead) return; const q = ground.frame.from(bodyAt[0], bodyAt[2]); toPole = m.poleWay(ground.frame, q[0], q[1]); lights = m.createAurora({ scene, lite }); }).catch((e) => { lightsAsked = false; console.error('[earth] the northern lights could not be hung', e); }); } return; }
     const q = ground.frame.from(bodyAt[0], bodyAt[2]); lights.step({ dt, lat: q[0], lon: q[1], pole: toPole, dark: S.uUnder.value ? 0 : dark, ms: when() });
   }
