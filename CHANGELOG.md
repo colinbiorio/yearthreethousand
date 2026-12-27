@@ -5,7 +5,9 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-26** (latest) — **The hard ones: a hug, a galloping horse, a city at night** (`src/wardrobe.mjs`; `test/wardrobe.test.mjs`). Said by name, with no account and no mind, the body could become about forty things, most of them
+- **2026-12-27** (latest) — **"Hold my hand" is not a name** (`src/first.mjs` `nameFrom`; `test/first.test.mjs`). When the first card asked for a name, a short thing asked of it, such as "hold my hand" or "show me stars",
+  was kept as its name. Now its body does what was asked, and the card goes on waiting for a name.
+- **2026-12-26** — **The hard ones: a hug, a galloping horse, a city at night** (`src/wardrobe.mjs`; `test/wardrobe.test.mjs`). Said by name, with no account and no mind, the body could become about forty things, most of them
   standing still. Thirty-one more join them, most of them chosen for being hard: two hands held, two friends, a hug, a horse at full gallop, a peacock, an octopus, a skull, a waterfall, a storm. The surfer has a real wave over them now. A few words together
   are understood ("a hand holding a hand", "a horse running"). Nine older ones that were only a hint of the thing (heart, moon, galaxy, star, fire, ring, shell, DNA, infinity) are drawn anew.
   On an upright screen every made form is drawn with larger lights (`src/body.js` `made`): all of them were faint on a phone. Each was drawn, looked at on the body at a computer's size and a phone's, and drawn again until it read at a glance. Two lessons from it are now told to every mind that shapes its
