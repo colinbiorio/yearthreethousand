@@ -2291,11 +2291,22 @@ function forgetEverything(uid, were = null) {
   return { ok: true };
 }
 
+// WHAT IT IS IN THE MIDDLE OF, told to the program that started it (SWAP.md), and to nobody else: how many requests are out
+// that an AI is thinking for, or speaking. An update waits for them, so that a reply being written is not cut (and paid for
+// twice). Counted by the route, from the request to its last byte; run by `npm start` there is no one to tell, and nothing is counted.
+const AT_WORK = /^\/api\/(brain|hologram|flow|place|god|voice|tts|eleven|speak|twenty|phraszle\/(chat|guess)|chess\/think|match\/[a-z0-9]+\/think|code\/(voice|handoff)|computer\/step)(\/|$)/;
+let atWork = 0;
+const tellWork = () => { if (process.connected) try { process.send({ atWork }, () => {}); } catch { /* it has gone */ } };
+function countWork(req, res, path) {
+  if (!process.send || req.method !== 'POST' || !AT_WORK.test(path)) return;
+  atWork++; tellWork(); res.once('close', () => { atWork--; tellWork(); });
+}
 const server = http.createServer(async (req, res) => {
   try {
     // a file by its own name that has gone out before: from memory, at once (delivery.mjs, A RUSH)
     { const out = again(req); if (out) return send(res, 200, out.buf, out.headers); }
     const reqPath = (req.url || '/').split('?')[0];
+    countWork(req, res, reqPath);
     bodyDeadline(req, req.method === 'POST' && reqPath === '/api/posts' ? POST_BODY_MS : BODY_MS);
     if (reqPath.startsWith('/api/') && reqPath !== '/api/health') {
       // /api/posts joins the 'paid' class: its body can carry a 3MB image and it

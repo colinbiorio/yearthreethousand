@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **What was half written at home is there when you come back** (`src/ship.js` noteSaid, takeSaid; `main.js`, `brain.js`; `test/kept-words.test.mjs`).
+- **2026-12-27** (latest) — **An update waits for the reply that is being written** (`swap.mjs`, `server.mjs` AT_WORK, `SWAP.md`; `test/swap.test.mjs`). A reply under way when the site changed was cut, and had been paid for. Now the server tells `swap.mjs`, and nobody else, how many requests an AI is thinking or speaking for,
+  and the change waits until there are none, five minutes at most. Nothing is held meanwhile: the old version goes on for everybody, and the new one is not started on the data until it is gone, as before. A site that is never quiet is changed all the same; the page says of a reply cut then that it was, and does not ask again by itself.
+  `swap.mjs` itself changed, so this one takes a Manual Deploy in Render.
+- **2026-12-27** — **What was half written at home is there when you come back** (`src/ship.js` noteSaid, takeSaid; `main.js`, `brain.js`; `test/kept-words.test.mjs`).
   The travel page leaves by the same tab, and a message half written to the presence was gone on the way Back, as after any reload. It is kept as y3kode's is: in this tab alone, for the same account, for an hour. A sign-out, a deleted account or another account coming in deletes it, and a page whose account has left writes none. A picture beside the words is not kept.
   And a page the Back button brings back whole asks whose the browser is now: it slept through a sign-out in another tab.
 - **2026-12-27** — **The travel page is Orion's Belt** (`src/travel.js`, `portal.js`, `index.html`; `test/travel.test.mjs`).

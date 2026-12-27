@@ -10,8 +10,9 @@
 // whole suite has passed on it, and by nothing else (.github/workflows/live.yml). While there is no `live`, nothing changes. When the two are the same commit and it is not the one running:
 //   1. it is fetched into a folder of its own, beside the old one, off the data disk;
 //   2. it is TRIED on an empty folder, without a key or a secret: one that does not answer goes no further, and nobody notices;
-//   3. the old one is asked to stop, and it is waited for until it is gone. Whoever arrives now is held at the door;
-//   4. the new one is started on the data. If it does not answer, it is stopped, waited for, and the old one is started again.
+//   3. the old one finishes the replies it is writing, five minutes at most, while everybody goes on using it (quiet, below);
+//   4. it is asked to stop, and it is waited for until it is gone. Whoever arrives now is held at the door;
+//   5. the new one is started on the data. If it does not answer, it is stopped, waited for, and the old one is started again.
 // TWO VERSIONS NEVER HAVE THE DATA TOGETHER: start() is the only thing that starts one on it, and it refuses while another lives.
 //
 // It has no key, asks nothing of the site's data, and keeps one small file of its own there (STATE), which says what was running:
@@ -58,7 +59,7 @@ const freePort = () => new Promise((res, rej) => { const s = net.createServer().
 const there = (f) => access(f).then(() => true, () => false);
 
 export function createSwap({ root, data, built, port, env = process.env, from = github, say = (...a) => console.log('[swap]', ...a),
-  versions = join(tmpdir(), 'y3k-versions'), every = 30000, tryFor = 30000, openFor = 45000, stopFor = 25000, holdFor = 60000, bootFor = 60000, proven = 10 * 60000 } = {}) {
+  versions = join(tmpdir(), 'y3k-versions'), every = 30000, tryFor = 30000, openFor = 45000, stopFor = 25000, holdFor = 60000, bootFor = 60000, proven = 10 * 60000, finishFor = 5 * 60000, hush = 1500 } = {}) {
   let child = null, ended = Promise.resolve(), inside = 0, open = false, busy = false, changing = false, stopping = false, now = null, good = null, since = 0, deaths = [];
   const bad = new Set(), told = new Set(), stateFile = join(data, STATE);
   const once = (key, ...a) => { if (!told.has(key)) { told.add(key); say(...a); } };
@@ -86,10 +87,23 @@ export function createSwap({ root, data, built, port, env = process.env, from = 
   async function start(sha) {
     const free = () => { if (child) throw new Error('one is still running'); if (stopping) throw new Error('the door is closing'); };          // never two on the data
     free(); const p = await freePort(); free();
-    const c = child = spawn(process.execPath, ['server.mjs'], { cwd: folder(sha), env: { ...env, PORT: String(p), DATA_DIR: data, RENDER_GIT_COMMIT: sha }, stdio: ['ignore', 'inherit', 'inherit'] });
+    const c = child = spawn(process.execPath, ['server.mjs'], { cwd: folder(sha), env: { ...env, PORT: String(p), DATA_DIR: data, RENDER_GIT_COMMIT: sha }, stdio: ['ignore', 'inherit', 'inherit', 'ipc'] });
+    c.atWork = 0; c.idleSince = Date.now(); c.on('message', (m) => { if (Number.isInteger(m?.atWork)) { c.atWork = m.atWork; c.idleSince = Date.now(); } });          // (server.mjs, AT_WORK; an older one says nothing)
     ended = new Promise((r) => { const done = (why) => { if (child === c) { child = null; open = false; r(); if (!changing && !stopping) died(sha, why); } }; c.once('exit', (code, sig) => done(sig || code)); c.once('error', (e) => { if (c.pid === undefined) done(e.message); }); });
     if (!await answersWithin(p, sha, openFor, () => child === c)) return false;
     inside = p; open = true; now = sha; since = Date.now(); return true;
+  }
+  // NO REPLY IS CUT IF IT CAN BE HELPED: the change waits until nothing is being thought or spoken, and has not been for a
+  // moment (a reply is followed by its voice). Nothing is held meanwhile and nothing stops: this one goes on as if there were no
+  // update. A site that is never quiet is changed all the same when `finishFor` is up; what is cut then, the page says (brain.js, dropped).
+  async function quiet() {
+    const end = Date.now() + finishFor; let told = false;
+    while (!stopping && Date.now() < end) {
+      const c = child; if (c && !changing && !c.atWork && Date.now() - c.idleSince >= hush) return;
+      if (c?.atWork && !told) { told = true; say('waiting for', c.atWork, 'to be finished'); }
+      await wait(25);
+    }
+    if (!stopping) say('not quiet in time:', child?.atWork, 'cut');
   }
   async function stop() {
     open = false; const c = child; if (!c) return;
@@ -125,7 +139,7 @@ export function createSwap({ root, data, built, port, env = process.env, from = 
     if (busy || stopping) return false; busy = true; let old = now, mine = false;
     try {
       if (!await tried(sha)) { bad.add(sha); say(sha.slice(0, 8), 'did not answer when it was tried: the site stays as it is'); return false; }
-      while (changing && !stopping) await wait(20);          // (the one people use ended meanwhile, and is being started again)
+      await quiet(); while (changing && !stopping) await wait(20);          // (the one people use ended meanwhile, and is being started again)
       if (stopping) return false;
       changing = mine = true; old = now; const at = Date.now(); await stop(); if (stopping) return false;
       good = old; await remember(sha);
