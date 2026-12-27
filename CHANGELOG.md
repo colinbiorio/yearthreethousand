@@ -9,6 +9,7 @@ top, and move "(latest)" to it.*
   A site and the server it speaks to are often two repositories, and a conversation held one: the other was reached by its full path and asked about file by file. The Files panel has a chip for each folder now, and "+ folder" opens another: one from before, or one found by
   stepping through the computer, which asks there first if it is new. It is open to that conversation alone, is still open when it is picked up again, and is closed from its chip. The coder reads there freely and changes files by the conversation's own mode, and its card shows
   the change as it does at home. The Changes panel looks at each folder by itself, and a remark on a line names the file in full. With Claude Code only. Tried in Firefox with a real Claude: a second repository opened, read, changed after a yes, and its change reviewed.
+  In a narrow window Esc shuts the panel that stands over the conversation, and stops nothing.
   Not tried on a real phone, on Windows or with a screen reader.
 - **2026-12-27** — **y3kode's panels can be pressed in a narrow window and on a phone** (`src/code/desk.css`; `test/desk.test.mjs`).
   Under 901 pixels a panel opens over the conversation, and there every press on it went through to what lay under it: the rule that lets a panel be pressed was written for the wide desk alone. Seen in Firefox at 820 and 390 pixels, before and after. Not tried on a real phone.
