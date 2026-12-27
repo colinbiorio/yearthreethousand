@@ -271,9 +271,10 @@ city's stuffs is about 25: the painted sheets are nearly nothing, the ground and
 
 ## What the bricks are building (`src/bricks-work.mjs`, `../babylon/work.js`; 27 December 2026)
 
-By the landing in Babylon, on the city's side, Libittu builds an animal of bricks, `HIGH` metres at the shoulder: one from the first crescent to the
+By the landing in Babylon, on the city's side, Libittu builds something of bricks, larger than a house: one from the first crescent to the
 fourteenth day of the month, one from the fifteenth to its end. Twelve days they build, from six to six by the Sun there; then it stands whole until
-the next is begun. `workAt(ms)` is all of it, from the world's clock, so everybody sees the same and nothing is sent or kept. The animal's shape
-is that of `beasts.js`, put into bricks course by course; its legs are walls (`putThere` in `../babylon/town.js`). The page never says what
-it is before it is whole, and Libittu is not told either, but for one sign of it, until somebody guesses right (`workTold`: a mind that was told the answer gave it away). *Made up:* all of it. To look at another day: `?at=2027-01-02T09:00Z`
-shifts everything else too, so in the console `import('/src/game/solar/clock.js')` and `clock.set(Date.parse('…') - ERA)`.
+the next is begun. What it is, is a riddle, and is not said here either: the two files know, and whoever would rather find out by going there
+should not open them. `workAt(ms)` is all of it, from the world's clock, so everybody sees the same and nothing is sent or kept. What stands on the ground is in
+the way of whoever walks there (`putThere` in `../babylon/town.js`). Libittu is not told the answer either, but for one sign of it, until somebody guesses
+right (`workTold`: a mind that was told it gave it away). *Made up:* all of it. To look at another day: `import('/src/game/solar/clock.js')` in the
+console, and `clock.set(Date.parse('…') - ERA)`.
