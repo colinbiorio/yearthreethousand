@@ -1373,7 +1373,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
   await ok('the hands have the look; kode\'s conversation does not; an address it will not open is refused plainly', async () => {
     const tools = async (sid) => (await engine.orb.rpc(sid, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools.map((t) => t.name);
     assert.deepEqual(await tools(hands), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'look', 'push']);   // (and the push, 0.3.35)
-    assert.deepEqual(await tools(kodeSid), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'earlier', 'show']);
+    assert.deepEqual(await tools(kodeSid), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'earlier', 'show', 'thread']);
     const call = (sid, url) => engine.orb.rpc(sid, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'look', arguments: { url } } });
     const no = await call(hands, 'http://127.0.0.1:5173/');
     assert.equal(no.result.isError, true);
