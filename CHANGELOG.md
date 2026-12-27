@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **A smoother page, and Firefox first of all** (`src/mercury-buttons.js` THE ATLAS, `src/game/ready.js`, `src/game/view.js` `lookBar`, `gotReady`, `warm`; `test/smooth.test.mjs`). Colin said the site was sometimes slow. It was
+- **2026-12-27** (latest) — **One sees what others have lit** (`src/game/stars/shared.mjs`, `mark.js`; GAME.md "What others have lit"; `test/shared-sky.test.mjs`). The universe has been one and the same for everyone from the
+  start, but the only sign of another traveller was a word in a list. Now every star somebody has reached has a thin ring of gold round it in the sky; a star lit while one flies, or since one was last here, is told of once; the list can show
+  only the lit ones, with the day; and on the Moon, Mars and the worlds of other stars small lights show where somebody has stood, and a ring of light lies on the ground there. The server still says the day and never who, and nothing of this
+  is told about the Earth. Not tried on a real phone.
+- **2026-12-27** — **A smoother page, and Firefox first of all** (`src/mercury-buttons.js` THE ATLAS, `src/game/ready.js`, `src/game/view.js` `lookBar`, `gotReady`, `warm`; `test/smooth.test.mjs`). Colin said the site was sometimes slow. It was
   measured before anything was changed, in Chrome and in Firefox, on a busy M2 Air with 8 GB; no picture is any plainer for it. (1) Firefox copies the whole of the liquid's canvas each time a glyph is read from it, thirteen times
   a frame: 158 ms of every frame on the front page there. It is read once, and is only as large as its glyphs need. (2) In the game the bar's glyphs were looked at by their pixels every second, which held the page 13 to 150 ms each time;
   now that is done once, and again only when one seems gone. (3) A new place's shaders were all made in its first frame. Now they are made beside the page, or one at a time with a picture between them where a browser cannot (Firefox),
