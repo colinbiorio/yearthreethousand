@@ -16,7 +16,7 @@ export const ASKS = {
   libittu: [act('become a lion', 'lion'), act('become a tower', 'tower'), act('be people again', 'people'), act('greet me', 'greet'), act('fall', 'fall')],
   umamu: [act('come here', 'come'), act('lie down', 'lie'), act('bow', 'bow'), act('call', 'call')],
   // ZHOU
-  zhong: [act('ring', 'ring'), act('go round me', 'round'), act('follow me', 'follow')],
+  zhong: [act('the tune of the days', 'tune'), act('ring', 'ring'), act('go round me', 'round'), act('follow me', 'follow')],
   mu: [act('open your eyes', 'open'), act('leave the bronze', 'large'), act('blink', 'blink')],
   shu: [act('draw an eye', 'eye'), act('draw the mountain', 'mountain'), act('open a path', 'path'), act('make the wind', 'wave')],
   ji: [act('walk with me', 'follow'), act('come and stand round me', 'gather'), act('dance', 'dance'), act('leave a great footprint', 'great')],
