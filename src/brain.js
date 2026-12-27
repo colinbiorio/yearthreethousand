@@ -757,12 +757,12 @@ export async function respond(text, image, paint, presence, { browse = false, pa
       const limit = setTimeout(() => { late = true; ac.abort(); }, ASK_MS);
       let r;
       try {
-        const res = await askSite(() => fetch('/api/brain', {
+        const res = await fetch('/api/brain', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(body),
           signal: ac.signal,
-        }), { signal: ac.signal });
+        });
         r = await res.json();
       } catch (err) {
         // No answer came back at all: it ran out of time, or the fetch could
@@ -816,9 +816,11 @@ export async function respond(text, image, paint, presence, { browse = false, pa
 const IDLE_MS = 45000;
 
 // THE SITE GONE FOR A MOMENT. While it is changed for a newer one it is away for about 24 seconds (measured 27 December
-// 2026), and what answers then is not the site but its host: a 502, 503 or 504 with a page of its own. Nothing was asked
-// of anybody, so the same is asked again every few seconds until the site is there, and the person sees it thinking and
-// not a failure. An answer of the site's own (JSON, or the stream) is never asked for twice, whatever it says.
+// 2026), and what answers then is not the site but its host: a 502, 503 or 504 with a page of its own. On the stream that
+// means no provider was asked: the server sends its headers before it asks one. So the same is asked again every few seconds
+// until the site is there, and the person sees it thinking and not a failure. An answer of the site's own (JSON, or the
+// stream) is never asked for twice, whatever it says. ONLY FOR THE STREAM: /api/brain answers once the whole reply is
+// thought, so the host's error there can come after a provider was asked, and to send it again could be paid for twice.
 const AWAY_MS = 45000, AWAY_STEP = 3000;
 export async function askSite(send, { signal, beat, most = AWAY_MS, step = AWAY_STEP } = {}) {
   for (const t0 = Date.now(); ;) {

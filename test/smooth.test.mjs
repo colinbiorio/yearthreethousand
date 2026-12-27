@@ -47,4 +47,7 @@ assert.ok(src('game/figures/bones.js').includes('for (const g of worn) g.dispose
   assert.deepEqual(await run([says(500, 'text/html')]), [1, 500]); assert.deepEqual(await run([says(429, 'application/json')]), [1, 429]);
   const [n, st] = await run([says(502, 'text/html')], { most: 30 }); assert.ok(n > 1 && st === 502, 'and not for ever');
   const ac = new AbortController(); setTimeout(() => ac.abort(), 5); assert.equal((await run([says(502, 'text/html')], { step: 5000, signal: ac.signal }))[0], 1, 'they cut in: it stops at once'); }
+// …only on the stream: the plain route answers after the whole reply is thought, so its host's error may come after a provider was paid
+{ const b = src('brain.js'); assert.equal(b.split('askSite(').length, 3, 'made once, used once'); assert.ok(b.includes("askSite(() => fetch('/api/brain/stream',")); assert.ok(b.includes("const res = await fetch('/api/brain', {"));
+  const srv = readFileSync(new URL('../server.mjs', import.meta.url), 'utf8'), at = srv.indexOf("'/api/brain/stream'"); assert.ok(at > 0); }
 console.log('smooth: ok');
