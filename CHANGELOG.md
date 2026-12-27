@@ -5,7 +5,10 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **Reviewing work in y3kode, and what it has been allowed** (y3kode 0.3.80; `src/code/remarks.js`, `allowed.js`, `code-view.js`, `deck.js`, `desk.css`, `render/diff.js`, `render/items.js`, `src/brain.js`; `y3k-code/allowed.mjs`, `adapters/claude.mjs`, `engine.mjs`, `protocol.mjs`; `test/remarks.test.mjs`, `test/allowed.test.mjs`).
+- **2026-12-27** (latest) — **A glider** (`src/game/things/wing.js`, `physics.js`, `things.js`, `view.js`, `src/build.mjs`; GAME.md "A glider"). A person asks their AI for a glider, takes it on their shoulders with the
+  board key, runs off a height with it and flies. It is held up by the air it meets, by how fast and at what angle: a long narrow wing goes further, one flown too slowly sinks, and where wind goes up a slope it rises.
+  Left and right lean into a turn, ahead is faster, back slower. Flown in the running game over the island's palms (trunks are in its way, as they are in a body's). Not tried on a real phone. Test: `test/glider.test.mjs`.
+- **2026-12-27** — **Reviewing work in y3kode, and what it has been allowed** (y3kode 0.3.80; `src/code/remarks.js`, `allowed.js`, `code-view.js`, `deck.js`, `desk.css`, `render/diff.js`, `render/items.js`, `src/brain.js`; `y3k-code/allowed.mjs`, `adapters/claude.mjs`, `engine.mjs`, `protocol.mjs`; `test/remarks.test.mjs`, `test/allowed.test.mjs`).
   To say anything about a change, a person had to describe in the message box which file and line they meant. Now a press on a line's number, or a drag over several, or the arrows and Enter, opens a place to write under it. The remarks gather at the
   foot of the Changes panel and go to the coder in one message, each with its file, its lines and their words. "Review all" opens every change in the middle of the desk; a file git does not know yet, which showed nothing, is read there as new.
   An "always" on a permission card was saved in the folder and never seen again: the Allowed panel (`/permissions`) lists each in plain words with "Take back", and the folder's hooks. It only takes away. And a fault found on the way: a card that
