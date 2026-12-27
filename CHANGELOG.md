@@ -5,7 +5,9 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **More than one folder in a y3kode conversation** (y3kode 0.3.82; `src/code/panels.js`, `code-view.js`, `state.js`, `protocol.js`, `desk.css`; `y3k-code/engine.mjs`, `adapters/claude.mjs`, `protocol.mjs`; `test/folders.test.mjs`).
+- **2026-12-27** (latest) — **How a folder begins, whichever coder works in it** (y3kode 0.3.83; `src/code/allowed.js`; `y3k-code/engine.mjs`; `test/allowed.test.mjs`, `test/code-providers.test.mjs`).
+  The Allowed panel shows when new conversations in a folder begin more freely than asking, with "Ask first" to undo it, but only while Claude Code was the one at work there. It says so for Gemini, Codex and OpenCode too. They give y3kode no list of what was allowed for good, and the panel says that. Tested against stand-ins, not with the real three.
+- **2026-12-27** — **More than one folder in a y3kode conversation** (y3kode 0.3.82; `src/code/panels.js`, `code-view.js`, `state.js`, `protocol.js`, `desk.css`; `y3k-code/engine.mjs`, `adapters/claude.mjs`, `protocol.mjs`; `test/folders.test.mjs`).
   A site and the server it speaks to are often two repositories, and a conversation held one: the other was reached by its full path and asked about file by file. The Files panel has a chip for each folder now, and "+ folder" opens another: one from before, or one found by
   stepping through the computer, which asks there first if it is new. It is open to that conversation alone, is still open when it is picked up again, and is closed from its chip. The coder reads there freely and changes files by the conversation's own mode, and its card shows
   the change as it does at home. The Changes panel looks at each folder by itself, and a remark on a line names the file in full. With Claude Code only. Tried in Firefox with a real Claude: a second repository opened, read, changed after a yes, and its change reviewed.

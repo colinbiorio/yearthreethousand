@@ -132,7 +132,9 @@ try {
     assert.doesNotMatch(body.textContent, /How a new conversation/); full.begins = 'auto'; p.show(); await tick();
     assert.match(body.textContent, /How a new conversation here begins.*Auto\./); backs()[0].dispatch('click'); await tick(); assert.equal(asked.at(-1).rule, 'begins'); assert.match(told.at(-1), /asks first/);
     s = { ...s, mode: 'ask' }; p.draw(); s = { ...s, mode: 'auto' }; const looks = asked.length; p.draw(); await new Promise((r) => setTimeout(r, 450)); assert.equal(asked.length, looks + 1, 'the switch moved: it looks again');
-    for (const [x, ver, re] of [[null, 'new', /Open a conversation/], [{ sid: 'c', provider: 'codex' }, 'new', /Only Claude Code/], [{ sid: 'd', provider: 'claude' }, 'old', /newer y3kode/]]) { s = x; v = ver; const n = asked.length; p.draw(); await tick(); assert.match(body.textContent, re); assert.equal(asked.length, n); }
+    const kept = full.rules; Object.assign(full, { unlisted: true, rules: [] }); s = { sid: 'g', provider: 'gemini' }; p.draw(); await tick();
+    assert.match(body.textContent, /begins.*Auto\..*Only Claude Code/); assert.equal(backs().length, 1, 'another coder: how it begins, and the way back'); delete full.unlisted; full.rules = kept;
+    for (const [x, ver, re] of [[null, 'new', /Open a conversation/], [{ sid: 'c', provider: 'codex' }, 'old', /newer y3kode/], [{ sid: 'd', provider: 'claude' }, 'old', /newer y3kode/]]) { s = x; v = ver; const n = asked.length; p.draw(); await tick(); assert.match(body.textContent, re); assert.equal(asked.length, n); }
   });
 } finally { rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 60 }); }
 console.log(`\n${passed} passed`); process.exit(0);

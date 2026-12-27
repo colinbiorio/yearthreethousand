@@ -543,6 +543,12 @@ console.log('\nGemini:');
     assert.ok(logOf(GEMINI_LOG).some((x) => x.kind === 'in' && x.msg.method === 'session/cancel' && x.msg.id === undefined), 'a notification, as ACP requires');
   });
 
+  await ok('how its folder begins is said, and set back to asking', async () => {
+    const a = await w.cmd({ cmd: 'session.allowed', sid: st.sid }); assert.equal(a.ok, true, a.error); assert.deepEqual([a.unlisted, a.begins, a.rules], [true, 'acceptEdits', []]);
+    assert.equal((await w.cmd({ cmd: 'session.takeBack', sid: st.sid, rule: 'begins' })).now.begins, 'ask');
+    assert.equal((await w.cmd({ cmd: 'session.takeBack', sid: st.sid, rule: 'other' })).ok, false);
+  });
+
   await ok('the mode can go to plan, never to "auto"', async () => {
     assert.equal((await w.cmd({ cmd: 'session.setMode', sid: st.sid, mode: 'plan' })).ok, true);
     const no = await w.cmd({ cmd: 'session.setMode', sid: st.sid, mode: 'auto' });

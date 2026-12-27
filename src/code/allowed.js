@@ -6,6 +6,7 @@ import { h, swap } from './dom.js';
 import { MODE_INFO } from './protocol.js';
 
 export const ALLOWED_ENGINE = '0.3.80';
+export const BEGINS_ENGINE = '0.3.83';   // (for a coder that keeps no list: how a conversation in the folder begins)
 const host = (r) => /^domain:(.+)$/.exec(r)?.[1];
 // A rule of Claude Code's in plain words: [what, the thing itself]. One it does not know is shown as it is written.
 export function ruleSaid(rule) {
@@ -31,8 +32,8 @@ export const hookSaid = (k) => { const w = WHEN[k.on] || k.on, tools = /^(PreToo
 
 export function createAllowed(d) {
   let sid = null, got = null, said = '', asked = 0, busy = '', was = '', state = '', mode = '';
-  const why = (s) => (!s ? 'Open a conversation, and what it may do without asking is listed here.' : (s.provider || 'claude') !== 'claude' || s.hands ? 'Only Claude Code keeps such a list.'
-    : d.version() === '0' ? 'Looking…' : !d.least(d.version(), ALLOWED_ENGINE) ? 'This comes with a newer y3kode: update it in Coding tools.' : '');
+  const why = (s) => (!s ? 'Open a conversation, and what it may do without asking is listed here.' : s.hands ? 'Only Claude Code keeps such a list.'
+    : d.version() === '0' ? 'Looking…' : !d.least(d.version(), (s.provider || 'claude') === 'claude' ? ALLOWED_ENGINE : BEGINS_ENGINE) ? 'This comes with a newer y3kode: update it in Coding tools.' : '');
   async function look() {
     const s = d.session(), n = ++asked; if (!d.up('allowed') || !s || why(s)) return;
     const r = await Promise.resolve(d.cmd({ cmd: 'session.allowed', sid: s.sid })).catch(() => null);
@@ -71,6 +72,11 @@ export function createAllowed(d) {
     d.say('allowed', 'Allowed', got ? String(of('allow').length + of('dir').length || '') : '');
     if (no || said || !got) { swap(body, h('div.muted.cv-small', no || said || 'Looking…')); return; }
     const at = body.scrollTop, n = got.beyond, free = got.begins === 'acceptEdits' || got.begins === 'auto';
+    if (got.unlisted) {
+      swap(body, h('div.kt-h', 'How a new conversation here begins'), free ? begins(got.begins) : h('div.muted.cv-small', `${MODE_INFO[got.begins]?.long || MODE_INFO.ask.long}.`),
+        h('div.muted.cv-small.kt-own', 'What was allowed for longer than one conversation is kept by the coder itself, and only Claude Code gives y3kode a list of it.'));
+      return;
+    }
     swap(body,
       // (0.3.81: "for this session" on a card used to become the folder's own way, unsaid; this is where it is seen, and undone)
       free ? [h('div.kt-h', 'How a new conversation here begins'), begins(got.begins)] : null,
