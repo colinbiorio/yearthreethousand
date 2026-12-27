@@ -5,7 +5,12 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **y3kode's panels can be pressed in a narrow window and on a phone** (`src/code/desk.css`; `test/desk.test.mjs`).
+- **2026-12-27** (latest) — **More than one folder in a y3kode conversation** (y3kode 0.3.82; `src/code/panels.js`, `code-view.js`, `state.js`, `protocol.js`, `desk.css`; `y3k-code/engine.mjs`, `adapters/claude.mjs`, `protocol.mjs`; `test/folders.test.mjs`).
+  A site and the server it speaks to are often two repositories, and a conversation held one: the other was reached by its full path and asked about file by file. The Files panel has a chip for each folder now, and "+ folder" opens another: one from before, or one found by
+  stepping through the computer, which asks there first if it is new. It is open to that conversation alone, is still open when it is picked up again, and is closed from its chip. The coder reads there freely and changes files by the conversation's own mode, and its card shows
+  the change as it does at home. The Changes panel looks at each folder by itself, and a remark on a line names the file in full. With Claude Code only. Tried in Firefox with a real Claude: a second repository opened, read, changed after a yes, and its change reviewed.
+  Not tried on a real phone, on Windows or with a screen reader.
+- **2026-12-27** — **y3kode's panels can be pressed in a narrow window and on a phone** (`src/code/desk.css`; `test/desk.test.mjs`).
   Under 901 pixels a panel opens over the conversation, and there every press on it went through to what lay under it: the rule that lets a panel be pressed was written for the wide desk alone. Seen in Firefox at 820 and 390 pixels, before and after. Not tried on a real phone.
 - **2026-12-27** — **A yes in y3kode gives what its button says, and no more** (y3kode 0.3.81; `src/code/allowed.js`, `code-view.js`, `panels.js`, `render/items.js`, `state.js`; `y3k-code/adapters/*.mjs`, `engine.mjs`; `test/allowed.test.mjs`, `test/code-providers.test.mjs`, `test/code-client.test.mjs`).
   Every place where a yes is pressed was read against what is then given. Gemini was sent its first lasting offer whichever was pressed; the one pressed goes now, and with an older y3kode only the first is shown. "Switch to accept edits for this

@@ -877,12 +877,14 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   }
 
   // --- the preview shown on a permission card, computed BEFORE asking ---------
+  let opened = [];   // the folders open to it besides its own (setFolders)
   function previewFor(name, input = {}) {
     const kind = toolKind(name);
     const abs = (p) => (p ? (isAbsolute(p) ? p : resolvePath(cwd, p)) : p);
     try {
       // A PREVIEW READS ONLY INSIDE THE FOLDER (diff.mjs previewable): outside it, the card names the path, no diff
-      if ((name === 'Edit' || name === 'Write') && !previewable(abs(input.file_path), cwd)) return { path: input.file_path, diff: null, outside: true };
+      // (0.3.82: or inside one the person opened beside it)
+      if ((name === 'Edit' || name === 'Write') && ![cwd, ...opened].some((f) => previewable(abs(input.file_path), f))) return { path: input.file_path, diff: null, outside: true };
       if (name === 'Edit') {
         const d = editPreview(abs(input.file_path), input.old_string, input.new_string, !!input.replace_all);
         return { path: input.file_path, diff: d ? [d] : null };
@@ -1581,6 +1583,18 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
     if (!g.ok || !Array.isArray(g.response?.sources)) return { ok: false, error: 'This Claude Code does not say what it has been allowed: run claude update in Terminal.' };
     return { ok: true, ...allowedOf(g.response.sources) };
   }
+  // FOLDERS BESIDES ITS OWN (0.3.82), for this conversation alone: Claude Code reads in them as in its own and asks before it
+  // changes anything there, by the same mode. Held in its own flags, so nothing is written in any folder. The whole list each
+  // time; none shuts them again (tried on 2.1.332, live, both ways). What it then holds is read back.
+  async function setFolders(list) {
+    const r = await control({ subtype: 'apply_flag_settings', settings: { permissions: { additionalDirectories: list } } });
+    if (!r.ok) return { ok: false, error: r.error || 'Claude Code did not take it.' };
+    const g = await control({ subtype: 'get_settings' }), flags = g.ok && Array.isArray(g.response?.sources) ? g.response.sources.find((x) => x?.source === 'flagSettings') : null;
+    const held = flags?.settings?.permissions?.additionalDirectories || [];
+    if (JSON.stringify([...held].sort()) !== JSON.stringify([...list].sort())) return { ok: false, error: 'This Claude Code cannot open another folder from here yet: run claude update in Terminal.' };
+    opened = [...list];
+    return { ok: true };
+  }
   // THE STYLE, kept for the folder as Claude Code's own /config keeps it (its update_settings: outputStyle, in the folder's
   // .claude/settings.local.json), in effect from its next step. It says yes to any name, so only one it listed is sent, and
   // what is in effect is read back.
@@ -1710,7 +1724,7 @@ export function createClaudeAdapter({ sid, cwd, emit, audit, bin, env, tmpDir, c
   }
 
   return {
-    caps: CAPS, start, send, interrupt, stopTask, sideAsk, sideStop, kit, setStyle, allowed, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
+    caps: CAPS, start, send, interrupt, stopTask, sideAsk, sideStop, kit, setStyle, allowed, setFolders, stop, setMode, setModel, setEffort, setFast, setUltracode, answerPermission, answerQuestion,
     contextUsage, limits, mcpToggle, mcpReconnect, up, carriesSystem, setSystemAppend,
     get state() { return state; }, get providerSessionId() { return sessionId; },
     get background() { return bgCalls.size; },   // (0.3.52) commands and helpers still working in the background: the computer stays awake for them
