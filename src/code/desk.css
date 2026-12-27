@@ -131,7 +131,7 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 .th-act { width: 27px; height: 27px; display: grid; place-items: center; border: 0; border-radius: 9px; background: none; color: #aab3c1; cursor: pointer; }
 .th-act:hover { background: rgba(255, 255, 255, 0.1); color: #fff; } .th-act .ic { width: 14px; height: 14px; }
 .th-group { display: flex; align-items: center; gap: 5px; margin: 9px 0 2px 8px; padding: 0; font: inherit; font-size: 0.715rem; font-weight: 500; color: #858e9d; background: none; border: 0; text-align: left; }
-button.th-group { cursor: pointer; } .th-group .ic { width: 11px; height: 11px; transition: transform 0.2s ease; } .th-group[aria-expanded="true"] .ic { transform: rotate(90deg); }
+.dk-body button.th-group.th-group { cursor: pointer; font-size: 0.715rem; color: #858e9d; } .th-group .ic { width: 11px; height: 11px; transition: transform 0.2s ease; } .th-group[aria-expanded="true"] .ic { transform: rotate(90deg); }
 .th-new { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; padding: 9px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 13px; background: rgba(255, 255, 255, 0.03); color: #dfe4ec; font: inherit; font-size: 0.85rem; cursor: pointer; transition: background 0.18s ease, border-color 0.18s ease; }
 .th-new:hover { background: rgba(255, 255, 255, 0.075); border-color: rgba(255, 255, 255, 0.2); } .th-new .ic { width: 14px; height: 14px; transition: transform 0.4s cubic-bezier(0.2, 1.4, 0.4, 1); } .th-new:hover .ic { transform: rotate(90deg); }
 .th-why { line-height: 1.5; padding: 0 4px; }
@@ -144,6 +144,14 @@ button.th-group { cursor: pointer; } .th-group .ic { width: 11px; height: 11px; 
 .jb-bar { display: flex; gap: 3px; height: 4px; } .jb-bar i { flex: 1; border-radius: 3px; background: rgba(255, 255, 255, 0.1); transition: background 0.5s ease; }
 .jb-bar i.done { background: #9fe8b4; } .jb-bar i.on { background: linear-gradient(90deg, #9fd8ff 40%, rgba(255, 255, 255, 0.14)); }
 .dk-body .todos { margin: 0; }
+
+@media (max-width: 900px) {
+  .dk-col.over { width: min(400px, 100%); } .th-when { display: none; }
+  /* the bar is one long line to be drawn sideways here: the way to the threads, and to everything, is at its beginning */
+  .cv-bar > .cv-row, .cv-bar > .cv-row > .cv-meters { display: contents; }
+  .cv-bar .cv-meters > * { order: 2; flex: none; }
+  .cv-bar .cv-meters > :is(.cv-threadsbtn, .cv-findbtn) { order: -1; }
+}
 
 /* --- files --- */
 .fl-top { display: flex; align-items: center; gap: 7px; position: sticky; top: -2px; z-index: 1; padding: 2px 0 6px; background: linear-gradient(#22252f 74%, transparent); }
@@ -189,6 +197,7 @@ button.th-group { cursor: pointer; } .th-group .ic { width: 11px; height: 11px; 
 .fd-name { color: #eef1f6; font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; } .fd-note { margin-left: auto; color: #858e9d; font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 48%; }
 .fd-none { padding: 22px; text-align: center; color: #8d96a5; font-size: 0.88rem; }
 
+@media (max-width: 900px) { .fd-wrap { inset: var(--hole-t, 0) var(--hole-r, 0) var(--hole-b, 0) var(--hole-l, 0); padding: 14px 10px 10px; border-radius: 20px; } .fd { max-height: 100%; } .fd-note, .fd-top kbd { display: none; } }
 .dk-tab:focus-visible, .dk-btn:focus-visible, .th-open:focus-visible, .th-act:focus-visible, .th-new:focus-visible, .fl-row:focus-visible, .th-group:focus-visible { outline: 1.5px solid rgba(214, 224, 244, 0.85); outline-offset: -1.5px; }
 @media (hover: none) { .dk-btn, .th-acts, .tm-acts .cv-link { opacity: 1; } .th-acts { position: static; transform: none; pointer-events: auto; background: none; padding: 0; } .th-row { display: flex; align-items: center; } .th-open { min-width: 0; min-height: 48px; } .th-act, .dk-btn { width: 40px; height: 40px; } .fl-row { min-height: 40px; } .tm-in, .th-brief, .fd-in { font-size: 16px; } }
 :root[data-motion="less"] :is(.dk-panel, .dk-panel *, .dk-tab, .dk-tip, .fd-wrap, .fd, .dk-seat, .thr-mark::before, .tm-wait i) { animation: none !important; transition: none !important; }

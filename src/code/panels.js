@@ -148,7 +148,7 @@ export function createThreads(d) {
     const el = h('div.th-form', what, folders.length > 1 ? h('label.th-field', icon('folder'), where) : null,
       h('label.th-field.th-copy', copy, h('span', 'in a copy of its own', h('i', 'a new branch, so nothing here is written over'))), err, h('div.cv-acts', no, go));
     what.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); run(); } else if (e.key === 'Escape') { e.stopPropagation(); no.click(); } });
-    form = { el }; draw(); what.focus();
+    form = { el }; draw(); el.scrollIntoView?.({ block: 'nearest' }); what.focus({ preventScroll: true });
   }
   async function start({ title, brief, cwd, copy = false, offer = null, open = false }) {
     if (!able()) return { ok: false, error: `Threads come with y3kode ${THREADS_ENGINE}. Update y3kode to have them.` };
