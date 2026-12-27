@@ -4208,7 +4208,8 @@ body.panel-open #portal, body.gated #portal, body.viewing #portal { opacity: 0; 
 #portal:hover { transform: scale(1.045); }
 #portal:active { transform: scale(0.985); }
 
-/* THE PORTAL IS A TREE (Colin, 2026-10-20: "let's change the airden glyph from
+/* THE PORTAL IS ORION'S BELT since 27 Dec 2026 (index.html, travel.js), poured as the tree it follows was.
+   THE PORTAL WAS A TREE (Colin, 2026-10-20: "let's change the airden glyph from
    the portal to just a simple tree in unimat"). It was an oval of light with
    4irden live behind it (Colin's drawing, 2026-09-29); now it is one glyph,
    poured in the house's metal (mercury-mount.js), on nothing. The box stays
@@ -4727,7 +4728,7 @@ body.viewing .world-tools { display: none; }
 
 /* 4. THE REST OF THE ROOM'S EXTRAS. (The portal's far side was a whole second
       website rendering into a 68px disc, kept out of Smooth here; since
-      2026-10-20 the portal is a tree in metal and has no far side.) The conversation keeps a
+      2026-10-20 the portal is a mark in metal and has no far side.) The conversation keeps a
       halo that stays legible over the orb's bright core, in three shadows
       instead of four (the 22px one was most of the raster). */
 :root[data-gfx="smooth"] #chat-history .hl {

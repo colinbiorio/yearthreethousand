@@ -527,7 +527,8 @@ export function mountAppMercury() {
   }
   // THE PORTAL'S TREE AND LIFE'S MOON (Colin, 2026-10-20: "a simple tree in
   // unimat" for the portal, and 'life' on the top right): the top bar's two
-  // ends, each its own pour of the metal from its own drawing. They show where
+  // ends, each its own pour of the metal from its own drawing. (The tree is
+  // Orion's belt since 27 Dec 2026: travel.js.) They show where
   // the portal and life show (styles.css): at home, in y3kode and in life.
   // Not in `plans`, for the reason above: their seeds are their own.
   {

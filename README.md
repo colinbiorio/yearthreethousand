@@ -176,9 +176,11 @@ of its own, hosted by their account. The rails around the room are its places.
   computer at once and shows the answers side by side, one of them a press
   away from being your next prompt. The presence never drives your coder; with
   your yes it has hands of its own, in a conversation apart ([`HANDS.md`](HANDS.md)).
-- **The portal** (`src/portal.js`) — a tree in unimat at the top bar's left
-  end: a door to 4irden, the other world Colin keeps (the project's root;
-  *airden* was the name before y3k).
+- **The portal** (`src/portal.js`, `src/travel.js`) — Orion's belt in unimat at
+  the top bar's left end. It opens a sky of three stars, which are Colin's three
+  sites: airden (the project's root; 4irden.com), univispira and this one. The
+  pointer is a small black hole that bends their light; a star is flown into,
+  and asks before you leave. The same file is on all three sites.
 - **Life** (`src/life.js`, `y3k-code/life.mjs`) — the crescent moon at the top
   bar's right end. A window onto lucid (`colinbiorio/lucid`): Claude, on your
   own Claude sign-in, living inside a world SD-Turbo dreams one picture at a

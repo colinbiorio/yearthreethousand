@@ -142,7 +142,7 @@ console.log('\nthe top bar\'s two ends: a tree and a moon (2026-10-20):');
 // unimat ... add your new mode with name 'life' on the top right ... y3k logo
 // should be on top though in y3kode, as should airden and life" and "keep the
 // chat bar but only when the nav bar is expanded -- no floating chat bar".
-ok('the portal is a tree and life a moon, each poured in unimat at its end of the top bar', () => {
+ok('the portal is Orion\'s belt and life a moon, each poured in unimat at its end of the top bar', () => {
   assert.ok(/id="portal-mark" class="portal-mark mercury"/.test(html) && /id="life-mark" class="life-mark mercury"/.test(html), 'a mark is missing');
   assert.ok(!/air_logo\.png/.test(html.slice(html.indexOf('<button id="portal"'))), "4irden's old mark is back on the portal");
   for (const id of ['portal-mark', 'life-mark']) assert.ok(mount.includes(`['${id}',`), `${id} is not poured in unimat`);
@@ -203,7 +203,7 @@ await (async () => {
     disc.fire('click');
     // (18 Nov 2026) the tree opens the screen of the three places (travel.js, its own test), which goes to 4irden by a
     // link in a new tab: a click opens no window of its own any more, so the old double-window trap cannot come back
-    ok('a click on the tree opens no window: it opens the three places (travel.js)', () => {
+    ok('a click on the belt opens no window: it opens the three places (travel.js)', () => {
       assert.equal(opened.length, 0, 'a click opened ' + opened.length + ' windows: ' + JSON.stringify(opened));
     });
     p.destroy();
