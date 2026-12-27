@@ -14,9 +14,10 @@ const LOUD = new Set(['edit', 'write', 'task']);
 
 // 'step': one that may be put away; 'thin': draws little or nothing between two steps and goes with them (a thought, an
 // empty reply); null: it stays, and the run ends at it.
+// (Claude Code lists a command as a job after a few seconds, so having been one says nothing; one sent to the background does.)
 export function rankOf(it) {
   if (!it) return null;
-  if (it.kind === 'tool') return it.status === 'ok' && !LOUD.has(it.tkind) && !it.diff && !(it.children || []).length && !it.agent ? 'step' : null;
+  if (it.kind === 'tool') return it.status === 'ok' && !LOUD.has(it.tkind) && !it.diff && !(it.children || []).length && !it.background ? 'step' : null;
   if (it.kind === 'assistant') return it.done && !(it.blocks || []).some((b) => b.kind !== 'thinking' && String(b.text || '').trim()) ? 'thin' : null;
   return null;
 }

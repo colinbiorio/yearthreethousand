@@ -6756,7 +6756,7 @@ console.log('\ny3kode\'s front door:');
     assert.match(main, /const dropHash = \(\) => \{ try \{ window\.history\.replaceState\(/);
     assert.match(main, /showLoginError\(err\);\s*window\.history\.replaceState\(null, '', location\.pathname\);/);
     assert.ok(!/(?<![\w.])history\.(replaceState|pushState|back|forward|go)\(/.test(main), 'a History call through the conversation\'s name');
-    assert.match(main, /if \(pendingPairing\(\) \|\| codeAsked\) \{ codeAsked = false; openCodeRoom\(\); return; \}/);
+    assert.match(main, /if \(pendingPairing\(\) \|\| codeAsked \|\| \(account && !viewing\(\) && kodeWas\(account\.id\)\)\) \{ codeAsked = false; openCodeRoom\(\); return; \}/);
     // y3k://code into an app window already on the room: the fragment changes, no reload
     const onHash = main.slice(main.indexOf("window.addEventListener('hashchange'"));
     assert.ok(onHash.length < main.length, 'a hashchange listener');

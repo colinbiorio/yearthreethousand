@@ -38,6 +38,7 @@ import { createChecklist, WHY_AI } from './checklist.js';
 import { listText, itemText } from '../checklist-ops.mjs';
 import { createDeck, DECK_KEY } from './deck.js';
 import { createSteps } from './steps.js';
+import { noteKode, kodeWas } from '../ship.js';
 import { createSolids } from './solids.js';
 import { askedStill } from '../motion.js';
 import { rgbOf } from './orrery.js';
@@ -972,6 +973,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // is still this screen's to act on.
     if (root) { pairFromLink(); if (home.pairing) redrawHome(); return; }
     dropLeaving();
+    // (back from a reload: what was being written is there again. ship.js, WHERE THE PAGE WAS)
+    const was = kodeWas(getAccount?.()?.id, { take: true });
+    if (was?.draft && !draft) draft = was.draft;
+    globalThis.addEventListener?.('pagehide', goingAway);
     root = h('div.code-root', { role: 'region', 'aria-label': 'y3kode' });
     ui = {
       pane: h('div.cv-pane'),
@@ -1060,6 +1065,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     window.Y3K?.body?.reframe?.();
   }
 
+  const goingAway = () => { if (root) noteKode(getAccount?.()?.id, draft); };
   function close() {
     clearTimeout(agentsTimer); agentsTimer = 0;   // the agent panel refreshes only while open
     if (burnPoll) { clearInterval(burnPoll); burnPoll = null; }   // the burn strip polls only while the room is open
@@ -1073,6 +1079,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     closeCompareView(); cmp.key = null;
     clearDesk();
     document.removeEventListener('keydown', onKey, true);
+    globalThis.removeEventListener?.('pagehide', goingAway);
     window.removeEventListener('y3k:chat', onChat);
     window.removeEventListener('y3k:code-mic', onMicAsk);
     window.removeEventListener('dragover', onDragOver);
@@ -2695,7 +2702,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // NO SCROLLER INSIDE THE CONVERSATION (styles.css, the block of that name). A capped part of an item that holds
   // more than its cap fades at its foot and offers the rest. Seen once it is laid out (a ResizeObserver: an item far
   // off screen is not laid out until it comes near), never by reading the layout in a frame.
-  const CAPPED = '.df-body, .tl-out, .pl-body, .todos, .cv-shellout';
+  const CAPPED = '.df-body, .tl-out, .tl-cmd, .pl-body, .todos, .cv-shellout';
   const capSeen = typeof ResizeObserver === 'function' ? new ResizeObserver((entries) => { for (const e of entries) foldIfLong(e.target); }) : null;
   function watchCaps(el) { if (capSeen && el?.querySelectorAll) for (const c of el.querySelectorAll(CAPPED)) if (!c.dataset.fold) capSeen.observe(c); }
   function foldIfLong(c) {

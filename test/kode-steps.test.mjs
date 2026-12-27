@@ -2,6 +2,7 @@
 import assert from 'node:assert';
 import { readFileSync } from 'node:fs';
 import { rankOf, runsOf, saysOf } from '../src/code/steps.js';
+import { noteKode, kodeWas, WAS_MS } from '../src/ship.js';
 let passed = 0; const ok = (n, f) => { f(); passed += 1; console.log('  ✓ ' + n); };
 let uid = 0;
 const tool = (tkind, o = {}) => ({ uid: ++uid, kind: 'tool', tkind, status: 'ok', input: {}, children: [], ms: 1000, ...o });
@@ -10,7 +11,8 @@ const thought = () => ({ uid: ++uid, kind: 'assistant', done: true, blocks: [{ k
 console.log('\nkode\'s small steps:');
 ok('put away only what is over, went well and changed nothing', () => {
   assert.equal(rankOf(tool('read')), 'step'); assert.equal(rankOf(tool('bash')), 'step'); assert.equal(rankOf(thought()), 'thin');
-  for (const it of [tool('edit'), tool('write'), tool('task'), tool('bash', { status: 'error' }), tool('bash', { status: 'denied' }), tool('bash', { status: 'running' }), tool('bash', { diff: [{}] }), tool('bash', { children: [{}] }), say('I found it.'), say('', false), { kind: 'user', text: 'x' }, { kind: 'permission' }, undefined]) assert.equal(rankOf(it), null, JSON.stringify(it));
+  assert.equal(rankOf(tool('bash', { agent: { text: '' } })), 'step', 'a command long enough to be listed as a job');
+  for (const it of [tool('edit'), tool('write'), tool('task'), tool('bash', { status: 'error' }), tool('bash', { status: 'denied' }), tool('bash', { status: 'running' }), tool('bash', { background: true }), tool('bash', { diff: [{}] }), tool('bash', { children: [{}] }), say('I found it.'), say('', false), { kind: 'user', text: 'x' }, { kind: 'permission' }, undefined]) assert.equal(rankOf(it), null, JSON.stringify(it));
 });
 ok('a run ends at anything said or changed; fewer than three are left; a thought goes with them and never ends one', () => {
   const a = [tool('read'), thought(), tool('read'), tool('bash')], b = [tool('bash'), tool('bash')], c = [tool('search'), tool('search'), tool('search')];
@@ -35,5 +37,13 @@ ok('nothing leaves the page, and never while somebody reads further up; a row go
 ok('sending a long message does not leave the view standing on it', () => {
   const view = readFileSync(new URL('../src/code/code-view.js', import.meta.url), 'utf8');
   assert.match(view, /else if \(d > 0\.5\) \{ if \(atBottom && !handUp\) \{ if \(gap >= 48\) pin\(\); \} else atBottom = gap < \(handUp \? 4 : 48\); \}/);
+});
+ok('a reload in kode comes back to kode, with what was being written; never for another account, nor after five minutes', () => {
+  const m = new Map(), store = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) };
+  noteKode('me', 'half a mess', { store, now: 1000 });
+  assert.equal(kodeWas('you', { store, now: 2000 }), null); assert.equal(kodeWas(null, { store, now: 2000 }), null);
+  assert.equal(kodeWas('me', { store, now: 1000 + WAS_MS }), null); assert.equal(kodeWas('me', { store, now: 2000 }).draft, 'half a mess');
+  kodeWas('me', { store, now: 2000, take: true }); assert.equal(kodeWas('me', { store, now: 2000 }), null, 'once');
+  noteKode(null, 'x', { store }); assert.equal(m.size, 0); noteKode('me', 'x', { store: null }); assert.equal(kodeWas('me', { store: null }), null);
 });
 console.log(`\n${passed} passed`);

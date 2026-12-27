@@ -89,16 +89,16 @@ await ok('a redraw keeps the reader\'s place: the first item in view stays where
 
 await ok('no scroller inside the conversation: a capped part never takes the wheel, and shows all of itself when asked', () => {
   const css = read('styles.css');
-  assert.match(css, /\.cv-list :is\(\.df-body, \.tl-out, \.pl-body, \.todos, \.cv-shellout\) \{ overflow-y: hidden; \}/);
+  assert.match(css, /\.cv-list :is\(\.df-body, \.tl-out, \.tl-cmd, \.pl-body, \.todos, \.cv-shellout\) \{ overflow-y: hidden; \}/);
   assert.match(css, /\.cv-list \[data-fold="clipped"\] \{ -webkit-mask-image: linear-gradient\(to bottom, #000 calc\(100% - 56px\), transparent\);/);
   assert.match(css, /\.cv-list \[data-fold="open"\] \{ max-height: none !important; \}/);
   // every capped part named here is capped there, and scrolled on its own before (so the list is the whole list)
-  for (const sel of ['.df-body', '.tl-out', '.pl-body', '.todos', '.cv-shellout']) {
+  for (const sel of ['.df-body', '.tl-out', '.tl-cmd', '.pl-body', '.todos', '.cv-shellout']) {
     const rule = css.match(new RegExp('\\n' + sel.replace('.', '\\.') + ' \\{[^}]*\\}'));
     assert.ok(rule && /max-height:/.test(rule[0]) && /overflow(-y)?: auto/.test(rule[0]), sel + ' is a capped scroller in the base rule');
   }
   const src = read('src/code/code-view.js');
-  assert.match(src, /const CAPPED = '\.df-body, \.tl-out, \.pl-body, \.todos, \.cv-shellout';/);
+  assert.match(src, /const CAPPED = '\.df-body, \.tl-out, \.tl-cmd, \.pl-body, \.todos, \.cv-shellout';/);
   assert.match(src, /sizeHint\(el, it\);\n    watchCaps\(el\);/, 'each drawn item is watched');
   assert.match(src, /el\.replaceWith\(next\); \}\n      watchCaps\(next\);/, 'and each patched one');
   assert.match(src, /capSeen\?\.disconnect\(\);\n    clear\(ui\.list\);/, 'a redraw lets go of the last one\'s');
