@@ -80,7 +80,8 @@ export function layOver(x, z, h) {
 export const inLot = (x, z) => x * x + z * z < 6500 * 6500;
 
 // ---- who comes, and where they stand: on the west bank, the water before them, and over it the tower
-export const ARRIVE = (() => { const [x, z] = xz(-474, 141), [a, b] = xz(-120, 60); return { x, z, y: 2.6, yaw: Math.atan2(a - x, b - z) }; })();
+/** where somebody is set down: on the west bank, before the place where the bricks lie down over the river (libittu.js OVER), and facing along it */
+export const ARRIVE = (() => { const [x, z] = xz(riverAt(145) - 78, 145), [a, b] = xz(0, 145); return { x, z, y: 2.6, yaw: Math.atan2(a - x, b - z) }; })();
 export const PARTS = ['ferry', 'euphrates', 'ziggurat', 'esagil', 'festival', 'gates', 'merkes', 'brickyard', 'groves', 'ramparts', 'canal', 'plain', 'over'];
 /** which part of the city a place is in (../../there.mjs BABYLON_PARTS; gods.mjs has the same names) */
 export function partOf(x, y, z) {

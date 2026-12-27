@@ -36,6 +36,8 @@ export function createGods({ root, S, lite, at, seed = 0 }) {
     where(id) { if (id === 'argaman') { const q = A.g.with; return q ? { p: [q.x, q.y + 1.45, q.z], wide: 0.6, up: 0.05, near: 2.4 } : null; } if (id === 'oni') { const [x, z] = O.world(0, 11.3); return { p: [x, 5.8, z], wide: 1.8 }; } return { p: [L.centre.x, L.centre.y + 1, L.centre.z], wide: 3 }; },
     places() { const a = A.nearest(70)?.o, l = [['oni', O.p.x, O.p.z], ['sefer', L.centre.x, L.centre.z]]; if (a) l.push(['argaman', a.x, a.z]); return l.filter(([, x, z]) => Math.hypot(x - who.p.x, z - who.p.z) < 90).map(([id, x, z]) => ({ id, at: [x + at[0], z + at[1]] })); },
     does: Object.fromEntries(Object.entries(all).map(([k, v]) => [k, Object.keys(v.does)])),
+    /** why it cannot be done just now, or '': Oni sails nobody anywhere who is not aboard */
+    can: (id, act) => (id === 'oni' && /^(?:round|over)$/.test(act) && !O.g.on ? 'she is waiting for you · step onto her deck, and ask again' : ''),
     /** somebody asks to be taken to a place (../../leads.mjs) */
     lead: (place) => A.lead.lead(place),
     dispose() { if (world?.raft === O.raft) world.raft = null; A.dispose(); O.dispose(); L.dispose(); },

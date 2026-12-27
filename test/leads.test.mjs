@@ -5,13 +5,16 @@ import { readFileSync } from 'node:fs';
 import { LEADERS, LEAD_PLACES, leadActs } from '../src/leads.mjs';
 import { LEAD_IDS } from '../src/game/city/seshem-life.js';
 import { bring, createLead } from '../src/game/city/lead.js';
-import { ACTS, godAsk, homeOf, readGod } from '../src/gods.mjs';
+import { ACTS, GOD_IDS, godAsk, homeOf, readGod } from '../src/gods.mjs';
 import * as tyre from '../src/game/tyre/guide.js';
 import * as babylon from '../src/game/babylon/guide.js';
 import * as zhou from '../src/game/zhou/guide.js';
 import { ARRIVE as TA } from '../src/game/tyre/plan.js';
 import { ARRIVE as BA } from '../src/game/babylon/plan.js';
 import { ARRIVE as ZA } from '../src/game/zhou/plan.js';
+import { uv as uvB } from '../src/game/babylon/plan.js';
+import { ASKS } from '../src/god-asks.mjs';
+import { SHAPES } from '../src/shapes.mjs';
 const CITIES = { tyre, babylon, zhou }, read = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 let passed = 0; const ok = (name, fn) => { fn(); passed += 1; console.log('  ok', name); };
 
@@ -23,7 +26,7 @@ ok('there is room at each, and a way from each to every other', () => {
   for (const [home, { LEADS, ways }] of Object.entries(CITIES)) { const l = Object.entries(LEADS); for (const [k, p] of l) { const n = ways.nearest(...p.at); assert.ok(n && Math.hypot(n[0] - p.at[0], n[1] - p.at[1]) < 3, `${home}: no room at ${k}`); }
     for (const [a, p] of l) for (const [b, q] of l) { if (a === b || (a !== l[0][0] && b !== l[0][0])) continue; const w = ways.find(p.at, q.at); assert.ok(w, `${home}: no way from ${a} to ${b}`); let was = ways.nearest(...p.at); for (const x of w) { assert.ok(ways.straight(was, x), `${home}, ${a} to ${b}: ${was} to ${x}`); was = x; } assert.ok(Math.hypot(was[0] - q.at[0], was[1] - q.at[1]) < 3); } }
   // and from where the map sets somebody down
-  assert.ok(tyre.ways.find([TA.x, TA.z], tyre.LEADS.market.at), 'from the harbour\'s arm'); assert.equal(tyre.apart([TA.x, TA.z]), false); const B = [BA.x, BA.z], Z = [ZA.x, ZA.z]; assert.equal(babylon.apart(B, babylon.LEADS.tower.at), true); assert.ok(babylon.ways.find(B, babylon.BANKS['bank w'].at)); assert.ok(babylon.ways.find([-700, 300], babylon.BANKS['bank w'].at)); assert.ok(babylon.ways.find(babylon.BANKS['bank e'].at, babylon.LEADS.gate.at)); assert.ok(zhou.ways.find(Z, zhou.LEADS.great.at));
+  assert.ok(tyre.ways.find([TA.x, TA.z], tyre.LEADS.market.at), 'from the quay'); assert.equal(tyre.apart([TA.x, TA.z]), false); const B = [BA.x, BA.z], Z = [ZA.x, ZA.z]; assert.equal(babylon.apart(B, babylon.LEADS.tower.at), true); assert.ok(babylon.ways.find(B, babylon.BANKS['bank w'].at)); assert.ok(babylon.ways.find([-700, 300], babylon.BANKS['bank w'].at)); assert.ok(babylon.ways.find(babylon.BANKS['bank e'].at, babylon.LEADS.gate.at)); assert.ok(zhou.ways.find(Z, zhou.LEADS.great.at));
   assert.equal(babylon.apart(babylon.LEADS.river.at, babylon.LEADS.tower.at), false); assert.equal(babylon.apart([-700, 300], babylon.LEADS.tower.at), true); assert.equal(tyre.apart([905, 190]), true);
 });
 // somebody who follows where it went, or stays
@@ -48,5 +51,7 @@ ok('a mind’s answer is read as the place it means', () => { assert.deepEqual(r
   for (const [id, line, act] of [['argaman', 'lead market', 'lead market'], ['argaman', 'take them to the vats', 'lead purple'], ['argaman', 'lead them to the southern harbour', 'lead south'], ['libittu', 'take them to the ziggurat', 'lead tower'], ['libittu', 'lead river', 'lead river'], ['ji', 'lead them to the standing stone', 'lead stone'], ['ji', 'show them the foundry', 'lead foundry'], ['seshem', 'lead river', 'lead geru']]) assert.deepEqual(readGod(id, `do: ${line}\nsay: Come.`).acts, [act], line);
   assert.match(godAsk('ji', { say: 'hello', place: 'zhou lanes', seen: ['leading'] }), /leading them somewhere/);
 });
+ok('who is set down in Tyre walks straight on along a dry quay; in Babylon, straight onto the bricks’ way', () => { const go = (A, r) => [A.x + Math.sin(A.yaw) * r, A.z + Math.cos(A.yaw) * r]; for (let r = 0; r < 95; r += 1) assert.ok(tyre.ways.room(...go(TA, r)), `water or a wall after ${r} m`); for (const r of [12, 40, 78, 120]) assert.ok(Math.abs(uvB(...go(BA, r))[1] - 145) < 0.3, 'beside the way'); assert.ok(babylon.ways.room(BA.x, BA.z)); for (let r = 0; r < 600; r += 2) assert.ok(zhou.ways.room(...go(ZA, r)), `Zhouyuan, after ${r} m`); });
+ok('what may be asked of a god without words, each of them can do', () => { for (const id of GOD_IDS) { assert.ok(ASKS[id]?.length >= 3, id); for (const q of ASKS[id]) { assert.ok(q.text.length < 34); assert.ok(q.act ? ACTS[id][q.act] : id === 'ashat' && SHAPES[q.draw], `${id}: ${q.text}`); assert.ok(!q.act?.startsWith('lead ')); } } });
 ok('each city asks it of its own', () => { for (const c of ['tyre', 'babylon', 'zhou']) assert.match(read(`src/game/${c}/gods.js`), /lead: \(place\) =>/); assert.match(read('src/game/city/gods.js'), /G\.lead = /); assert.match(read('src/game/menu.js'), /data-lead/); });
 console.log(`\n${passed} checks passed.`);

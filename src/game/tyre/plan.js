@@ -155,7 +155,8 @@ export const COURSES = (() => {
 export const ACROSS = 0.47;          // (how far along `over` she lies by the shore)
 
 // ---- who comes, and where they stand: on the north mole, the ships before them and the city behind
-export const ARRIVE = (() => { const t = HARBOUR.north.at + HARBOUR.north.half * 0.62, [x, z] = at(t, outerAt(t) - 7); return { x, z, y: 1.75, yaw: Math.atan2(20 - x, -70 - z) }; })();
+/** where somebody is set down: on the quay of the northern harbour, among its jars and timber, the ships on their left, and a hundred metres of dry ground straight ahead */
+export const ARRIVE = { x: 75, z: -128, y: landAt(75, -128), yaw: -0.2 };
 /** which part of the city a place is in (../../there.mjs TYRE_PARTS; gods.mjs has the same names) */
 export function partOf(x, y, z) {
   const d = inland(x, z), t = Math.atan2(z, x); if (d < -420 || Math.hypot(x, z) > 900) return x > SHORE(z) - 60 ? 'shore' : 'sea'; if (y > 26) return 'above';

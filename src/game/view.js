@@ -761,7 +761,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       }
       if (name === 'road') say(tell ? city.stage.city.line : '', tell ? 6 : 0);          // ROAD
       else if (city) cityIn(city.at, at, tell);          // CITY
-      else if (E) { spotNow(); if (tell) say(made.city?.near(K.body.p) ? made.city.line : E.first ? `first light · ${degrees(at.lat, at.lon, at.body)} · nobody had been here` : degrees(at.lat, at.lon, at.body), 8); }
+      else if (E) { spotNow(); if (tell) say(made.city?.near(K.body.p) ? made.city.line(K.body.p) : E.first ? `first light · ${degrees(at.lat, at.lon, at.body)} · nobody had been here` : degrees(at.lat, at.lon, at.body), 8); }
       else if (tell && name === 'town') say('where it has lived · walk up to a place and its streets go on', 6);
       else if (tell) say(name === 'island' ? `${SHAPE.name} · on the lagoon's beach, Mount Gower ahead · the map is under controls` : 'the void', name === 'island' ? 7 : 3);
     } catch (e) { console.error('[void] the place could not be opened', e); say(outOfDate(e) ? 'Y3K has been changed since this page was opened · open the page again to go there' : name === 'earth' ? 'the ground there could not be lit just now · try again in a little while' : `${name === 'town' ? 'the town' : name === 'city' ? 'the city' : 'the island'} could not be opened here`, 6); K?.space?.back?.();
