@@ -140,7 +140,8 @@ export const GATHER = 1800;                             // ms: the ship turns to
 /** how far out a ship stops, from a body's middle (km) */
 export const standOff = (b) => b.stand || b.r * (b.comet ? 40 : b.id === 'sun' || b.kind === 'star' ? 7 : b.id === 'saturn' ? 5.2 : b.look?.ring ? b.look.ring[1] + 2.9 : b.giant ? 3.6 : 3.1);
 /** place(id, ms) says where a body is then. The way, its length, when it ends. */
-export function depart(place, sys, from, to, ms) {
+/** quick: back to where one has been (visited.mjs): so many ms, however far, and not as light goes */
+export function depart(place, sys, from, to, ms, quick = 0) {
   const T = sys.by[to], left = ms + GATHER, stand = standOff(T);
   let arrives = left, end = null, target = null, path = null, long = 0, ramp = null;
   for (let i = 0; i < 6; i += 1) {
@@ -152,9 +153,9 @@ export function depart(place, sys, from, to, ms) {
     path = round(from, end, place('sun', left), sys.star.r * 3.5);
     long = 0; for (let k = 1; k < path.length; k += 1) long += len(sub(path[k], path[k - 1]));
     const t = long / C; ramp = [Math.min(1, 0.3 * t), Math.min(2.5, 0.5 * t)];
-    arrives = left + 1000 * (t + (POWER - 1) * (ramp[0] + ramp[1]));
+    arrives = left + (quick || 1000 * (t + (POWER - 1) * (ramp[0] + ramp[1])));
   }
-  return { to, path, long, left, arrives, ramp, end: sub(end, target) };
+  return { to, path, long, left, arrives, ramp, end: sub(end, target), ...(quick ? { quick: Math.min(16, Math.max(4, Math.log(long / Math.max(200, sys.by[to].r * 0.3)))) } : {}) };
 }
 // round the Sun, if it stands in the way
 function round(a, b, sun, room) {
@@ -169,6 +170,7 @@ export function along(J, ms) {
   const t = Math.max(0, (ms - J.left) / 1000), T = (J.arrives - J.left) / 1000, [a, z] = J.ramp, r = T - t;
   let s, v;
   if (r <= 0) { s = J.long; v = 0; }
+  else if (J.quick) { const u = t / T, half = (x) => J.long / 2 * Math.expm1(J.quick * x) / Math.expm1(J.quick); s = u < 0.5 ? half(2 * u) : J.long - half(2 - 2 * u); v = C * Math.min(1, 5 * Math.min(u, 1 - u)); }
   else if (t < POWER * a) { const x = t / (POWER * a); s = C * a * x ** POWER; v = C * x ** (POWER - 1); }
   else if (r < POWER * z) { const x = r / (POWER * z); s = J.long - C * z * x ** POWER; v = C * x ** (POWER - 1); }
   else { s = C * a + C * (t - POWER * a); v = C; }

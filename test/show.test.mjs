@@ -47,7 +47,7 @@ ok('where they are, where they have been, and where they stayed', () => {
   assert.deepEqual(shownAt({ place: 'space', by: 'saturn', far: 4, phase: 55 }), ['saturn']); assert.deepEqual(shownAt({ place: 'space', by: 'saturn', far: 5, phase: 130 }), ['nightside']); assert.deepEqual(shownAt({ place: 'space', by: 'jupiter', far: 1, phase: 40, bar: 3 }), ['jupiter', 'deep']);
   assert.deepEqual(shownAt({ place: 'space', by: '', sight: 'orion-nebula', spotIn: 'heart' }), ['nebula', 'trapezium']); assert.deepEqual(shownAt({ place: 'space', by: 'moon', far: 9 }), []); assert.deepEqual(shownAt({ place: 'space', by: 'mars', far: 3, phase: 50 }), ['mars']); assert.deepEqual(shownAt(null), []);
   const b = readBeen('{"fuji":400,"saturn":20,"io":4,"narnia":99,"deep":-3}'); assert.deepEqual(b, { fuji: 400, saturn: 20, io: 4 }); for (const x of ['', '[]', 'x', '7', null]) assert.deepEqual(readBeen(x), {});
-  assert.deepEqual(toldOf(b), { been: ['fuji', 'saturn'], stayed: ['fuji'] }); assert.equal(BEEN_KEY, 'y3k.been');
+  assert.deepEqual(toldOf(b), { been: ['fuji', 'saturn'], stayed: ['fuji'] }); assert.equal(BEEN_KEY, 'y3k.shown');
 });
 ok('only ids of the list travel, by the page and at the site', () => {
   const t = thereFrom({ place: 'space', space: { by: 'moon', km: 5 }, show: { been: ['fuji', 'my secret', 4], stayed: 'fuji', lead: { id: 'saturn', there: 'yes', min: 1e9, say: 'x' }, path: [1] } });

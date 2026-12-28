@@ -22,6 +22,7 @@ light, home again; from the map too. **Not built:** any ground but the island's,
   move; where Encke's Comet is; that the ring's blocks stand still about the ship, which would have to go round with them.
 - `events.mjs` (pure): eclipses, meetings, showers for a place, and `ahead()`, what is next; `events-worker.js` runs it, `watch.js` keeps it for the
   page and its AI. `heavens.js`: the true stars, planets, Moon, meteors and eclipses, hung in the painted skies. GAME.md "What happens in the sky".
+- `visited.mjs` (pure): the worlds one has been to, and the quick way back to them. GAME.md "Back to a world you have been to".
 - `roads.mjs` (pure), `roads.js`: where a planet stood on the nights before, drawn when somebody rests their eye on it. GAME.md "The roads of the planets".
 - Known: the Earth's clouds are one real day's (21 September 2026); no ship stops between two worlds.
 

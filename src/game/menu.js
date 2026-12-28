@@ -17,6 +17,7 @@
 // anything else on the page can hear it, so the Escape that leaves a box as
 // it was does not also close the sheet.
 import { degrees } from './earth/door.js';
+import { groundWorld } from './space/visited.mjs';
 import { LAMPS } from './journey.js';
 import { ACTIONS, defaults, bindKey, bindPad, keyLabel, padLabel, saveBindings, readPad } from './input.js';
 import { LIGHT_NAMES } from './lights.js';
@@ -67,7 +68,7 @@ export function cellText(b, action, slot) {
   return keyLabel(b.keys[action][slot]) || '—';
 }
 
-export function createMenu({ doc = globalThis.document, win = globalThis.window, input, storage, getMode, setMode, getLight, setLight, getTime = null, setTime = () => {}, getPlace = () => 'void', getSpot = null, setPlace = () => {}, hasTown = async () => false, where = () => null, getBeside = null, setBeside = () => {}, getLit = null, setLit = () => {}, getSound = null, setSound = () => {}, onFeast = () => {}, onLead = () => {}, onClose = () => {} } = {}) {
+export function createMenu({ doc = globalThis.document, win = globalThis.window, input, storage, getMode, setMode, getLight, setLight, getTime = null, setTime = () => {}, getPlace = () => 'void', getSpot = null, setPlace = () => {}, getWorlds = () => [], setWorld = () => {}, hasTown = async () => false, where = () => null, getBeside = null, setBeside = () => {}, getLit = null, setLit = () => {}, getSound = null, setSound = () => {}, onFeast = () => {}, onLead = () => {}, onClose = () => {} } = {}) {
   const sheet = doc?.getElementById?.('game-menu'), bodyEl = doc?.getElementById?.('game-menu-body'), x = doc?.getElementById?.('game-menu-close');
   if (!sheet || !bodyEl) return { open() {}, close() {}, isOpen: () => false, off() {} };
   const offs = [];
@@ -115,11 +116,12 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
   }
   // the map: where a body can be (the void; the island), and the island drawn, with where the body is on it
   function mapPane() {
-    const place = getPlace(), w = where(), spot = getSpot?.();
-    const places = [{ id: 'void', name: 'the void' }, { id: 'island', name: SHAPE.name }, { id: 'city', name: 'Karnak' }, { id: 'tyre', name: 'Tyre' }, { id: 'babylon', name: 'Babylon' }, { id: 'zhou', name: 'Zhouyuan' }, { id: 'space', name: 'space' }, ...(place === 'road' ? [{ id: 'road', name: 'the sea road' }] : []), ...(spot ? [{ id: 'earth', name: degrees(spot.lat, spot.lon, spot.body), line: spot.body ? 'away' : 'earth' }] : []), ...(town || place === 'town' ? [{ id: 'town', name: 'the town it lives in' }] : [])];
+    const place = getPlace(), w = where(), spot = getSpot?.(), worlds = getWorlds();
+    const places = [{ id: 'void', name: 'the void' }, { id: 'island', name: SHAPE.name }, { id: 'city', name: 'Karnak' }, { id: 'tyre', name: 'Tyre' }, { id: 'babylon', name: 'Babylon' }, { id: 'zhou', name: 'Zhouyuan' }, { id: 'space', name: 'space' }, ...(place === 'road' ? [{ id: 'road', name: 'the sea road' }] : []), ...(spot && (place === 'earth' || !worlds.some((x) => x.g && x.key === groundWorld(spot.body))) ? [{ id: 'earth', name: degrees(spot.lat, spot.lon, spot.body), line: spot.body ? 'away' : 'earth' }] : []), ...(town || place === 'town' ? [{ id: 'town', name: 'the town it lives in' }] : [])];
     return `
       <div class="sec"><h3>where you are</h3><div class="game-places" role="group" aria-label="Places">${places.map((p) =>
         `<button type="button" class="game-place${p.id === place ? ' on' : ''}" data-place="${p.id}" aria-pressed="${p.id === place}"><b>${esc(p.name)}</b><small>${esc(PLACE_LINES[p.line || p.id])}${FEAST[p.id] ? `<i class="game-feast" data-feast="${FEAST[p.id]}"></i>` : ''}</small></button>`).join('')}</div></div>
+      ${worlds.length ? `<div class="sec"><h3>worlds you have been to</h3><div class="game-places" role="group" aria-label="Worlds you have been to">${worlds.slice(0, 12).map((x) => `<button type="button" class="game-place" data-world="${esc(x.key)}"><b>${esc(x.name)}</b><small>${x.of === 'sol' ? '' : `${esc(x.star)} · `}${x.g ? 'its ground, where you last stood' : 'beside it, in your ship'}</small></button>`).join('')}</div><p class="muted game-line">straight back, in a moment. the first way to a world is as long as it truly is.</p></div>` : ''}
       ${FEAST[place] ? `<div class="sec"><h3>a feast</h3><div class="game-places" id="game-feasts" data-home="${FEAST[place]}" role="group" aria-label="The feast that is kept here"></div><p class="muted game-line">the city is dressed for the one you choose, and its gods keep that day with you. only you see it.</p></div>` : ''}
       ${FEAST[place] ? `<div class="sec"><h3>be shown the way</h3><div class="game-places" id="game-leads" data-home="${FEAST[place]}" role="group" aria-label="Places here you can be taken to"></div><p class="muted game-line"></p></div>` : ''}
       ${getLit ? `<div class="sec"><h3>the lights</h3><p class="muted game-line">${getLit() ? `${getLit()} of ${LAMPS.length} awake. ${getLit() < LAMPS.length ? 'the next one is waiting for the two of you.' : 'you two woke them all.'}` : 'a light stands far off in the void. it takes two to wake it: you, and your AI beside you.'}</p>${getLit() ? '<div class="game-seg"><button type="button" class="game-segb" id="game-lit-again">let them sleep, and begin again</button></div>' : ''}</div>` : ''}
@@ -185,6 +187,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
     const t = e.target.closest?.('button');
     if (!t) return;
     if (t.dataset.tab) { tab = t.dataset.tab === 'map' ? 'map' : 'controls'; listening = null; render(); bodyEl.querySelector(`[data-tab="${tab}"]`)?.focus?.(); return; }
+    if (t.dataset.world) { const k = t.dataset.world; close(); setWorld(k); return; }
     if (t.dataset.place) { const p = t.dataset.place; close(); setPlace(p); return; }
     if (t.dataset.lead) { const k = t.dataset.lead; close(); onLead(k); return; }
     if (t.dataset.keep) { const home = t.parentElement.dataset.home, id = t.dataset.keep; close(); import('./city/feast-day.js').then((D) => { const f = D.chooseFeast(home, id); onFeast(f ? `${f.name} · ${D.WHERE[f.id]}` : 'today, as it is'); }).catch(() => {}); return; }

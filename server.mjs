@@ -1526,7 +1526,7 @@ function reachedFor(out, { held = false, hands = null, wait = null, holo = false
 // THE PLACES IT CAN TAKE THEM TO in the game, and how long the way to each is from where they are now (src/show.mjs)
 function guideHint(host, t) {
   if (!t.show) return '';
-  const by = t.space ? (t.space.star || t.space.over ? '' : t.space.by) : t.spot?.made ? '' : t.spot?.body || 'earth', { way, dark } = waysFrom(by, gameWhen());
+  const by = t.space ? (t.space.star || t.space.over ? '' : t.space.by) : t.spot?.made ? '' : t.spot?.body || 'earth', { way, dark } = waysFrom(by, gameWhen(), t.show?.been);
   return SHOW_HINT(host, t, way, dark, Math.floor(Date.now() / 240000));
 }
 // …and from home, where the way begins at the Earth (src/begin.mjs `trip`)

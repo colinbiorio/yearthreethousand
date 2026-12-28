@@ -87,11 +87,12 @@ import { createSkyWatch } from './space/watch.js';          // SKY
 import { createTown, townThere } from './town.js';
 import { createTownArt } from './town-art.js';
 import { createFolkArt } from './folk-art.js';
-import { BEEN_KEY, SHOWS, STAY, readBeen, showFrom, shownAt, toldOf } from '../show.mjs';
+import { beenTo, bodyIn, groundWorld, readWorlds, visitedList, WORLDS_KEY } from './space/visited.mjs';          // the worlds they have been to
+import { BEEN_KEY, BEEN_WAS, SHOWS, STAY, readBeen, showFrom, shownAt, toldOf } from '../show.mjs';
 import { toSpace, CLIMB, SPACE_KEY } from './space/door.js';                 // SPACE
 import { openCity, cityWorld, cityArrival, cityLine, cityEdge, cityMooring, CITY_AT, CITY_NAME, TIMES, askTime, timeOfYear } from './city/door.js';     // CITY
 import { cameTo } from './road/came.js';                 // ROAD
-import { lightEarth, ownAt, degrees, AIR, ENTER, MOVE_ON } from './earth/door.js';                 // EARTH
+import { lightEarth, ownAt, degrees, worldName, AIR, ENTER, MOVE_ON } from './earth/door.js';                 // EARTH
 import { givenUp, outOfDate } from './earth/patience.mjs';
 import { createBeside, tintsOf } from './beside.js';
 import { heard as worldHeard, setHeard } from '../heard.mjs';
@@ -1461,7 +1462,10 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // ---- TAKEN SOMEWHERE by their AI (../show.mjs; the way there: space/space.js lead). K.led: where to, or where one is; what it
   // kept to say is said when the place opens (main.js), once
   let been = null, beenT = 0;
-  const wasAt = () => { if (!been) { try { been = readBeen(storage?.getItem?.(BEEN_KEY)); } catch { been = {}; } } return been; };
+  const wasAt = () => { if (!been) { try {
+    // (it was kept under the name the front door has for "has been here before" (doorstep.js), and each wrote over the other: moved, and the door's word put back)
+    const old = storage?.getItem?.(BEEN_WAS); if (old?.[0] === '{') { if (!storage.getItem(BEEN_KEY)) storage.setItem(BEEN_KEY, old); storage.setItem(BEEN_WAS, '1'); }
+    been = readBeen(storage?.getItem?.(BEEN_KEY)); } catch { been = {}; } } return been; };
   const placeNow = () => { if (!K || placing) return null; if (K.space) { const s = K.space.read(); return s.journey || s.cross ? null : { place: 'space', by: s.star.id === 'sol' ? s.by : '', far: s.far, phase: s.phase, sight: s.star.sight, spotIn: s.spotIn, bar: s.air?.bar || 0 }; } return { place: K.place, ...(K.place === 'earth' ? { spot: spotNow() } : {}) }; };
   function ledTo(w) { if (!K) return; if (!w) { K.led = null; return; } K.led = { id: w.id, there: true, t: performance.now() }; const line = w.say; if (line) setTimeout(() => { if (root) window.dispatchEvent(new CustomEvent('y3k:taken', { detail: { say: line } })); }, 1200); }
   async function take(w) {
@@ -1470,6 +1474,14 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     if (shownAt(placeNow()).includes(n.id) && !SHOWS[n.id].by) { ledTo(n); return; }
     if (!K.space) { say(`to ${SHOWS[n.id].name}`, 5); await leaveAir(true); } if (!root || !K?.space) return;
     if (K.space.lead(n)) K.led = { id: n.id, there: false, t: performance.now() };
+  }
+  // THE WORLDS THEY HAVE BEEN TO (space/visited.mjs), and straight back to one from the map: to where they last stood on it, or up beside it
+  const worldsNow = () => { try { return readWorlds(storage?.getItem?.(WORLDS_KEY)); } catch { return readWorlds(null); } };
+  function stoodOn() { const s = spotNow(), n = s.body && worldName(s.body); if (!n) return; try { storage?.setItem?.(WORLDS_KEY, JSON.stringify(beenTo(worldsNow(), groundWorld(s.body), { t: Date.now(), ...n, g: [s.lat, s.lon, s.yaw] }))); } catch { /* for this visit */ } }
+  async function goWorld(key) {
+    const w = worldsNow().list[key]; if (!w || !K) return;
+    if (w.g) { say(`back to ${w.name}`, 6); return placeTo('earth', true, { lat: w.g[0], lon: w.g[1], yaw: w.g[2], body: bodyIn(key) }); }
+    if (K.space) lighting?.stop(); else await leaveAir(true); for (let i = 0; K?.space?.homing && i < 60; i++) await new Promise((f) => setTimeout(f, 100)); if (root) K?.space?.choose(`been:${key}`);
   }
   // where they have been, kept in this browser
   function beenStep(now) {
@@ -1492,7 +1504,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     finally { sailing = false; }
   }
   function earthStep(now) {
-    if (now > spotT) { spotT = now + 5000; spotNow(); saveT ||= now + 400; }
+    if (now > spotT) { spotT = now + 5000; if (K.earth?.body && !placing) stoodOn(); else spotNow(); saveT ||= now + 400; }
     const p = K.aboard ? K.aboard.p : K.body.p; if (placing || (Math.hypot(p[0], p[2]) < MOVE_ON && !(K.aboard && now > ownT))) return; ownT = now + 1000;          // CITY: a place made by hand may stand in the middle of a country
     const { lat, lon, body } = spotNow(), high = Math.max(0, p[1] - floorAt(p[0], p[2]));
     const own = ownAt(lat, lon, body, true); if (own && K.aboard) { const sh = K.aboard; if (own === 'island') backDown({ yaw: K.eye.yaw, thr: sh.thr, kind: sh.kind }); else placeTo(own, true, { kind: sh.kind, thr: sh.thr }); return; }          // CITY: aboard still
@@ -1875,7 +1887,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
 
     menu = createMenu({ input, storage, getMode: () => K.body.mode, setMode: (m) => modeTo(m, false), getLight: () => st.light, setLight: lightTo,
       getTime: () => (K.place === 'city' && !TRUE_SKY ? { all: Object.keys(TIMES), now: timeOfYear() } : null), setTime: yearTo, onFeast: (l) => { say(l, 8); still = 0; }, onLead: (k) => { still = 0; const r = K.void.gods?.lead?.(k); if (!r) say(r === false ? 'there is no way there on foot from here' : 'nobody has come yet · in a moment', 5); },          // CITY; FEASTS
-      getSpot: () => (K.place === 'earth' && !K.space ? spotNow() : st.spot), getPlace: () => (K.space ? 'space' : K.void.city?.near(K.body.p) ? K.void.city.id : K.place), setPlace: (p) => { if (p === 'space') leaveAir(true); else if (p === 'tyre' || p === 'babylon' || p === 'zhou') import('./earth/cities.mjs').then((c) => placeTo('earth', true, c.wayTo(p))); else placeTo(p); }, hasTown: () => townThere(cmd), getSound: () => worldHeard(), setSound: (v) => { setHeard(v); sound.on = v; still = 0; }, getBeside: heart ? () => st.beside : null, setBeside: (on) => { st.beside = on; save(); still = 0; }, getLit: () => st.lit.length, setLit: () => { sendAway(K.combat, K.guards || []); K.guards = null; K.called = false; K.journey?.again(); st.lit = []; save(); still = 0; }, where: () => (K.place === 'island' ? { p: [...K.body.p], yaw: K.body.yaw } : null),
+      getSpot: () => (K.place === 'earth' && !K.space ? spotNow() : st.spot), getPlace: () => (K.space ? 'space' : K.void.city?.near(K.body.p) ? K.void.city.id : K.place), setPlace: (p) => { if (p === 'space') leaveAir(true); else if (p === 'tyre' || p === 'babylon' || p === 'zhou') import('./earth/cities.mjs').then((c) => placeTo('earth', true, c.wayTo(p))); else placeTo(p); }, getWorlds: () => visitedList(worldsNow()).filter((w) => w.key !== 'sol/earth'), setWorld: (k) => { goWorld(k).catch((e) => console.error('[space] the way back', e)); }, hasTown: () => townThere(cmd), getSound: () => worldHeard(), setSound: (v) => { setHeard(v); sound.on = v; still = 0; }, getBeside: heart ? () => st.beside : null, setBeside: (on) => { st.beside = on; save(); still = 0; }, getLit: () => st.lit.length, setLit: () => { sendAway(K.combat, K.guards || []); K.guards = null; K.called = false; K.journey?.again(); st.lit = []; save(); still = 0; }, where: () => (K.place === 'island' ? { p: [...K.body.p], yaw: K.body.yaw } : null),
       onClose: () => { menuShut = performance.now(); input.clear(); standing = ''; } });
     chooser = createChooser({ get: () => ({ kind: st.kind, look: st.looks[st.kind] }), set: wear, turn: (by) => { turned += by; },
       onClose: () => { menuShut = performance.now(); input.clear(); standing = ''; } });
