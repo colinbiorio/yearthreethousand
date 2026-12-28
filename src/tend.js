@@ -305,7 +305,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
         // after the session it was for had gone. Its life and its game stop
         // here, nothing is said, and the page reloads.
         if (!reloaded(r)) return r;
-        stopPlay(); stopRoam(); stopAlive();
+        stopPlay(); stopAlive(); stopRoam();
         return { available: false, reason: 'reload' };
       });
       // the thought ran out of time on the way (y3kode's limit, the relay's, a
