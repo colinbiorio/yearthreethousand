@@ -268,7 +268,7 @@ ok('the walls come as fine as the line and the screen can take', () => {
   const S = (o) => sizes({ quick: false, lite: false, hand: false, save: false, ...o }).map(([k, t]) => k + t).join(' '), plain = 'colour-lite relief-lite'; assert.equal(S({ quick: true }), 'colour relief'); assert.equal(S({}), plain + ' colour relief'); assert.equal(S({ hand: true }), plain); assert.equal(S({ hand: true, quick: true }), 'colour relief-lite'); assert.equal(S({ lite: true, quick: true }), plain); assert.equal(S({ save: true, quick: true }), plain);
 });
 ok('its own AI stands by the river\'s water, not in the air over it: the Nile lies lower than every other water here', () => {
-  const m = read('src/game/view.js').match(/B\.step\(dt, K\.body, \{ floor: (.*?), speaking: h\.speaking/), world = createCityWorld(), floor = new Function('K', `return ${m[1]};`)({ world });
+  const m = read('src/game/view.js').match(/const floor = (K\.world\.ground \? .*?), light = LIGHTS/), world = createCityWorld(), floor = new Function('K', `return ${m[1]};`)({ world });
   const [x, z] = toWorld(-300, 0), low = floor(x, z), b = createBeside(); assert.ok(low < -3, `the river lies at ${low}`);
   for (let i = 0; i < 120; i++) b.step(1 / 60, { p: [x, low, z], v: [0, 0, 0], yaw: 0, grounded: true, flying: false }, { floor });
   assert.ok(Math.abs(b.p[1] - low) < 0.1, `it is at ${b.p[1]}, they are at ${low}`); assert.equal(b.floorY, floor(b.p[0], b.p[2]), 'and its robe is told so');

@@ -2880,7 +2880,7 @@ ok('the name, the arrow, the phone bar (2026-09-18)', () => {
 await ok('the caption stays clear of the chat bar\'s highest thing, measured (2026-10-25, Colin: "nothing overlaps")', () => {
   const main = readFileSync(join(ROOT, 'src/main.js'), 'utf8');
   assert.match(main, /function clearCaption\(\) \{/);
-  assert.match(main, /for \(const id of \['chat', 'chat-air', 'nav-collapse-bottom'\]\)/, 'the bar, its air mark, its fold button');
+  assert.match(main, /for \(const id of \['chat', 'chat-air', 'nav-collapse-bottom', 'chat-grip-t'\]\)/, 'the bar, its air mark, its fold button');
   assert.match(main, /window\.addEventListener\('resize', clearCaption\);/);
   // (2026-11-02: in kode a caption is a message, handed to the room before anything is measured or drawn)
   assert.match(main, /function showCaption\(text, who\) \{\n(?:  \/\/[^\n]*\n)*  if \(document\.body\.classList\.contains\('in-code'\) && social\.kodeCaption\?\.\(text, who\)\) return;\n  if \(who === 'you'\) beforeYou\?\.\(\);\n  clearCaption\(\);/, 'measured when a caption shows');

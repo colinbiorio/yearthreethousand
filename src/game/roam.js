@@ -35,13 +35,14 @@ export function createRoam({ rnd = Math.random } = {}) {
   const s = createBody({ p: null, was: [0, 0, 0], mode: 'creative', grounded: false });
   // coming: { T, t, from, to, yaw, g }: the throw it arrives by (roam-art.js draws it)
   Object.assign(s, { coming: null, home: false, drawn: [0, 0, 0], speaks: 0, still: 0, fade: 0, did: [], marks: [] });
-  let steps = [], cur = null, mine = false, face = null, seen = null, them = null, tries = 0, stuck = 0, best = Infinity, since = 0, lastDo = '';
+  let steps = [], cur = null, mine = false, face = null, seen = null, them = null, tries = 0, stuck = 0, best = Infinity, since = 0, lastDo = '', slim = false;
   const pick = (l) => l[Math.floor(rnd() * l.length) % l.length], span = (a, b) => a + (b - a) * rnd();
   const off = () => (them && s.p ? hyp(them.p[0] - s.p[0], them.p[2] - s.p[2]) : 0);
 
   // ── arriving. `from`: where its light was; it comes down a few steps from them, where the eye behind them sees it
-  function arrive(body, { from = null, yaw = body.yaw, floor = () => 0, pull = 1, low = false } = {}) {
-    const g = G * pull, T = low ? 0.7 : flightOf(g), a = yaw - 0.55, d = low ? 1.6 : 3.5;          // (ahead of them and to their right)
+  function arrive(body, { from = null, yaw = body.yaw, floor = () => 0, pull = 1, low = false, narrow = false } = {}) {
+    slim = narrow;                                                          // (a phone held upright sees less to each side)
+    const g = G * pull, T = low ? 0.7 : flightOf(g), a = yaw - (slim ? 0.24 : 0.55), d = low ? 1.6 : slim ? 4.4 : 3.5;          // (ahead of them and to their right)
     const x = body.p[0] + Math.sin(a) * d, z = body.p[2] + Math.cos(a) * d, y = Math.max(floor(x, z), body.p[1] - 3);
     const start = from ? [...from] : [body.p[0], body.p[1] + 1.2, body.p[2]];
     s.coming = { T, t: 0, g, from: start, to: [x, y + (low ? 0.2 : OVER), z], yaw: Math.atan2(body.p[0] - x, body.p[2] - z), low };
@@ -77,7 +78,7 @@ export function createRoam({ rnd = Math.random } = {}) {
   /** Its mind's: steps from ../roam.mjs. What it was at is left. */
   s.order = (list) => { const l = stepsFrom(list); if (!l.length) return 0; steps = l; cur = null; mine = true; since = 0; s.did = l; return l.length; };
   // instinct: one small thing, and a rest after it. Weighted so that it is mostly somebody walking about, seldom a show
-  const seenAt = (a, b) => { const w = them.yaw + span(-0.45, 0.45), d = span(a, b); return [them.p[0] + Math.sin(w) * d, them.p[2] + Math.cos(w) * d]; };
+  const seenAt = (a, b) => { const w = them.yaw + (slim ? 0.5 : 1) * span(-0.45, 0.45), d = span(a, b); return [them.p[0] + Math.sin(w) * d, them.p[2] + Math.cos(w) * d]; };
   function instinct() {
     if (lastDo && rnd() < 0.62) { lastDo = ''; return { do: 'rest', for: span(1.6, 5), them: rnd() < 0.35 }; }
     if (off() > LEASH) return { do: 'come' };

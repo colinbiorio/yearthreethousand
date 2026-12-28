@@ -1648,7 +1648,7 @@ ok('the canvas takes the keys, the body begins with its back to the eye, and the
   assert.ok(open.indexOf("classList.add('in-void')") > 0 && open.indexOf('focusCanvas();', open.indexOf("classList.add('in-void')")) > 0, 'focused as it opens');
   assert.match(view.slice(view.indexOf('  function close() {')), /classList\.remove\('in-void'\)/);
   const css = read('styles.css');
-  assert.match(css, /body\.in-void:not\(\.airden\) \.chat-air \{ visibility: hidden; \}/);
+  assert.match(css, /body\.in-void\.chat-typing:not\(\.airden\) \.chat-air \{ visibility: hidden; \}/);   // (else it is under the chat's lower arrow: world-bar.test.mjs)
   assert.match(css, /\.game-canvas canvas \{[^}]*outline: none;/);
   // a body's front is +Z (atan2(x, z)); yaw π faces −Z, where the eye looks at its yaw 0
   const s = B.createBody({ yaw: Math.PI });

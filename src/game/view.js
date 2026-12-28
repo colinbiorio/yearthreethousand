@@ -1012,7 +1012,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   function roamStep(dt, h, floor) {
     const R = K.roam, V = K.void, J = K.journey, look = K.eye.yaw + Math.PI, body = K.body, low = body.under || body.inCave || roofed(body.p);
     if (!R.p && !R.coming) {
-      R.arrive(body, { from: K.roamFrom, yaw: look, floor, pull: K.world.pull ?? 1, low: !!low }); K.roamFrom = null;
+      R.arrive(body, { from: K.roamFrom, yaw: look, floor, pull: K.world.pull ?? 1, low: !!low, narrow: K.camera.aspect < 0.9 }); K.roamFrom = null;
       sound.play('lift', heardFrom(R.coming.from, body.p, look));
     }
     const c = R.coming; if (K.parting) { K.parting.fade = c ? Math.max(0, 1 - c.t / (0.3 * c.T)) : 0; if (!c || c.t > 0.4 * c.T) K.parting.fade = 0; }

@@ -1652,6 +1652,7 @@ const tend = createTend({
   // What is playing in the room, as one line, read fresh at each beat. Empty
   // when nothing is playing, so a silent room costs the presence nothing.
   getMusic: () => nowPlayingLine(music.state()),
+  getThere: () => thereOf(social.there()),   // where its body is in the game, for a moment of its own there (there.mjs)
   getWait: () => waitLine(waits?.info()),
   // A one-shot aside: the last thing the host said mid-autonomy, surfaced to the
   // presence on its next beat as a suggestion it may follow or fold in.
@@ -2238,7 +2239,7 @@ const worldBar = createWorldBar({ chat: $('chat'), input: $('chat-input'), line:
   changed: () => { clearCaption(); setTimeout(clearCaption, 480); } });
 // THE OPEN RING: its AI goes about in the world by itself (game/roam.js), and with a mind connected it is its own mind that
 // says where (tend.js startRoam). The game holds what is true and says so (y3k:roam); in the society it is that game's play.
-$('chat-roam')?.addEventListener('click', () => { if (social.canSky()) social.roam(!social.roam()); else tend.togglePlay(); });
+$('chat-roam')?.addEventListener('click', () => { if (document.body.classList.contains('in-void')) social.roam(!social.roam()); else tend.togglePlay(); });
 window.addEventListener('y3k:roam', (e) => {
   const on = !!e.detail?.on, b = $('chat-roam'); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.title = on ? 'It is going about by itself · call it back' : 'Let it go about by itself · with a mind connected, its moments there draw on the budget you set';
   if (on) tend.startRoam(); else tend.stopRoam();

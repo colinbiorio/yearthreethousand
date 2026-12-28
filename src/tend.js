@@ -15,7 +15,6 @@
 // plan (own-relay.mjs) draws nothing from it: the plan is that turn's only
 // limit, and the budget stays the owner's say in whether it lives at all.
 
-import { thereOf } from './there.mjs';
 import { canLive, onOwnPlan, keyFields, whyLine, noBrain, reloaded, ownFailedLine, ownNamedWhy, PROVIDER_FAILED } from './brain.js';
 import { animate, reducedMotion } from './motion.js';
 import { recentOwnFailure } from './own-brain.js';
@@ -68,7 +67,7 @@ const SLOW_AT = { own: 175000, key: 115000 };
 export const TOOK_TOO_LONG = 'That thought took too long to finish, so the komputer let it go and goes on to the next.';
 export const SLOW_REST = 'Three thoughts in a row took too long to finish, so the komputer is resting now. Wake it again whenever you like.';
 
-export function createTend({ body, social, showCaption, getRoom, getOwnHandle, reader, windows, getBusy, setBusy, getGen, speak, stopSpeak, onAlive, getHostAside, restoreHostAside, getMusic, getWait, onInvite, onBack, isEngaged, reading, beatLimitMs = null, slowAtMs = null }) {
+export function createTend({ body, social, showCaption, getRoom, getOwnHandle, reader, windows, getBusy, setBusy, getGen, speak, stopSpeak, onAlive, getHostAside, restoreHostAside, getMusic, getThere, getWait, onInvite, onBack, isEngaged, reading, beatLimitMs = null, slowAtMs = null }) {
   // (beatLimitMs, slowAtMs: one limit for both, for tests)
   const limitMs = () => beatLimitMs ?? (onOwnPlan() ? BEAT_LIMIT.own : BEAT_LIMIT.key);
   const slowMs = () => slowAtMs ?? (onOwnPlan() ? SLOW_AT.own : SLOW_AT.key);
@@ -507,7 +506,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
   const roamNext = (ms) => { clearTimeout(roamTimer); if (roaming) roamTimer = setTimeout(roamBeat, ms); };
   async function roamBeat() {
     if (!roaming) return;
-    const h = ownHandle(), gen = getGen(), there = thereOf(social.there?.());
+    const h = ownHandle(), gen = getGen(), there = getThere?.();
     if (!h || !canLive()) return;                                  // its instincts, and nothing asked again until it is pressed again
     // not while the page is out of sight, they talk, or its body is not on its feet out there yet
     if (document.hidden || getBusy() || isEngaged?.() || alive || playing || !there?.roam) { roamNext(3000); return; }
