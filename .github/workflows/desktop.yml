@@ -28,7 +28,7 @@ jobs:
       matrix:
         include:
           - name: mac
-            runner: macos-14
+            runner: macos-15
             platform: --mac
           - name: windows
             runner: windows-latest
