@@ -223,6 +223,7 @@ export const isThreadCall = (it) => it?.kind === 'tool' && typeof it.input?.brie
 function threadCard(it, ctx) {
   const i = it.input, title = String(i.title || 'A piece of work').replace(/\s+/g, ' ').trim().slice(0, 120), where = typeof i.folder === 'string' && i.folder ? i.folder : '';
   if (it.status === 'error') return h('div.it.tl.orbcall.st-error', h('span.or-dot'), h('span.orb-what', 'a thread was not offered'), h('span.orb-why.muted', String(it.output?.text || '').slice(0, 300)));
+  if (typeof i.to === 'string' && i.to) return passCard(it, ctx);
   const t = ctx.threadOf?.(it.callId) || null;
   const go = h('button.btn' + (t ? '' : '.btn-allow'), { type: 'button', disabled: !t && it.status !== 'ok' }, t ? 'Open it' : 'Start');
   const err = h('div.cv-note.err', { hidden: true });
@@ -238,6 +239,24 @@ function threadCard(it, ctx) {
   return h('div.it.pl.thr' + (t ? '.done' : ''), h('div.thr-top', h('span.thr-mark', { 'aria-hidden': 'true' }), h('div', h('div.thr-kind', t ? (t.done ? 'a thread, done' : 'a thread, begun') : 'offered as a thread of its own'), h('b.thr-title', title))),
     // (and how much it may do on its own: what Start gives)
     ((about) => (about.length ? h('div.muted.cv-small', about.join(' · ')) : null))([where, i.copy === true ? 'in a copy of its own, on a new branch' : '', t ? '' : ctx.threadMode?.(where) || ''].filter(Boolean)), said, err, h('div.cv-acts', go));
+}
+
+// A LINE FOR A THREAD THAT HAS BEGUN (0.3.85): the coder of the conversation wrote it, and it is read whole here before it
+// goes. The thread hears it only when Send is pressed, once.
+function passCard(it, ctx) {
+  const i = it.input, t = ctx.threadBy?.(i.to) || null, sent = !!ctx.passedOn?.(it.callId);
+  const err = h('div.cv-note.err', { hidden: true }), go = h('button.btn' + (sent ? '' : '.btn-allow'), { type: 'button', disabled: sent || !t || it.status !== 'ok' }, sent ? 'Sent' : 'Send');
+  const look = t ? h('button.btn', { type: 'button' }, 'Open it') : null;
+  look?.addEventListener('click', () => ctx.openThread?.(t));
+  go.addEventListener('click', async () => {
+    if (go.disabled) return;
+    go.disabled = true; go.textContent = 'Sending…'; err.hidden = true;
+    const r = await Promise.resolve(ctx.passOn?.(it)).catch(() => null);
+    if (r?.ok) { go.textContent = 'Sent'; return; }
+    go.disabled = false; go.textContent = 'Send'; err.textContent = r?.error || 'It did not reach it.'; err.hidden = false;
+  });
+  return h('div.it.pl.thr' + (sent ? '.done' : ''), h('div.thr-top', h('span.thr-mark', { 'aria-hidden': 'true' }), h('div', h('div.thr-kind', sent ? 'sent to a thread' : t ? 'a line for a thread' : 'a line for a thread that is not listed here'), h('b.thr-title', t?.title || String(i.title || '').slice(0, 120)))),
+    h('p.thr-line', i.brief), err, h('div.cv-acts', look, go));
 }
 
 // A picture the coder showed (its `show` tool, y3k-code/show.mjs, y3kode 0.3.64). The engine keeps a copy of the

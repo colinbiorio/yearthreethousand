@@ -37,6 +37,8 @@ export function groupOf(t, s) {
   if (t.done) return 'done';
   if (s && s.state !== 'ended' && s.waiting) return 'ask';
   if (s && s.state === 'running') return 'run';
+  // (28 Dec 2026: a turn over with a job of its own still going is not at rest; it was said to have come back, and had nothing yet)
+  if (t.busy || (s && s.state !== 'ended' && [...(s.agents?.values() || [])].some((a) => a.status === 'running'))) return 'run';
   return 'rest';
 }
 const GROUPS = [['ask', 'Needs you'], ['run', 'Working'], ['rest', 'At rest'], ['done', 'Done']];
@@ -96,7 +98,7 @@ export function createThreads(d) {
     const sig = JSON.stringify([live.map((x) => [x.t.tid, x.g]), folded, able(), !!form]);
     for (const x of live) {
       const { t, s, g } = x, r = row(t.tid, () => d.openThread(threadNow(t.tid)));
-      const line = g === 'ask' ? 'waiting for your answer' : g === 'run' ? doing(s) || 'working' : plain(t.report, 160) || (t.lost ? 'its record is gone from this computer' : 'nothing said yet');
+      const line = g === 'ask' ? 'waiting for your answer' : g === 'run' ? doing(s) || (s?.state === 'running' || !t.report ? 'working' : 'waiting for a job it started') : plain(t.report, 160) || (t.lost ? 'its record is gone from this computer' : 'nothing said yet');
       fill(r, { title: t.title, line, when: d.ago(Math.max(t.touched, s?.lastAt || 0)), state: g, on: d.session()?.sid === t.sid,
         tip: [t.title, t.branch ? `${d.folderName(t.from || t.cwd)}, in a copy of its own on ${t.branch}` : t.cwd].join('\n'),
         acts: [
@@ -169,7 +171,9 @@ export function createThreads(d) {
     return r;
   }
   return { show() { was = ''; draw(); read(); }, hide() {}, draw, read, soon, begin, start, able,
-    get list() { return list; }, byOffer: (id) => list.find((t) => t.offer === id) || null, by: (sid) => list.find((t) => t.sid === sid) || null };
+    get list() { return list; }, byOffer: (id) => list.find((t) => t.offer === id) || null, byId: (tid) => list.find((t) => t.tid === tid) || null,
+    // what came back since the person last spoke in the conversation: at rest, with something said, and not put away
+    back: (since) => (since ? list.filter((t) => !t.done && t.report && t.reportAt > since && groupOf(t, d.held(t.sid)) === 'rest') : []), by: (sid) => list.find((t) => t.sid === sid) || null };
 }
 
 // ---- JOBS: what this conversation has in hand, and what runs beside it ----------------------------------------------------

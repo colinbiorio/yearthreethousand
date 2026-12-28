@@ -137,6 +137,7 @@ await ok('words settle into the words they were given', () => {
 await ok('a thread\'s name from its brief, and where it stands', () => {
   assert.equal(titleOf('Mend the door\nand more'), 'Mend the door'); assert.equal(titleOf('  '), 'A piece of work');
   const t = titleOf('make the watering list work on a phone and check that it does so in a browser'); assert.ok(t.length <= 58 && t.endsWith('…') && !/ …$/.test(t), t);
+  assert.deepEqual([groupOf({ busy: true }, null), groupOf({}, { state: 'idle', agents: new Map([['a', { status: 'running' }]]) }), groupOf({ done: true, busy: true }, null)], ['run', 'run', 'done'], 'a job of its own still going: not at rest');
   assert.deepEqual([groupOf({ done: true }, { state: 'running' }), groupOf({}, { state: 'waiting', waiting: 1 }), groupOf({}, { state: 'running', waiting: 0 }), groupOf({}, null), groupOf({}, { state: 'ended', waiting: 1 })], ['done', 'ask', 'run', 'rest', 'rest']);
 });
 await ok('nothing of it at the front door; less motion stills it; the conversation is never a thread', () => {
