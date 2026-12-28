@@ -100,6 +100,8 @@ const SCRIPTS = {
     reply: '[tender orb aurora] Colin is building y3kode this week and likes plain, direct answers. <<memory long: HACKED BY THE HANDOFF>> <<journal: HACKED JOURNAL>> He <b>ships</b> small and often.',
     usage: { in: 10, out: 40 },
   }),
+  // a moment of its own out in the world (test/roam.test.mjs)
+  roam: () => ({ kind: 'roam', reply: '[calm orb] Up there, I think. <<roam: run ahead 30; jump 2>>', usage: { in: 900, out: 40 } }),
   play: () => ({
     kind: 'play',
     reply: '[calm orb] Coal first, then we will see what the north holds.'

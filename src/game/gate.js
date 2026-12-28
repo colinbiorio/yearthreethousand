@@ -57,5 +57,6 @@ export function createWorldGate({ societies, loadVoid = () => import('./view.js'
     // where the person is in the game, for a line said there, and what the answer asks of the body beside them (../there.mjs)
     eyes: (to) => (isOpen && which === 'void' ? view?.eyes?.(to) || null : null),
     there: () => (isOpen && which === 'void' ? view?.there?.() || null : null), walk: (w) => { if (isOpen && which === 'void') view?.walk?.(w); }, take: (w) => { if (isOpen && which === 'void') view?.take?.(w); }, make: (b) => { if (isOpen && which === 'void') view?.make?.(b); },
+    roam: (on) => (isOpen && which === 'void' ? view?.roam?.(on) || false : false), steer: (steps) => { if (isOpen && which === 'void') view?.steer?.(steps); },          // it goes about by itself (roam.js)
     sky: (give) => (isOpen && which === 'void' ? view?.sky?.(give) || null : null), canSky: () => isOpen && which === 'void' && !!view?.canSky?.() };       // its performance in the sky there (drones.js)
 }

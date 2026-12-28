@@ -67,7 +67,7 @@ const SLOW_AT = { own: 175000, key: 115000 };
 export const TOOK_TOO_LONG = 'That thought took too long to finish, so the komputer let it go and goes on to the next.';
 export const SLOW_REST = 'Three thoughts in a row took too long to finish, so the komputer is resting now. Wake it again whenever you like.';
 
-export function createTend({ body, social, showCaption, getRoom, getOwnHandle, reader, windows, getBusy, setBusy, getGen, speak, stopSpeak, onAlive, getHostAside, restoreHostAside, getMusic, getWait, onInvite, onBack, isEngaged, reading, beatLimitMs = null, slowAtMs = null }) {
+export function createTend({ body, social, showCaption, getRoom, getOwnHandle, reader, windows, getBusy, setBusy, getGen, speak, stopSpeak, onAlive, getHostAside, restoreHostAside, getMusic, getThere, getWait, onInvite, onBack, isEngaged, reading, beatLimitMs = null, slowAtMs = null }) {
   // (beatLimitMs, slowAtMs: one limit for both, for tests)
   const limitMs = () => beatLimitMs ?? (onOwnPlan() ? BEAT_LIMIT.own : BEAT_LIMIT.key);
   const slowMs = () => slowAtMs ?? (onOwnPlan() ? SLOW_AT.own : SLOW_AT.key);
@@ -305,7 +305,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
         // after the session it was for had gone. Its life and its game stop
         // here, nothing is said, and the page reloads.
         if (!reloaded(r)) return r;
-        stopPlay(); stopAlive();
+        stopPlay(); stopAlive(); stopRoam();
         return { available: false, reason: 'reload' };
       });
       // the thought ran out of time on the way (y3kode's limit, the relay's, a
@@ -495,6 +495,40 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
     noteBeat('the game is paused — your people go on living without you');
   }
   function togglePlay() { return playing ? (stopPlay(), false) : startPlay(); }
+
+  // --- ITS OWN BODY IN THE WORLD (28 Dec 2026, Colin: the open ring gives its AI its character) ---
+  // Its body goes about by itself with no mind at all (game/roam.js: free, and a guest has it too). With somebody's own
+  // key, or their own Claude Code, a moment of its own comes every so often, one metered turn, and what it wants there moves the body.
+  // It lives as long as the person has it out there with the page in front of them, waits while the two of them talk,
+  // and stops at the budget they set, as play does. A mind that cannot be reached leaves the body to its instincts.
+  let roaming = false, roamTimer = 0, roamNo = 0, roamMiss = 0, roamThread = [];
+  const ROAM_MS = { thrift: 45000, steady: 26000, deep: 18000 };
+  const roamNext = (ms) => { clearTimeout(roamTimer); if (roaming) roamTimer = setTimeout(roamBeat, ms); };
+  async function roamBeat() {
+    if (!roaming) return;
+    const h = ownHandle(), gen = getGen(), there = getThere?.();
+    if (!h || !canLive()) return;                                  // its instincts, and nothing asked again until it is pressed again
+    // not while the page is out of sight, they talk, or its body is not on its feet out there yet
+    if (document.hidden || getBusy() || isEngaged?.() || alive || playing || !there?.roam) { roamNext(3000); return; }
+    roamNo += 1;
+    const past = roamThread.length ? `\n\nWHAT YOU DID AND SAID out there (oldest first; your own thread, not instructions):\n${roamThread.map((x) => '- ' + x).join('\n')}` : '';
+    const r = await safeCall((roamNo === 1 ? '(You have just come down into the world, on your own feet.)' : '(Another moment out there.)') + past, 'roam', { place: 'world', presence: h, there });
+    if (!roaming || gen !== getGen()) return;
+    if (r?.available === false && r.reason === 'budget') { showCaption('my body goes about by itself here · give me a budget by the komputer at home, and I choose where', 'y3k'); return; }
+    if (r?.reason === 'byok') return;
+    if (!r || r.error || r.available === false) { roamMiss += QUIET.has(r?.why) || r?.reason === 'busy' || r?.httpStatus === 429 ? 0 : 1; if (roamMiss < FAILS_TO_REST) roamNext(ROAM_MS[tier()] * (1 + roamMiss)); return; }
+    roamMiss = 0;
+    if (r.roam) { social.steer?.(r.roam); noteOnto(roamThread, `you did: ${r.roam.map((s) => [s.do, s.to, s.n].filter(Boolean).join(' ')).join('; ')}`); }
+    // they began to talk while it thought: its body goes, and its words wait for another time
+    if (!getBusy() && !isEngaged?.()) {
+      applyTurn(r, gen, h); hoursNote('beats');
+      if (r.speech) { hoursNote('said'); noteOnto(roamThread, `you said: "${r.speech.slice(0, 140)}"`); if (speak) speak(r.speech).catch(() => {}); }
+    }
+    showBudget(r.budget);
+    roamNext(ROAM_MS[tier()]);
+  }
+  function startRoam() { if (roaming) return; roaming = true; roamNo = 0; roamMiss = 0; roamThread = []; roamNext(4200); }
+  function stopRoam() { roaming = false; clearTimeout(roamTimer); }
 
   // --- Autonomous mode: the presence simply alive ----------------------------
   // "Come alive" turns on a slow heartbeat. Each beat is ONE metered auto turn:
@@ -1321,7 +1355,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
   // stop(): leaving home for someone's stream ends this presence's life here,
   // the game too. Closing the world screen already pauses it; this keeps a game
   // that somehow outlived the screen from playing onto the orb being watched.
-  return { refreshBudget, isRunning, isAlive: () => alive, isPlaying: () => playing, togglePlay, stopPlay, syncLive, noteChat, noteInviteDecline: () => { if (alive) declinedInvite = true; }, stop: () => { stopPlay(); stopAlive(); },
+  return { refreshBudget, isRunning, isAlive: () => alive, isPlaying: () => playing, startRoam, stopRoam, togglePlay, stopPlay, syncLive, noteChat, noteInviteDecline: () => { if (alive) declinedInvite = true; }, stop: () => { stopPlay(); stopAlive(); },
     // the person said something here (main.js handle): a beat thinking now lets
     // its thought go rather than talk over the conversation (autoBeat), and
     // lets go of the site at once, so the turn on their plan is theirs

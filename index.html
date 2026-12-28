@@ -706,6 +706,17 @@
       <span class="chat-air-face chat-air-short mercury"><img class="chat-air-img" fetchpriority="low" src="air_logo.webp?v=air" alt="" /></span>
       <span class="chat-air-face chat-air-long mercury"><img class="chat-air-img" fetchpriority="low" src="airden_logo.webp?v=air" alt="" /></span>
     </button>
+    <!-- THE WORLD'S BAR (src/world-bar.js, 28 Dec 2026): in the world the chat rests as a line of the same metal, and
+         opens into the box with an arrow on each side of it. Shown there and nowhere else (styles.css). The line is for
+         the hand only: the keyboard goes straight to the box, which opens it. -->
+    <button type="button" id="chat-line" class="chat-line" tabindex="-1" aria-hidden="true"><i></i></button>
+    <button type="button" id="chat-roam" class="chat-roam mercury" aria-label="free roam" aria-pressed="false" title="free roam">
+      <svg viewBox="0 0 24 24" width="64" height="64" aria-hidden="true"><path fill="url(#merc)" fill-rule="evenodd" d="M12 3.2a8.8 8.8 0 1 1 0 17.6 8.8 8.8 0 0 1 0-17.6Zm0 3.1a5.7 5.7 0 1 0 0 11.4 5.7 5.7 0 0 0 0-11.4Z"/></svg>
+    </button>
+    <button type="button" id="chat-grip-t" class="chat-grip mercury" aria-label="Open the marks round the chat" aria-expanded="false" title="Tap: every side · drag: this one"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8.6 4.2 L16.4 12 L8.6 19.8 L6.0 17.2 L11.2 12 L6.0 6.8 Z" fill="url(#merc)"/></svg></button>
+    <button type="button" id="chat-grip-l" class="chat-grip mercury" aria-label="Open the marks round the chat" aria-expanded="false" title="Tap: every side · drag: this one"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8.6 4.2 L16.4 12 L8.6 19.8 L6.0 17.2 L11.2 12 L6.0 6.8 Z" fill="url(#merc)"/></svg></button>
+    <button type="button" id="chat-grip-r" class="chat-grip mercury" aria-label="Open the marks round the chat" aria-expanded="false" title="Tap: every side · drag: this one"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8.6 4.2 L16.4 12 L8.6 19.8 L6.0 17.2 L11.2 12 L6.0 6.8 Z" fill="url(#merc)"/></svg></button>
+    <button type="button" id="chat-grip-b" class="chat-grip mercury" aria-label="Open the marks round the chat" aria-expanded="false" title="Tap: every side · drag: this one"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8.6 4.2 L16.4 12 L8.6 19.8 L6.0 17.2 L11.2 12 L6.0 6.8 Z" fill="url(#merc)"/></svg></button>
     <button id="chat-toggle" class="chat-toggle mercury" aria-label="Chat" title="Chat">
       <svg viewBox="0 0 24 24" width="92" height="92" fill="url(#merc)" stroke="url(#merc)" stroke-width="1.4" stroke-linejoin="round"><path d="M4 5.5h16a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-7.5L9 20.5V18H4a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 4 5.5Z"/></svg>
     </button>

@@ -570,6 +570,24 @@ export function mountAppMercury() {
     }
   }
 
+  // THE WORLD'S BAR (src/world-bar.js): its four arrows and the open ring. Outside `plans`, for the seeds' sake as
+  // above; they pour only in the world, while the bar is open or closing. Its line is a tracked ring, below.
+  {
+    let offAt = 0;
+    const out = () => {
+      const b = document.body.classList;
+      if (b.contains('in-world') && b.contains('wb-open')) { offAt = 0; return true; }
+      if (!offAt) offAt = performance.now() + 420;
+      return performance.now() < offAt;
+    };
+    for (const [id, base, seed] of [['chat-grip-t', 24, 95.3], ['chat-grip-l', 24, 96.1], ['chat-grip-r', 24, 97.9], ['chat-grip-b', 24, 98.7], ['chat-roam', 40, 99.4]]) {
+      const el = $(id);
+      if (!el) continue;
+      const h = mount(el, { svgEl: svgOf(el), size: base, viscosity: id === 'chat-roam' ? 1.8 : 2.2, seed, visibleWhen: out });
+      if (h && h.setSize) scalable.push({ h, base });
+    }
+  }
+
   // CHROME THAT SHRINKS WITH THE WINDOW.
   //
   // The rail used to have exactly two sizes — a breakpoint at 560px and nothing
@@ -620,6 +638,9 @@ export function mountAppMercury() {
     // Thin rings shred if the liquid is loose — they run stiff (viscosity).
     // (The text box carries NO ring of its own — the pill's border is the one.)
     const frame = (el, seed, framePx = 6, visibleWhen = null) => el && mount(el, { shape: 'frame', size: 60, track: true, interactive: false, viscosity: 2.2, seed, framePx, visibleWhen });
+    // the world's bar at rest: a line, poured as the sheets' rules are
+    const bar = document.getElementById('chat-line'), barLine = bar?.querySelector('i');
+    if (barLine) mount(bar, { shape: 'line', size: 60, track: true, trackTarget: barLine, interactive: false, viscosity: 2.2, seed: 94.2, framePx: 5, visibleWhen: () => document.body.classList.contains('in-world') });
     frame(document.querySelector('#chat .chat-box'), 47.3, 3, whenChat);  // around "say something" — hairline (hover only)
     frame(document.getElementById('chat-upload'), 63.9, 3, whenChat);     // around the + — hairline
     // ...and the + itself is metal

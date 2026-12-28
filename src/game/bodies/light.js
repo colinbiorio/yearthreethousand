@@ -62,7 +62,7 @@ void main() {
   // the threads of it, each its own; light goes along them, and they are all that is left of it at its hem
   float q = vUv.x * 11.0, id = floor(q), w = fwidth(q), h = fract(sin(id * 91.7) * 4375.5), line = lines * (1.0 - smoothstep(0.03, 0.09 + 1.2 * w, abs(fract(q) - 0.5))) * (1.0 - smoothstep(0.4, 0.9, w));
   float run = pow(0.5 + 0.5 * sin(vUv.y * 2.2 + uT * (0.9 + 0.7 * h) + 6.2832 * h), 4.0), end = vUv.y < 0.0 ? 1.0 - smoothstep(0.35 * hem, 0.96 * hem, -vUv.y) : 1.0, tail = vUv.y < 0.0 ? 1.0 - smoothstep(0.6 * hem, hem, -vUv.y + 0.9 * h) : 1.0; line *= 0.3 + 0.9 * run;
-  float a = (base + (1.0 - base) * f) * gain * end + 0.35 * band * end + 0.5 * line * tail;
+  float a = (base + (1.0 - base) * f) * gain * end + min(1.0, gain * 2.0) * (0.35 * band * end + 0.5 * line * tail);
   #ifdef ROBE
   a *= smoothstep(0.0, 0.75, -vUv.y);                                 // the body goes over into it
   #endif
@@ -287,6 +287,7 @@ export function createLight(look, { lite = false, live = false, tints = null } =
     if (feels !== name) { feels = name; mood.band = to.band; mood.spin = to.spin; if (orbit) orbit.visible = !!to.motes; }
   }
   const pose = { falls: [], speed: 0, state: 'ground' }, tq = new THREE.Quaternion();
+  let faded = 1;                                      // how much of it is there (it comes and goes: ../roam-art.js)
   let lean = 0, bank = 0, dip = 0, flow = 0, was = null, beat = 0, sway = 0, gone = 0, fw = 1, sw = 0;
   const self = {
     group, scale: 1, shade: 0.3, world: held.world, capsule: felt.capsule, shapes: felt.shapes,
@@ -309,11 +310,11 @@ export function createLight(look, { lite = false, live = false, tints = null } =
       tilt.position.y = HIP - dip + mood.bob[0] * Math.sin(sway) * (1 - 0.6 * flow);
       tilt.rotation.set(lean * fw, 0, -bank - lean * sw);                 // it leans the way it goes, whichever way it faces
       carry(flow, fall, lean * Math.max(0, fw));
-      core.scale.setScalar(1 + 0.1 * pulse + 0.7 * voice); if (turns) core.rotation.y = (mood.spin || 1.1) * t;
+      core.scale.setScalar((1 + 0.1 * pulse + 0.7 * voice) * Math.max(0.001, faded)); if (turns) core.rotation.y = (mood.spin || 1.1) * t;
       if (orbit) orbit.rotation.y = 1.6 * t;
-      const gain = mood.gain * (1 + 0.07 * pulse) + 0.5 * voice, sweep = mood.band ? (0.4 * t) % 1.6 : -1;
+      const gain = (mood.gain * (1 + 0.07 * pulse) + 0.5 * voice) * faded, sweep = mood.band ? (0.4 * t) % 1.6 : -1;
       for (const m of lit) { m.uniforms.gain.value = gain; m.uniforms.sweep.value = sweep; m.uniforms.foot.value = at[1]; if (m.uniforms.uT) m.uniforms.uT.value = t; }
-      P.step(dt, { speak: voice, tender: (mood.warm || 0) / 0.6 }); P.U.uBeat.value = pulse;
+      P.step(dt, { speak: voice, tender: (mood.warm || 0) / 0.6 }); P.U.uBeat.value = pulse; P.U.uGhost.value = faded;
       if (mood.warm > 0.01 || live) P.U.inner.value.copy(c0).lerp(c1, (mood.warm || 0) * (0.5 + 0.5 * pulse));
       rig.updateMatrixWorld(true);
 
@@ -330,7 +331,7 @@ export function createLight(look, { lite = false, live = false, tints = null } =
   K.build();
   if (wake === 'echo') echo = echoes();
   const fig = bodyOf(self, K, { eye: 1.56, cloths, hand: arms[1].hd, grip: [0.031, -0.057, 0.004], fist: P.fist, frame: () => { const q = head.matrixWorld.elements; front[0] = q[8]; front[1] = q[9]; front[2] = q[10]; for (const l of lays) l(front); } });
-  fig.feel = feel; if (live && orbit) orbit.visible = !!mood.motes;
+  fig.feel = feel; fig.fade = (k) => { faded = sat(k); }; if (live && orbit) orbit.visible = !!mood.motes;
   const end = fig.dispose;
   fig.dispose = () => { end(); P.dispose(); for (const x of mine) x.dispose(); };
   return fig;

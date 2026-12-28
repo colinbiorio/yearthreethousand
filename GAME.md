@@ -178,6 +178,12 @@ pale, or it could not be seen).
   It turns to the person when either of them speaks, to one of the town's people who speaks, and to the person after five
   quiet seconds.
 - **It is light:** walls do not hold it, nothing strikes it, it carries nothing. Walking beside you asks nothing of a mind.
+- **On its own feet** (28 Dec 2026; [`roam.js`](src/game/roam.js), [`roam-art.js`](src/game/roam-art.js), the words
+  [`roam.mjs`](src/roam.mjs)): the open ring over the chat lets it go about by itself. Then it is no longer light that
+  follows but a body like the person's (`body.js`): it has weight, walls hold it, and it is moved only by what a hand
+  would press. It arrives by a throw (`tossed`: every mote falls freely under that world's pull). Steps come from its mind (`tend.js`
+  `startRoam`, one metered turn every 18 to 45 s) or, with none, from instinct. `K.beside` is then the roamer, which has all of `beside.js`'s
+  methods, so nothing else asks which it is. Aboard a ship it is away, and arrives again when they land.
 - **Together or alone** is under controls, company; together at first, and kept.
 - **Measured** on the M2 Air at 1440 x 900: 16.7 ms a frame, median, in the void, the town and on the island. The Mac was busy
   with other work: on the island the slowest frames came to 33 ms and the game sometimes lowered its own sharpness, with it

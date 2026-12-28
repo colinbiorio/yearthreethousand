@@ -12,6 +12,7 @@ import { PROVIDER_NAMES, modelName } from './models.js';
 import { BRAIN_BODY_MAX } from './media-rules.mjs';
 import { beginOf } from './begin.mjs';
 import { walkFrom } from './there.mjs';
+import { stepsFrom } from './roam.mjs';
 import { showFrom } from './show.mjs';
 import { buildFrom } from './build.mjs';
 import { ownDeclined, ownChoice, ownChoiceFor, recentOwnFailure, ownLive, roomPick, roomChosen, roomEffort } from './own-brain.js';
@@ -630,6 +631,7 @@ function reachOf(p) {
     // when it means to come back by itself (src/wait.mjs), sent only when this page keeps waits
     ...waitOf(p.wait),
     ...holoOf(p.holo),
+    ...(stepsFrom(p.roam).length ? { roam: stepsFrom(p.roam) } : {}),   // …and where it goes while it is out there by itself (roam.mjs)
     ...(walkFrom(p.walk) ? { walk: walkFrom(p.walk) } : {}),   // what it does with its body in the game (there.mjs)
     ...(showFrom(p.take) ? { take: showFrom(p.take) } : {}),   // where it takes them in the game (show.mjs)
     ...(buildFrom(p.built) ? { built: buildFrom(p.built) } : {}),   // what it builds in the game (build.mjs)
