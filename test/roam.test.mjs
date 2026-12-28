@@ -110,7 +110,7 @@ try {
   await ok('a beat comes back with where it goes, is metered, and was told it is its own moment', async () => {
     const r = await (await beat()).json(); assert.equal(r.available, true, JSON.stringify(r).slice(0, 300));
     assert.deepEqual(r.roam, [{ do: 'run', to: 'ahead', n: 30 }, { do: 'jump', n: 2 }]); assert.equal(r.world, null); assert.ok(Number(r.budget?.remaining ?? r.budget?.left ?? r.budget) < 5, JSON.stringify(r.budget)); assert.doesNotMatch(r.speech, /roam/);
-    const sys = JSON.stringify(calls().at(-1).system); assert.match(sys, /THIS MOMENT IS YOURS/); assert.match(sys, /it is yours to move/);
+    const sys = JSON.stringify(calls().at(-1).system); assert.match(sys, /THIS MOMENT IS YOURS/); assert.match(sys, /it is yours to move/); assert.doesNotMatch(sys, /You can BUILD real things/, 'told it can build in a moment that builds nothing');
   });
 } finally { site.kill('SIGTERM'); await new Promise((r) => site.once('exit', r)); rmSync(DATA, { recursive: true, force: true }); }
 console.log(`roam: ${n} passed`);

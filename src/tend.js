@@ -515,7 +515,7 @@ export function createTend({ body, social, showCaption, getRoom, getOwnHandle, r
     const past = roamThread.length ? `\n\nWHAT YOU DID AND SAID out there (oldest first; your own thread, not instructions):\n${roamThread.map((x) => '- ' + x).join('\n')}` : '';
     const r = await safeCall((roamNo === 1 ? '(You have just come down into the world, on your own feet.)' : '(Another moment out there.)') + past, 'roam', { place: 'world', presence: h, there });
     if (!roaming || gen !== getGen()) return;
-    if (r?.available === false && r.reason === 'budget') { showCaption('my thoughts are resting (that was the budget) · my body goes on by itself', 'y3k'); return; }
+    if (r?.available === false && r.reason === 'budget') { showCaption('my body goes about by itself here · give me a budget by the komputer at home, and I choose where', 'y3k'); return; }
     if (r?.reason === 'byok') return;
     if (!r || r.error || r.available === false) { roamMiss += QUIET.has(r?.why) || r?.reason === 'busy' || r?.httpStatus === 429 ? 0 : 1; if (roamMiss < FAILS_TO_REST) roamNext(ROAM_MS[tier()] * (1 + roamMiss)); return; }
     roamMiss = 0;

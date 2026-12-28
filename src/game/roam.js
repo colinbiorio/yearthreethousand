@@ -77,17 +77,18 @@ export function createRoam({ rnd = Math.random } = {}) {
   /** Its mind's: steps from ../roam.mjs. What it was at is left. */
   s.order = (list) => { const l = stepsFrom(list); if (!l.length) return 0; steps = l; cur = null; mine = true; since = 0; s.did = l; return l.length; };
   // instinct: one small thing, and a rest after it. Weighted so that it is mostly somebody walking about, seldom a show
+  const seenAt = (a, b) => { const w = them.yaw + span(-0.45, 0.45), d = span(a, b); return [them.p[0] + Math.sin(w) * d, them.p[2] + Math.cos(w) * d]; };
   function instinct() {
     if (lastDo && rnd() < 0.62) { lastDo = ''; return { do: 'rest', for: span(1.6, 5), them: rnd() < 0.35 }; }
     if (off() > LEASH) return { do: 'come' };
     const r = rnd();
     if (r < 0.46) {
       // mostly somewhere they can watch it: over the ground before them. The rest is wherever it was going
-      if (rnd() < 0.65) { const a = them.yaw + span(-0.5, 0.5), d = span(5, 17); return { do: 'go', at: [them.p[0] + Math.sin(a) * d, them.p[2] + Math.cos(a) * d] }; }
+      if (rnd() < 0.78) return { do: 'go', at: seenAt(5, 17) };
       const a = s.yaw + span(-1.3, 1.3), d = span(4, 15); return { do: 'go', at: [s.p[0] + Math.sin(a) * d, s.p[2] + Math.cos(a) * d] };
     }
     if (r < 0.6) return { do: 'look', to: pick(['left', 'right', 'back', 'them', 'high']), for: span(1.5, 3.5) };
-    if (r < 0.72) { const a = s.yaw + span(-0.8, 0.8), d = span(14, 28); steps = rnd() < 0.5 ? [{ do: 'jump', n: 1 }] : [{ do: 'dash' }]; return { do: 'run', at: [s.p[0] + Math.sin(a) * d, s.p[2] + Math.cos(a) * d] }; }
+    if (r < 0.72) { steps = [rnd() < 0.5 ? { do: 'jump', n: 1 } : { do: 'dash' }]; return { do: 'run', at: seenAt(9, 24) }; }
     if (r < 0.8) return { do: 'jump', n: 1 + (rnd() < 0.3 ? 1 : 0) };
     if (r < 0.86) return { do: 'spin', n: 1 };
     if (r < 0.93) return { do: 'circle' };

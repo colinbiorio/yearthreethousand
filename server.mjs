@@ -4823,7 +4823,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself, when its page keeps waits
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
           + (thereHere ? THERE_HINT(user.username, thereHere) + guideHint(user.username, thereHere) : '')   // where the two of them are in the game (src/there.mjs)
-          + (roamHere ? THERE_HINT(user.username, roamHere) + ROAM_HINT(user.username) : '')   // a moment of its own there, in which nobody asked for anything
+          + (roamHere ? THERE_HINT(user.username, { ...roamHere, alone: true }) + ROAM_HINT(user.username) : '')   // a moment of its own there, in which nobody asked for anything
           + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) + BEGIN_HINT(user.username, beginsFrom(beginsAsked)) + tripHint(user.username, beginsFrom(beginsAsked)) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
           + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
