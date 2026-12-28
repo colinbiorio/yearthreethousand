@@ -5,7 +5,11 @@ it was nine tenths of that file and every reader paid for all of it. It is histo
 day. Do not read it whole. Search it (`grep -n "wait.mjs" CHANGELOG.md`) for why something is as it is. Add yours at the
 top, and move "(latest)" to it.*
 
-- **2026-12-27** (latest) — **An update waits for the reply that is being written** (`swap.mjs`, `server.mjs` AT_WORK, `SWAP.md`; `test/swap.test.mjs`). A reply under way when the site changed was cut, and had been paid for. Now the server tells `swap.mjs`, and nobody else, how many requests an AI is thinking or speaking for,
+- **2026-12-27** (latest) — **Back to a world you have been to, in a few seconds** (`src/game/space/visited.mjs`; `space.js`, `flight.mjs`, `lead.mjs`, `stars/cross.mjs`, `stars/house.js`, `menu.js`, `view.js`; GAME.md "Back to a world you have been to"; `test/visited.test.mjs`).
+  The first way to a world still takes its real time. Afterwards it is a press in the ship's list or on the map: about six seconds to any world of the Sun or of another star, or straight to where one last stood on its ground. "the long way instead" keeps light's own speed.
+  Kept in the browser only. Mended on the way: a star lit in the same visit was waited for again as if its worlds had yet to form; and where one has been and the front door's "been here before" wrote over each other in the browser.
+  Played: Mars, the Moon, Jupiter, a star's worlds and back, the map, a phone's size. Not tried on a real phone or in a Firefox window.
+- **2026-12-27** — **An update waits for the reply that is being written** (`swap.mjs`, `server.mjs` AT_WORK, `SWAP.md`; `test/swap.test.mjs`). A reply under way when the site changed was cut, and had been paid for. Now the server tells `swap.mjs`, and nobody else, how many requests an AI is thinking or speaking for,
   and the change waits until there are none, five minutes at most. Nothing is held meanwhile: the old version goes on for everybody, and the new one is not started on the data until it is gone, as before. A site that is never quiet is changed all the same; the page says of a reply cut then that it was, and does not ask again by itself.
   `swap.mjs` itself changed, so this one takes a Manual Deploy in Render.
 - **2026-12-27** — **What was half written at home is there when you come back** (`src/ship.js` noteSaid, takeSaid; `main.js`, `brain.js`; `test/kept-words.test.mjs`).

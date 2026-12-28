@@ -8,7 +8,7 @@
 //  - Only places of this list, each looked at and found worth the way. What is said of one is true of it as it stands here.
 //  - A star nobody has reached is never on it: lighting one is for a person to choose.
 //  - The way takes as long as it takes: to Saturn over an hour, at the speed of light. The AI is told, and says so.
-//  - Where they have been is kept in this browser (BEEN_KEY) and goes to their own AI with a line said in the game, as ids of
+//  - Where they have been is kept in this browser (BEEN_KEY; it was BEEN_WAS once) and goes to their own AI with a line said in the game, as ids of
 //    this list and nothing else: no times, no path.
 //
 // How a place is come to (game/space/space.js `lead`): `on` a world's ground at lat, lon, facing `to` (degrees from north);
@@ -55,7 +55,7 @@ export const SHOWS = {
 const ALSO = { earth: 'the Earth', moon: 'the Moon', mercury: 'Mercury', venus: 'Venus', mars: 'Mars', europa: 'Europa', ganymede: 'Ganymede', callisto: 'Callisto', titan: 'Titan', iapetus: 'Iapetus', uranus: 'Uranus', miranda: 'Miranda', triton: 'Triton', pluto: 'Pluto', charon: 'Charon' };
 for (const [id, name] of Object.entries(ALSO)) SHOWS[id] = { name, by: id, phase: 50, tilt: 10, far: 3, also: true };
 export const SHOW_IDS = Object.keys(SHOWS);
-export const SAY_MAX = 280, BEEN_KEY = 'y3k.been', STAYED = 120, CAME = 15;
+export const SAY_MAX = 280, BEEN_KEY = 'y3k.shown', BEEN_WAS = 'y3k.been', STAYED = 120, CAME = 15;
 const has = (id) => typeof id === 'string' && Object.hasOwn(SHOWS, id);
 const words = (s) => String(typeof s === 'string' ? s : '').replace(/<<[^<>]*(>>|$)|[<>\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, SAY_MAX);
 /** the way given up: the ship stops where it is */

@@ -3,13 +3,14 @@
 // this is the one place where the ship is faster than light is. Parsecs, seconds.
 //
 // Three parts: it draws away (what it leaves falls behind, faster and faster), it crosses (as far as the making has come), it comes in.
-export const AWAY = 8, QUICK = 5, FOLDS = 20.8;
+export const AWAY = 8, QUICK = 5, SWIFT = 2, FOLDS = 20.8;
 const len = (a) => Math.hypot(a[0], a[1], a[2]), run = (x, folds = FOLDS) => Math.expm1(folds * x) / Math.expm1(folds);
 /** from p0 to p1; quick: what lies there is made already; under: begin out between the stars (taken up again); slow: it comes in
- *  over so many parsecs, through what is worth seeing on the way (../sights/); glide: from one place to another inside such a one */
-export function createCross(p0, p1, { quick = false, under = false, glide = false, slow = 0 } = {}) {
-  const d = [0, 1, 2].map((i) => p1[i] - p0[i]), l = len(d), L = Math.max(1e-9, l), R = glide ? 1.5 : quick ? QUICK : AWAY, edge = glide ? 0.002 * L : Math.min(0.02, 0.15 * L), last = Math.min(slow, 0.3 * L);
-  return { p0: [...p0], L, way: l > 0 ? d.map((x) => x / L) : [1, 0, 0], R, quick, edge, last: last > edge ? last : edge, Rin: last > edge ? 13 : R, folds: last > edge ? 4 : FOLDS, over: glide ? 16 : quick ? 5 : 12, calm: glide ? 0.1 : 1, t: under ? R : 0, m: 0, in: 0, gone: 0, rest: L, part: under ? 'over' : 'away', v: under ? 1 : 0, age: 0 };
+ *  over so many parsecs, through what is worth seeing on the way (../sights/); glide: from one place to another inside such a one;
+ *  swift: one has been there before (../space/visited.mjs), so all of it is short */
+export function createCross(p0, p1, { quick = false, under = false, glide = false, slow = 0, swift = false } = {}) {
+  const d = [0, 1, 2].map((i) => p1[i] - p0[i]), l = len(d), L = Math.max(1e-9, l), R = glide ? 1.5 : swift ? SWIFT : quick ? QUICK : AWAY, edge = glide ? 0.002 * L : Math.min(0.02, 0.15 * L), last = Math.min(slow, 0.3 * L);
+  return { p0: [...p0], L, way: l > 0 ? d.map((x) => x / L) : [1, 0, 0], R, quick, edge, last: last > edge ? last : edge, Rin: last > edge ? 13 : R, folds: last > edge ? 4 : FOLDS, over: glide ? 16 : swift ? 1 : quick ? 5 : 12, calm: glide ? 0.1 : 1, t: under ? R : 0, m: 0, in: 0, gone: 0, rest: L, part: under ? 'over' : 'away', v: under ? 1 : 0, age: 0 };
 }
 /** one step. made: 0..1, how far the making is; open: it may come in. Answers its part: 'away', 'over', 'in', 'there' */
 export function stepCross(c, dt, made = 0, open = false) {

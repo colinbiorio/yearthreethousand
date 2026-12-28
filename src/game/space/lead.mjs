@@ -29,12 +29,14 @@ export const phaseOf = (b, rel) => Math.acos(clamp(-dot(unit(b.at), unit(rel)), 
 let sol = null;
 /** the world of this system one has to come to for it; '' among the stars */
 export const bodyOf = (s) => (s.sight ? '' : s.on || s.by || s.deep || 'earth');
-/** minutes to each from `by` (a world of ours; '' from another star), and those whose ground is in the night at `ms` */
-export function waysFrom(by, ms) {
+/** been: ids of the list they have seen. To a world one has been to the ship is back in seconds (visited.mjs), and to the Earth.
+ *  minutes to each from `by` (a world of ours; '' from another star), and those whose ground is in the night at `ms` */
+export function waysFrom(by, ms, been = []) {
+  const known = new Set(['earth', ...been.filter((id) => SHOWS[id] && !SHOWS[id].sight).map((id) => bodyOf(SHOWS[id]))]);
   sol ||= createSol(); sol.update(ms); const from = by === '' ? null : sol.by[by] || sol.by.earth, way = {}, dark = [];
   for (const id of SHOW_IDS) {
     const s = SHOWS[id], b = sol.by[bodyOf(s)]; if (s.sight) { way[id] = 0.8; continue; }
-    const d = !from ? Math.max(0, len(b.at) - 1.5 * 1.496e8) : b === from ? 0 : Math.max(0, len(sub(b.at, from.at)) - standOff(b)); way[id] = 0.6 + d / C / 60;
+    const d = !from ? Math.max(0, len(b.at) - 1.5 * 1.496e8) : b === from ? 0 : Math.max(0, len(sub(b.at, from.at)) - standOff(b)); way[id] = 0.6 + (known.has(b.id) ? 0.1 : d / C / 60);
     if (s.on && s.on !== 'earth') { const then = ms + way[id] * 60000; sol.update(then); if (dot(groundWay(sol.turn(b), s.lat, s.lon).up, unit(b.at)) > -0.03) dark.push(id); sol.update(ms); }
   }
   return { way, dark };

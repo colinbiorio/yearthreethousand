@@ -2730,6 +2730,22 @@ Nothing here is a timetable: each event is found by asking the clockwork where t
 - Coming for the island: two thirds of the Sun on 2 April and the Moon's shadow on 16 April, 974 BC.
 - Not yet: Karnak's own sky, the skies of other stars' worlds, meteors on Mars.
 
+### Back to a world you have been to (27 December 2026, `src/game/space/visited.mjs`)
+
+The first way to a world is as long as it truly is: light's own time between worlds, the making of its worlds to another star. Whoever has
+been there is back in about six seconds, however far.
+
+- **Been there** means by this traveller, not lit by somebody else: they came as near as a ship stands off, or stood on its ground. The
+  Earth is known to everybody. Ways flown before this was made count, where the log still has them.
+- **In space**: "worlds you have been to" in the list, one press each, also from star to star; a known world chosen in any other way (a
+  click and the light key, the wide button, their AI as a guide) is a quick way too. "the long way instead" brings light's own speed back
+  for all of them. A slow way already under way becomes a quick one when its world is chosen again.
+- **From the map**, wherever one is: to where one last stood on its ground, or up beside it in the ship.
+- **Kept**: which worlds, when last, and where one stood, in this browser (`y3k.worlds`), 200 at most, sent nowhere. The quick ways are not
+  written in the log, pass nothing on the way, and are not taken up again after the page was closed.
+- To another star the ship comes in as soon as the one world it goes to has its face; the others get theirs behind it (`soon` in `stars/house.js`).
+- What `show.mjs` keeps had the same name in the browser as the front door's "has been here before", and each wrote over the other. It has its own now.
+
 ### The roads of the planets (27 December 2026, `src/game/space/roads.mjs`, `roads.js`)
 
 A planet stands a little further on among the stars each night, and now and then it stops, goes back, and goes on: a loop. Whoever looks up
@@ -2942,7 +2958,7 @@ There is more out there than anyone finds alone. So a person can ask their own A
   ship's own lines keep out of the way for a while, and its AI is told to let them look.
 - **The hands** always win: a push of the stick, a brake or another choice and the leading is over. Asked in words to stop, their AI writes `<<take: stay>>`. A long way goes on while they are gone, and the
   words wait for it (kept with the flight).
-- **Where they have been** (`y3k.been`, this browser) is seconds at places of the list. Their AI is told ids: been, and stayed for two minutes or more.
+- **Where they have been** (`y3k.shown`, this browser) is seconds at places of the list. Their AI is told ids: been, and stayed for two minutes or more.
 - **The site** reckons how long each way is from where they are, and which grounds are in the night (`waysFrom`), so the page carries none of it.
 - For somebody who only asks for beauty their AI is given two places to lean to, others every few minutes: without that, real Claudes took
   everyone to the same fjord.
