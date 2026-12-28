@@ -16,6 +16,7 @@ import { createCamera } from './camera.js';
 import { createSettings } from './settings.js';
 import { setStood, setWatched, mayI, brokeIn, respondStream, openingStream, openThread, newThread, getBrainConfig, setBrainConfig, turnMark, cutShort, wentOn, keepKeyFor, canLive, nothingChosen, resetHistory, checkOwnBrain, keyFields, onOwnPlan, noteSpoken, recentTurns, noBrain, firstOffered, firstOn, firstYes, PROVIDER_FAILED, OWN_FAILED, ownFailedLine, whyLine, signOut, claimBrowser, accountHere, reloadPage, reloaded, strangerInWindow, keptForAccount } from './brain.js';
 import { createAirden } from './airden.js';
+import { createWorldBar } from './world-bar.js';
 import { ownChoiceFor, startOwnBrain, ownLive, roomPick, roomChosen, setRoomModel, SAME_AS_KODE, SAME_AS_KODE_LABEL, sameAsKodeLine, roomEffortPick, setRoomEffort, MODEL_KEYS, noteAnswered, answeredModel, heardModels, lookAgain, engineCmd, siteSetup, setOwnChoice } from './own-brain.js';
 import { createWake, oneClickHere } from './openrouter.js';
 import { consent, remembered } from './consent.js';
@@ -2219,7 +2220,7 @@ let captionTimer = 0;
 // changes, and the stylesheet keeps it above that (--caption-clear).
 function clearCaption() {
   let top = Infinity;
-  for (const id of ['chat', 'chat-air', 'nav-collapse-bottom']) {
+  for (const id of ['chat', 'chat-air', 'nav-collapse-bottom', 'chat-grip-t']) {
     const el = document.getElementById(id);
     const r = el?.getBoundingClientRect?.();
     if (r && r.height > 0 && el.offsetParent !== null && r.top < top) top = r.top;
@@ -2228,6 +2229,20 @@ function clearCaption() {
   else document.documentElement.style.removeProperty('--caption-clear');
 }
 window.addEventListener('resize', clearCaption);
+// THE WORLD'S BAR (src/world-bar.js): there the chat rests as a line; opened, what is said stands clear of its marks
+const worldBar = createWorldBar({ chat: $('chat'), input: $('chat-input'), line: $('chat-line'),
+  grips: { l: $('chat-grip-l'), r: $('chat-grip-r'), t: $('chat-grip-t'), b: $('chat-grip-b') },
+  isOn: (s) => (s === 'l' ? $('chat-camera').classList.contains('active') || $('chat').classList.contains('cam-live')
+    : s === 'r' ? $('chat-voice').classList.contains('active') || $('chat-voice').getAttribute('aria-pressed') === 'true'
+      : s === 'b' ? document.body.classList.contains('airden') : $('chat-roam').getAttribute('aria-pressed') === 'true'),
+  changed: () => { clearCaption(); setTimeout(clearCaption, 480); } });
+// THE OPEN RING: its AI goes about in the world by itself (game/roam.js), and with a mind connected it is its own mind that
+// says where (tend.js startRoam). The game holds what is true and says so (y3k:roam); in the society it is that game's play.
+$('chat-roam')?.addEventListener('click', () => { if (social.canSky()) social.roam(!social.roam()); else tend.togglePlay(); });
+window.addEventListener('y3k:roam', (e) => {
+  const on = !!e.detail?.on, b = $('chat-roam'); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.title = on ? 'It is going about by itself · call it back' : 'Let it go about by itself · with a mind connected, its moments there draw on the budget you set';
+  if (on) tend.startRoam(); else tend.stopRoam();
+});
 
 function showCaption(text, who) {
   // IN KODE A CAPTION IS A MESSAGE (2026-11-02; code-view.js caption): the room takes it, and
@@ -2561,7 +2576,7 @@ async function runReply(call, onSettled, { wake = false, unasked = false, asked 
   watchdog = setTimeout(finish, willSpeak ? Math.max(15000, speech.length * 220) : 350);
   // Carry the placeholder markers through — goLiveAndPublish gates on them.
 
-  return { mood, speech, form, scheme, morph, liquid, paint, notMe: result?.notMe === true, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, hands: result?.hands || null, wait: result?.wait || null, holo: result?.holo || null, walk: result?.walk || null, take: result?.take || null, built: result?.built || null, name: result?.name || null, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
+  return { mood, speech, form, scheme, morph, liquid, paint, notMe: result?.notMe === true, seeded: result?.seeded, local: result?.local, why: result?.why || null, unsent: !!result?.unsent, hands: result?.hands || null, wait: result?.wait || null, holo: result?.holo || null, roam: result?.roam || null, walk: result?.walk || null, take: result?.take || null, built: result?.built || null, name: result?.name || null, invite: result?.invite || null, nobrain: !!result?.nobrain,   // nobrain: the room offers the one-click key (showWake)
     // held: its memory carried someone else's words into this turn (memory.mjs); shaped: it answered with its body; refused: its mind says no, and would again; partly: cut off after some of it was heard
     held: result?.held === true, shaped: !!result?.shape, lastFirst: result?.lastFirst === true, refused: result?.refused === true, partly: result?.partly === true,
     // where it reached, on its person's own home screen (brain.js reachOf; `hands`: what it put its hands to, room-hands.js)
@@ -2758,6 +2773,7 @@ async function handle(text, attachedImage, { private: priv = false, page = null,
   }
   takeWait(r);
   // WHAT IT WISHED TO SHOW (src/holo-player.js): composed in a turn of its own while they go on talking
+  if (roomGen === gen && browse && hosting && r?.roam && !r.local && !r.seeded) social.steer(r.roam);   // …out there by itself (roam.mjs)
   if (roomGen === gen && browse && hosting && r?.walk && !r.local && !r.seeded) social.walk(r.walk);   // its body in the game (there.mjs)
   if (roomGen === gen && browse && hosting && r?.take && !r.local && !r.seeded) social.take(r.take);   // where it takes them there (show.mjs)
   if (roomGen === gen && browse && hosting && r?.built && !r.local && !r.seeded) social.make(r.built);   // what it builds there (build.mjs)

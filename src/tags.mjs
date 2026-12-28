@@ -12,6 +12,7 @@ import { TONE_NAMES, MAX_TONES, gapOf } from './tone.mjs';
 import { ENVIRONMENTS } from './rooms.mjs';
 import { LIVING_MAX } from './holo.mjs';
 import { parseWalk } from './there.mjs';
+import { parseRoam } from './roam.mjs';
 import { parseBuild } from './build.mjs';
 import { readMade, cleanMade, MAKE_MAX_BLOCK, MAKE_KINDS } from './make.mjs';
 
@@ -1897,6 +1898,7 @@ export const searchTerms = (q) => String(q ?? '').split(/\s+/).filter((w) => w &
 export function readsIn(s) {
   const out = {};
   if (parseNotMe(s)) out.notMe = true;
+  const roam = parseRoam(s); if (roam) out.roam = roam;   // …and where that body goes while it is its own (roam.mjs)
   const walk = parseWalk(s);   // what it does with its body in the game
   if (walk) out.walk = walk;
   const take = parseShow(s); if (take) out.take = take;   // where it takes them in the game (show.mjs)

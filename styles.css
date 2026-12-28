@@ -2072,11 +2072,7 @@ body.dancing #chat-dance::after { opacity: 1; animation: glow-turn 5s linear inf
   width: 76px; height: 58px; padding: 0; border: none; background: none; cursor: pointer;
   transition: bottom 0.42s cubic-bezier(0.22, 0.61, 0.36, 1); }
 body.nav-dragging .chat-air { transition: none; }
-/* IN THE WORLD, ON A PHONE, IT SAT ON THE BUILD TOOL. The world's tools are a row along the hole's bottom
-   edge, right-aligned, and the first reached the bar's centre line, where this floats: a tap on Build
-   asked a guest to sign in and the palette never opened (a guest scout, 5 Nov 2026; measured at 360 and
-   390px; the desktop's tools stand clear). There it steps aside, left, off the row. */
-@media (max-width: 560px) { body.in-world .chat-air { translate: calc(-50% - 48px) 0; } }
+/* (In the world it lives under the chat's lower arrow: THE WORLD'S BAR, at the end of this file.) */
 /* AT THE GAMES, ON A PHONE, IT SAT ON THE GAME'S OWN BUTTONS. The chat stays at the chessboard and at twenty
    questions, to talk while playing, and the mark floats over the panel's foot, where a game's controls are when it
    opens: at 390px the middle of "sit down across from it" was the mark's, and a tap there set the presence speaking
@@ -6710,8 +6706,9 @@ body.in-code #caption { display: none !important; }
 .game-room { position: absolute; left: var(--hole-l, 0px); top: var(--hole-t, 0px); right: var(--hole-r, 0px); bottom: var(--hole-b, 0px); visibility: hidden; pointer-events: none; }
 /* THE AIR MARK STOOD ON THE BODY. It floats over the panel's foot, on the centre line, which in the void is where the
    body stands and its reflection lies (the first look, 13 Nov 2026: the mark at the feet in every picture). As in kode,
-   it is put away there, unless airden is on, when it is the way to stop it (and the hint steps up over it). */
-body.in-void:not(.airden) .chat-air { visibility: hidden; }
+   it is put away there, unless airden is on, when it is the way to stop it (and the hint steps up over it). Since 28 Dec
+   2026 it lives under the chat's lower arrow there (THE WORLD'S BAR), so this is only for the tall chat. */
+body.in-void.chat-typing:not(.airden) .chat-air { visibility: hidden; }
 .game-root.locked .game-canvas { cursor: none; }
 .game-bar .game-mode { color: #eceef2; }
 /* a first visitor is pointed to the body sheet: its button breathes a pale light until the sheet has been opened once
@@ -7469,3 +7466,79 @@ body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game
 .ck-add { display: flex; align-items: flex-start; gap: 8px; padding: 7px 4px 7px 22px; }
 .ck-plus { width: 18px; text-align: center; color: #8b93a3; font-size: 17px; line-height: 24px; }
 .ck-new::placeholder { color: #8b93a3; }
+
+/* ===== THE WORLD'S BAR (src/world-bar.js; 28 Dec 2026) =====================
+   On the world page the chat rests as a line of the site's metal, so nothing but the world is on the screen. A pointer
+   over it (a tap, the Tab key) opens it into the plain box, and an arrow stands on each side of it that draws a mark out:
+   the camera left, the microphone right, air below, the open ring above. --wb-o is how open it is (0 the line, 1 the box)
+   and --wb-l, -r, -t, -b how far each drawer is out; world-bar.js writes the four, and everything here follows from them.
+   Only transforms and opacity move, so opening costs the compositor and nothing else. */
+.chat-line, .chat-roam, .chat-grip { display: none; position: absolute; }      /* (absolute even away: the pour makes a mark with no place of its own `relative`, for good) */
+body.in-world:not(.chat-typing) #chat {
+  --wb-o: 0; --wb-d: 48px; --wb-w: 120px; --wb-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --wb-rest: calc(23.6px + 0.244 * var(--hole-b));                                     /* the middle of the open bar; low on the floor when it is folded */
+  --wb-up: calc(62px - 0.09 * var(--hole-b) + var(--wb-b, 0) * var(--wb-d));           /* open, there is room under it for its lower arrow, and for air */
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--wb-rest) - 22px); left: 50%; width: calc(2 * var(--wb-w)); max-width: none; height: 44px; display: block;      /* (its pointer events stay as they were: inert-hidden.js reads them) */
+  transition: opacity 0.4s ease, bottom 0.46s var(--wb-ease); }
+body.in-world:not(.chat-typing) #chat.wb-open { --wb-o: 1; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--wb-up) - 22px); }
+body.in-world:not(.chat-typing) #chat > .chat-menu { display: block; position: absolute; inset: 0; width: auto; height: 44px; padding: 0; pointer-events: none; }
+body.in-world:not(.chat-typing) :is(.chat-menu > canvas.mercury-blob, #brain-toggle, #chat-dance) { display: none; }
+body.in-world:not(.chat-typing) #chat > .chat-menu::before { display: none; }
+/* the room it takes while it is open is its own, so a pointer going from the box to a mark, or left behind by an arrow it pressed, has not left */
+body.in-world:not(.chat-typing) #chat.wb-open::before { content: ''; position: absolute; z-index: -1; border-radius: 40px;
+  inset: calc(-38px - var(--wb-t, 0) * var(--wb-d)) calc(-34px - var(--wb-r, 0) * var(--wb-d)) calc(-38px - var(--wb-b, 0) * var(--wb-d)) calc(-34px - var(--wb-l, 0) * var(--wb-d)); }
+/* the line itself */
+body.in-world:not(.chat-typing) .chat-line { display: grid; place-items: center; position: absolute; left: 50%; top: 50%; width: 150px; height: 40px; margin: -20px 0 0 -75px; padding: 0;
+  border: 0; background: none; cursor: pointer; pointer-events: auto; opacity: calc(1 - var(--wb-o)); scale: calc(1 + 0.9 * var(--wb-o)) 1; transition: opacity 0.26s ease, scale 0.46s var(--wb-ease); }
+.chat-line > i { display: block; width: 72px; height: 5px; border-radius: 3px; background: linear-gradient(#f2f4f7, #7d848e 55%, #c9ced6); }
+body.merc-sdf .chat-line > i { background: none; }
+#chat.wb-open .chat-line { pointer-events: none !important; }
+.chat-line > canvas { filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.55)) drop-shadow(0 0 6px rgba(0, 0, 0, 0.25)); }
+/* WHAT CAN SEE OR HEAR ITS PERSON SAYS SO AT REST TOO: a red light at the line's end where its mark lives, blinking as the marks' own do */
+.chat-line::before, .chat-line::after { content: ''; position: absolute; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: #ff2f3d;
+  box-shadow: 0 0 9px rgba(255, 47, 61, 0.85), 0 0 20px rgba(255, 47, 61, 0.4); opacity: 0; pointer-events: none; }
+.chat-line::before { left: 22px; } .chat-line::after { right: 22px; }
+#chat.wb-on-l .chat-line::before, #chat.wb-on-r .chat-line::after { opacity: 1; animation: rec-blink 1.15s ease-in-out infinite; }
+#chat.wb-on-b .chat-line { background: radial-gradient(closest-side, rgba(255, 47, 61, 0.42), rgba(255, 47, 61, 0) 70%); }
+#chat.wb-on-t .chat-line > i { box-shadow: 0 0 14px 2px rgba(189, 153, 255, 0.75); }
+/* the box, which grows out of the line */
+body.in-world:not(.chat-typing) #chat .chat-box { position: absolute; inset: 0; box-sizing: border-box; width: auto; height: 44px; background: rgba(13, 16, 23, 0.55); pointer-events: none;
+  opacity: var(--wb-o); scale: calc(0.3 + 0.7 * var(--wb-o)) calc(0.1 + 0.9 * var(--wb-o)); transition: opacity 0.28s ease, scale 0.46s cubic-bezier(0.24, 1.18, 0.4, 1); }
+body.in-world:not(.chat-typing) #chat.wb-open .chat-box { pointer-events: auto; }
+/* its four marks, each on its own side; closed, they are behind their arrow and nobody's finger, Tab key or screen reader finds them */
+body.in-world:not(.chat-typing) #chat :is(#chat-camera, #chat-voice, .chat-roam, .chat-air) { display: grid; place-items: center; position: absolute; left: 50%; top: 50%; right: auto; bottom: auto; width: 46px; height: 46px; margin: -23px 0 0 -23px; padding: 0;
+  border: 0; background: none; cursor: pointer; pointer-events: none; visibility: hidden; opacity: calc(var(--wb-o) * var(--wb-k)); scale: calc(0.4 + 0.6 * var(--wb-k));
+  translate: calc(var(--wb-o) * var(--wb-x) * (var(--wb-w) - 14px + var(--wb-k) * 42px)) calc(var(--wb-o) * var(--wb-y) * (8px + var(--wb-k) * 42px));
+  transition: translate 0.46s var(--wb-ease), scale 0.42s var(--wb-ease), opacity 0.28s ease, visibility 0s linear 0.42s; }
+body.in-world #chat #chat-camera { --wb-k: var(--wb-l, 0); --wb-x: -1; --wb-y: 0; }
+body.in-world #chat #chat-voice { --wb-k: var(--wb-r, 0); --wb-x: 1; --wb-y: 0; }
+body.in-world #chat .chat-roam { --wb-k: var(--wb-t, 0); --wb-x: 0; --wb-y: -1; }
+body.in-world #chat #chat-air { --wb-k: var(--wb-b, 0); --wb-x: 0; --wb-y: 1; width: 64px; margin-left: -32px; }
+body.in-world:not(.chat-typing) #chat.wb-open:is(.wb-l, .wb-held) #chat-camera, body.in-world:not(.chat-typing) #chat.wb-open:is(.wb-r, .wb-held) #chat-voice,
+body.in-world:not(.chat-typing) #chat.wb-open:is(.wb-t, .wb-held) #chat-roam, body.in-world:not(.chat-typing) #chat.wb-open:is(.wb-b, .wb-held) #chat-air {
+  visibility: visible; pointer-events: auto; transition: translate 0.46s var(--wb-ease), scale 0.42s var(--wb-ease), opacity 0.28s ease; }
+body.in-world:not(.chat-typing) .chat-air-face { scale: 0.8; }
+.chat-roam:focus-visible, .chat-grip:focus-visible { outline: 1px solid rgba(205, 213, 223, 0.5); outline-offset: 0; border-radius: 10px; }
+/* the ring lit: it is out there on its own */
+.chat-roam::after { content: ''; position: absolute; inset: -7px; border-radius: 50%; z-index: -1; background: radial-gradient(closest-side, rgba(189, 153, 255, 0.85), rgba(189, 153, 255, 0.38) 50%, rgba(189, 153, 255, 0) 100%); opacity: 0; pointer-events: none; transition: opacity 0.3s ease; }
+.chat-roam { isolation: isolate; } .chat-roam[aria-pressed="true"]::after { opacity: 1; animation: glow-breathe 2.4s ease-in-out infinite; }
+/* the arrows: beyond the mark they draw out, pointing the way it goes, and back when it is out */
+body.in-world:not(.chat-typing) #chat .chat-grip { display: grid; place-items: center; position: absolute; left: 50%; top: 50%; width: 30px; height: 30px; margin: -15px 0 0 -15px; padding: 0; border: 0; background: none; cursor: pointer; touch-action: none;
+  pointer-events: none; visibility: hidden; opacity: calc(0.86 * var(--wb-o)); rotate: var(--wb-a);
+  translate: calc(var(--wb-o) * var(--wb-x) * (var(--wb-w) + 14px + var(--wb-k) * var(--wb-d))) calc(var(--wb-o) * var(--wb-y) * (35px + var(--wb-k) * var(--wb-d)));
+  transition: translate 0.46s var(--wb-ease), rotate 0.42s var(--wb-ease), opacity 0.28s ease, visibility 0s linear 0.42s; }
+body.in-world:not(.chat-typing) #chat.wb-open .chat-grip { visibility: visible; pointer-events: auto; transition: translate 0.46s var(--wb-ease), rotate 0.42s var(--wb-ease), opacity 0.28s ease; }
+body.in-world:not(.chat-typing) #chat.wb-open .chat-grip:hover { opacity: 1; }
+#chat-grip-l { --wb-k: var(--wb-l, 0); --wb-x: -1; --wb-y: 0; --wb-a: 180deg; } #chat.wb-l #chat-grip-l { --wb-a: 0deg; }
+#chat-grip-r { --wb-k: var(--wb-r, 0); --wb-x: 1; --wb-y: 0; --wb-a: 0deg; } #chat.wb-r #chat-grip-r { --wb-a: 180deg; }
+#chat-grip-t { --wb-k: var(--wb-t, 0); --wb-x: 0; --wb-y: -1; --wb-a: -90deg; } #chat.wb-t #chat-grip-t { --wb-a: 90deg; }
+#chat-grip-b { --wb-k: var(--wb-b, 0); --wb-x: 0; --wb-y: 1; --wb-a: 90deg; } #chat.wb-b #chat-grip-b { --wb-a: -90deg; }
+/* a hand on an arrow: what is drawn is where the hand is */
+body.in-world:not(.chat-typing) #chat.wb-held, body.in-world:not(.chat-typing) #chat.wb-held :is(.chat-grip, .chat-roam, .chat-air, #chat-camera, #chat-voice) { transition: none; }
+/* the frame's own lower arrow, and the game's standing line, make way while it is open; folded, that arrow stands clear of the line */
+body.in-world.wb-open:not(.chat-typing) .nav-collapse-bottom { opacity: 0; pointer-events: none; }
+body.in-world.nav-collapsed-bottom:not(.chat-typing) .nav-collapse-bottom { bottom: calc(var(--hole-b) + 44px); }
+body.in-world.wb-open .game-hint { opacity: 0; } body.in-world.wb-open .game-touch { opacity: 0; pointer-events: none; } body.in-world.wb-open .game-touch > * { pointer-events: none; } .game-hint { transition: opacity 0.25s ease; }
+@media (max-width: 560px) { body.in-world:not(.chat-typing) #chat { --wb-w: 90px; --wb-d: 44px; --wb-rest: calc(23px + 0.104 * var(--hole-b)); } }
+:root[data-motion="less"] body.in-world #chat, :root[data-motion="less"] body.in-world #chat :is(.chat-line, .chat-box, .chat-grip, .chat-roam, .chat-air, #chat-camera, #chat-voice) { transition-duration: 0.01s !important; }
+:root[data-motion="less"] :is(.chat-line::before, .chat-line::after, .chat-roam::after) { animation: none !important; }

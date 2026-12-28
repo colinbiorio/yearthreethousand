@@ -30,6 +30,7 @@ import { MAY_I, mayAsk, overThem, decided, STILL_MS } from './src/mayi.mjs';
 import { SHOW_HINT, TRIP_HINT, parseShow } from './src/show.mjs';
 import { waysFrom } from './src/game/space/lead.mjs';
 import { when as gameWhen } from './src/game/solar/clock.js';
+import { ROAM_HINT, parseRoam } from './src/roam.mjs';
 import { thereFrom, THERE_HINT, parseWalk, PLACES as GAME_PLACES, LIGHTS as GAME_LIGHTS } from './src/there.mjs';
 import { buildBegun, parseBuild, BUILD_LAST } from './src/build.mjs';
 import { livedFrom, LIVED_HINT } from './src/lived.mjs';
@@ -1411,6 +1412,7 @@ function replyFrom(text, paint) {
   if (hands) out.hands = hands;
   const wait = parseWait(text); // when it means to come back by itself (reachedFor, WAIT_HINT)
   if (wait) out.wait = wait;
+  const wander = parseRoam(text); if (wander) out.roam = wander;   // …and while that body is its own to go about in (src/roam.mjs)
   const walk = parseWalk(text); if (walk) out.walk = walk;   // what it does with its body in the game (reachedFor, there.mjs)
   const take = parseShow(text); if (take) out.take = take;   // where it takes them there (reachedFor, show.mjs)
   const built = parseBuild(text); if (built) out.built = built;   // what it builds there (reachedFor, build.mjs)
@@ -1517,7 +1519,8 @@ function reachedFor(out, { held = false, hands = null, wait = null, holo = false
   }
   if (wait && out?.wait) o.wait = out.wait;   // as tags.mjs parseWait gives it
   if (holo && out?.holo) o.holo = out.holo;   // as tags.mjs parseHoloAsk gives it
-  if (there?.beside && out?.walk) o.walk = out.walk;   // what it does with its body in the game (there.mjs parseWalk)
+  if (there?.roam && out?.roam) o.roam = out.roam;   // …while it goes about there by itself (roam.mjs parseRoam)
+  else if (there?.beside && out?.walk) o.walk = out.walk;   // what it does with its body in the game (there.mjs parseWalk)
   if (there && out?.take) o.take = out.take;   // where it takes them there (show.mjs parseShow)
   if (there && there.place !== 'town' && out?.built) o.built = out.built;   // what it builds there (build.mjs parseBuild)
   if (naming && typeof out?.name === 'string') o.name = out.name;   // a name its person gave it (src/naming.mjs)
@@ -4635,8 +4638,12 @@ const server = http.createServer(async (req, res) => {
       const presence = (typeof presenceHandle === 'string' && user)
         ? (() => { const p = presences.byHandle(presenceHandle); return p && p.ownerUid === user.id ? p : null; })()
         : null;
-      const tendMode = presence && (tend === 'read' || tend === 'write' || tend === 'auto' || tend === 'reflect' || tend === 'dance' || tend === 'play') ? tend : null;
+      const tendMode = presence && (tend === 'read' || tend === 'write' || tend === 'auto' || tend === 'reflect' || tend === 'dance' || tend === 'roam' || tend === 'play') ? tend : null;
       if (tend && !tendMode) return json(400, { error: 'tend needs your own presence' });
+      // A MOMENT OF ITS OWN IN THE WORLD (28 Dec 2026; src/roam.mjs, tend.js startRoam): asked for by the page while its person has it
+      // out there, and only where its body is. It is a beat like play: its owner's key or plan, their budget, one at a time.
+      const roamHere = tendMode === 'roam' ? thereFrom(thereAsked) : null;
+      if (tendMode === 'roam' && !roamHere?.roam) return json(400, { error: 'its body is not out there' });
       // A CONVERSATION THAT CAN READ (6 Dec 2026): its person's own presence,
       // asked from their own home screen (the page says so: `browse`), heard
       // alone (not live, never a beat), and not the opening line. Only such a
@@ -4663,7 +4670,7 @@ const server = http.createServer(async (req, res) => {
       // memory this turn's prompt carries was already marked (TALK_HINT,
       // reachedFor).
       const voices = !!presence && streams.hearsOthers(presence.id, user.username);   // (a live room's; the page is told: `others`)
-      const carriesOthers = !!presence && ((browses && !!page && typeof page === 'object') || foreign === true || voices || (!!tendMode && tendMode !== 'dance'));
+      const carriesOthers = !!presence && ((browses && !!page && typeof page === 'object') || foreign === true || voices || (!!tendMode && tendMode !== 'dance' && tendMode !== 'roam'));
       const held = !!presence && keepsOthersWords(presence.id);
       // Which brain takes this turn is decided here, once, in the order the
       // branches below take it: the visitor's own key, else their own sign-in
@@ -4816,6 +4823,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself, when its page keeps waits
           + (heardHere ? HEARD_HINT(user.username, heardHere) : '')   // said aloud, and what was only said near it (src/address.mjs)
           + (thereHere ? THERE_HINT(user.username, thereHere) + guideHint(user.username, thereHere) : '')   // where the two of them are in the game (src/there.mjs)
+          + (roamHere ? THERE_HINT(user.username, roamHere) + ROAM_HINT(user.username) : '')   // a moment of its own there, in which nobody asked for anything
           + (holoHere ? HOLO_HINT(user.username, holograms.names(presence.id), FIRST_NAMES) + holograms.watchedLine(presence.id, watched, user.username) + PLACE_HINT(user.username, places.titles(presence.id), placeNamed(presence.id, roomHere), standsIn(placeText(presence.id, roomHere), stood)) + BEGIN_HINT(user.username, beginsFrom(beginsAsked)) + tripHint(user.username, beginsFrom(beginsAsked)) : '')   // what it can compose, and the movements it has
           + (namingHere ? NAME_HINT(user.username, presence) : '')   // that its person may name it
           + (livedHere ? LIVED_HINT(user.username, livedHere) : '')   // days it lived in lucid, brought back by this line
@@ -5003,6 +5011,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           // clips are the presence's OWN saved passages — returned so the client
           // can flare them green in the reader and mirror them to viewers. memory =
           // the current three tiers (post-write), for the host's Memory window.
+          ...(roamHere && out.roam ? { roam: out.roam } : {}),
           ...(tendMode ? {
             nav, readMore: !!out.readMore, done: !!out.done, rest: !!out.rest,
             kept, keepError, letter: letterOut, letterError,
