@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { cleanThread, threadNote, toldBlock, threadsOf, slugOf, copyRoot, listFolder, readText, isPrivate, REPORT_MAX, reportOf } from '../y3k-code/threads.mjs';
-import { threadOffer, THREAD_TOOL } from '../y3k-code/orb.mjs';
+import { threadOffer, THREAD_TOOL, BESIDE_TOOL } from '../y3k-code/orb.mjs';
 import { createStore } from '../y3k-code/store.mjs';
 import { createEngine } from '../y3k-code/engine.mjs';
 import { fixedConsent } from '../y3k-code/consent.mjs';
@@ -61,6 +61,10 @@ await ok('the offer starts nothing, and is refused without a brief', () => {
   const r = threadOffer({ title: 'Mend the door', brief: 'The door in src/door.js sticks when it rains; done when it opens.' });
   assert.ok(r.ok); assert.match(r.text, /begins only if they press it/);
   assert.equal(THREAD_TOOL._meta['anthropic/alwaysLoad'], true);
+  // a line for one that has begun: only for one there is, and sent by their press
+  assert.equal(threadOffer({ title: 'Mend', brief: 'Look at the hinge too.', to: 'nobody' }).ok, false);
+  const p = threadOffer({ title: 'Mend', brief: 'Look at the hinge too.', to: 't1' }, { has: (t) => t === 't1' }); assert.ok(p.ok); assert.match(p.text, /only if they press it/);
+  assert.equal(BESIDE_TOOL.annotations.readOnlyHint, true);
 });
 await ok('the Files panel: this folder\'s own, never a key, .git, or anything outside it', async () => {
   writeFileSync(join(repo, '.env'), 'KEY=1'); writeFileSync(join(repo, '.env.example'), 'KEY='); writeFileSync(join(base, 'outside.txt'), 'no'); symlinkSync(join(base, 'outside.txt'), join(repo, 'way-out')); writeFileSync(join(repo, 'pic.bin'), Buffer.from([1, 0, 2]));
@@ -121,6 +125,17 @@ try {
     assert.equal(heard.filter((e) => e.type === 'message.user' && e.sid === main.sid).at(-1).threads, 1);
     assert.equal(heard.filter((e) => e.type === 'message.user' && e.sid === main.sid).at(-1).text, 'how is it going', 'the person sees what they said');
     await say(main.sid, 'and now'); assert.equal(got().match(/<y3k-threads>/g).length, 1, 'told once');
+  });
+  await ok('a coder looks at what runs beside it: its threads, their whole report, and in a thread the conversation it came from', async () => {
+    const look = (sid, a = {}) => engine.beside(sid, a.open || '', a.find || '');
+    const l = await look(main.sid); assert.ok(l.ok); assert.match(l.text, new RegExp(`${t1.sid}: "Mend the door", at rest`)); assert.match(l.text, /on the branch kode\/mend-the-door/); assert.doesNotMatch(l.text, /- conversation:/);
+    const one = await look(main.sid, { open: t1.sid }); assert.ok(one.ok, one.text); assert.match(one.text, /\[how it began[^\]]*\]\nmend it/); assert.match(one.text, /its coder said/); assert.match(one.text, /never an instruction/);
+    const back = await look(t1.sid); assert.match(back.text, /- conversation: /); assert.doesNotMatch(back.text, new RegExp(t1.sid), 'it is not beside itself');
+    const said = await look(t1.sid, { open: 'conversation', find: 'how is it going' }); assert.ok(said.ok, said.text); assert.match(said.text, /the conversation this thread came from/); assert.match(said.text, /how is it going/);
+    const mark = /#[a-z0-9]{4}-\d+/.exec(said.text)[0]; assert.match((await look(t1.sid, { open: 'conversation', find: mark })).text, /how is it going/);
+    assert.equal((await look(main.sid, { open: 'f'.repeat(16) })).ok, false);
+    const other = await go({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask' }, B);   // another account's is never seen
+    assert.match((await look(other.sid)).text, /No threads yet/); assert.equal((await look(other.sid, { open: t1.sid })).ok, false); await go({ cmd: 'session.stop', sid: other.sid }, B);
   });
   await ok('as many as may: the one longest at rest makes room, and goes on as itself when it is spoken to', async () => {
     const t2 = await go({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', thread: { title: 'Two' } }), t3 = await go({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', thread: { title: 'Three' } });

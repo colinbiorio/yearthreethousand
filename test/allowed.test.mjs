@@ -112,6 +112,15 @@ try {
     const it = { uid: 2, kind: 'tool', name: 'mcp__y3k__thread', callId: 'c', status: 'ok', input: { title: 'T', brief: 'Do it.' } };
     assert.match(renderItem(it, { threadMode: () => 'Ask before every change' }).textContent, /Ask before every change/);
   });
+  await ok('a line for a thread is read whole on its card and goes once, on the press', async () => {
+    const { renderItem } = await import('../src/code/render/items.js'), it = { uid: 3, kind: 'tool', name: 'mcp__y3k__thread', callId: 'c2', status: 'ok', input: { title: 'T', brief: 'Look at the hinge too.', to: 't1' } };
+    let went = 0; const t = { tid: 't1', title: 'Mend the door' }, press = { stopPropagation() {} };
+    const card = renderItem(it, { threadBy: () => t, passedOn: () => false, passOn: async () => { went++; return { ok: true }; } });
+    assert.match(card.textContent, /a line for a thread.*Mend the door.*Look at the hinge too\./); const go = card.querySelector('.btn-allow'); go.dispatch('click', press); go.dispatch('click', press); await new Promise((r) => setTimeout(r, 5));
+    assert.equal(went, 1); assert.equal(go.textContent, 'Sent');
+    assert.equal(renderItem(it, { threadBy: () => t, passedOn: () => true }).querySelector('.btn-allow'), null, 'sent once, it is not offered again');
+    assert.equal(renderItem(it, { threadBy: () => null }).querySelector('.btn-allow').disabled, true);
+  });
 
   console.log('\nthe panel:');
   await ok('a rule in plain words, and one it does not know as it is written', () => {

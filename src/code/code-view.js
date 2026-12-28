@@ -1189,7 +1189,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       cmd, solids, tints: () => tints, folderName, toast, ago: timeAgo, least: versionAtLeast, version: () => hello?.version || '0', session: currentSession,
       body: (id) => deck.body(id), say: (id, t, n) => deck.say(id, t, n), up: isUp, settle: (el, t) => settle(el, t, { less: isLess() }),
       held: (sid) => S.sessions.get(sid), doing: (s) => (s.state === 'running' || s.waiting ? nowDoing(s) : ''), conversation: theConversation, recent: () => S.recent || [], confirm: confirmDialog,
-      openConversation, openThread, begin: beginThread, threadMode: (cwd) => MODE_INFO[threadMode(cwd)]?.long || '', modeWord: () => MODE_INFO[currentSession()?.mode]?.long.toLowerCase() || '', changed: () => { redrawOffers(); paintShelf(); }, reveal: revealTask,
+      openConversation, openThread, begin: beginThread, threadMode: (cwd) => MODE_INFO[threadMode(cwd)]?.long || '', modeWord: () => MODE_INFO[currentSession()?.mode]?.long.toLowerCase() || '', changed: () => { redrawOffers(); paintShelf(); if (ui.banner) renderBanners(currentSession()); }, reveal: revealTask,
       mention: (path) => { const ta = dockUi?.ta; if (!ta) { toast('Open a conversation first.'); return; } setDraft((draft ? draft.replace(/\s*$/, ' ') : '') + '@' + path + ' '); ta.focus?.(); },
       toCoder: (l) => { if (dockUi?.ta) shellToCoder(l); else toast('Open a conversation first.'); },
       // (a skill's name begins the message: what was being written follows it. A line laid ready in the terminal is run by the person.)
@@ -1369,8 +1369,44 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (r.ok) { toast('It has begun. It stands in Threads.'); if (deck?.desk) deck.open('threads'); }
     return r;
   }
+  // A LINE THE CODER WROTE FOR A THREAD, sent on by the person's press: to the thread as it stands, picked up first if it was
+  // at rest. Which were sent is kept on the device, so a card read again after a reload does not offer it twice.
+  const PASSED = 'y3k-code:passed-on';
+  function passedOn() { try { const l = JSON.parse(pref(PASSED) || '[]'); return Array.isArray(l) ? l : []; } catch { return []; } }
+  const passing = new Set();
+  async function passOn(it) {
+    const id = String(it.callId || ''), t = panels?.threads.byId(it.input?.to);
+    if (!t) return { ok: false, error: 'That thread is not on this computer.' };
+    if (passing.has(id) || passedOn().includes(id)) return { ok: true };
+    passing.add(id);
+    try {
+      let sid = t.sid;
+      if (!t.live) {
+        if (!t.providerSessionId) return { ok: false, error: 'It cannot go on: nothing was said in it yet.' };
+        const r = await cmd({ cmd: 'session.resume', provider: t.provider, cwd: t.cwd, providerSessionId: t.providerSessionId, sid: t.sid });
+        if (!r?.ok) return { ok: false, error: refusedWhy(r, 'It did not go on.', t.provider) };
+        sid = r.sid || sid;
+      }
+      const r = await cmd({ cmd: 'session.send', sid, text: `From our main conversation:\n\n${String(it.input.brief || '').trim()}` });
+      if (!r?.ok) return { ok: false, error: r?.error || 'It did not reach it.' };
+      pref(PASSED, JSON.stringify([...passedOn(), id].slice(-200))); panels.threads.read();
+      return { ok: true };
+    } finally { passing.delete(id); }
+  }
+  // WHAT CAME BACK (27 Dec 2026): a thread that has come to something since the person last spoke here is said over the
+  // conversation, with the way to it, and one press that has the coder read it. Until now it waited, unsaid, for their next line.
+  const BACK_LATER = 'y3k-code:back-later';
+  function cameBack(s) {
+    if (!s || viewingSid || s.thread || s.hands || s.aside || s.state !== 'idle' || !panels) return null;
+    const since = Math.max(s.items.findLast((x) => x.kind === 'user')?.at || 0, 0), later = Number(pref(BACK_LATER)) || 0;
+    const l = panels.threads.back(since).filter((t) => t.reportAt > later);
+    if (!l.length) return null;
+    const link = (words, fn) => { const b = h('button.cv-link', { type: 'button' }, words); b.addEventListener('click', fn); return b; };
+    const tell = link(`have ${AGENT_NAME[s.provider] || 'the coder'} read it`, async () => { if (tell.disabled) return; tell.disabled = true; const r = await cmd({ cmd: 'session.send', sid: s.sid, text: l.length === 1 ? `“${l[0].title}” has come back. What did it come to, and what is next?` : 'The threads have come back. What did they come to, and what is next?' }); if (!r?.ok) { tell.disabled = false; toast(r?.error || 'not sent'); } });
+    return h('div.cv-note.cv-back', l.length === 1 ? `“${l[0].title}” has come back. ` : `${l.length} threads have come back. `, link('look', () => (l.length === 1 ? openThread(l[0]) : deck.open('threads'))), ' · ', tell, ' · ', link('not now', () => { pref(BACK_LATER, String(Math.max(...l.map((t) => t.reportAt)))); renderChrome(); }));
+  }
   // an offer's card says what became of it, and it is the list of threads that knows
-  function redrawOffers() { const s = currentSession(); if (!s || !root) return; for (const it of s.byKey.values()) if (it.kind === 'tool' && /(^|_)y3k(__|_)thread$/.test(String(it.name || '')) && els.has(it.uid)) { const t = panels?.threads.byOffer(it.callId), k = t ? t.sid : ''; if ((it.became || '') !== k) { it.became = k; dirty.add(it); frame(); } } }
+  function redrawOffers() { const s = currentSession(); if (!s || !root) return; for (const it of s.byKey.values()) if (it.kind === 'tool' && /(^|_)y3k(__|_)thread$/.test(String(it.name || '')) && els.has(it.uid)) { const to = it.input?.to, t = to ? panels?.threads.byId(to) : panels?.threads.byOffer(it.callId), k = t ? t.sid + (to && passedOn().includes(it.callId) ? '!' : '') : ''; if ((it.became || '') !== k) { it.became = k; dirty.add(it); frame(); } } }
 
   // ONE KEY THAT FINDS EVERYTHING (finder.js)
   function find() {
@@ -1839,6 +1875,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       off.addEventListener('click', () => toggleKeep());
       banners.push(h('div.cv-note.cv-keepnote', keepLine(S.keep) + keepAwake(S.keep), ' · ', off));
     }
+    const cb = cameBack(s); if (cb) banners.push(cb);
     swap(ui.banner, banners);
     ui.banner.hidden = !banners.length;
     root?.classList.toggle('has-session', !!s);
@@ -2690,6 +2727,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     seePage: (at) => { deck.open('pages'); panels.pages.open(at); },
     startThread: (it) => startOffered(it),
     openThread: (t) => openThread(t),
+    // a line the coder wrote for a thread that has begun (y3kode 0.3.85), sent by this press
+    threadBy: (tid) => panels?.threads.byId(tid) || null,
+    passedOn: (callId) => passedOn().includes(callId),
+    passOn: (it) => passOn(it),
     // (before 0.3.80 Claude Code was given every offer on a card whichever was pressed, and before 0.3.81 Gemini the first)
     picks: () => {
       const p = PROVIDER_PICKS[currentSession()?.provider];

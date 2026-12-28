@@ -759,7 +759,13 @@ that begins fresh, one goal, a brief, a trusted folder.
   a real Claude with only the tool's description took three jobs at once.
 - It may work in a copy: a git worktree in `.y3k/threads/` on a branch
   `kode/…`. Nothing here merges, pushes or deletes a branch.
-- What it came to is told to the conversation once, with the person's next line.
+- What it came to is told to the conversation once, with the person's next line, or with one keep going says (0.3.85).
+- They can look at one another (0.3.85, the `threads` tool, `threads.mjs` besideText): the conversation's coder at each
+  thread, its report whole, and a thread's at the conversation it came from. It reads this computer's own records, for the
+  one account, and what was said is given only to a coder of the same company.
+- A line for a thread that has begun (`thread` with `to`) is a card with Send. The coder never writes to a thread itself.
+- When a thread comes back, the page says so over the conversation (`cameBack`), with one press that has the coder read it.
+  One whose turn is over while a job it started still runs is working, not at rest (`busy`).
 - Keep going keeps the conversation and never a thread. When as many sessions
   run as may, the thread longest at rest is let go, and goes on when spoken to.
 

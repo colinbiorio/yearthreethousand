@@ -198,18 +198,35 @@ export const THREAD_TOOL = {
   name: 'thread',
   title: 'Offer a piece of work as a thread',
   description: 'Offer the person a thread: a session of its own beside this conversation, with a memory that begins fresh, for one piece of work. A long job done here fills this conversation and is what makes you lose your way in it, so offer one when a job is a goal of its own that will take many steps (a feature, a long hunt for a bug, a review), above all when it belongs in another folder or can go on beside what you are doing. Not for a question, a small change, or a step of the work in hand. They see a card and it begins only if they press Start. The brief is all the new coder will know, so write it to be enough alone: what is wanted and why, in which files, what was already found or ruled out, what must not be touched, and what done looks like. What it comes to is told to you here with their next line.',
-  inputSchema: { type: 'object', properties: { title: { type: 'string', maxLength: THREAD_MAX.title, description: 'The goal in three to six plain words, beginning with a verb.' }, brief: { type: 'string', maxLength: THREAD_MAX.brief, description: 'Everything the new coder needs to begin, in plain sentences.' }, folder: { type: 'string', maxLength: 1000, description: 'The whole path of the folder to work in, if it is not this one. The person must already trust it.' }, copy: { type: 'boolean', description: 'True to give it a copy of the repository of its own (a git worktree on a new branch), so that it can work while files here are changing.' } }, required: ['title', 'brief'], additionalProperties: false },
+  inputSchema: { type: 'object', properties: { title: { type: 'string', maxLength: THREAD_MAX.title, description: 'The goal in three to six plain words, beginning with a verb.' }, brief: { type: 'string', maxLength: THREAD_MAX.brief, description: 'Everything the new coder needs to begin, in plain sentences.' }, folder: { type: 'string', maxLength: 1000, description: 'The whole path of the folder to work in, if it is not this one. The person must already trust it.' }, copy: { type: 'boolean', description: 'True to give it a copy of the repository of its own (a git worktree on a new branch), so that it can work while files here are changing.' }, to: { type: 'string', maxLength: 40, description: 'The id of a thread that has begun (your threads tool lists them), to send it a line instead of beginning one: the brief is the line and the title is its own. They see a card with Send.' } }, required: ['title', 'brief'], additionalProperties: false },
   _meta: { 'anthropic/alwaysLoad': true },
   annotations: { title: 'Offer a piece of work as a thread', readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: false },
 };
 export const THREAD_TOOL_ID = `mcp__${ORB_SERVER}__thread`;
-export function threadOffer(a, { page = true } = {}) {
+// WHAT STANDS BESIDE A CODER (0.3.85, threads.mjs besideText): the conversation's coder looks at its threads, and a
+// thread's at the conversation it came from and the threads beside it. It reads what is written down on this computer,
+// for the same account, and changes nothing. Never the presence's hands, nor a second opinion.
+export const BESIDE_TOOL = {
+  name: 'threads',
+  title: 'Look at the threads',
+  description: 'See the pieces of work that run beside this conversation, each with a memory of its own: which there are, whether each is working, waiting for the person, at rest or done, its folder and its branch, and what it last said. In a thread, the conversation it came from is among them, by the id "conversation". Alone, it lists them. With `open` and an id it gives how that one began and the last things said there, its report whole. With `find` as well, it searches what was said and run there for a few words, names and numbers best. Look here before you ask the person what a thread came to, and before you do again what one has done. It only reads. To say something to a thread, use the thread tool with `to`.',
+  inputSchema: { type: 'object', properties: { open: { type: 'string', maxLength: 40, description: 'The id of one, from the list.' }, find: { type: 'string', maxLength: QUERY_MAX, description: 'A few words that were there, or the mark of a passage found, such as #ab12-345, to read it whole. With `open`.' } }, additionalProperties: false },
+  _meta: { 'anthropic/alwaysLoad': true },
+  annotations: { title: 'Look at the threads', readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+};
+export const BESIDE_TOOL_ID = `mcp__${ORB_SERVER}__threads`;
+export function threadOffer(a, { page = true, has = () => false } = {}) {
   const title = typeof a?.title === 'string' ? a.title.replace(/\s+/g, ' ').trim() : '', brief = typeof a?.brief === 'string' ? a.brief.trim() : '';
   if (!title || title.length > THREAD_MAX.title) return { ok: false, text: `Give it a title of at most ${THREAD_MAX.title} characters.` };
+  if (a?.to != null) {   // (0.3.85: a line for one that has begun)
+    if (typeof a.to !== 'string' || !has(a.to)) return { ok: false, text: 'There is no thread by that id. Your threads tool lists them.' };
+    if (!brief || brief.length > THREAD_MAX.brief) return { ok: false, text: `Write the line, in under ${THREAD_MAX.brief} characters.` };
+    return { ok: true, text: `Written. They see a card with Send on it${page ? '' : ' when they next open this conversation'}; the thread hears it only if they press it.` };
+  }
   if (brief.length < 40) return { ok: false, text: 'Write the brief: it is all the new coder will know.' };
   if (brief.length > THREAD_MAX.brief) return { ok: false, text: `Keep the brief under ${THREAD_MAX.brief} characters.` };
   if (a.folder != null && (typeof a.folder !== 'string' || !/^(?:\/|[A-Za-z]:\\)/.test(a.folder) || a.folder.length > 1000)) return { ok: false, text: 'Give the folder as its whole path, or leave it out.' };
-  return { ok: true, text: `Offered. They see a card with Start on it${page ? '' : ' when they next open this conversation'}; it begins only if they press it, so do not wait for it and do not do that work here meanwhile unless they ask.` };
+  return { ok: true, text: `Offered. They see a card with Start on it${page ? '' : ' when they next open this conversation'}; it begins only if they press it, so do not wait for it and do not do that work here meanwhile unless they ask. You are not called when it ends: what it came to reaches you with their next line, and your threads tool shows it before.` };
 }
 // what the coder is told: `[picture <its name> <wide>x<tall>]` is what the page finds it by
 export function showText(r, { page = true } = {}) {
@@ -330,7 +347,7 @@ const same = (a, b) => {
 // ownerOf(sid): the account a conversation belongs to (its hash), or null · listOf(sid): the checklist as it came with
 // its memory · waitingStore { load(), save(list) }: where what waits for a window is kept across a restart (0.3.62).
 // push(sid, { branch, pr_title, pr_body }, { signal }): the engine's outward door (0.3.35), listed the same way.
-export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answerMs = ANSWER_MS, selfAnswerMs = SELF_ANSWER_MS, selfOf = () => false, handsOf = () => false, look = null, push = null, earlier = null, show = null, offers = () => false, ownerOf = () => null, listOf = () => '', waitingStore = null, againMs = WAIT_AGAIN_MS, firstMs = WAIT_FIRST_MS, now = () => Date.now() } = {}) {
+export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answerMs = ANSWER_MS, selfAnswerMs = SELF_ANSWER_MS, selfOf = () => false, handsOf = () => false, look = null, push = null, earlier = null, show = null, offers = () => false, besides = () => false, beside = null, hasThread = () => false, ownerOf = () => null, listOf = () => '', waitingStore = null, againMs = WAIT_AGAIN_MS, firstMs = WAIT_FIRST_MS, now = () => Date.now() } = {}) {
   const tokens = new Map();    // sid → token
   const waiting = new Map();   // move id → { resolve, timer }
   const asking = new Map();    // self ask id → { resolve, timer, sid, op }
@@ -613,7 +630,7 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
         });
       }
       case 'ping': return note ? null : result(id, {});
-      case 'tools/list': return result(id, { tools: [TOOL, ...(selfOf(sid) ? [...SELF_TOOLS, LIST_TOOL] : []), ...(recalls(sid) ? [EARLIER_TOOL] : []), ...(shows(sid) ? [SHOW_TOOL] : []), ...(offers(sid) ? [THREAD_TOOL] : []), ...(looks(sid) ? [LOOK_TOOL] : []), ...(pushes(sid) ? [PUSH_TOOL] : [])] });
+      case 'tools/list': return result(id, { tools: [TOOL, ...(selfOf(sid) ? [...SELF_TOOLS, LIST_TOOL] : []), ...(recalls(sid) ? [EARLIER_TOOL] : []), ...(shows(sid) ? [SHOW_TOOL] : []), ...(offers(sid) ? [THREAD_TOOL] : []), ...(besides(sid) ? [BESIDE_TOOL] : []), ...(looks(sid) ? [LOOK_TOOL] : []), ...(pushes(sid) ? [PUSH_TOOL] : [])] });
       case 'tools/call': {
         const p = msg.params || {};
         if (p.name === LOOK_TOOL.name && looks(sid)) return result(id, await lookAt(sid, p.arguments));
@@ -635,7 +652,13 @@ export function createOrb({ emit, hasPage = () => true, version = '0.1.0', answe
           let r; try { r = await show(sid, path.trim()); } catch { r = { ok: false, why: 'the picture could not be read just now' }; }
           return result(id, { content: [{ type: 'text', text: showText(r, { page: !!hasPage() }) }], isError: !r?.ok });
         }
-        if (p.name === THREAD_TOOL.name && offers(sid)) { const r = threadOffer(p.arguments, { page: !!hasPage() }); return result(id, { content: [{ type: 'text', text: r.text }], isError: !r.ok }); }
+        if (p.name === THREAD_TOOL.name && offers(sid)) { const r = threadOffer(p.arguments, { page: !!hasPage(), has: (tid) => hasThread(sid, tid) }); return result(id, { content: [{ type: 'text', text: r.text }], isError: !r.ok }); }
+        if (p.name === BESIDE_TOOL.name && besides(sid)) {
+          const word = (v, n) => (typeof v === 'string' && v.trim() ? (v.length <= n ? v.trim() : null) : v == null || v === '' ? '' : null), one = word(p.arguments?.open, 40), find = word(p.arguments?.find, QUERY_MAX);
+          if (one === null || find === null || (find && !one)) return result(id, { content: [{ type: 'text', text: 'Give nothing for the list, or `open` with an id from it, and `find` beside it for a few words.' }], isError: true });
+          let r; try { r = await beside(sid, one, find); } catch { r = { ok: false, text: 'The records could not be read just now.' }; }
+          return result(id, { content: [{ type: 'text', text: r.text }], isError: !r.ok });
+        }
         if (p.name === LIST_TOOL.name && selfOf(sid)) {
           const a = listOp(p.arguments);
           if (a.error) return result(id, { content: [{ type: 'text', text: a.error }], isError: true });

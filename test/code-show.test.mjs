@@ -440,8 +440,8 @@ try {
 
   await ok('Claude Code is not asked about it, for the coder alone; the page as written', () => {
     const claude = read('y3k-code/adapters/claude.mjs');
-    assert.match(claude, /const allow = \[ORB_TOOL_ID, \.\.\.SELF_TOOL_IDS, \.\.\.\(hands \? \[\] : \[EARLIER_TOOL_ID, SHOW_TOOL_ID, THREAD_TOOL_ID\]\)\];/);
-    assert.match(claude, /\(!opts\.hands && \(name === EARLIER_TOOL_ID \|\| name === SHOW_TOOL_ID \|\| name === THREAD_TOOL_ID\)\)/);
+    assert.match(claude, /const allow = \[ORB_TOOL_ID, \.\.\.SELF_TOOL_IDS, \.\.\.\(hands \? \[\] : \[EARLIER_TOOL_ID, SHOW_TOOL_ID, THREAD_TOOL_ID, BESIDE_TOOL_ID\]\)\];/);
+    assert.match(claude, /\(!opts\.hands && \(name === EARLIER_TOOL_ID \|\| name === SHOW_TOOL_ID \|\| name === THREAD_TOOL_ID \|\| name === BESIDE_TOOL_ID\)\)/);
     const view = read('src/code/code-view.js');
     assert.match(view, /cmd\(\{ cmd: 'picture\.get', pic: String\(id\) \}\)/, 'asked by the engine\'s name for it alone');
     assert.match(view, /\? \{ url: `data:\$\{r\.type\};base64,\$\{r\.data\}` \}/, 'drawn from what the engine gave, as a data: address');
