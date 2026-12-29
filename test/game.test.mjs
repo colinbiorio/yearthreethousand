@@ -1700,7 +1700,10 @@ ok('the void is drawn with the screen\'s own pixels, two a point at the most; th
   assert.equal(F.ratios(2, 1470, 880, 1.25)[0], 1.25); assert.equal(F.ratios(1, 1280, 800, 1.25)[0], 1);
   // …and the view: edges smoothed always, nothing of the tier but that choice, and the watch told only how long frames are
   const view = read('src/game/view.js');
-  assert.match(view, /new THREE\.WebGLRenderer\(\{ antialias: true, /); assert.doesNotMatch(view, /antialias: !/);
+  // (29 December 2026: the canvas is the frame's to ask for, src/game/frame.js. Where the world is drawn straight to it the canvas
+  // is smoothed; where it is drawn into the frame's picture, the picture is, four times)
+  { const fr = read('src/game/frame.js'); assert.match(view, /new THREE\.WebGLRenderer\(\{ \.\.\.canvasFor\(mode\), /); assert.doesNotMatch(view, /antialias: /);
+    assert.match(fr, /canvasFor = \(mode\) => \(mode === 'full' \? \{ antialias: false, depth: false, stencil: false \} : \{ antialias: true \}\)/); assert.match(fr, /createFrame\(R, \{ mode = 'full', curve = DEFAULT, samples = 4, /); assert.match(fr, /\{ type: half \? THREE\.HalfFloatType : THREE\.UnsignedByteType, internalFormat: half \? 'RGBA16F' : 'RGBA8', samples, /); }
   assert.doesNotMatch(view, /dataset\.gfx|tierNow|const DPR\b/);
   assert.match(view, /hand = chosen\(globalThis\.window\?\.Y3K\?\.gfx\?\.profile\?\.\(\)\);/);
   assert.match(view, /K\.rs = ratios\(window\.devicePixelRatio \|\| 1, w, h, hand\);/);

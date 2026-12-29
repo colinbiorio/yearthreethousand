@@ -38,6 +38,7 @@ import { bodies, createFigure } from './figure-soon.js';
 export { ready } from './figure-soon.js';      // (gate.js asks, before it opens this)
 import { createBody, advance, shown, shift, setMode, wish, WATER, SPRINT } from './body.js';
 import { ready } from './ready.js';
+import { createFrame, modeOf, curveOf, canvasFor } from './frame.js';
 import { climbBy, handOf, settleAt, settleTime, takesOver, thumbs, CLIMBS } from './thumbs.mjs';
 import { createInput, wireInput, loadBindings, keyLabel, padLabel, DOES, ABOARD } from './input.js';
 import { rebase } from './rings.js';
@@ -179,12 +180,16 @@ const proving = () => !!navigator.webdriver && !globalThis.y3kTimed || /[?&]debu
 let kept = null;
 function stage(lite, st) {
   if (kept && (kept.renderer.getContext().isContextLost() || kept.lite !== lite)) {
-    kept.figure.dispose(); kept.skyWatch?.dispose(); kept.besideArt?.dispose(); kept.mateArt?.dispose(); kept.pane?.dispose(); kept.journeyArt?.dispose(); kept.thingsArt?.dispose(); kept.livingArt?.dispose(); kept.sky?.dispose(); kept.fight?.dispose(); kept.void.dispose(); kept.renderer.dispose(); kept.renderer.domElement.remove();
+    kept.figure.dispose(); kept.skyWatch?.dispose(); kept.besideArt?.dispose(); kept.mateArt?.dispose(); kept.pane?.dispose(); kept.journeyArt?.dispose(); kept.thingsArt?.dispose(); kept.livingArt?.dispose(); kept.sky?.dispose(); kept.fight?.dispose(); kept.void.dispose(); kept.frame?.dispose(); kept.renderer.dispose(); kept.renderer.domElement.remove();
     kept = { body: kept.body, worlds: kept.worlds, at: kept.at, island: kept.island, combat: kept.combat, eye: kept.eye, clock: kept.clock, ms: kept.ms, learned: kept.learned, fine: kept.fine, rs: kept.rs, aboard: kept.aboard, beside: kept.beside };
   }
   if (!kept?.renderer) {
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });       // edges smoothed, whatever else is plain
-    renderer.toneMapping = THREE.NoToneMapping;
+    // THE FRAME (frame.js): the world is drawn into a picture that holds more than white, and one last step brings it to the
+    // canvas; a lighter page draws straight to its canvas, as it always did. Edges are smoothed either way, whatever else is plain
+    const mode = modeOf(lite, location.search), tone = curveOf(location.search);
+    let renderer = new THREE.WebGLRenderer({ ...canvasFor(mode), powerPreference: 'high-performance' });
+    let frame = createFrame(renderer, { mode, curve: tone });
+    if (!frame) { renderer.dispose(); renderer = new THREE.WebGLRenderer({ ...canvasFor('lite'), powerPreference: 'high-performance' }); frame = createFrame(renderer, { mode: 'lite', curve: tone }); }          // (a card with no picture to give: the canvas is made the old way)
     // the kind of shadow is part of every program's name, in places with no shadow too: a ground that chose it as it was being
     // made had every program of the place still on screen made again, all in one frame, just before that place was put away. The
     // same for all of them, from the start (whether there are shadows at all is still each place's own)
@@ -200,7 +205,7 @@ function stage(lite, st) {
     const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 20000);
     camera.layers.enable(1);            // the sky's dome is on layer 1: this eye sees it, the mirror's does not
     // the body begins with its back to the eye, looking where the eye looks
-    kept = { body: createBody({ yaw: Math.PI }), worlds: { void: createWorld(), island: createWorld(), town: createWorld() }, at: {}, combat: createCombat({ seed: (Math.random() * 1e9) | 0 }), eye: null, clock: 0, ms: 16.7, learned: 0, fine: createWatch(), rs: null, ...(kept || {}), renderer, lite, void: v, figure, camera, worn: worn(st), size: null, arts: new Map(), shipArts: new Map(), aboard: null, indoor: 1, fallen: 0, place: 'void' };
+    kept = { body: createBody({ yaw: Math.PI }), worlds: { void: createWorld(), island: createWorld(), town: createWorld() }, at: {}, combat: createCombat({ seed: (Math.random() * 1e9) | 0 }), eye: null, clock: 0, ms: 16.7, learned: 0, fine: createWatch(), rs: null, ...(kept || {}), renderer, frame, lite, void: v, figure, camera, worn: worn(st), size: null, arts: new Map(), shipArts: new Map(), aboard: null, indoor: 1, fallen: 0, place: 'void' };
     kept.world = kept.worlds.void;
     // the ring and the bots, drawn in the void's scene (combat.js's numbers are kept in kept.combat)
     kept.fight = createFightArt(v.scene, { lite }); kept.fight.setDrop((x, z, a) => kept.void.drop(x, z, a));
@@ -1610,13 +1615,18 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     still = 0;                       // a canvas that changed size is blank until it is drawn again
   }
 
+  // every frame ends with THE LAST STEP (frame.js): what was drawn into the picture is brought to the canvas, wherever the
+  // frame's own work ended (nothing was drawn: nothing is done)
   function frame(now) {
     raf = requestAnimationFrame(frame);
+    try { step(now); } finally { K?.frame?.present(); }
+  }
+  function step(now) {
     if (!root || document.hidden) { last = 0; return; }
     if (last) K.ms += (now - last - K.ms) * 0.05;       // how long a frame takes, lately (read below)
     const since = last ? now - last : 0;
     const dt = last ? clamp((now - last) / 1000, 0, 0.1) : 1 / 60; last = now;
-    if (yard.isOpen()) { yard.frame(dt); still = 0; return; }      // the shipyard has the canvas: the game waits
+    if (yard.isOpen()) { yard.frame(dt); K.frame.flat(); still = 0; return; }      // the shipyard has the canvas: the game waits (its picture has a curve of its own in it)
     const posing = chooser.isOpen();                   // the body sheet is open: the body stands to be looked at, and the hands are not read
     const paused = !posing && (root.inert || menu.isOpen());        // another sheet is open over the game: it waits
     wire.poll();
@@ -1627,6 +1637,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     // before this frame is drawn
     if (!since) { if (rest(K.fine) === 'ratio') size(); }
     else if (!paused && !warming && K.rs) { const did = watch(K.fine, since, K.rs); if (did === 'ratio') size(); else if (did === 'plain' && !K.lite) plain(); if (K.later && !K.lite) plain(); }          // CITY: later, once nobody is being answered
+    if (K.lite && K.frame.tier === 'full') K.frame.set({ tier: 'lite' });          // stuff made plain: the chain goes to its lighter tier with it (frame.js)
     if (K.figure.soon && !K.space && bodies() && !dress()) K.figure.soon = false;       // the body is here (figure-soon.js): it takes the place of the light that stood for it
     if (K.worn !== worn(st, airless())) dress();
     const { body, eye, camera, figure } = K, V = K.void;
@@ -2062,9 +2073,10 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     globalThis.Y3K.game.goTo = (at) => placeTo('earth', true, at);          // EARTH: a place come to without the flight: the probes'
     globalThis.Y3K.game.land = () => K?.void?.read?.() || null;
     globalThis.Y3K.game.heavens = () => K?.void?.heavens || null;          // what truly stands in the painted sky (space/heavens.js), and the eye turned to it: the probes'
-    globalThis.Y3K.game.gaze = ([x, y, z], fov = 50, lift = 6, from = null) => { if (!K) return null; const V = K.void, c = new THREE.PerspectiveCamera(fov, K.camera.aspect, 0.1, K.camera.far), hid = K.figure.group.visible; c.layers.mask = K.camera.layers.mask; c.position.copy(K.camera.position); c.position.y += lift; if (from) c.position.set(...from); c.lookAt(c.position.x + x, c.position.y + y, c.position.z + z); K.figure.group.visible = false; try { V.update(K.clock, c); c.updateMatrixWorld(); K.renderer.render(V.scene, c); return K.renderer.domElement.toDataURL('image/jpeg', 0.92); } finally { K.figure.group.visible = hid; } };
+    globalThis.Y3K.game.gaze = ([x, y, z], fov = 50, lift = 6, from = null) => { if (!K) return null; const V = K.void, c = new THREE.PerspectiveCamera(fov, K.camera.aspect, 0.1, K.camera.far), hid = K.figure.group.visible; c.layers.mask = K.camera.layers.mask; c.position.copy(K.camera.position); c.position.y += lift; if (from) c.position.set(...from); c.lookAt(c.position.x + x, c.position.y + y, c.position.z + z); K.figure.group.visible = false; try { V.update(K.clock, c); c.updateMatrixWorld(); K.renderer.render(V.scene, c); K.frame.present(); return K.renderer.domElement.toDataURL('image/jpeg', 0.92); } finally { K.figure.group.visible = hid; } };
     globalThis.Y3K.game.gods = () => K?.void?.gods || null;          // CITY: the gods themselves: the probes'
     globalThis.Y3K.game.weather = (w) => weatherHere()?.ask(w);          // the sky asked for: the probes'
+    globalThis.Y3K.game.frame = (o) => (o ? K?.frame.set(o) : K?.frame.read()) || null;          // THE FRAME: its switches and what it is (frame.js): the probes', and for comparing by eye
     globalThis.Y3K.game.city = () => K?.void?.city || null;    // TYRE: the city that stands in this country: the probes'
     globalThis.Y3K.game.make = make;                          // a design stood up without a mind: the probes'
     globalThis.Y3K.game.sky = () => K?.void?.air || null;      // the true sky itself, where it is drawn: the probes read its tables
@@ -2113,7 +2125,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     chooser?.off(); chooser = null; pose = 0; stand = null; K?.camera?.clearViewOffset();
     for (const f of offs.splice(0)) f();
     save(); keepThings();
-    if (K?.renderer) { K.renderer.domElement.remove(); K.renderer.setSize(1, 1, false); K.void.resize(1, 1, 1); }
+    if (K?.renderer) { K.renderer.domElement.remove(); K.renderer.setSize(1, 1, false); K.frame.fit(); K.void.resize(1, 1, 1); }
     root.remove(); root = null; heard = null;
     if (document.body.classList.contains('roaming')) told(false);
     document.body.classList.remove('in-void'); document.body.classList.remove('no-building');
@@ -2147,7 +2159,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // the peak or the person their line named (looksTo), or what it was looking at already. The town is not seen this way: its pictures are of a life kept on this computer. The eye of the
   // person has its picture back in the same breath, so nothing flickers.
   function eyes(to = null, wide = 640) {
-    if (root && K?.space) { const c = document.createElement('canvas'), a = K.space.camera.aspect; c.width = Math.round(Math.min(wide, wide * a)); c.height = Math.round(c.width / a); K.space.again(); c.getContext('2d').drawImage(K.renderer.domElement, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.8).split(',')[1] || null; }          // SPACE
+    if (root && K?.space) { const c = document.createElement('canvas'), a = K.space.camera.aspect; c.width = Math.round(Math.min(wide, wide * a)); c.height = Math.round(c.width / a); K.space.again(); K.frame.present(); c.getContext('2d').drawImage(K.renderer.domElement, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.8).split(',')[1] || null; }          // SPACE
     const B = K?.beside, V = K?.void; if (!root || !B?.p || !V || K.place === 'town' || !K.besideArt) return null;
     const cam = new THREE.PerspectiveCamera(62, K.camera.aspect, 0.1, K.camera.far), own = K.besideArt, cv = K.renderer.domElement, them = to === 'them', named = K.place === 'island' && SIGHTS[to] ? [SIGHTS[to][1], SIGHTS[to][2]] : null, see = them ? [K.body.p[0], K.body.p[2]] : named || B.sees(), hid = K.figure.group.visible;
     cam.layers.mask = K.camera.layers.mask;
@@ -2158,10 +2170,10 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const draw = (c) => { V.renderMirror(c); K.renderer.render(V.scene, c); };
     const pic = document.createElement('canvas'); pic.width = Math.round(Math.min(wide, wide * cam.aspect)); pic.height = Math.round(pic.width / cam.aspect);
     try {
-      own.hide(true); K.figure.group.visible = true; draw(cam);
+      own.hide(true); K.figure.group.visible = true; draw(cam); K.frame.present();          // (the canvas has it only after the frame's last step)
       pic.getContext('2d').drawImage(cv, 0, 0, pic.width, pic.height);
       return pic.toDataURL('image/jpeg', 0.8).split(',')[1] || null;
-    } catch (e) { console.warn('[void] its eyes could not see', e); return null; } finally { own.hide(false); K.figure.group.visible = hid; draw(K.camera); }
+    } catch (e) { console.warn('[void] its eyes could not see', e); return null; } finally { own.hide(false); K.figure.group.visible = hid; draw(K.camera); K.frame.present(); }
   }
   function walk(w) {
     const s = w?.to === 'look' ? SIGHTS[w.at] : null;
