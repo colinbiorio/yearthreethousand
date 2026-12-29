@@ -98,7 +98,7 @@ export function defaults() {
     // the standard pad: 0 A · 1 B · 2 X · 3 Y · 4 LB · 5 RB · 6 LT · 7 RT · 8 view · 9 menu · 10 L3 · 11 R3 · 12–15 the d-pad
     pad: { forward: -1, back: -1, left: -1, right: -1, jump: 0, dash: 1, sprint: 10, walk: -1, fly: 3, down: 11, mode: 8, build: 2, attack: 7, whirl: 5, guard: 6, bind: 4, weapon: -1, spawn: 15, board: 14, zoomIn: 12, zoomOut: 13, menu: 9,
       ...Object.fromEntries(Object.keys(DOES).map((id) => [id, -1])) },
-    look: { mouse: 1, stick: 1, invertY: false },
+    look: { mouse: 1, stick: 1, invertY: false, calm: false },          // (calm: aboard a ship the eye neither sways, lags nor trembles: ships/seat.js TRAIL)
   };
 }
 
@@ -127,6 +127,7 @@ export function loadBindings(storage) {
   if (l.mouse > 0 && l.mouse <= 4) b.look.mouse = +l.mouse;
   if (l.stick > 0 && l.stick <= 4) b.look.stick = +l.stick;
   b.look.invertY = l.invertY === true;
+  b.look.calm = l.calm === true;
   return b;
 }
 export function saveBindings(storage, b) {

@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as SP from '../src/game/ships.js';
+import * as ST from '../src/game/ships/seat.js';
+import * as IN from '../src/game/input.js';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 let n = 0; const ok = (name, fn) => { fn(); n++; console.log('  ✓ ' + name); };
@@ -201,5 +203,88 @@ ok('drawn: the hull is turned as it rides, the seated figure with it; the game s
   assert.ok(view.includes('const d = drawnOf(sh); return { kind: sh.kind, p: [sh.p[0], sh.p[1] + (sh.bob || 0), sh.p[2]]'));
   assert.ok(view.includes('air: shipAir(true) }') && view.includes('air: sh.sub ? null : shipAir(false, K.body.on === sh) }') && view.includes('SHIP_AIR[flown && calmEye() ? 1 : stood ? 2 : 0]') && view.includes('if (flown) a.soft = inSeat() ? 0.35 : 1;'));
   assert.ok(/const calmEye = \(\) => [^;]*still0\?\.matches/.test(view), 'the system\'s own setting for less motion is heard');
+});
+// ---- THE EYE THAT TRAILS (ships/seat.js TRAIL): a ship and the eye over it, stepped together as the view steps them
+const flown = (kind, fps = 60, opt = {}) => {
+  const s = aloft(kind), T = ST.newTrail(), eye = { yaw: Math.PI, pitch: 0 }, dt = 1 / fps;
+  const go = (inp, secs, each = null) => { const steps = Math.round(secs * fps); for (let i = 0; i < steps; i++) { each?.((i + 1) * dt, 'before'); SP.stepShip(s, { pitch: eye.pitch, move: [0, 0], ...inp, yaw: eye.yaw }, dt); ST.trail(T, s, { yaw: eye.yaw, pitch: eye.pitch, ...opt }, dt); each?.((i + 1) * dt, 'after'); } };
+  return { s, T, eye, go, dt };
+};
+
+ok('the eye trails: the hand turns the picture at once and the boom comes round after it, so the ship is left toward the picture\'s edge and swings back across it; never further than its share of the picture, and on a phone held upright a third of that', () => {
+  for (const k of KINDS) {
+    const F = flown(k), { T, eye } = F; F.go({ move: [0, 1] }, 6); near(T.yaw, 0, 1e-9, k + ': flown straight, it is straight behind');
+    let most = 0, at = 0, back = null, over = 0;
+    F.go({ move: [0, 1] }, 5, (t, when) => { if (when === 'before') { if (t <= 0.7) eye.yaw += 0.72 * F.dt; return; } if (-T.yaw > most) { most = -T.yaw; at = t; } if (t > 0.7 && back == null && Math.abs(T.yaw) < 0.02) back = t; if (t > 0.7) over = Math.max(over, T.yaw); });
+    // the hand turned the eye to its left (its yaw grew): the boom is still where it was, so the ship is to the right
+    assert.ok(most > 0.1 && most <= ST.TRAIL.yaw[0] && at > 0.4 && at <= 0.72, `${k}: ${deg(most).toFixed(1)} deg to the side at ${at.toFixed(2)} s`);
+    assert.ok(back != null && back < 0.7 + 12 / (ST.TRAIL.pace[0] + ST.TRAIL.pace[1] * SP.RIDE[k].pace) && over < 0.03, `${k}: back behind it ${(back - 0.7).toFixed(2)} s after the hand is still, ${deg(over).toFixed(2)} deg past`);
+    near(T.yaw, 0, 1e-3, k + ': and straight behind again');
+    // a flick: a quarter turn in a twentieth of a second
+    let flick = 0; F.go({ move: [0, 1] }, 4, (t, when) => { if (when === 'before') { if (t <= 0.05) eye.yaw += (Math.PI / 2) * F.dt / 0.05; return; } flick = Math.max(flick, Math.abs(T.yaw)); });
+    assert.ok(flick > 0.15 && flick <= ST.TRAIL.yaw[0], `${k}: a flick leaves it ${deg(flick).toFixed(1)} deg aside and no further`);
+    // looked up: it is under the picture's middle a moment, less far
+    let low = 0; F.go({ move: [0, 1] }, 3, (t, when) => { if (when === 'before') { if (t <= 0.5) eye.pitch += 0.6 * F.dt; return; } low = Math.max(low, Math.abs(T.pitch)); });
+    assert.ok(low > 0.03 && low <= ST.TRAIL.pitch[0], `${k}: ${deg(low).toFixed(1)} deg`);
+  }
+  const wide = flown('dart'), tall = flown('dart', 60, { half: [0.235, 0.48] }); let a = 0, b = 0;
+  for (const [F, put] of [[wide, (v) => { a = Math.max(a, v); }], [tall, (v) => { b = Math.max(b, v); }]]) { F.go({ move: [0, 1] }, 4); F.go({ move: [0, 1] }, 2, (t, when) => { if (when === 'before') { if (t <= 0.5) F.eye.yaw += 2 * F.dt; return; } put(Math.abs(F.T.yaw)); }); }
+  assert.ok(b <= ST.TRAIL.yaw[1] * 0.235 + 1e-9 && b < 0.4 * a, `on a phone held upright ${deg(b).toFixed(1)} deg where a wide picture has ${deg(a).toFixed(1)}`);
+});
+
+ok('it falls back as a ship gathers speed and closes in as it slows; it leans a little with the bank; the view opens a little under a push; it trembles at full thrust and not before', () => {
+  const pace = [];
+  for (const k of KINDS) {
+    const F = flown(k), { T, s } = F; F.go({}, 2); near(T.back, 0, 1e-6, k + ': hanging still, where it stands');
+    let far = 0, at = 0, wide = 0; F.go({ move: [0, 1] }, 9, (t, when) => { if (when === 'after') { if (T.back > far) { far = T.back; at = t; } wide = Math.max(wide, T.fov); } });
+    assert.ok(far > 0.18 && far < 0.3 && wide > 1.5 && wide <= ST.TRAIL.fov * 1.01, `${k}: ${far.toFixed(3)} of its distance further back at ${at.toFixed(2)} s, the view ${wide.toFixed(1)} deg wider`);
+    near(T.back, ST.TRAIL.back[0], 0.01, k + ': at its speed, a tenth further back'); near(T.fov, 0, 0.05, k);
+    assert.ok(Math.abs(T.shake[0]) + Math.abs(T.shake[1]) < 0.1 * ST.TRAIL.tremor, k + ': at its own speed it does not tremble');
+    let roll = 0; F.go({ move: [0, 1] }, 3, (t, when) => { if (when === 'before') { if (t < 1.5) F.eye.yaw += 0.6 * SP.KIND[k].accel / SP.KIND[k].speed * F.dt; return; } roll = Math.max(roll, T.roll); });
+    assert.ok(roll > 0.4 * ST.TRAIL.roll * 0.5 && roll < ST.TRAIL.roll * (SP.BANK[k] + 0.15), `${k}: leans ${deg(roll).toFixed(1)} deg with it`);
+    F.go({ move: [0, 1] }, 6); let near0 = 0, at0 = 0; F.go({}, 12, (t, when) => { if (when === 'after' && T.back < near0) { near0 = T.back; at0 = t; } });
+    assert.ok(near0 < -0.12 && near0 >= -0.3, `${k}: stopping, ${(-near0).toFixed(3)} nearer at ${at0.toFixed(2)} s`); near(T.back, 0, 0.004, k + ': and where it stood');
+    pace.push(at);
+    // the throttle opened to its top: it trembles, a pixel or two
+    SP.setThrottle(s, 9); let tremor = 0; F.go({}, 8, (t, when) => { if (when === 'after' && t > 6) tremor = Math.max(tremor, Math.abs(T.shake[0]), Math.abs(T.shake[1])); });
+    assert.ok(tremor > 0.5 * ST.TRAIL.tremor && tremor <= 2 * ST.TRAIL.tremor, `${k}: trembles ${deg(tremor).toFixed(3)} deg`);
+  }
+  for (let i = 1; i < pace.length; i++) assert.ok(pace[i] >= pace[i - 1], 'the greater the ship, the later');
+});
+
+ok('from the seat the head takes most of the bank and not all of it, a little late, and is carried a little late: pressed back as the ship gathers speed, forward as it stops, a hand\'s breadth at most', () => {
+  for (const k of KINDS) {
+    const F = flown(k), { T, s } = F, S = SP.KIND[k]; let back = 0, fore = 0, side = 0, late = 0;
+    F.go({ move: [0, 1] }, 8, (t, when) => { if (when === 'after') back = Math.min(back, T.head[2]); });
+    F.go({ move: [0, 1] }, 4, (t, when) => { if (when === 'before') { F.eye.yaw += 0.6 * S.accel / S.speed * F.dt; return; } side = Math.max(side, Math.abs(T.head[0])); if (t < 0.25) late = Math.max(late, Math.abs(SP.drawnOf(s)[2]) * ST.TRAIL.lean - Math.abs(T.lean)); });
+    const bank = SP.drawnOf(s)[2]; assert.ok(Math.abs(bank) > 0.4, k + ': banked ' + deg(bank).toFixed(1));
+    near(T.lean, -ST.TRAIL.lean * bank, 0.02, `${k}: the horizon takes ${ST.TRAIL.lean} of its bank`); assert.ok(late > 0.01, k + ': a little late');
+    F.go({}, 10, (t, when) => { if (when === 'after') fore = Math.max(fore, T.head[2]); });
+    assert.ok(back < -0.02 && back > -0.09 && fore > 0.03 && fore < 0.12 && side < 0.081, `${k}: ${(-back * 100).toFixed(1)} cm back, ${(fore * 100).toFixed(1)} cm forward, ${(side * 100).toFixed(1)} cm aside`);
+    near(T.lean, 0, 1e-3 + ST.TRAIL.lean * 1.3 * SP.RIDE[k].wander, k + ': level again, but for its hover'); near(T.head[2], 0, 1e-3, k);
+  }
+});
+
+ok('calm (the person\'s own setting, or their system\'s for less motion): none of it, and let go of, nothing jumps; and the same at 30, 60 and 120 frames a second and after one long frame', () => {
+  for (const k of KINDS) {
+    const F = flown(k, 60, { calm: true }), { T } = F; let any = 0;
+    F.go({ move: [0, 1] }, 9, (t, when) => { if (when === 'before') { if (t > 4 && t < 6) F.eye.yaw += 1.2 * F.dt; if (t > 6 && t < 6.5) F.eye.pitch += 0.4 * F.dt; return; } any = Math.max(any, Math.abs(T.yaw), Math.abs(T.pitch), Math.abs(T.back), Math.abs(T.roll), Math.abs(T.fov), Math.abs(T.lean), Math.abs(T.shake[0]), Math.abs(T.shake[1]), ...T.head.map(Math.abs)); });
+    assert.equal(any, 0, k + ': still');
+    ST.trail(T, F.s, { yaw: F.eye.yaw, pitch: F.eye.pitch }, 1 / 60); assert.ok(Math.abs(T.yaw) < 1e-9 && Math.abs(T.pitch) < 1e-9, k + ': let go of, it does not jump');
+    const runs = [30, 60, 120].map((fps) => { const G = flown(k, fps), m = { side: 0, far: 0, near: 0 }; G.go({ move: [0, 1] }, 8, (t, when) => { if (when === 'before') { if (t > 5 && t <= 5.7) G.eye.yaw += 0.72 * G.dt; return; } m.side = Math.max(m.side, Math.abs(G.T.yaw)); m.far = Math.max(m.far, G.T.back); }); G.go({}, 8, (t, when) => { if (when === 'after') m.near = Math.min(m.near, G.T.back); }); return m; });
+    for (const o of [runs[0], runs[2]]) { near(o.side, runs[1].side, 0.012, k + ': aside'); near(o.far, runs[1].far, 0.02, k + ': back'); near(o.near, runs[1].near, 0.03, k + ': near'); }
+    for (const long of [0.1, 10]) { const G = flown(k); G.go({ move: [0, 1] }, 5); G.eye.yaw += 1.4; SP.stepShip(G.s, { move: [0, 1], yaw: G.eye.yaw, pitch: 0 }, long); ST.trail(G.T, G.s, { yaw: G.eye.yaw, pitch: 0 }, long);
+      for (const v of [G.T.yaw, G.T.pitch, G.T.back, G.T.roll, G.T.fov, G.T.lean, ...G.T.shake, ...G.T.head]) assert.ok(Number.isFinite(v), k);
+      assert.ok(Math.abs(G.T.yaw) <= ST.TRAIL.yaw[0] && G.T.back >= -0.3 && G.T.back < 0.4 && Math.abs(G.T.roll) < 0.1 && Math.abs(G.T.head[2]) < 0.12, `${k}: within bounds after one frame of ${long} s`); }
+  }
+  // the setting is kept with the other ways of looking, off until somebody asks, and the view hears both it and the system's
+  assert.equal(IN.defaults().look.calm, false); const st = { v: null, getItem() { return this.v; }, setItem(_, v) { this.v = v; } }, b = IN.defaults(); b.look.calm = true; IN.saveBindings(st, b); assert.equal(IN.loadBindings(st).look.calm, true);
+  const view = read('src/game/view.js'), menu = read('src/game/menu.js');
+  assert.ok(/const calmEye = \(\) => !!still0\?\.matches \|\| !!input\?\.bindings\?\.look\?\.calm;/.test(view) && view.includes('calm: calmEye() }, dt)') && view.includes('lean: calmEye() ? 0 : 1 }'));
+  assert.ok(menu.includes('id="game-look-calm"') && menu.includes("t.id === 'game-look-calm') { look.calm = !!t.checked; keep(); }"));
+  // where the eye stands goes by the boom; the way it looks is the hand's own, with nothing between
+  assert.ok(view.includes('const sy = Math.sin(eye.yaw + (T ? T.yaw : 0)), cy = Math.cos(eye.yaw + (T ? T.yaw : 0)), pitchB = pitch0 + (T ? T.pitch : 0);'));
+  assert.ok(view.includes("camera.rotation.set(pitch + (T ? T.shake[0] : 0), eye.yaw + (T ? T.shake[1] : 0), T ? T.roll : 0, 'YXZ');"));
+  assert.ok(view.includes("camera.rotation.set(eye.pitch + head.pitch + H.shake[0], eye.yaw + head.yaw + H.shake[1], H.lean, 'YXZ');"));
 });
 console.log(`\n${n} checks passed.`);

@@ -65,7 +65,7 @@ import { createArkArt } from './ships/ark.js';
 import { createCarrierArt } from './ships/carrier.js';
 import { loadLooks, saveLooks, reshapes } from './ships/looks.js';
 import { createShipyard } from './shipyard.js';
-import { eyeOf, mateOf, turnHead, stepIn, paneOf } from './ships/seat.js';          // SEAT
+import { eyeOf, mateOf, turnHead, stepIn, paneOf, newTrail, resetTrail, trail } from './ships/seat.js';          // SEAT
 import { createPane } from './ships/pane.js';
 import { createCombat, comingAt, stepCombat, spawnBot, clearBots, sendAway, shiftCombat, chooseWeapon, nextWeapon, LEVELS, PLAYER, WEAPONS } from './combat.js';
 import { createFightArt } from './fight.js';
@@ -1268,8 +1268,18 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   const SEAT_KEY = 'y3k.game.seat', head = { yaw: 0, pitch: 0 }, EYE = new THREE.Vector3(), still0 = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   let inside = false; try { inside = storage?.getItem?.(SEAT_KEY) === '1'; } catch { /* outside, then */ }
   const flown = () => (K?.space ? K.space.sh : K?.aboard) || null, inSeat = () => inside && !!flown() && pose < 0.05;
-  // somebody who asked their system for less motion: nothing aboard sways, trembles or tilts the horizon for them
-  const calmEye = () => !!still0?.matches;
+  // somebody who asked for less motion (their system's setting, or the menu's own under "looking"): nothing aboard sways,
+  // trembles or tilts the horizon for them
+  const calmEye = () => !!still0?.matches || !!input?.bindings?.look?.calm;
+  // the eye that trails a ship (ships/seat.js TRAIL), stepped once a frame while somebody flies over a place: outside,
+  // how its boom lags the hand, falls back and trembles; in the seat, how the head leans and is carried
+  const TRAILED = newTrail();
+  function trailed(dt, fresh) {
+    const sh = K.aboard; if (!sh) { if (TRAILED.eye) resetTrail(TRAILED); return null; }
+    if (fresh) resetTrail(TRAILED);
+    const cam = K.camera, up = Math.tan((cam.fov * Math.PI) / 360);
+    return trail(TRAILED, sh, { yaw: K.eye.yaw, pitch: K.eye.pitch, half: [Math.atan(up * cam.aspect), Math.atan(up)], calm: calmEye() }, dt);
+  }
   function sit(on) {
     if (inside === on) return; inside = on; head.yaw = head.pitch = 0; still = 0; if (K?.eye) K.eye.has = false;
     try { storage?.setItem?.(SEAT_KEY, on ? '1' : '0'); } catch { /* for this visit */ }
@@ -1594,7 +1604,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const g = K.figure.group; g.position.set(0, 0, 0); g.quaternion.identity(); g.parent?.matrixWorld.identity(); g.matrixWorld.identity();
     if (K.body.seated !== s.sh) board(s.sh, K.body); else carry(s.sh, K.body);
     K.body.light = null; K.body.v = [0, 0, 0]; shown(K.body, pos); K.figure.update(K.body, paused ? 0 : dt, pos); K.figure.group.visible = !inSeat();
-    s.frame(paused || posing ? null : inp, { dt: paused ? 0 : dt, zoom: st.zoom, w: cv.clientWidth, h: cv.clientHeight, paused, seat: inShip(paused ? 0 : dt, s.art, s.sh.kind, { env: s.env, pale: false, camera: s.camera, say: paneOf({ line: s.line(), thr: s.thr }) }) ? { eye: eyeOf(s.sh.kind), ...head, lean: still0?.matches ? 0 : 1 } : null });          // SEAT
+    s.frame(paused || posing ? null : inp, { dt: paused ? 0 : dt, zoom: st.zoom, w: cv.clientWidth, h: cv.clientHeight, paused, seat: inShip(paused ? 0 : dt, s.art, s.sh.kind, { env: s.env, pale: false, camera: s.camera, say: paneOf({ line: s.line(), thr: s.thr }) }) ? { eye: eyeOf(s.sh.kind), ...head, lean: calmEye() ? 0 : 1 } : null });          // SEAT
     if (!K.space) return;
     gauge(paused ? null : inp); { const h = s.hear(paused ? 0 : dt), q = heart?.(); sound.there(null, paused ? 0 : dt, { suit: airless(), ship: true, thr: h.hull || 0, P: h.P, ms: h.ms, near: h.near }); sound.step({ sea: 0, wind: h.wind, night: 0, all: q && (q.speaking || q.mood === 'listening') ? 0.3 : 0.9, roofed: true }, paused); for (const f of h.notes || []) sound.play(`first${Math.round(f)}`, null, 1, FIRST_NOTE(f)); if (h.boom > 0.03) sound.play('thunder', null, h.boom); }          // (only a giant's air is heard out here)
     if (now > lightT) { lightT = now + 120; const line = s.line(); if (line !== lightSaid) { lightSaid = line; const el = $('.game-light'); if (el) { el.textContent = line; el.hidden = !line; } } }
@@ -1774,6 +1784,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     K.near = (K.near || 0) + ((posing && chooser.near() ? 1 : 0) - (K.near || 0)) * ease(5, dt);       // choosing a face, the eye comes up to it
     const u = stand ? pose : 0, abed = Math.min(1, (K.lain || 0) / 1.12) * (1 - u), pitch0 = eye.pitch + (POSE.pitch - eye.pitch) * u - 0.5 * abed;          // (someone lying down is looked at from over them)
     const tx = pos[0] - Math.sin(body.yaw) * 0.8 * abed, ty = pos[1] - 0.95 * abed + figure.look + ((K.size ? K.size.tall / 2 + (figure.look * 1.09 - K.size.tall / 2) * K.near : figure.look) - figure.look) * u, tz = pos[2] - Math.cos(body.yaw) * 0.8 * abed;
+    const T = stand ? null : trailed(paused ? 0 : dt, !eye.has);          // SEAT: aboard, the eye trails
     if (!eye.has) { eye.at.set(tx, ty, tz); eye.has = true; eye.d = st.zoom; }
     else if (body.light && body.light.phase !== 'gather') eye.at.set(tx, ty, tz);     // in the light the eye keeps up at once
     else { const kh = ease(16, dt), kv = ease(10, dt); eye.at.x += (tx - eye.at.x) * kh; eye.at.z += (tz - eye.at.z) * kh; eye.at.y += (ty - eye.at.y) * kv; }
@@ -1783,9 +1794,10 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       const lx = tx - eye.at.x, ly = ty - eye.at.y, lz = tz - eye.at.z, lag = Math.hypot(lx, ly, lz), most = 0.33 * Math.max(st.zoom, SHIP_KIND[K.aboard.kind].view);
       if (lag > most) { const k = 1 - most / lag; eye.at.x += lx * k; eye.at.y += ly * k; eye.at.z += lz * k; }
     }
-    const sy = Math.sin(eye.yaw), cy = Math.cos(eye.yaw);
+    // (where the eye stands goes by its boom, which trails behind a ship: `T`; the way it looks is the hand's, at once)
+    const sy = Math.sin(eye.yaw + (T ? T.yaw : 0)), cy = Math.cos(eye.yaw + (T ? T.yaw : 0)), pitchB = pitch0 + (T ? T.pitch : 0);
     const along = (p) => { const c = Math.cos(p); return [-sy * c, Math.sin(p), -cy * c]; };
-    const zoomNow = K.aboard ? Math.max(st.zoom, SHIP_KIND[K.aboard.kind].view) : K.world.things?.gliding() ? Math.max(st.zoom, GLIDE_VIEW) : st.zoom;          // aboard, the eye stands back enough for the ship; under a glider, for its wing
+    const zoomNow = K.aboard ? Math.max(st.zoom, SHIP_KIND[K.aboard.kind].view) * (1 + (T ? T.back : 0)) : K.world.things?.gliding() ? Math.max(st.zoom, GLIDE_VIEW) : st.zoom;          // aboard, the eye stands back enough for the ship (and falls back as it gathers speed); under a glider, for its wing
     let d = zoomNow + ((stand ? stand.d + (stand.near.d - stand.d) * K.near : zoomNow) - zoomNow) * u;
     // running along a wall on the eye's right, the eye stands off the body's other shoulder (the wall would bring it in close)
     const onWall = body.wallrun, flip = onWall && onWall.n[0] * cy - onWall.n[1] * sy < 0 ? -1 : 1;
@@ -1799,14 +1811,14 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const room = (p, dd) => { const f = along(p), s0 = eye.side * ((SHOULDER + aside) * Math.min(1, dd / 4) + eye.wall); return dd * K.world.eye(from, [from[0] - f[0] * dd + cy * s0, Math.max(lowest + 0.1, from[1] - f[1] * dd), from[2] - f[2] * dd - sy * s0], K.aboard); };
     let lift = 0;
     if (walls) {
-      let best = room(pitch0, d);
-      for (const l of [0.35, 0.7, 1.0]) { if (best >= Math.min(d, 1.3)) break; const dd = room(clamp(pitch0 - l, PITCH[0], PITCH[1]), d); if (dd > best + 0.05) { best = dd; lift = l; } }
+      let best = room(pitchB, d);
+      for (const l of [0.35, 0.7, 1.0]) { if (best >= Math.min(d, 1.3)) break; const dd = room(clamp(pitchB - l, PITCH[0], PITCH[1]), d); if (dd > best + 0.05) { best = dd; lift = l; } }
       if (best < 0.6) lift = 0;               // nowhere gives it room: it stays just behind the head, looking where it was looking
     }
     eye.lift = (eye.lift || 0) + (lift - (eye.lift || 0)) * ease(6, dt);
-    const pitch = clamp(pitch0 - eye.lift, PITCH[0], PITCH[1]), [fx, fy, fz] = along(pitch);
+    const pitch = clamp(pitch0 - eye.lift, PITCH[0], PITCH[1]), pitchAt = clamp(pitchB - eye.lift, PITCH[0], PITCH[1]), [fx, fy, fz] = along(pitchAt);
     let squeezed = false;
-    if (walls) { const dd = Math.max(0.35, room(pitch, d)); squeezed = dd < d - 1e-3; d = dd; }
+    if (walls) { const dd = Math.max(0.35, room(pitchAt, d)); squeezed = dd < d - 1e-3; d = dd; }
     if (fy > 1e-4 && (!K.world.ground || indoors)) d = Math.min(d, Math.max(0.5, (eye.at.y - (lowest + 0.14)) / fy));   // looking up: the eye comes in rather than go under the water or the floor (on the island the ground's own line keeps it out)
     eye.d = d < eye.d ? d : eye.d + (d - eye.d) * ease(8, dt);
     // an eye that a wall has brought within arm's length of the head would be inside the body: it is not drawn then
@@ -1816,8 +1828,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const side = eye.side * ((SHOULDER + aside) * Math.min(1, eye.d / 4) + eye.wall) * (1 - u);
     camera.position.set(eye.at.x - fx * eye.d + cy * side, Math.max(lowest + 0.1, eye.at.y - fy * eye.d), eye.at.z - fz * eye.d - sy * side);
     if (sunken) camera.position.y = Math.min(-0.3, camera.position.y);          // SEA: the eye is under with them, and never half in
-    camera.rotation.set(pitch, eye.yaw, 0, 'YXZ');
-    const fov = FOV + 12 * smooth(SPRINT + 1, 46, Math.hypot(body.v[0], body.v[2])) + (K.aboard ? 9 * Math.min(1, (K.aboard.thr || 0) / THROTTLE.notches) : 0) + 20 * (body.light ? body.light.frac : 0);    // the view opens a little at speed (a ship's throttle too), and more toward light
+    camera.rotation.set(pitch + (T ? T.shake[0] : 0), eye.yaw + (T ? T.shake[1] : 0), T ? T.roll : 0, 'YXZ');
+    const fov = FOV + 12 * smooth(SPRINT + 1, 46, Math.hypot(body.v[0], body.v[2])) + (K.aboard ? 9 * Math.min(1, (K.aboard.thr || 0) / THROTTLE.notches) : 0) + 20 * (body.light ? body.light.frac : 0) + (T ? T.fov : 0);    // the view opens a little at speed (a ship's throttle too, and its push), and more toward light
     eye.fov += (fov - eye.fov) * ease(6, dt);
     if (Math.abs(camera.fov - eye.fov) > 0.02) { camera.fov = eye.fov; camera.updateProjectionMatrix(); }
     // the picture is slid so the body stands in what the sheet leaves (the mirror's eye takes the same slide: void.js copies this one's projection)
@@ -1829,8 +1841,9 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     // SEAT: the eye put in the ship where it is drawn now, leaning as it leans
     { const sh = K.aboard, art = sh && K.shipArts.get(sh), L = LIGHTS[V.light];
       if (inShip(paused ? 0 : dt, art || null, sh?.kind, { env: L.env, pale: !(L.stars > 0), camera, say: sh && paneOf({ v: Math.hypot(...sh.v), high: sh.p[1] - floorAt(sh.p[0], sh.p[2]), place: K.place === 'island' ? SHAPE.name : K.place === 'earth' ? degrees(...K.world.ground.frame.from(sh.p[0], sh.p[2]), K.earth.body) : K.place === 'city' ? CITY_NAME : 'the void', thr: sh.light ? 10 : sh.thr || 0 }) })) {
-        art.body.updateWorldMatrix(true, false); art.body.localToWorld(EYE.set(...eyeOf(sh.kind))); camera.position.copy(EYE); figure.group.visible = false;
-        camera.rotation.set(eye.pitch + head.pitch, eye.yaw + head.yaw, still0?.matches ? 0 : -(sh.bank || 0), 'YXZ'); camera.updateMatrixWorld();
+        const e = eyeOf(sh.kind), H = TRAILED;          // (the head: it takes most of the bank and is carried a little late; calm, it is level and still)
+        art.body.updateWorldMatrix(true, false); art.body.localToWorld(EYE.set(e[0] + H.head[0], e[1] + H.head[1], e[2] + H.head[2])); camera.position.copy(EYE); figure.group.visible = false;
+        camera.rotation.set(eye.pitch + head.pitch + H.shake[0], eye.yaw + head.yaw + H.shake[1], H.lean, 'YXZ'); camera.updateMatrixWorld();
       } }
     town(paused ? 0 : dt);
     beside(paused ? 0 : dt);

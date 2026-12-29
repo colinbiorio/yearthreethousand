@@ -442,7 +442,7 @@ export function stepShip(s, inp, dt, { floorAt = () => 0, solid = () => false, a
 // them (what is solid of a ship is level, so a deck that leaned would leave their feet), and only rides up and down).
 export function stepRide(s, dt, { floor = null, low = null, air = null } = {}) {
   const S = kindOf(s), R = RIDE[s.kind] || RIDE.skiff;
-  const r = s.ride || (s.ride = { x: [0, 0, 0, 0], u: [0, 0, 0, 0], roll: 0, nod: 0, swing: 0, v: [...s.v], spin: s.spin || 0, tilt: s.tilt || 0, turn: 0, load: 0 });
+  const r = s.ride || (s.ride = { x: [0, 0, 0, 0], u: [0, 0, 0, 0], roll: 0, nod: 0, swing: 0, shake: 0, v: [...s.v], spin: s.spin || 0, tilt: s.tilt || 0, turn: 0, load: 0 });
   if (!(dt > 0)) return s;
   const f = ahead(s), l = leftOf(s), flat = Math.hypot(s.v[0], s.v[2]), lit = !!s.light && s.light.phase !== 'gather';
   const cap = (x) => Math.max(-2, Math.min(2, x));
@@ -471,6 +471,7 @@ export function stepRide(s, dt, { floor = null, low = null, air = null } = {}) {
   if (r.x[3] < -clear) { r.x[3] = -clear; if (r.u[3] < 0) r.u[3] = 0; }
   // the shudder: far over its own speed, in rough air under way, in the light
   const b = R.shake * live * Math.min(1.5, smooth01(1.2, 4, flat / S.speed) + 0.6 * blow * Math.min(1, flat / S.speed) + (lit ? 1 : 0));
+  r.shake = b / R.shake;                               // (how hard, 0 to 1.5: the eye trembles with it, ships/seat.js)
   r.roll = r.x[0] + b * Math.sin(s.t * 67 + 0.3); r.nod = r.x[1] + 0.6 * b * Math.sin(s.t * 59 + 1.9); r.swing = r.x[2];
   s.bob = r.x[3] + 0.3 * b * S.length * Math.sin(s.t * 73 + 3.3);
   return s;

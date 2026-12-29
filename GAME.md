@@ -283,8 +283,19 @@ the body first. What is in so far:
   14, 19, 24, 29 degrees behind it; speed 42.0 down to 38.7 and back; half a metre of sag.
 - `test/ship-ride.test.mjs` holds it: the roll before the turn, what a turn costs, the flare, the tail, the hover, the
   wind, the three frame rates and the long frame, every ship level at rest.
-- Not in this section yet: the eye that trails, engines that answer, the wake, the landing. Ships in space
-  (`space/space.js`) have their own frame and are as they were.
+- **The eye that trails** (`ships/seat.js` `TRAIL`, `trail()`, pure; `view.js` `trailed`). Outside, the eye is carried
+  behind the ship on a boom that has weight. The picture still turns with the hand at once; where the eye stands comes
+  round after it, so the ship is left toward the picture's edge, rolls, and swings back across it (11 degrees at most,
+  and never more than three tenths of the picture's half-width, so a phone held upright keeps it well inside). It falls
+  back up to a quarter of its distance as the ship gathers speed, stands a tenth further back at speed, and closes in
+  by a fifth as it stops. It leans a twentieth of the ship's bank, opens two degrees under a push, and trembles a
+  pixel or two with the throttle at its top. In the seat the head takes three quarters of the bank, a tenth of a second
+  late, and is pressed a few centimetres back or forward by the ship's push. All at each ship's own pace.
+- **A calm eye.** The menu's "looking" has "a calm eye aboard a ship" (kept with the other ways of looking,
+  `look.calm`); the system's reduced-motion setting does the same without being asked. Calm, the eye is as it was
+  before this: straight behind, no tremor, no lean, the horizon level from the seat (in space too).
+- Not in this section yet: engines that answer, the wake, the landing. Ships in space (`space/space.js`) have their
+  own frame and are as they were, but for the calm setting.
 
 ### It is heard (24 December 2026)
 

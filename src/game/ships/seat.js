@@ -2,7 +2,7 @@
 // ship, where the pane of glass with the numbers stands before it, and where the one who flies with them is. All of it in
 // the ship's own frame (../ships.js: x left, y up, z ahead). Colin, 25 December 2026: "i'm excited to be able to just fly
 // around the spaceship in our solar system".
-import { KIND } from '../ships.js';
+import { KIND, RIDE, sprung, drawnOf } from '../ships.js';
 
 // eye: from the seat; pane: from the eye, and how wide; mate: where its feet are, the way it faces (0 is ahead), and how it is there
 export const SEATS = {
@@ -31,6 +31,60 @@ export function turnHead(head, look, held, dt) {
   if (Math.abs(head.yaw) + Math.abs(head.pitch) < 1e-3) head.yaw = head.pitch = 0;
   return false;
 }
+// THE EYE THAT TRAILS (29 December 2026: a ship under way is to look as a real one flies, and half of that is how it is
+// looked at). Outside, the eye is carried behind the ship on a boom that has weight. The picture turns with the hand at
+// once, as it always did, and the boom comes round after it: so the ship is left a little behind toward the picture's
+// edge, rolls, and swings back across it (never further than `yaw` and `pitch`: radians at most, and that share of the
+// picture's half-width, so on a phone held upright it stays well inside). It falls back as the ship gathers speed and
+// closes in as it slows (`back`: of how far it stands, at the ship's own speed and under its own acceleration); it
+// leans a little with the ship's bank (`roll`), opens a little under a push (`fov`, degrees) and trembles at full
+// thrust, far over the ship's speed and in the light (`tremor`, radians). In the seat the head takes most of the bank
+// and not all of it (`lean`), a little late, and is carried a little late (`head`: metres to a radian a second of roll,
+// and under the ship's own acceleration). All at the ship's own pace (`pace`: a rate, and so much of ../ships.js RIDE's).
+// calm (the person's own setting, or their system's for less motion): none of it, and the horizon level.
+export const TRAIL = { pace: [2.2, 0.4], ease: 0.75, yaw: [0.2, 0.3], pitch: [0.09, 0.2], back: [0.1, 0.16], roll: 0.06, fov: 2.5, tremor: 0.0016, lean: 0.75, head: [0.012, 0.05] };
+const wrapA = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI)), smooth01 = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+/** what the eye keeps of it between frames, and what it says: yaw and pitch (radians the boom is from the way the eye
+ *  looks), back (a share of how far the eye stands), roll (radians), fov (degrees), shake ([pitch, yaw], radians); and
+ *  from the seat lean (the eye's roll, radians) and head ([x, y, z] metres in the ship's frame) */
+export const newTrail = () => ({ y: 0, uy: 0, p: 0, up: 0, b: 0, ub: 0, r: 0, ur: 0, l: 0, ul: 0, hx: 0, uhx: 0, hz: 0, uhz: 0, push: 0, va: null, eye: null,
+  yaw: 0, pitch: 0, back: 0, roll: 0, fov: 0, shake: [0, 0], lean: 0, head: [0, 0, 0] });
+export function resetTrail(T) {
+  T.y = T.uy = T.p = T.up = T.b = T.ub = T.r = T.ur = T.l = T.ul = T.hx = T.uhx = T.hz = T.uhz = T.push = 0; T.va = null; T.eye = null;
+  T.yaw = T.pitch = T.back = T.roll = T.fov = T.lean = 0; T.shake[0] = T.shake[1] = 0; T.head[0] = T.head[1] = T.head[2] = 0;
+  return T;
+}
+/** one step of it: the ship `s` (../ships.js), the way the eye looks now (yaw, pitch), the picture's half-angles
+ *  (`half`: [across, upright], radians), whether it is to be calm */
+export function trail(T, s, { yaw = 0, pitch = 0, half = [0.67, 0.48], calm = false } = {}, dt) {
+  const S = KIND[s.kind] || KIND.skiff, R = RIDE[s.kind] || RIDE.skiff, w = TRAIL.pace[0] + TRAIL.pace[1] * R.pace, hold = (v, m) => Math.min(m, Math.max(-m, v));
+  const dY = T.eye ? wrapA(yaw - T.eye[0]) : 0, dP = T.eye ? pitch - T.eye[1] : 0; if (T.eye) { T.eye[0] = yaw; T.eye[1] = pitch; } else T.eye = [yaw, pitch];
+  if (calm) { const eye = T.eye; resetTrail(T); T.eye = eye; return T; }          // (it goes on knowing where the eye looks: let go of calm, nothing jumps)
+  if (!(dt > 0)) return T;
+  // the boom stays where it was as the hand turns the eye, and is brought round
+  const my = Math.min(TRAIL.yaw[0], TRAIL.yaw[1] * half[0]), mp = Math.min(TRAIL.pitch[0], TRAIL.pitch[1] * half[1]);
+  let q = sprung(hold(T.y - dY, 3 * my), T.uy, 0, w, TRAIL.ease, dt); T.y = q[0]; T.uy = q[1];
+  q = sprung(hold(T.p - dP, 3 * mp), T.up, 0, w, TRAIL.ease, dt); T.p = q[0]; T.up = q[1];
+  T.yaw = my * Math.tanh(T.y / my); T.pitch = mp * Math.tanh(T.p / mp);
+  // what its engines do to it along its way, in its own acceleration's measure, eased; in the light it is not pushed, it is light
+  const va = s.v[0] * Math.sin(s.yaw) + s.v[2] * Math.cos(s.yaw), lit = !!s.light && s.light.phase !== 'gather';
+  const a = T.va == null || lit ? 0 : hold((va - T.va) / dt / S.accel, 2); T.va = va;
+  T.push += (a - T.push) * (1 - Math.exp(-6 * dt));
+  q = sprung(T.b, T.ub, TRAIL.back[0] * Math.min(1.5, Math.hypot(s.v[0], s.v[2]) / S.speed) + TRAIL.back[1] * T.push, 0.7 * w, 0.6, dt); T.b = q[0]; T.ub = q[1]; T.back = Math.max(-0.3, T.b);
+  const bank = drawnOf(s)[2];
+  q = sprung(T.r, T.ur, -TRAIL.roll * bank, w, 0.8, dt); T.r = q[0]; T.ur = q[1]; T.roll = T.r;
+  T.fov = TRAIL.fov * T.push;
+  // the tremor: at full thrust, and with the ship's own shudder
+  const A = TRAIL.tremor * Math.min(2, smooth01(0.95, 1.4, s.thrust || 0) + (s.ride?.shake || 0)), t = s.t || 0;
+  T.shake[0] = A * Math.sin(t * 71) * (0.6 + 0.4 * Math.sin(t * 13.3 + 1)); T.shake[1] = A * Math.sin(t * 83 + 1.3) * (0.6 + 0.4 * Math.sin(t * 9.1));
+  // from the seat: the head takes most of the bank, a little late, and is carried a little late
+  q = sprung(T.l, T.ul, -TRAIL.lean * bank, 9, 0.8, dt); T.l = q[0]; T.ul = q[1]; T.lean = T.l;
+  q = sprung(T.hx, T.uhx, hold(TRAIL.head[0] * (s.roll || 0), 0.08), 9, 0.7, dt); T.hx = q[0]; T.uhx = q[1];
+  q = sprung(T.hz, T.uhz, -TRAIL.head[1] * T.push, 9, 0.7, dt); T.hz = q[0]; T.uhz = q[1];
+  T.head[0] = T.hx; T.head[2] = T.hz;
+  return T;
+}
+
 // in and out by the zoom: nearer than the eye stands outside is the seat; further is outside again
 export const stepIn = (inside, zoom, atNearest) => (zoom < 0 && atNearest ? true : zoom > 0 ? false : inside);
 
