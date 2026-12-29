@@ -280,11 +280,28 @@ ok('calm (the person\'s own setting, or their system\'s for less motion): none o
   // the setting is kept with the other ways of looking, off until somebody asks, and the view hears both it and the system's
   assert.equal(IN.defaults().look.calm, false); const st = { v: null, getItem() { return this.v; }, setItem(_, v) { this.v = v; } }, b = IN.defaults(); b.look.calm = true; IN.saveBindings(st, b); assert.equal(IN.loadBindings(st).look.calm, true);
   const view = read('src/game/view.js'), menu = read('src/game/menu.js');
-  assert.ok(/const calmEye = \(\) => !!still0\?\.matches \|\| !!input\?\.bindings\?\.look\?\.calm;/.test(view) && view.includes('calm: calmEye() }, dt)') && view.includes('lean: calmEye() ? 0 : 1 }'));
+  assert.ok(/const calmEye = \(\) => !!still0\?\.matches \|\| !!input\?\.bindings\?\.look\?\.calm;/.test(view) && view.includes('calm: calmEye(), still }, dt)') && view.includes('trailed(dt, !eye.has, paused)') && view.includes('lean: calmEye() ? 0 : 1 }'));
   assert.ok(menu.includes('id="game-look-calm"') && menu.includes("t.id === 'game-look-calm') { look.calm = !!t.checked; keep(); }"));
   // where the eye stands goes by the boom; the way it looks is the hand's own, with nothing between
   assert.ok(view.includes('const sy = Math.sin(eye.yaw + (T ? T.yaw : 0)), cy = Math.cos(eye.yaw + (T ? T.yaw : 0)), pitchB = pitch0 + (T ? T.pitch : 0);'));
   assert.ok(view.includes("camera.rotation.set(pitch + (T ? T.shake[0] : 0), eye.yaw + (T ? T.shake[1] : 0), T ? T.roll : 0, 'YXZ');"));
   assert.ok(view.includes("camera.rotation.set(eye.pitch + head.pitch + H.shake[0], eye.yaw + head.yaw + H.shake[1], H.lean, 'YXZ');"));
+});
+ok('the hand\'s turn counts in a frame that took no time (a coarse clock gives such frames: a turn lost there would be a boom that never trails); and while the game waits the eye may be turned with nothing swinging for it afterwards', () => {
+  for (const k of KINDS) {
+    // the same turn twice: the hand's turn inside each frame that takes its time, and in a frame of no time ahead of each
+    const A = flown(k), B = flown(k); let a = 0, b = 0; A.go({ move: [0, 1] }, 5); B.go({ move: [0, 1] }, 5);
+    A.go({ move: [0, 1] }, 0.7, (t, when) => { if (when === 'before') A.eye.yaw += 0.72 * A.dt; else a = Math.max(a, Math.abs(A.T.yaw)); });
+    for (let i = 0; i < 42; i++) {
+      B.eye.yaw += 0.72 * B.dt; const was = B.T.yaw; ST.trail(B.T, B.s, { yaw: B.eye.yaw, pitch: B.eye.pitch }, 0);
+      assert.ok(B.T.yaw < was, k + ': in the frame of no time the boom is already left behind'); B.go({ move: [0, 1] }, B.dt); b = Math.max(b, Math.abs(B.T.yaw));
+    }
+    assert.ok(a > 0.1, k); near(b, a, 2e-3, `${k}: as far aside either way (${deg(a).toFixed(2)} and ${deg(b).toFixed(2)} deg)`);
+    for (const v of [B.T.back, B.T.roll, B.T.fov, B.T.lean, ...B.T.head]) assert.ok(Number.isFinite(v), k);
+    // the game waits (a sheet is open over it): the eye is turned a long way, and the boom goes with it
+    const C = flown(k); C.go({ move: [0, 1] }, 5); const at = C.T.yaw, far = C.T.back; C.eye.yaw += 1.5; C.eye.pitch -= 0.3;
+    ST.trail(C.T, C.s, { yaw: C.eye.yaw, pitch: C.eye.pitch, still: true }, 1 / 60); near(C.T.yaw, at, 1e-12, k); near(C.T.back, far, 1e-12, k);
+    ST.trail(C.T, C.s, { yaw: C.eye.yaw, pitch: C.eye.pitch }, 1 / 60); assert.ok(Math.abs(C.T.yaw) < 1e-6 && Math.abs(C.T.pitch) < 1e-6, k + ': nothing swings for it afterwards');
+  }
 });
 console.log(`\n${n} checks passed.`);

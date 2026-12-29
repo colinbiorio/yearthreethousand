@@ -1274,11 +1274,11 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // the eye that trails a ship (ships/seat.js TRAIL), stepped once a frame while somebody flies over a place: outside,
   // how its boom lags the hand, falls back and trembles; in the seat, how the head leans and is carried
   const TRAILED = newTrail();
-  function trailed(dt, fresh) {
+  function trailed(dt, fresh, still) {
     const sh = K.aboard; if (!sh) { if (TRAILED.eye) resetTrail(TRAILED); return null; }
     if (fresh) resetTrail(TRAILED);
     const cam = K.camera, up = Math.tan((cam.fov * Math.PI) / 360);
-    return trail(TRAILED, sh, { yaw: K.eye.yaw, pitch: K.eye.pitch, half: [Math.atan(up * cam.aspect), Math.atan(up)], calm: calmEye() }, dt);
+    return trail(TRAILED, sh, { yaw: K.eye.yaw, pitch: K.eye.pitch, half: [Math.atan(up * cam.aspect), Math.atan(up)], calm: calmEye(), still }, dt);
   }
   function sit(on) {
     if (inside === on) return; inside = on; head.yaw = head.pitch = 0; still = 0; if (K?.eye) K.eye.has = false;
@@ -1784,7 +1784,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     K.near = (K.near || 0) + ((posing && chooser.near() ? 1 : 0) - (K.near || 0)) * ease(5, dt);       // choosing a face, the eye comes up to it
     const u = stand ? pose : 0, abed = Math.min(1, (K.lain || 0) / 1.12) * (1 - u), pitch0 = eye.pitch + (POSE.pitch - eye.pitch) * u - 0.5 * abed;          // (someone lying down is looked at from over them)
     const tx = pos[0] - Math.sin(body.yaw) * 0.8 * abed, ty = pos[1] - 0.95 * abed + figure.look + ((K.size ? K.size.tall / 2 + (figure.look * 1.09 - K.size.tall / 2) * K.near : figure.look) - figure.look) * u, tz = pos[2] - Math.cos(body.yaw) * 0.8 * abed;
-    const T = stand ? null : trailed(paused ? 0 : dt, !eye.has);          // SEAT: aboard, the eye trails
+    const T = stand ? null : trailed(dt, !eye.has, paused);          // SEAT: aboard, the eye trails (and waits while the game waits)
     if (!eye.has) { eye.at.set(tx, ty, tz); eye.has = true; eye.d = st.zoom; }
     else if (body.light && body.light.phase !== 'gather') eye.at.set(tx, ty, tz);     // in the light the eye keeps up at once
     else { const kh = ease(16, dt), kv = ease(10, dt); eye.at.x += (tx - eye.at.x) * kh; eye.at.z += (tz - eye.at.z) * kh; eye.at.y += (ty - eye.at.y) * kv; }

@@ -56,15 +56,20 @@ export function resetTrail(T) {
 }
 /** one step of it: the ship `s` (../ships.js), the way the eye looks now (yaw, pitch), the picture's half-angles
  *  (`half`: [across, upright], radians), whether it is to be calm */
-export function trail(T, s, { yaw = 0, pitch = 0, half = [0.67, 0.48], calm = false } = {}, dt) {
+export function trail(T, s, { yaw = 0, pitch = 0, half = [0.67, 0.48], calm = false, still = false } = {}, dt) {
   const S = KIND[s.kind] || KIND.skiff, R = RIDE[s.kind] || RIDE.skiff, w = TRAIL.pace[0] + TRAIL.pace[1] * R.pace, hold = (v, m) => Math.min(m, Math.max(-m, v));
   const dY = T.eye ? wrapA(yaw - T.eye[0]) : 0, dP = T.eye ? pitch - T.eye[1] : 0; if (T.eye) { T.eye[0] = yaw; T.eye[1] = pitch; } else T.eye = [yaw, pitch];
   if (calm) { const eye = T.eye; resetTrail(T); T.eye = eye; return T; }          // (it goes on knowing where the eye looks: let go of calm, nothing jumps)
-  if (!(dt > 0)) return T;
-  // the boom stays where it was as the hand turns the eye, and is brought round
+  if (still) return T;          // (the game waits: where the eye looks is kept, and nothing swings for it afterwards)
+  // the boom stays where it was as the hand turns the eye, and is brought round. The hand's turn counts in a frame that
+  // took no time too (a browser with a coarse clock gives such frames, and a turn lost there would be a boom that
+  // never trails): only the bringing round needs time.
   const my = Math.min(TRAIL.yaw[0], TRAIL.yaw[1] * half[0]), mp = Math.min(TRAIL.pitch[0], TRAIL.pitch[1] * half[1]);
-  let q = sprung(hold(T.y - dY, 3 * my), T.uy, 0, w, TRAIL.ease, dt); T.y = q[0]; T.uy = q[1];
-  q = sprung(hold(T.p - dP, 3 * mp), T.up, 0, w, TRAIL.ease, dt); T.p = q[0]; T.up = q[1];
+  T.y = hold(T.y - dY, 3 * my); T.p = hold(T.p - dP, 3 * mp);
+  T.yaw = my * Math.tanh(T.y / my); T.pitch = mp * Math.tanh(T.p / mp);
+  if (!(dt > 0)) return T;
+  let q = sprung(T.y, T.uy, 0, w, TRAIL.ease, dt); T.y = q[0]; T.uy = q[1];
+  q = sprung(T.p, T.up, 0, w, TRAIL.ease, dt); T.p = q[0]; T.up = q[1];
   T.yaw = my * Math.tanh(T.y / my); T.pitch = mp * Math.tanh(T.p / mp);
   // what its engines do to it along its way, in its own acceleration's measure, eased; in the light it is not pushed, it is light
   const va = s.v[0] * Math.sin(s.yaw) + s.v[2] * Math.cos(s.yaw), lit = !!s.light && s.light.phase !== 'gather';
