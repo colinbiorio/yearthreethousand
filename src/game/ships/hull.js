@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { PAINTS, TRIMS, FINISHES, DRIVES, MARKS, cleanLook } from './looks.js';
 import { glowTexture } from '../fight.js';
 import { createForge, dice, part, STUFF } from './forge.js';
-import { drawnOf } from '../ships.js';
+import { drawnOf, JETS, burn, burnOf } from '../ships.js';
 
 // ---- the grain of a worn surface, made once, 256 x 256 and seamless: large cloudy wear, streaks, scratches, fine speckle
 let GRAIN = null;
@@ -179,9 +179,11 @@ export function shipKit(kind, S, { lite = false, look = null, unit = 0.1, size =
       const d = drawnOf(s);
       group.position.set(s.p[0], s.p[1] + (s.bob || 0), s.p[2]);
       body.rotation.set(d[0], d[1], d[2]);
-      const on = Math.min(1.4, s.thrust || 0);
+      // (its engines as they have spooled up, ships.js JETS: each nozzle's flame as long as that nozzle burns, the one
+      // on the outside of a turn longer; the light in their throats by the whole of it)
+      const on = Math.min(1.4, burn(s)), J = JETS[kind]?.nozzles;
       driveU.uTime.value = t; driveU.uOn.value = Math.min(1, on); U.uNight.value = night;
-      for (const [m, l] of plumes) { m.visible = on > 0.03; m.scale.set(1, 1, l * (0.25 + 0.95 * on)); }
+      for (let i = 0; i < plumes.length; i++) { const [m, l] = plumes[i], o = J?.[i] ? Math.min(1.4, burnOf(s, J[i])) : on; m.visible = o > 0.03; m.scale.set(1, 1, l * (0.25 + 0.95 * o)); }
       for (const g of glows) { const r = g.userData.r; if (!r) continue; g.scale.setScalar(r * (2.6 + 3.2 * on)); g.material.opacity = 0.32 + 0.5 * Math.min(1, on); }
     },
     // its look put on: numbers only, nothing is built (its fins are its shape: ../view.js makes it again for those)

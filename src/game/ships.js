@@ -196,6 +196,8 @@ export const BANK = { skiff: 1.1, dart: 1.3, dhow: 0.75, ark: 0.7, carrier: 0.55
 //    brought back (`wander`, radians), never twice the same; the wind leans it and turns its nose (`gust`, radians in
 //    20 m/s); far over its own speed, or in rough air, or in the light, it shudders (`shake`). All of these on springs
 //    of its own pace (`rock` their damping), so each ship settles at its own weight; standing on its feet it is still.
+// 4. ITS ENGINES ANSWER (JETS, below the thrusters' own rule): its flames come up as an engine spools, each ship's at
+//    its own pace, burn low to hold it up as it hangs, and unevenly in a turn; and their heat is said (HEAT).
 // The pace goes down with the size as a real craft's does (its quickness about as the root of its length, eased for the
 // great ones so that they still answer the hand), and so do the angles: a degree at the carrier's prow is three metres.
 export const RIDE = {
@@ -269,6 +271,60 @@ export function jetFor(s, push) {
   if (side < 1e-6) return [0, 0, -1];                    // asked to push it straight back: its nozzles stay astern
   const k = Math.sin(most) / side;
   return [j[0] * k, j[1] * k, -Math.cos(most)];
+}
+
+// ENGINES THAT ANSWER (RIDE, 4; 29 Dec 2026). JETS: each ship's nozzles as the drawings put them (ships/*.js: a pivot's
+// place in its own frame, the nozzle's radius, how many radii long its flame is at the ship's own speed;
+// test/ship-ride.test.mjs holds the two together), `spool`, how quick its engines come up to what is asked of them (a
+// spring's radians a second, damped SPOOL_EASE: a small ship's answer at once and go a little past, the carrier's swell
+// and are late), and `hold`, how hard its nozzles burn to hold it up as it hangs (as s.lift says: more as it rises,
+// hardly at all as it sinks, nothing on its feet; the carrier's own are the eight under it). `side` and `high` are
+// where a nozzle is among the others, -1 to 1: in a turn the ones on the outside of it burn harder and the inner ones
+// less, and the upper ones as its nose goes down (JET_DIFF of their burn at its full turn).
+const among = (list) => { const mid = (i) => list.reduce((a, n) => a + n.at[i], 0) / list.length, far = (i) => Math.max(1e-9, ...list.map((n) => Math.abs(n.at[i] - mid(i))));
+  return list.map((n) => ({ ...n, side: Math.abs(n.at[0] - mid(0)) < 1e-6 ? 0 : (n.at[0] - mid(0)) / far(0), high: Math.abs(n.at[1] - mid(1)) < 1e-6 ? 0 : (n.at[1] - mid(1)) / far(1) })); };
+export const JETS = {
+  skiff: { spool: 7, hold: 0.3, nozzles: among([{ at: [0, 0.12, -SKIFF.length / 2 - 0.32], r: 0.34 * 0.84, long: 5 }]) },
+  dart: { spool: 6, hold: 0.28, nozzles: among([-1, 1].map((sd) => ({ at: [sd * 0.908, 0.17, -5.98], r: 0.17, long: 13 }))) },
+  dhow: { spool: 3.6, hold: 0.25, nozzles: among([{ at: [0, -0.55, -DHOW.length / 2 - 0.45], r: 1.15 * 0.9, long: 5.5 }]) },
+  ark: { spool: 2.6, hold: 0.18, nozzles: among([[1, 0], [-1, 0], [0, 1], [0, -1]].map(([ux, uy]) => ({ at: [ux * ARK_ENGINES.off, uy * ARK_ENGINES.off, ARK_ENGINES.z0 - 0.15], r: ARK_ENGINES.r * 0.86, long: 7 }))) },
+  carrier: { spool: 1.7, hold: 0, nozzles: among(CARRIER_ENGINES.xs.map((x) => ({ at: [x, CARRIER_ENGINES.y, CARRIER_ENGINES.z + 0.6], r: CARRIER_ENGINES.r * 0.84, long: 9 }))),
+    under: CARRIER_UNDER.map(([x, z]) => ({ at: [x, CARRIER_TERRACES[0].y0 - 0.9, z], r: 5 })) },
+};
+export const SPOOL_EASE = 0.62, JET_DIFF = 0.3;
+// how hard a ship's engines burn (0 to about 1.4; 1 at its own speed): what its ride has spooled up (a ship that has
+// not ridden yet: what is asked)…
+export const burn = (s) => s.ride?.burn ?? (s.thrust || 0);
+// …and nozzle `n` of them (an entry of JETS[kind].nozzles)
+export function burnOf(s, n) {
+  const b = burn(s); if (!(b > 0)) return 0;
+  const S = kindOf(s), one = (v) => Math.max(-1, Math.min(1, v));
+  return Math.max(0, b * (1 - JET_DIFF * n.side * one((s.spin || 0) / S.turn) + JET_DIFF * n.high * one((s.ride?.turn || 0) / S.turn)));
+}
+// how long its flame is drawn, metres (ships/hull.js draws it so)
+export const flameLong = (n, on) => n.r * n.long * (0.25 + 0.95 * Math.min(1.4, on));
+// THE HEAT OF THE ENGINES, for a shimmer of the air over them (nothing here draws anything). HEAT is a plain list, kept
+// up to date once a frame by heatOf(the place's ships): one entry for each nozzle that burns, { p: [x, y, z], the
+// middle of its flame in the world; r, metres: half the flame's length, and never less than the nozzle's own radius;
+// k, how hard it burns: 0 to about 1.4, 1 at the ship's own speed }. It is empty when no engine burns. The entries
+// are kept and written over the next frame: read them, do not keep them.
+export const HEAT = [];
+const HEAT_KEPT = [];
+export function heatOf(ships, out = HEAT) {
+  let n = 0;
+  const put = (s, at, way, far, r, k) => {
+    const e = HEAT_KEPT[n] || (HEAT_KEPT[n] = { p: [0, 0, 0], r: 0, k: 0 }), q = posePoint(s, [at[0] + way[0] * far, at[1] + way[1] * far, at[2] + way[2] * far]);
+    e.p[0] = q[0]; e.p[1] = q[1]; e.p[2] = q[2]; e.r = r; e.k = k; out[n++] = e;
+  };
+  for (const s of ships || []) {
+    const J = JETS[s.kind]; if (!J) continue;
+    const way = s.jet || [0, 0, -1];
+    for (const z of J.nozzles) { const on = burnOf(s, z); if (on > 0.03) { const long = flameLong(z, on); put(s, z.at, way, 0.3 * z.r + long / 2, Math.max(z.r, long / 2), on); } }
+    const up = Math.min(1.4, s.lift || 0);
+    if (J.under && up > 0.03) for (const z of J.under) put(s, z.at, [0, -1, 0], z.r * up, z.r * (1 + up), up);
+  }
+  out.length = n;
+  return out;
 }
 
 // put by the body (near enough to board), pointing the way it faces, riding at its hover over what is under it; called
@@ -424,7 +480,10 @@ export function stepShip(s, inp, dt, { floorAt = () => 0, solid = () => false, a
   if (Math.abs(s.bank) > room) { s.bank = Math.sign(s.bank) * room; s.roll = 0; }
   if (bank === 0 && Math.abs(s.bank) < 1e-9 && Math.abs(s.roll) < 1e-9) { s.bank = 0; s.roll = 0; }
   s.room = room;
-  s.thrust += (Math.min(1.4, Math.abs(mz) * (1 + 0.4 * Math.min(1, thr / THROTTLE.notches) + (L ? 0.4 : 0)) + 0.25 * Math.abs(lift) / S.climb + 0.1 * Math.abs(mx)) - s.thrust) * k(4);
+  // (s.drive is what is asked of its engines this moment: rising works them, sinking hardly; s.thrust is that, eased, as it
+  // ever was; how its flames come up to it is its ride's: JETS)
+  s.drive = Math.min(1.4, Math.abs(mz) * (1 + 0.4 * Math.min(1, thr / THROTTLE.notches) + (L ? 0.4 : 0)) + (lift > 0 ? 0.25 : 0.06) * Math.abs(lift) / S.climb + 0.1 * Math.abs(mx));
+  s.thrust += (s.drive - s.thrust) * k(4);
   // its thrusters: against what holds it up and what sends it the way asked (never pushing it down), swung there
   const push = [(JET_PUSH * asked[0]) / S.speed, Math.max(0.15, 1 + (JET_PUSH * asked[1]) / S.speed), (JET_PUSH * asked[2]) / S.speed];
   s.jet = swing(s.jet || [0, 0, -1], jetFor(s, push), JET_RATE * dt);
@@ -442,7 +501,7 @@ export function stepShip(s, inp, dt, { floorAt = () => 0, solid = () => false, a
 // them (what is solid of a ship is level, so a deck that leaned would leave their feet), and only rides up and down).
 export function stepRide(s, dt, { floor = null, low = null, air = null } = {}) {
   const S = kindOf(s), R = RIDE[s.kind] || RIDE.skiff;
-  const r = s.ride || (s.ride = { x: [0, 0, 0, 0], u: [0, 0, 0, 0], roll: 0, nod: 0, swing: 0, shake: 0, v: [...s.v], spin: s.spin || 0, tilt: s.tilt || 0, turn: 0, load: 0 });
+  const r = s.ride || (s.ride = { x: [0, 0, 0, 0], u: [0, 0, 0, 0], roll: 0, nod: 0, swing: 0, shake: 0, v: [...s.v], spin: s.spin || 0, tilt: s.tilt || 0, turn: 0, load: 0, burn: s.thrust || 0, ub: 0 });
   if (!(dt > 0)) return s;
   const f = ahead(s), l = leftOf(s), flat = Math.hypot(s.v[0], s.v[2]), lit = !!s.light && s.light.phase !== 'gather';
   const cap = (x) => Math.max(-2, Math.min(2, x));
@@ -474,6 +533,10 @@ export function stepRide(s, dt, { floor = null, low = null, air = null } = {}) {
   r.shake = b / R.shake;                               // (how hard, 0 to 1.5: the eye trembles with it, ships/seat.js)
   r.roll = r.x[0] + b * Math.sin(s.t * 67 + 0.3); r.nod = r.x[1] + 0.6 * b * Math.sin(s.t * 59 + 1.9); r.swing = r.x[2];
   s.bob = r.x[3] + 0.3 * b * S.length * Math.sin(s.t * 73 + 3.3);
+  // its engines (JETS): they come up to what is asked of them as an engine spools, and a little past; hanging, its
+  // nozzles burn to hold it up, as hard as what holds it up works, and on its feet they are out
+  const J = JETS[s.kind] || JETS.skiff, q = sprung(r.burn || 0, r.ub || 0, Math.max(s.drive ?? (s.thrust || 0), J.hold * Math.min(1.4, (s.lift || 0) / 0.55) * free), J.spool, SPOOL_EASE, dt);
+  r.burn = Math.max(0, q[0]); r.ub = r.burn > 0 ? q[1] : Math.max(0, q[1]);
   return s;
 }
 

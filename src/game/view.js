@@ -56,7 +56,7 @@ import { glyphSvg, BAR } from './glyphs.js';
 import { createWorkshopArt } from './buildings/workshop.js';
 import { createTowerArt } from './buildings/tower.js';
 import { createHallArt } from './buildings/hall.js';
-import { SHIPS, KIND as SHIP_KIND, placeShip, stepShip, nearShip, shipGap, board, carry, leave, carryOn, setThrottle, lightLine, THROTTLE, drawnOf } from './ships.js';
+import { SHIPS, KIND as SHIP_KIND, placeShip, stepShip, nearShip, shipGap, board, carry, leave, carryOn, setThrottle, lightLine, THROTTLE, drawnOf, heatOf } from './ships.js';
 import { GLOBE, midOf, roundOf, wentRound, comeOut } from './wrap.js';
 import { createSkiffArt } from './ships/skiff.js';
 import { createDartArt } from './ships/dart.js';
@@ -1374,6 +1374,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   }
   function ships(dt) {
     const V = K.void, seen = new Set();
+    heatOf(K.world.ships);          // (where their engines' heat is, for whoever draws the air over it: ships.js HEAT)
     for (const sh of K.world.ships) {
       let art = K.shipArts.get(sh);
       if (!art) { art = (SHIP_ARTS[sh.kind] || createSkiffArt)({ lite: K.lite, look: looks[sh.kind] }); K.shipArts.set(sh, art); V.scene.add(art.group); }

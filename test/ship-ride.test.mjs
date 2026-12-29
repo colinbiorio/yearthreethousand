@@ -198,7 +198,7 @@ ok('the pilot rides it: the seat is where the ship is drawn, a body aboard is ca
 
 ok('drawn: the hull is turned as it rides, the seated figure with it; the game says of a ship what is seen of it; the ship somebody flies has a still air when their system asks for less motion', () => {
   const hull = read('src/game/ships/hull.js'), view = read('src/game/view.js');
-  assert.ok(hull.includes("import { drawnOf } from '../ships.js';") && hull.includes('const d = drawnOf(s);') && hull.includes('body.rotation.set(d[0], d[1], d[2]);'));
+  assert.ok(hull.includes("import { drawnOf, JETS, burn, burnOf } from '../ships.js';") && hull.includes('const d = drawnOf(s);') && hull.includes('body.rotation.set(d[0], d[1], d[2]);'));
   assert.ok(view.includes('drawn = ship ? drawnOf(ship) : null') && view.includes("SHIPE.set(drawn[0], drawn[1], drawn[2], 'YXZ')"));
   assert.ok(view.includes('const d = drawnOf(sh); return { kind: sh.kind, p: [sh.p[0], sh.p[1] + (sh.bob || 0), sh.p[2]]'));
   assert.ok(view.includes('air: shipAir(true) }') && view.includes('air: sh.sub ? null : shipAir(false, K.body.on === sh) }') && view.includes('SHIP_AIR[flown && calmEye() ? 1 : stood ? 2 : 0]') && view.includes('if (flown) a.soft = inSeat() ? 0.35 : 1;'));
@@ -242,8 +242,12 @@ ok('it falls back as a ship gathers speed and closes in as it slows; it leans a 
     assert.ok(Math.abs(T.shake[0]) + Math.abs(T.shake[1]) < 0.1 * ST.TRAIL.tremor, k + ': at its own speed it does not tremble');
     let roll = 0; F.go({ move: [0, 1] }, 3, (t, when) => { if (when === 'before') { if (t < 1.5) F.eye.yaw += 0.6 * SP.KIND[k].accel / SP.KIND[k].speed * F.dt; return; } roll = Math.max(roll, T.roll); });
     assert.ok(roll > 0.4 * ST.TRAIL.roll * 0.5 && roll < ST.TRAIL.roll * (SP.BANK[k] + 0.15), `${k}: leans ${deg(roll).toFixed(1)} deg with it`);
-    F.go({ move: [0, 1] }, 6); let near0 = 0, at0 = 0; F.go({}, 12, (t, when) => { if (when === 'after' && T.back < near0) { near0 = T.back; at0 = t; } });
-    assert.ok(near0 < -0.12 && near0 >= -0.3, `${k}: stopping, ${(-near0).toFixed(3)} nearer at ${at0.toFixed(2)} s`); near(T.back, 0, 0.004, k + ': and where it stood');
+    // let go, it stops: the eye comes in to where it stands and hardly past it (a ship stopping does not fill the picture),
+    // and as its nose comes up the eye rises a little over it, so the way ahead is not hidden
+    F.go({ move: [0, 1] }, 6); let near0 = 0, at0 = 0, lift = 0, nose = 0; F.go({}, 12, (t, when) => { if (when !== 'after') return; if (T.back < near0) { near0 = T.back; at0 = t; } lift = Math.min(lift, T.pitch); nose = Math.min(nose, s.ride.nod); });
+    assert.ok(near0 < -0.01 && near0 >= -ST.TRAIL.near, `${k}: stopping, ${(-near0).toFixed(3)} nearer at ${at0.toFixed(2)} s`); near(T.back, 0, 0.004, k + ': and where it stood');
+    near(lift, -ST.TRAIL.flare[2] * Math.tanh(ST.TRAIL.flare[0] * Math.max(0, -nose - ST.TRAIL.flare[1]) / ST.TRAIL.flare[2]), 1e-9, `${k}: over its lifted nose`); if (-nose > 0.08) assert.ok(lift < -0.02 && lift >= -ST.TRAIL.flare[2], `${k}: ${deg(-lift).toFixed(1)} deg over a nose ${deg(-nose).toFixed(1)} deg up`);
+    near(T.pitch, 0, 0.002 + ST.TRAIL.flare[0] * 1.3 * SP.RIDE[k].wander, k + ': and level behind it again');
     pace.push(at);
     // the throttle opened to its top: it trembles, a pixel or two
     SP.setThrottle(s, 9); let tremor = 0; F.go({}, 8, (t, when) => { if (when === 'after' && t > 6) tremor = Math.max(tremor, Math.abs(T.shake[0]), Math.abs(T.shake[1])); });
@@ -303,5 +307,88 @@ ok('the hand\'s turn counts in a frame that took no time (a coarse clock gives s
     ST.trail(C.T, C.s, { yaw: C.eye.yaw, pitch: C.eye.pitch, still: true }, 1 / 60); near(C.T.yaw, at, 1e-12, k); near(C.T.back, far, 1e-12, k);
     ST.trail(C.T, C.s, { yaw: C.eye.yaw, pitch: C.eye.pitch }, 1 / 60); assert.ok(Math.abs(C.T.yaw) < 1e-6 && Math.abs(C.T.pitch) < 1e-6, k + ': nothing swings for it afterwards');
   }
+});
+
+// ---- ENGINES THAT ANSWER (ships.js JETS, burn, burnOf, flameLong, HEAT)
+ok('the engines\' table is the drawings\' own: every ship\'s nozzles where its drawing puts them, as wide, their flames as long; the greater the ship the slower its engines come up', () => {
+  assert.deepEqual(Object.keys(SP.JETS), KINDS);
+  const art = (k) => read(`src/game/ships/${k}.js`), hull = read('src/game/ships/hull.js');
+  assert.ok(art('skiff').includes('const ER = 0.34, EZ = -L / 2 - 0.32, EY = 0.12;') && art('skiff').includes('const jet = jetPivot(body, 0, EY, EZ); K.nozzle(jet, ER * 0.84, { ring: true, long: 5 });'));
+  assert.ok(art('dart').includes('const jets = [-1, 1].map((sd) => jetPivot(body, sd * 0.908, 0.17, -5.98));') && art('dart').includes('K.nozzle(j, 0.17, { long: 13, petals: 10 });'));
+  assert.ok(art('dhow').includes('const RING = { r: 1.15, y: -0.55, z: U0 - 0.45 };') && art('dhow').includes('const jet = jetPivot(body, 0, RING.y, RING.z); K.nozzle(jet, RING.r * 0.9, { ring: true, long: 5.5 });'));
+  assert.ok(art('ark').includes('for (const [ux, uy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {') && art('ark').includes('const jet = jetPivot(body, cx, cy, EN.z0 - 0.15); jets.push(jet); K.nozzle(jet, EN.r * 0.86, { long: 7 });'));
+  assert.ok(art('carrier').includes('for (const x of EN.xs) {') && art('carrier').includes('const jet = jetPivot(body, x, EN.y, EN.z + 0.6); jets.push(jet); K.nozzle(jet, EN.r * 0.84, { long: 9, petals: 16 });') && art('carrier').includes('const y = T[0].y0, r = S.underR, rows = [flat(r + 1.3, y - 0.1, x, z), flat(r + 0.9, y - 0.9, x, z)'));
+  const at = (k) => SP.JETS[k].nozzles.map((z) => [...z.at, z.r, z.long].map((v) => +v.toFixed(4)));
+  assert.deepEqual(at('skiff'), [[0, 0.12, -2.82, 0.2856, 5]]); assert.deepEqual(at('dart'), [[-0.908, 0.17, -5.98, 0.17, 13], [0.908, 0.17, -5.98, 0.17, 13]]);
+  assert.deepEqual(at('dhow'), [[0, -0.55, -14.45, 1.035, 5.5]]); assert.deepEqual(at('ark'), [[6, 0, -37.15, 1.075, 7], [-6, 0, -37.15, 1.075, 7], [0, 6, -37.15, 1.075, 7], [0, -6, -37.15, 1.075, 7]]);
+  assert.deepEqual(at('carrier'), [-40, -20, 0, 20, 40].map((x) => [x, -14, -206.4, 5.04, 9])); assert.equal(SP.JETS.carrier.under.length, 8);
+  for (const u of SP.JETS.carrier.under) { near(u.at[1], -20.9, 1e-9); assert.equal(u.r, SP.CARRIER.underR); }
+  // the drawing draws each nozzle's flame by that nozzle's own burn, as long as the rule says it is
+  assert.ok(hull.includes('const on = Math.min(1.4, burn(s)), J = JETS[kind]?.nozzles;') && hull.includes('o = J?.[i] ? Math.min(1.4, burnOf(s, J[i])) : on; m.visible = o > 0.03; m.scale.set(1, 1, l * (0.25 + 0.95 * o));') && hull.includes('plumes.push([pm, r * long]);'));
+  near(SP.flameLong(SP.JETS.dart.nozzles[0], 1), 0.17 * 13 * 1.2, 1e-9);
+  for (let i = 1; i < KINDS.length; i++) assert.ok(SP.JETS[KINDS[i]].spool < SP.JETS[KINDS[i - 1]].spool && SP.JETS[KINDS[i]].hold <= SP.JETS[KINDS[i - 1]].hold, KINDS[i]);
+  // a ship that has not ridden (the shipyard's, the one drawn in space) burns as it is asked: as it ever did
+  assert.equal(SP.burn({ kind: 'dart', thrust: 0.7 }), 0.7); assert.equal(SP.burnOf({ kind: 'dart', thrust: 0.7 }, SP.JETS.dart.nozzles[0]), 0.7);
+});
+
+ok('its engines come up as an engine spools: later than they are asked, each ship at its own pace, a little past and back; hanging they burn low to hold it up, more as it rises, hardly as it sinks, and on its feet they are out; the same at 30, 60 and 120 frames a second', () => {
+  let slower = 0;
+  for (const k of KINDS) {
+    const J = SP.JETS[k], runs = [30, 60, 120].map((fps) => {
+      const s = aloft(k), m = { hang: 0, half: null, asked: null, most: 0 }; fly(s, { yaw: Math.PI }, 8, fps); m.hang = SP.burn(s);
+      fly(s, AHEAD, 9, fps, (t) => { const b = SP.burn(s); if (m.half == null && b >= (m.hang + 1) / 2) m.half = t; m.most = Math.max(m.most, b); }); m.at = SP.burn(s);
+      fly(s, { yaw: Math.PI }, 9, fps); m.back = SP.burn(s);
+      fly(s, { yaw: Math.PI, up: true }, 4, fps); m.rise = SP.burn(s); fly(s, { yaw: Math.PI, down: true }, 2.5, fps); m.sink = SP.burn(s);
+      return m;
+    }), m = runs[1];
+    near(m.hang, J.hold, 0.01, k + ': hanging'); near(m.back, J.hold, 0.02, k + ': hanging again');
+    assert.ok(m.half > 0.8 / J.spool && m.half < 2.2 / J.spool, `${k}: half its burn ${m.half.toFixed(2)} s after it was asked`);
+    assert.ok(m.half > slower, `${k}: later than a lighter ship's (${m.half.toFixed(2)} s)`); slower = m.half;
+    assert.ok(m.most > 1.004 && m.most < 1.1, `${k}: a little past (${m.most.toFixed(3)})`); near(m.at, 1, 0.01, k + ': and back to what is asked');
+    assert.ok(m.rise > m.hang + 0.05 && m.rise < 0.5, `${k}: rising ${m.rise.toFixed(2)}`); assert.ok(m.sink < 0.1 && m.sink <= m.hang + 0.061, `${k}: sinking ${m.sink.toFixed(2)}`);
+    for (const o of [runs[0], runs[2]]) { near(o.half, m.half, 0.04, k + ': half'); near(o.most, m.most, 0.02, k + ': most'); near(o.rise, m.rise, 0.02, k + ': rise'); }
+    // sunk onto its feet, they go out; and they come on again as it lifts
+    const g = SP.placeShip({ p: [0, 0, 0], yaw: 0 }, () => 0, k); fly(g, { yaw: Math.PI, down: true }, 6 + 40 / SP.KIND[k].climb); fly(g, { yaw: Math.PI }, 6);
+    near(g.p[1], SP.KIND[k].keel + SP.GEAR[k].len, 1e-9, k + ': on its feet'); assert.ok(SP.burn(g) < 1e-3, `${k}: out on its feet (${SP.burn(g)})`);
+    fly(g, { yaw: Math.PI, up: true }, 1.5); assert.ok(SP.burn(g) > 0.15, k + ': on again as it lifts');
+  }
+});
+
+ok('in a turn the nozzles on the outside of it burn harder and the inner ones less; as its nose goes down, the upper ones; a ship with one nozzle burns as one', () => {
+  for (const k of KINDS) {
+    const J = SP.JETS[k].nozzles, s = fly(aloft(k), AHEAD, 6), all = () => J.map((z) => SP.burnOf(s, z));
+    for (const b of all()) near(b, SP.burn(s), 1e-9, k + ': flown straight, all alike');
+    // the eye turned to its left (its yaw grows): the ship turns left, its right-hand nozzles (x under 0) are the outer ones
+    fly(s, { move: [0, 1], yaw: Math.PI + 1.2 }, 0.3 + 0.6 / SP.RIDE[k].pace); assert.ok(s.spin > 0.1 * SP.KIND[k].turn, k + ': turning left');
+    const b = all(), by = (f) => J.map((z, i) => [f(z), b[i]]).sort((p, q) => p[0] - q[0]);
+    if (J.length === 1) near(b[0], SP.burn(s), 1e-9, k);
+    else { const side = by((z) => z.at[0]); assert.ok(side[0][1] > SP.burn(s) && side.at(-1)[1] < SP.burn(s), `${k}: right ${side[0][1].toFixed(3)}, left ${side.at(-1)[1].toFixed(3)}`); assert.ok(side[0][1] <= SP.burn(s) * (1 + SP.JET_DIFF) + 1e-9); }
+    near(b.reduce((a, v) => a + v, 0) / b.length, SP.burn(s), 1e-9, k + ': as hard in all');
+  }
+  // the ark's upper and lower: the eye tipped down, its nose goes down, the upper one works
+  const s = fly(aloft('ark'), AHEAD, 6); fly(s, { move: [0, 1], yaw: Math.PI, pitch: -0.9 }, 0.5); const [, , up, low] = SP.JETS.ark.nozzles.map((z) => SP.burnOf(s, z));
+  assert.ok(s.ride.turn > 0 && up > low, `nose going down: upper ${up.toFixed(3)}, lower ${low.toFixed(3)}`);
+});
+
+ok('the heat of the engines is said, and nothing more: a plain list, one entry for each nozzle that burns (where the middle of its flame is in the world, how far it reaches, how hard it burns), kept up to date by one call a frame; empty when none burns', () => {
+  assert.ok(Array.isArray(SP.HEAT) && SP.HEAT.length === 0);
+  const on = (k) => { const g = SP.placeShip({ p: [0, 0, 0], yaw: 0 }, () => 0, k); fly(g, { yaw: Math.PI, down: true }, 6 + 40 / SP.KIND[k].climb); return fly(g, { yaw: Math.PI }, 6); };
+  assert.equal(SP.heatOf([on('skiff'), on('dart'), on('dhow'), on('ark')]).length, 0, 'ships on their feet: nothing burns'); assert.equal(SP.HEAT.length, 0);
+  assert.equal(SP.heatOf(null).length, 0); assert.equal(SP.heatOf([{ kind: 'nothing', p: [0, 0, 0] }]).length, 0);
+  // a skiff hanging: one entry straight under its nozzle (its nozzle points down), small
+  const h = fly(aloft('skiff'), { yaw: Math.PI }, 6), z = SP.JETS.skiff.nozzles[0], list = SP.heatOf([h]); assert.equal(list, SP.HEAT); assert.equal(list.length, 1);
+  const e = list[0], long = SP.flameLong(z, SP.burn(h)), foot = SP.posePoint(h, z.at); assert.deepEqual(Object.keys(e), ['p', 'r', 'k']);
+  near(e.k, SP.burn(h), 1e-12); near(e.r, Math.max(z.r, long / 2), 1e-12); near(Math.hypot(e.p[0] - foot[0], e.p[1] - foot[1], e.p[2] - foot[2]), 0.3 * z.r + long / 2, 1e-9, 'half its flame from its nozzle');
+  assert.ok(foot[1] - e.p[1] > 0.9 * (0.3 * z.r + long / 2), 'under it: ' + (foot[1] - e.p[1]));
+  // a dart at speed: two, astern of it, a flame's half-length away; the same two entries written over the next frame
+  const d = fly(aloft('dart'), AHEAD, 6), two = SP.heatOf([d]); assert.equal(two.length, 2); assert.equal(two[0], e, 'the entries are kept and written over');
+  for (const [i, q] of two.entries()) { const n = SP.JETS.dart.nozzles[i], at = SP.posePoint(d, n.at), l = SP.flameLong(n, 1); near(q.k, 1, 0.01); near(q.r, l / 2, 0.02); assert.ok(q.p[2] < at[2] - 0.8 * (l / 2) && Math.abs(q.p[0] - at[0]) < 0.2, 'astern of nozzle ' + i); }
+  // the carrier: its five astern as it flies, and the eight under it as hard as they hold it up; several ships, one list
+  const c = fly(aloft('carrier', 600), AHEAD, 12), many = SP.heatOf([h, d, c]); assert.equal(many.length, 1 + 2 + 5 + 8);
+  for (const q of many.slice(-8)) { near(q.k, Math.min(1.4, c.lift), 1e-12); assert.ok(q.p[1] < c.p[1] - 20 && q.r >= 5); }
+  for (const q of many) for (const v of [...q.p, q.r, q.k]) assert.ok(Number.isFinite(v));
+  assert.equal(SP.heatOf([]).length, 0, 'and empty again');
+  // the view keeps it, once a frame, and draws nothing for it
+  const view = read('src/game/view.js'); assert.ok(view.includes('heatOf(K.world.ships);') && !/HEAT\b/.test(view.replace(/\/\/[^\n]*/g, '')));
 });
 console.log(`\n${n} checks passed.`);

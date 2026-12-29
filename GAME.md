@@ -289,14 +289,28 @@ the body first. What is in so far:
   and never more than four tenths of the picture's half-width, so a phone held upright keeps it well inside). The
   hand's turn counts in a frame that took no time too (a browser with a coarse clock gives such frames); while the game
   waits behind a sheet the eye may turn and nothing swings for it afterwards. It falls back up to a quarter of its
-  distance as the ship gathers speed, stands a tenth further back at speed, and closes in by a fifth as it stops. It leans a twentieth of the ship's bank, opens two degrees under a push, and trembles a
+  distance as the ship gathers speed, stands a tenth further back at speed, and as it stops comes in to where it
+  stands and a twentieth past it at most (nearer, a stopping ship fills the picture); as the nose comes up on a stop
+  the eye rises half as far over it, so the way ahead is not hidden. It leans a twentieth of the ship's bank, opens two degrees under a push, and trembles a
   pixel or two with the throttle at its top. In the seat the head takes three quarters of the bank, a tenth of a second
   late, and is pressed a few centimetres back or forward by the ship's push. All at each ship's own pace.
 - **A calm eye.** The menu's "looking" has "a calm eye aboard a ship" (kept with the other ways of looking,
   `look.calm`); the system's reduced-motion setting does the same without being asked. Calm, the eye is as it was
   before this: straight behind, no tremor, no lean, the horizon level from the seat (in space too).
-- Not in this section yet: engines that answer, the wake, the landing. Ships in space (`space/space.js`) have their
-  own frame and are as they were, but for the calm setting.
+- **Engines that answer** (`ships.js` `JETS`, `burn`, `burnOf`, `flameLong`; drawn in `ships/hull.js` `place`). A
+  flame is as long as its nozzle burns, and that comes up to what is asked as an engine spools: the skiff's in a fifth
+  of a second, the carrier's in most of one, each a little past and back. Hanging, a ship's nozzles burn low to hold it
+  up (a skiff's flame is 0.8 m then, 1.7 m at its speed), more as it rises, hardly at all as it sinks, and on its feet
+  they are out; the carrier's own are the eight under it. In a turn the nozzles on the outside of it burn harder and
+  the inner ones less, and the upper ones as the nose goes down. `JETS` holds each ship's nozzles as its drawing puts
+  them, and a test holds the two together. How a flame looks (its colour, its shape) is not this section's.
+- **The heat of the engines** (`ships.js` `HEAT`, kept up to date by `heatOf(ships)`, which `view.js` calls once a
+  frame; nothing is drawn for it). A plain list for whoever draws the air shimmering over an engine: one entry for
+  each nozzle that burns, `{ p: [x, y, z] the middle of its flame in the world, r: metres (half the flame's length,
+  never less than the nozzle's radius), k: how hard it burns (0 to about 1.4; 1 at the ship's own speed) }`. Empty when
+  no engine burns. The entries are written over each frame: read them, do not keep them.
+- Not in this section yet: the wake, the landing. Ships in space (`space/space.js`) have their own frame and are as
+  they were, but for the calm setting; their flames and the shipyard's burn as they are asked, as before.
 
 ### It is heard (24 December 2026)
 

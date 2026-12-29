@@ -42,7 +42,7 @@ export function turnHead(head, look, held, dt) {
 // and not all of it (`lean`), a little late, and is carried a little late (`head`: metres to a radian a second of roll,
 // and under the ship's own acceleration). All at the ship's own pace (`pace`: a rate, and so much of ../ships.js RIDE's).
 // calm (the person's own setting, or their system's for less motion): none of it, and the horizon level.
-export const TRAIL = { pace: [1.7, 0.32], ease: 0.75, yaw: [0.3, 0.42], pitch: [0.1, 0.22], back: [0.1, 0.18], roll: 0.06, fov: 2.5, tremor: 0.0016, lean: 0.75, head: [0.012, 0.05] };
+export const TRAIL = { pace: [1.7, 0.32], ease: 0.75, yaw: [0.3, 0.42], pitch: [0.1, 0.22], back: [0.1, 0.18], near: 0.05, flare: [0.5, 0.03, 0.1], roll: 0.06, fov: 2.5, tremor: 0.0016, lean: 0.75, head: [0.012, 0.05] };
 const wrapA = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI)), smooth01 = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** what the eye keeps of it between frames, and what it says: yaw and pitch (radians the boom is from the way the eye
  *  looks), back (a share of how far the eye stands), roll (radians), fov (degrees), shake ([pitch, yaw], radians); and
@@ -65,17 +65,23 @@ export function trail(T, s, { yaw = 0, pitch = 0, half = [0.67, 0.48], calm = fa
   // took no time too (a browser with a coarse clock gives such frames, and a turn lost there would be a boom that
   // never trails): only the bringing round needs time.
   const my = Math.min(TRAIL.yaw[0], TRAIL.yaw[1] * half[0]), mp = Math.min(TRAIL.pitch[0], TRAIL.pitch[1] * half[1]);
+  // (a ship that lifts its nose to stop would hide the way ahead: the eye rises a little over it, by TRAIL.flare: half of
+  // what its nose is up past a hover's own wandering, and never more than a tenth of a radian)
+  const over = TRAIL.flare[2] * Math.tanh((TRAIL.flare[0] * Math.max(0, -(s.ride?.nod || 0) - TRAIL.flare[1])) / TRAIL.flare[2]);
   T.y = hold(T.y - dY, 3 * my); T.p = hold(T.p - dP, 3 * mp);
-  T.yaw = my * Math.tanh(T.y / my); T.pitch = mp * Math.tanh(T.p / mp);
+  T.yaw = my * Math.tanh(T.y / my); T.pitch = mp * Math.tanh(T.p / mp) - over;
   if (!(dt > 0)) return T;
   let q = sprung(T.y, T.uy, 0, w, TRAIL.ease, dt); T.y = q[0]; T.uy = q[1];
   q = sprung(T.p, T.up, 0, w, TRAIL.ease, dt); T.p = q[0]; T.up = q[1];
-  T.yaw = my * Math.tanh(T.y / my); T.pitch = mp * Math.tanh(T.p / mp);
+  T.yaw = my * Math.tanh(T.y / my); T.pitch = mp * Math.tanh(T.p / mp) - over;
   // what its engines do to it along its way, in its own acceleration's measure, eased; in the light it is not pushed, it is light
   const va = s.v[0] * Math.sin(s.yaw) + s.v[2] * Math.cos(s.yaw), lit = !!s.light && s.light.phase !== 'gather';
   const a = T.va == null || lit ? 0 : hold((va - T.va) / dt / S.accel, 2); T.va = va;
   T.push += (a - T.push) * (1 - Math.exp(-6 * dt));
-  q = sprung(T.b, T.ub, TRAIL.back[0] * Math.min(1.5, Math.hypot(s.v[0], s.v[2]) / S.speed) + TRAIL.back[1] * T.push, 0.7 * w, 0.6, dt); T.b = q[0]; T.ub = q[1]; T.back = Math.max(-0.3, T.b);
+  // (as it slows the eye comes in to where it stands and hardly past it, TRAIL.near of its distance at most and eased:
+  // nearer, a ship stopping would fill the picture)
+  q = sprung(T.b, T.ub, TRAIL.back[0] * Math.min(1.5, Math.hypot(s.v[0], s.v[2]) / S.speed) + (T.push > 0 ? TRAIL.back[1] * T.push : TRAIL.near * Math.max(-1, T.push)), 0.7 * w, 0.6, dt); T.b = q[0]; T.ub = q[1];
+  T.back = T.b < 0 ? -TRAIL.near * Math.tanh(-T.b / TRAIL.near) : T.b;
   const bank = drawnOf(s)[2];
   q = sprung(T.r, T.ur, -TRAIL.roll * bank, w, 0.8, dt); T.r = q[0]; T.ur = q[1]; T.roll = T.r;
   T.fov = TRAIL.fov * T.push;
