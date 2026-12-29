@@ -56,7 +56,7 @@ import { glyphSvg, BAR } from './glyphs.js';
 import { createWorkshopArt } from './buildings/workshop.js';
 import { createTowerArt } from './buildings/tower.js';
 import { createHallArt } from './buildings/hall.js';
-import { SHIPS, KIND as SHIP_KIND, placeShip, stepShip, nearShip, shipGap, board, carry, leave, carryOn, setThrottle, lightLine, THROTTLE, drawnOf, heatOf } from './ships.js';
+import { SHIPS, KIND as SHIP_KIND, placeShip, stepShip, nearShip, shipGap, board, carry, leave, carryOn, setThrottle, lightLine, THROTTLE, drawnOf, heatOf, washOf, TIPS, tipsOn, posePoint } from './ships.js';
 import { GLOBE, midOf, roundOf, wentRound, comeOut } from './wrap.js';
 import { createSkiffArt } from './ships/skiff.js';
 import { createDartArt } from './ships/dart.js';
@@ -67,6 +67,7 @@ import { loadLooks, saveLooks, reshapes } from './ships/looks.js';
 import { createShipyard } from './shipyard.js';
 import { eyeOf, mateOf, turnHead, stepIn, paneOf, newTrail, resetTrail, trail } from './ships/seat.js';          // SEAT
 import { createPane } from './ships/pane.js';
+import { createWake } from './ships/wake.js';
 import { createCombat, comingAt, stepCombat, spawnBot, clearBots, sendAway, shiftCombat, chooseWeapon, nextWeapon, LEVELS, PLAYER, WEAPONS } from './combat.js';
 import { createFightArt } from './fight.js';
 import { createLightArt } from './light.js';
@@ -179,7 +180,7 @@ const proving = () => !!navigator.webdriver && !globalThis.y3kTimed || /[?&]debu
 let kept = null;
 function stage(lite, st) {
   if (kept && (kept.renderer.getContext().isContextLost() || kept.lite !== lite)) {
-    kept.figure.dispose(); kept.skyWatch?.dispose(); kept.besideArt?.dispose(); kept.mateArt?.dispose(); kept.pane?.dispose(); kept.journeyArt?.dispose(); kept.thingsArt?.dispose(); kept.livingArt?.dispose(); kept.sky?.dispose(); kept.fight?.dispose(); kept.void.dispose(); kept.renderer.dispose(); kept.renderer.domElement.remove();
+    kept.figure.dispose(); kept.skyWatch?.dispose(); kept.besideArt?.dispose(); kept.mateArt?.dispose(); kept.pane?.dispose(); kept.journeyArt?.dispose(); kept.thingsArt?.dispose(); kept.wake?.dispose(); kept.livingArt?.dispose(); kept.sky?.dispose(); kept.fight?.dispose(); kept.void.dispose(); kept.renderer.dispose(); kept.renderer.domElement.remove();
     kept = { body: kept.body, worlds: kept.worlds, at: kept.at, island: kept.island, combat: kept.combat, eye: kept.eye, clock: kept.clock, ms: kept.ms, learned: kept.learned, fine: kept.fine, rs: kept.rs, aboard: kept.aboard, beside: kept.beside };
   }
   if (!kept?.renderer) {
@@ -1372,9 +1373,26 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
       if (K.body.on === sh && !K.body.light && K.body.p[1] - (K.body.floorY ?? 0) < 4) carryOn(sh, K.body, was, wasYaw, wasBob);
     }
   }
+  // WHAT THE SHIPS STIR (ships.js WASH and TIPS; ships/wake.js draws it, within its own budget): sand blown out from
+  // under a nozzle that points down, spray and mist behind a hull that goes low and quick over the water, rings on the
+  // water under a jet, a thread of vapour off a wing's tip in a hard turn where the air is damp
+  let ringT = 0;
+  const groundUnder = (x, z) => (K.world.wet(x, z) ? 'water' : soilAt(x, z) ? 'soil' : 'sand');
+  function stirred(dt, V) {
+    if (K.wake && K.wake.scene !== V.scene) { K.wake.dispose(); K.wake = null; }
+    const list = washOf(K.world.ships, floorAt), tipped = K.world.ships.some((sh) => TIPS[sh.kind]);
+    if (!K.wake && !list.length && !tipped) return;
+    const A = K.wake ||= createWake(V.scene, { lite: K.lite }), W = tipped ? weatherHere() : null, damp = clamp(0.35 * (K.world.damp ?? 0.7) + 0.5 * (W?.cloud || 0) + (W?.rain > 0 ? 0.4 : 0), 0, 1);
+    ringT -= dt;
+    A.wash(list, groundUnder, dt, K.clock);
+    if (ringT <= 0 && dt > 0) { ringT = 0.14; for (const e of list) if (e.jet && K.world.wet(e.p[0], e.p[2])) V.drop(e.p[0], e.p[2], 0.04 + 0.22 * e.k); }
+    let i = 0; for (const sh of K.world.ships) { const T = TIPS[sh.kind]; if (!T) continue; const k = tipsOn(sh, damp); for (const q of T) { const p = posePoint(sh, q); A.tip(i++, p[0], p[1], p[2], k, dt, K.clock); } }
+    A.update(K.clock, K.renderer.domElement.height / (2 * Math.tan(K.camera.fov * Math.PI / 360)), 1 - Math.min(1, V.air ? V.air.state.night : LIGHTS[V.light].stars));
+  }
   function ships(dt) {
     const V = K.void, seen = new Set();
     heatOf(K.world.ships);          // (where their engines' heat is, for whoever draws the air over it: ships.js HEAT)
+    stirred(dt, V);
     for (const sh of K.world.ships) {
       let art = K.shipArts.get(sh);
       if (!art) { art = (SHIP_ARTS[sh.kind] || createSkiffArt)({ lite: K.lite, look: looks[sh.kind] }); K.shipArts.set(sh, art); V.scene.add(art.group); }

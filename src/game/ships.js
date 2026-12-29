@@ -326,6 +326,56 @@ export function heatOf(ships, out = HEAT) {
   out.length = n;
   return out;
 }
+// WHAT A SHIP STIRS UNDER IT (29 Dec 2026; ships/wake.js draws it, nothing here does). WASH is a plain list, as HEAT
+// is, kept up to date once a frame by washOf(the place's ships, floorAt): one entry for each place where a ship stirs
+// the ground or the water: { p: [x, y, z], on the floor; k, how hard, 0 to 1; r, metres: half its width; v: [x, z],
+// the way it is blown along the floor, m/s; jet: under a nozzle (true) or behind a hull (false) }. Two things stir it:
+// 1. A NOZZLE THAT POINTS DOWN (its jet falling more than `down` of its way), where that jet meets the floor, if that
+//    is within `reach` of its flame's lengths and two metres: hardest close under it, nothing at the reach's end. The
+//    carrier's eight under it are such, within `under` of their radii, as hard as they hold it up.
+// 2. A HULL THAT GOES LOW AND QUICK: under its stern, when its keel is within `low` metres and half its beam of the
+//    floor and it goes faster than `slow`: as hard as it is quick (1 at its own speed) and low.
+// A ship in the light or under the water stirs nothing, nor one on its feet (its engines are out). The entries are
+// kept and written over the next frame: read them, do not keep them.
+export const WASH_RULE = { reach: 4, down: 0.15, under: 8, low: 3, slow: 4, blow: 12 };
+export const WASH = [];
+const WASH_KEPT = [];
+export function washOf(ships, floorAt = () => 0, out = WASH) {
+  let n = 0; const Q = WASH_RULE;
+  const put = (x, y, z, k, r, vx, vz, jet) => { const e = WASH_KEPT[n] || (WASH_KEPT[n] = { p: [0, 0, 0], k: 0, r: 0, v: [0, 0], jet: false }); e.p[0] = x; e.p[1] = y; e.p[2] = z; e.k = k; e.r = r; e.v[0] = vx; e.v[1] = vz; e.jet = jet; out[n++] = e; };
+  const fall = (s, at, way, reach, r, on) => {
+    const a = posePoint(s, at), b = posePoint(s, [at[0] + way[0], at[1] + way[1], at[2] + way[2]]), dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2];
+    if (!(dy < -Q.down)) return;
+    let far = Math.max(0, (a[1] - floorAt(a[0], a[2])) / -dy); far = Math.max(0, (a[1] - floorAt(a[0] + dx * far, a[2] + dz * far)) / -dy);   // (by the floor under it, then by the floor where that lands)
+    if (!(far < reach)) return;
+    const x = a[0] + dx * far, z = a[2] + dz * far, k = Math.min(1, on) * (1 - far / reach) ** 2;
+    if (k > 0.01) put(x, floorAt(x, z), z, k, r * 1.5 + 0.35 * far, dx * Q.blow * Math.min(1, on), dz * Q.blow * Math.min(1, on), true);
+  };
+  for (const s of ships || []) {
+    const J = JETS[s.kind]; if (!J || s.sub || (s.light && s.light.phase !== 'gather')) continue;
+    const S = kindOf(s), way = s.jet || [0, 0, -1];
+    for (const z of J.nozzles) { const on = burnOf(s, z); if (on > 0.03) fall(s, z.at, way, Q.reach * flameLong(z, on) + 2, z.r, on); }
+    const up = Math.min(1.4, s.lift || 0) * (1 - (s.ride?.load || 0));
+    if (J.under && up > 0.03) for (const z of J.under) fall(s, z.at, [0, -1, 0], Q.under * z.r * up, z.r, up);
+    const flat = Math.hypot(s.v[0], s.v[2]);
+    if (flat > Q.slow) {
+      const q = shipPoint(s, [0, 0, -S.length / 2]), floor = floorAt(q[0], q[2]), over = Math.max(0, s.p[1] + (s.bob || 0) - S.keel - floor), low = Q.low + S.beam / 2;
+      if (over < low) put(q[0], floor, q[2], Math.min(1, flat / S.speed) * (1 - over / low), S.beam / 2 + 0.5, s.v[0], s.v[2], false);
+    }
+  }
+  out.length = n;
+  return out;
+}
+// …AND IN A HARD TURN AT SPEED ITS TIPS DRAW THE WET OUT OF THE AIR. TIPS: the kinds that have such tips, and where
+// they are (their `edges`: the skiff's outriggers', the dart's wings'); tipsOn(s, wet): how strongly, 0 to 1 (`wet`:
+// how damp the air is, 0 to 1): nothing under the lesser bank of VAPOUR or the lesser share of its own speed, all of it
+// over the greater of each.
+export const TIPS = { skiff: SKIFF.edges, dart: DART.edges };
+export const VAPOUR = { bank: [0.55, 1.05], speed: [0.4, 0.7] };          // (a hard turn itself costs a ship a fifth of its speed)
+export function tipsOn(s, wet = 0) {
+  if (!TIPS[s.kind] || s.sub || (s.light && s.light.phase !== 'gather')) return 0;
+  return Math.max(0, Math.min(1, wet)) * smooth01(VAPOUR.bank[0], VAPOUR.bank[1], Math.abs(drawnOf(s)[2])) * smooth01(VAPOUR.speed[0], VAPOUR.speed[1], Math.hypot(s.v[0], s.v[2]) / kindOf(s).speed);
+}
 
 // put by the body (near enough to board), pointing the way it faces, riding at its hover over what is under it; called
 // from the air (Colin, 19 Nov 2026: "remove necessity to be on the ground to call a ship"), it comes to the body's height
@@ -480,9 +530,9 @@ export function stepShip(s, inp, dt, { floorAt = () => 0, solid = () => false, a
   if (Math.abs(s.bank) > room) { s.bank = Math.sign(s.bank) * room; s.roll = 0; }
   if (bank === 0 && Math.abs(s.bank) < 1e-9 && Math.abs(s.roll) < 1e-9) { s.bank = 0; s.roll = 0; }
   s.room = room;
-  // (s.drive is what is asked of its engines this moment: rising works them, sinking hardly; s.thrust is that, eased, as it
-  // ever was; how its flames come up to it is its ride's: JETS)
-  s.drive = Math.min(1.4, Math.abs(mz) * (1 + 0.4 * Math.min(1, thr / THROTTLE.notches) + (L ? 0.4 : 0)) + (lift > 0 ? 0.25 : 0.06) * Math.abs(lift) / S.climb + 0.1 * Math.abs(mx));
+  // (s.drive is what is asked of its engines this moment: rising works them, sinking hardly, and pressed down onto what
+  // it stands on, not at all; s.thrust is that, eased, as it ever was; how its flames come up to it is its ride's: JETS)
+  s.drive = Math.min(1.4, Math.abs(mz) * (1 + 0.4 * Math.min(1, thr / THROTTLE.notches) + (L ? 0.4 : 0)) + (lift > 0 ? 0.25 : s.p[1] > low + 0.02 ? 0.06 : 0) * Math.abs(lift) / S.climb + 0.1 * Math.abs(mx));
   s.thrust += (s.drive - s.thrust) * k(4);
   // its thrusters: against what holds it up and what sends it the way asked (never pushing it down), swung there
   const push = [(JET_PUSH * asked[0]) / S.speed, Math.max(0.15, 1 + (JET_PUSH * asked[1]) / S.speed), (JET_PUSH * asked[2]) / S.speed];

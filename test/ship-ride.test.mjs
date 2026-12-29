@@ -391,4 +391,69 @@ ok('the heat of the engines is said, and nothing more: a plain list, one entry f
   // the view keeps it, once a frame, and draws nothing for it
   const view = read('src/game/view.js'); assert.ok(view.includes('heatOf(K.world.ships);') && !/HEAT\b/.test(view.replace(/\/\/[^\n]*/g, '')));
 });
+// ---- what a ship stirs under it (ships.js WASH, washOf; ships/wake.js draws it)
+// a ship hanging at its hover over a flat floor, let be long enough for its engines and its nozzles to settle
+const hung = (kind, secs = 4) => { const s = SP.placeShip({ p: [0, 0, 0], yaw: 0 }, () => 0, kind); fly(s, { move: [0, 0], yaw: Math.PI }, secs, 60, null, { floorAt: () => 0 }); return s; };
+ok('under a nozzle that points down the floor is stirred where its jet lands: a hanging skiff, dart and dhow stir what is under them a little, less as they go up from it; on its feet a ship stirs nothing; the carrier\'s eight under it stir the water under each', () => {
+  for (const kind of ['skiff', 'dart', 'dhow']) {
+    const s = hung(kind), W = SP.washOf([s], () => 0, []);
+    assert.equal(W.length, SP.JETS[kind].nozzles.length, kind + ': one for each nozzle');
+    for (const e of W) { assert.ok(e.jet && e.p[1] === 0 && e.k > 0.05 && e.k < 0.4, `${kind}: stirred as hard as ${e.k.toFixed(2)}`); assert.ok(Math.hypot(e.p[0] - s.p[0], e.p[2] - s.p[2]) < SP.KIND[kind].length, kind + ': under it'); assert.ok(e.r > SP.JETS[kind].nozzles[0].r, kind); }
+    const k0 = W[0].k; fly(s, { move: [0, 0], yaw: Math.PI, up: true }, 0.35, 60, null, { floorAt: () => 0 });
+    const up = SP.washOf([s], () => 0, []); assert.ok(!up.length || up[0].k < k0, `${kind}: going up from it, it stirs it less (${k0.toFixed(2)} -> ${up[0]?.k.toFixed(2)})`);
+    // high over it: nothing
+    s.p[1] = 80; assert.equal(SP.washOf([s], () => 0, []).length, 0, kind + ': nothing from high up');
+    // down onto its feet: its engines go out, and nothing is stirred
+    const d = hung(kind, 1); fly(d, { move: [0, 0], yaw: Math.PI, down: true }, 6, 60, null, { floorAt: () => 0 });
+    assert.ok(d.ride.load > 0.95 && SP.washOf([d], () => 0, []).length === 0, kind + ': on its feet nothing is stirred');
+  }
+  const c = hung('carrier', 6), W = SP.washOf([c], () => 0, []);
+  assert.equal(W.length, SP.JETS.carrier.under.length, 'the carrier: its eight');
+  for (const e of W) assert.ok(e.jet && e.k > 0.1 && e.k < 0.6 && Math.hypot(e.v[0], e.v[1]) < 0.3, 'straight down: ' + e.k.toFixed(2));
+  // the floor is the floor's own where the jet lands: over a rise it is stirred higher
+  const s = hung('skiff'), hill = SP.washOf([s], () => 0.3, []); assert.ok(hill.length === 1 && hill[0].p[1] === 0.3);
+});
+
+ok('behind a hull that goes low and quick the floor is stirred under its stern: a dart three metres over the water at its own speed (a third as hard as it can be), harder lower and quicker, not at all from high up or slowly; in the light or under the water, nothing', () => {
+  const low = (kind, y, v) => { const s = SP.placeShip({ p: [0, 0, 0], yaw: 0 }, () => 0, kind); s.p[1] = y; s.v = [0, 0, v]; s.gear = 0; return s; };
+  const hull = (s) => SP.washOf([s], () => 0, []).filter((e) => !e.jet);
+  const d = low('dart', 3, 42), W = hull(d);
+  assert.equal(W.length, 1); const k3 = W[0].k; near(k3, 0.33, 0.04, 'the dart at 3 m and 42 m/s');          // (the entries are written over by the next asking: their numbers are taken here)
+  near(W[0].p[2], d.p[2] - SP.DART.length / 2, 1e-9, 'under its stern'); assert.ok(W[0].p[1] === 0 && W[0].v[1] === 42 && W[0].r > SP.DART.beam / 2);
+  assert.ok(hull(low('dart', 1.4, 42))[0].k > k3 * 1.8, 'lower: harder'); assert.ok(hull(low('dart', 3, 20))[0].k < k3 * 0.6, 'slower: less');
+  assert.equal(hull(low('dart', 8, 42)).length, 0, 'from 8 m: nothing'); assert.equal(hull(low('dart', 1.4, 3)).length, 0, 'at a walk: nothing');
+  // each ship at its own hover and speed drags one (the great ones ride low for their size)
+  for (const kind of KINDS) { const S = SP.KIND[kind], w = hull(low(kind, S.hover, S.speed)); assert.ok(w.length === 1 && w[0].k > 0.5 && w[0].r >= S.beam / 2, `${kind}: ${w[0]?.k.toFixed(2)}`); }
+  const lit = low('dart', 1.4, 42); lit.light = { phase: 'go' }; assert.equal(SP.washOf([lit], () => 0, []).length, 0, 'in the light');
+  const sub = low('dart', 1.4, 42); sub.sub = true; assert.equal(SP.washOf([sub], () => 0, []).length, 0, 'under the water');
+  // the list is kept and written over: the same entries the next frame, and none left when nothing is stirred
+  const a = SP.washOf([d], () => 0), first = a[0]; assert.equal(a, SP.WASH); assert.equal(SP.washOf([d], () => 0)[0], first); assert.equal(SP.washOf([], () => 0).length, 0); assert.equal(SP.WASH.length, 0);
+});
+
+ok('a tip draws the wet out of the air only in a hard turn at speed, and as the air is damp: never level, never slowly, never a ship without such tips', () => {
+  assert.deepEqual(Object.keys(SP.TIPS), ['skiff', 'dart']); assert.equal(SP.TIPS.dart, SP.DART.edges);
+  const s = aloft('dart'); fly(s, AHEAD, 3);
+  assert.equal(SP.tipsOn(s, 1), 0, 'level at speed');
+  fly(s, { move: [0, 1], yaw: Math.PI - 2.2 }, 0.7);
+  const hard = SP.tipsOn(s, 1); assert.ok(Math.abs(SP.drawnOf(s)[2]) > 1 && hard > 0.8, `banked ${deg(SP.drawnOf(s)[2]).toFixed(0)}: ${hard.toFixed(2)}`);
+  near(SP.tipsOn(s, 0.3), 0.3 * hard, 1e-9, 'as the air is damp'); assert.equal(SP.tipsOn(s, 0), 0);
+  const slow = aloft('dart'); slow.bank = 1.2; slow.v = [0, 0, 10]; assert.equal(SP.tipsOn(slow, 1), 0, 'slowly');
+  const dhow = aloft('dhow'); dhow.bank = 0.75; dhow.v = [0, 0, 30]; assert.equal(SP.tipsOn(dhow, 1), 0, 'a ship without such tips');
+  const lit = aloft('dart'); lit.bank = 1.2; lit.v = [0, 0, 42]; assert.ok(SP.tipsOn(lit, 1) > 0.9); lit.light = { phase: 'go' }; assert.equal(SP.tipsOn(lit, 1), 0, 'in the light');
+});
+
+ok('the wake keeps its budget, and the view only hands it what the rule says: so many grains at most and so many begun in a frame, a third on a lighter page; a full frame begins no more', () => {
+  const wake = read('src/game/ships/wake.js'), view = read('src/game/view.js');
+  assert.ok(wake.includes('WAKE_MOST = { full: 900, lite: 300 }, WAKE_FRAME = { full: 28, lite: 10 }, WAKE_RATE = { full: 180, lite: 60 }, WAKE_SHARE = 0.65;'));
+  // what is asked for beyond its share is thinned, every wash alike, by how long each grain lasts (as long in the drawing as in the reckoning)
+  assert.ok(wake.includes('const thin = Math.min(1, (WAKE_SHARE * P) / Math.max(1e-9, alive))') && wake.includes('alive += g.n * lasts(') && wake.includes('g.n * thin * step'));
+  assert.ok(wake.includes('const LONG = 1.6, lasts = (kind, big) => WAKE_KIND[kind][0] * Math.min(LONG, 0.7 + 0.3 * big);') && wake.includes('life = pick(uLife, k) * min(1.6, 0.7 + 0.3 * big)'));
+  assert.ok(wake.includes('if (room <= 0) return false; room--;') && wake.includes('room = most;'), 'a frame that is full begins no more');
+  assert.ok(/new THREE\.Points\(G, M\)/.test(wake) && (wake.match(/new THREE\.(Points|Mesh|Sprite)\(/g) || []).length === 1, 'one set of points for all of it');
+  assert.ok(wake.includes('depthWrite: false') && !/AdditiveBlending/.test(wake), 'it is dust and water, not light');
+  assert.ok(wake.includes('Math.min(dt, 0.05)'), 'a long frame begins no more than a short one');
+  assert.ok(view.includes('const list = washOf(K.world.ships, floorAt)') && view.includes('createWake(V.scene, { lite: K.lite })') && view.includes('A.wash(list, groundUnder, dt, K.clock);') && view.includes("const groundUnder = (x, z) => (K.world.wet(x, z) ? 'water' : soilAt(x, z) ? 'soil' : 'sand');"));
+  assert.ok(view.includes('if (K.wake && K.wake.scene !== V.scene) { K.wake.dispose(); K.wake = null; }') && view.includes('kept.wake?.dispose();'), 'it goes with its place');
+  assert.ok(view.includes('const k = tipsOn(sh, damp);') && view.includes('stirred(dt, V);'));
+});
 console.log(`\n${n} checks passed.`);

@@ -309,8 +309,25 @@ the body first. What is in so far:
   each nozzle that burns, `{ p: [x, y, z] the middle of its flame in the world, r: metres (half the flame's length,
   never less than the nozzle's radius), k: how hard it burns (0 to about 1.4; 1 at the ship's own speed) }`. Empty when
   no engine burns. The entries are written over each frame: read them, do not keep them.
-- Not in this section yet: the wake, the landing. Ships in space (`space/space.js`) have their own frame and are as
-  they were, but for the calm setting; their flames and the shipyard's burn as they are asked, as before.
+- **What a ship stirs under it** (`ships.js` `WASH`, kept up to date by `washOf(ships, floorAt)`, as `HEAT` is; drawn
+  by [`src/game/ships/wake.js`](src/game/ships/wake.js)). Two things stir the ground or the water: a nozzle that points
+  down, where its jet lands, if that is within four of its flame's lengths and two metres (a ship that hangs low blows
+  the sand out from under it all round; the carrier's eight under it do the same to the sea); and a hull that goes low
+  and quick, under its stern, when its keel is within three metres and half its beam of the floor and it goes faster
+  than four metres a second (a dart three metres over the lagoon at its own speed stirs it a third as hard as it can
+  be). A ship in the light, under the water or on its feet stirs nothing. What is stirred is drawn as it would be:
+  over sand, dust in the sand's colour that is blown out along the ground and hangs a moment; over soil, less of it and
+  darker; over water, drops thrown up that fall back, a mist over them, and rings on the water under a jet. The wake
+  behind a hull goes out to both sides of its way and is drawn on after it.
+- **Vapour off its tips** (`TIPS`, `tipsOn(ship, damp)`). The skiff's outriggers and the dart's wings draw a thread out
+  of the air in a hard turn at speed (banked past about thirty degrees and going faster than four tenths of its own
+  speed), as strongly as the air is damp: faint in the island's clear air, plain under cloud and in rain.
+- **The wake's budget** (`WAKE_MOST`, `WAKE_FRAME`, `WAKE_RATE` in `wake.js`; a test pins them). One set of points for
+  all of it: 900 grains at most and at most 28 begun in a frame, 300 and 10 on a lighter page. A grain is written once
+  (where it starts, how it is thrown, when, what it is) and its flight is reckoned where it is drawn, so a frame costs
+  only the grains that begin in it; nothing is drawn when nothing has been stirred for a few seconds.
+- Not in this section yet: the landing. Ships in space (`space/space.js`) have their own frame and are as they were,
+  but for the calm setting; their flames and the shipyard's burn as they are asked, as before; nothing is stirred there.
 
 ### It is heard (24 December 2026)
 
