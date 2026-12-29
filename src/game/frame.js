@@ -208,7 +208,7 @@ export function running(passes, { tier = 'full', on = true } = {}) {
 export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 'fit', behind = false } = {}) {
   const born = mode;
   if (born === 'full' && !(R.capabilities.isWebGL2 && (R.extensions.has('EXT_color_buffer_float') || R.extensions.has('EXT_color_buffer_half_float')))) return null;
-  const own = { setRenderTarget: R.setRenderTarget, getRenderTarget: R.getRenderTarget, render: R.render, setSize: R.setSize };
+  const own = { setRenderTarget: R.setRenderTarget, getRenderTarget: R.getRenderTarget, render: R.render, setSize: R.setSize, readRenderTargetPixels: R.readRenderTargetPixels };
   const set = (t) => own.setRenderTarget.call(R, t), bound = () => own.getRenderTarget.call(R), draw = (s, c) => own.render.call(R, s, c);
   // half: the picture holds more than white (always, at birth: only a card lost and come back poorer leaves it without).
   // inside: there is no picture, and the curve is inside the materials
@@ -274,6 +274,11 @@ export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 'fit'
     R.getRenderTarget = () => { const t = bound(); return t === target ? null : t; };
     R.render = (scene, camera) => { if (target && bound() === target) { if (stale) fit(); dirty = true; seen = camera; } return draw(scene, camera); };
     R.setSize = (w, h, style) => { own.setSize.call(R, w, h, style); stale = true; };          // (the picture follows at the next drawing: a new ratio and a new size come as two calls)
+    // A READ OF PIXELS. three.js ends readRenderTargetPixels by binding the plain buffer of the target the renderer rests on.
+    // For the picture that is the buffer its smoothed one is resolved INTO: whatever was drawn "to the screen" next would land
+    // there and be overwritten by the frame before (seen in the browser, 29 December 2026: after the sky's read of one pixel
+    // on the island the renderer rested on the plain buffer). So after a read made while the picture rests, it is bound again
+    R.readRenderTargetPixels = (...a) => { try { return own.readRenderTargetPixels.apply(R, a); } finally { if (target && bound() === target) rest(); } };
   }
   // a page with no picture: whether the canvas was drawn into this frame is all that is watched (THE PAGE BEHIND)
   if (born === 'lite') R.render = (scene, camera) => { if (bound() === null) drawn = true; return draw(scene, camera); };

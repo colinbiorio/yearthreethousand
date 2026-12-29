@@ -177,6 +177,13 @@ order, the tier it runs at and its own switch, and one switch turns the whole ch
   24.5, a ship's engine 31.0 and 28.5; ten views are 1.5 to 2.6 ms faster, and the rest are within what two runs of one
   commit differ by. One cannot be read: a ship's turn, whose median went from 24.8 to 27.2 ms while its mean went from 30.2
   to 28.2, with stalled frames of 85 ms in every run of it, the frame or not.
+- **Two drawings a frame.** three.js resolves the whole smoothed picture after every drawing into it, so in the pilot's
+  seat and in space, where the world is drawn in two goes, the picture is resolved twice a frame. That is left to the
+  piece that wins frame time back.
+- **A read of pixels.** three.js ends a read (`readRenderTargetPixels`) by binding the plain buffer of the target it rests
+  on, which for the picture is the buffer its smoothed one is resolved into: what was drawn next would have been
+  overwritten by the frame before. Seen in the browser on the island, after the sky's read of one pixel. The frame wraps
+  the read and binds the picture again after it. Only tools read pixels today; the layers to come will.
 - **The pixel watch** (`fine.js`) is not touched. At each of its steps the picture costs what the canvas alone did or
   less, so wherever the watch comes to rest a frame is no slower than it was there. Where it comes to rest is its own
   matter, and within the first half minute it is fickle, before the frame as after it: it tries its last step for a second

@@ -16,7 +16,7 @@ const names = (l) => l.map((p) => p.name).join();
 // and it can be a poorer card (card.halves: half floats cannot be drawn into; card.proof: what the canvas gives back for the
 // known colour), at birth or after its canvas was lost (heard: what the canvas was asked to tell)
 function fake({ two = true, floats = true, halves = true, proof = null, w = 300, h = 200, ratio = 1 } = {}) {
-  const props = new WeakMap(), log = [], gl = [], heard = {}, card = { halves, proof, ratio }; let cur = null;
+  const props = new WeakMap(), log = [], gl = [], heard = {}, card = { halves, proof, ratio }; let cur = null, into = null;
   const R = {
     capabilities: { isWebGL2: two }, extensions: { has: (n) => floats && n === 'EXT_color_buffer_float' },
     properties: { get: (o) => { let p = props.get(o); if (!p) props.set(o, p = {}); return p; } },
@@ -28,11 +28,13 @@ function fake({ two = true, floats = true, halves = true, proof = null, w = 300,
       readPixels: (x, y, a, b, f, t, into) => { gl.push(['read', cur]); into.set([...(card.proof || proofOf()), 255]); },
       clear: (bits) => gl.push(['clear', bits, cur]), colorMask: (...a) => gl.push(['colorMask', ...a]) }),
     autoClear: false, toneMapping: -1,
-    setRenderTarget(t) { cur = t ?? null; }, getRenderTarget() { return cur; },
+    // (as three.js: a smoothed target is drawn into its smoothed buffer; a read of pixels ends with the resting target's PLAIN buffer bound)
+    setRenderTarget(t) { cur = t ?? null; into = cur ? (cur.samples > 0 ? 'smoothed' : 'plain') : null; }, getRenderTarget() { return cur; },
+    readRenderTargetPixels(t, x, y, a, b, buffer) { gl.push(['read back', t]); into = cur ? 'plain' : null; if (card.broken) throw new Error('the read broke'); buffer?.fill?.(7); },
     render(scene, camera) { const m = scene.children?.[0]?.material, u = m?.uniforms || {}; log.push({ to: cur, scene, camera, clear: R.autoClear, shader: m?.fragmentShader || '', u: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, v.value])) }); },
     setSize(nw, nh) { w = nw; h = nh; },
   };
-  return { R, log, gl, card, heard, real: () => cur };
+  return { R, log, gl, card, heard, real: () => cur, into: () => into };
 }
 const world = new THREE.Scene(), cam = new THREE.PerspectiveCamera();
 const pass = (name, more = {}) => { const p = { name, made: 0, drawn: [], gone: 0, sized: [], make() { p.made += 1; }, draw(io) { p.drawn.push({ read: io.read, write: io.write, encoded: io.encoded, depth: io.depth, camera: io.camera }); return more.idle ? false : undefined; }, size(a, b) { p.sized.push([a, b]); }, dispose() { p.gone += 1; }, ...more }; delete p.idle; return p; };
@@ -270,9 +272,27 @@ await ok('a lighter page draws straight to its canvas, with the curve inside the
   const n = fake(), N = createFrame(n.R, { mode: 'lite', curve: 'none' }); assert.equal(n.R.toneMapping, THREE.NoToneMapping); N.dispose();
 });
 
+await ok('a read of pixels leaves the renderer drawing into the smoothed picture, not into the buffer it is resolved into', () => {
+  const d = fake(), raw = d.R.readRenderTargetPixels, F = createFrame(d.R, { mode: 'full' }), other = new THREE.WebGLRenderTarget(4, 4), px = new Uint8Array(4);
+  assert.equal(d.real(), F.target); assert.equal(d.into(), 'smoothed'); assert.notEqual(d.R.readRenderTargetPixels, raw);
+  d.R.readRenderTargetPixels(other, 0, 0, 1, 1, px);
+  assert.deepEqual(d.gl.at(-1), ['read back', other]); assert.equal(px[0], 7, 'the read is three.js\'s own, with what it was given');
+  assert.equal(d.real(), F.target); assert.equal(d.into(), 'smoothed', 'three.js by itself leaves the plain buffer bound: the next drawing would be overwritten by the frame before');
+  assert.equal(d.R.getRenderTarget(), null, 'and the game still sees the screen');
+  // a read that throws puts the picture back too
+  d.card.broken = true; assert.throws(() => d.R.readRenderTargetPixels(other, 0, 0, 1, 1, px), /the read broke/); assert.equal(d.into(), 'smoothed'); d.card.broken = false;
+  // while another target is the resting place the read is left as three.js leaves it
+  d.R.setRenderTarget(other); d.R.readRenderTargetPixels(other, 0, 0, 1, 1, px); assert.equal(d.real(), other); assert.equal(d.into(), 'plain');
+  d.R.setRenderTarget(null); assert.equal(d.real(), F.target); assert.equal(d.into(), 'smoothed');
+  F.dispose(); assert.equal(d.R.readRenderTargetPixels, raw, 'given back with the rest');
+  // a page with no picture: the read is never touched
+  for (const mode of ['lite', 'off']) { const e = fake(), was = e.R.readRenderTargetPixels; createFrame(e.R, { mode }); assert.equal(e.R.readRenderTargetPixels, was, mode); }
+  other.dispose();
+});
+
 await ok('switched off, the game is as it was before there was a frame', () => {
-  const stock = THREE.ShaderChunk.tonemapping_pars_fragment, { R, log, real } = fake(), own = [R.setRenderTarget, R.getRenderTarget, R.render, R.setSize], F = createFrame(R, { mode: 'off' });
-  assert.deepEqual([R.setRenderTarget, R.getRenderTarget, R.render, R.setSize], own); assert.equal(F.target, null); assert.equal(R.toneMapping, THREE.NoToneMapping); assert.equal(THREE.ShaderChunk.tonemapping_pars_fragment, stock);
+  const stock = THREE.ShaderChunk.tonemapping_pars_fragment, { R, log, real } = fake(), own = [R.setRenderTarget, R.getRenderTarget, R.render, R.setSize, R.readRenderTargetPixels], F = createFrame(R, { mode: 'off' });
+  assert.deepEqual([R.setRenderTarget, R.getRenderTarget, R.render, R.setSize, R.readRenderTargetPixels], own); assert.equal(F.target, null); assert.equal(R.toneMapping, THREE.NoToneMapping); assert.equal(THREE.ShaderChunk.tonemapping_pars_fragment, stock);
   R.render(world, cam); assert.equal(F.present(), false); assert.equal(real(), null); assert.equal(log.length, 1); assert.equal(F.set({ on: true }).on, false); assert.equal(R.toneMapping, THREE.NoToneMapping);
   F.flat(); F.fit(); F.dispose();
 });
