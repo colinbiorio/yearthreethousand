@@ -120,6 +120,77 @@ the house, the workshop, the tower, the hall) are in the bar's build list. **The
 something to fight** came forward at Colin's word the same day: press **bots**,
 call one up, and throw the ring at it.
 
+### Layers of realism (29 December 2026)
+
+Colin's asking of 28 December, in short: the world is to come as close to the real one as it can be brought, a layer at a
+time, the least real thing first. The layer under all the others is the light, and its first piece is the frame. By itself
+the frame is meant to change nothing that is seen: it is what the sky's light, soft shadows and glow are built on next.
+
+#### The frame
+
+The world is no longer drawn straight to the canvas. It is drawn into a picture of its own that holds more than white (half
+floats); an ordered chain of passes can work on that picture; and one last step brings it to the canvas through a curve
+([`frame.js`](src/game/frame.js); `test/frame.test.mjs`). The chain is empty still. Each pass will say its place in the
+order, the tier it runs at and its own switch, and one switch turns the whole chain off.
+
+- **What is seen.** The picture keeps the screen's own numbers, only not cut off at white, so everything at or under white
+  comes to the canvas as it did. Looked at in 23 views (the start, the bodies, a building and its room, the island, the
+  ships, the weapons, the old city's street by day and by night, the Earth from orbit, Mars, the night sky), and beside
+  them Mars in three lights, the Moon, space, the Alps, the shipyard and a phone's page: the same brightness in each, and
+  one difference, the palms.
+- **The palms, and the solid canvas.** A frond is cut out by how much of each pixel it covers. That left the canvas a
+  little see-through there, and the browser showed the page's own pale colour through it: the palms were brightened and
+  speckled by the page behind them, the far canopy most, and by night as white stipple. The canvas is solid now, with the
+  picture and without it. The forest by day is a little darker for it (a mean brightness of 114 where it was 121, of 255);
+  the light that belongs in that shade is the next piece. Nothing in the game shows the page through on purpose.
+- **The curve has one setting.** `keep`, the default, copies every colour under its knee untouched and rolls off only what
+  is brighter than white, of which the game has nothing yet. `?tone=none`, `keep`, `soft`, `neutral`, `agx` or `aces` in the
+  address tries another. Which one becomes the game's is a matter of taste, to be settled by eye.
+- **How a page is born.** `full`: with the picture. `lite`: a phone (a finger for a pointer and a small screen, as the
+  island tells one) and a person's own choice of a lighter page draw straight to their canvas as before, with the same
+  curve inside the materials, so the two agree at and under white. `off`: `?frame=off` is the game as it was before the
+  frame, the page behind the palms included. `?frame=lite` and `?frame=full` ask for a birth.
+- **A machine that cannot hold the picture** (no WebGL2, no float colour buffer, a picture that will not complete, or a
+  known colour that does not come back whole when the frame draws it and reads it at its making) gets the game as it was:
+  the canvas is made again the old way and one line in the console says so. After a lost context the picture is made and
+  proved again; if it cannot be, eight bits take its place and one line says that. Each was forced in a headless Chromium
+  (the float buffers refused, the proof answered wrong, the context lost and given back) and went as written. A machine
+  without float colour buffers has other trouble that is not the frame's: the game's other float pictures fail there too,
+  with `?frame=off` just the same.
+- **The samples.** Smoothing the picture's edges is most of what the frame costs, and the palms need it: with none their
+  fronds break up. Measured on an M2 Air in a full window of 1470 x 956 points, the island from 260 m, the pixel watch held
+  by hand at each of its steps (the median of the page's own frame time, in ms):
+
+  | pixels a point | the canvas | straight to the canvas (its own four samples) | the picture, two samples | the picture, four |
+  |---|---|---|---|---|
+  | 2 | 2940 x 1912 | 41.6 | 30.1 | 34.3 |
+  | 1.75 | 2572 x 1673 | 28.2 | 26.8 | 29.8 |
+  | 1.5 | 2205 x 1434 | 23.4 | 23.7 | 24.7 |
+  | 1.25 | 1837 x 1195 | 19.6 | 17.8 | 21.7 |
+  | 1 | 1470 x 956 | 17.5 | 16.7 | 16.7 |
+
+  So the picture has two samples on a screen of 1.5 pixels a point or more, for as long as its canvas keeps at least 1.25
+  of them (never fewer than three samples to a point), and four everywhere else (`SMOOTH` in frame.js). At two pixels a
+  point the fronds at two samples are those at four, near enough pixel for pixel; at 1.25 the nearest show a little more
+  stipple. In the 23 views at full pixels with the watch held (medians, before and after): the beach 25.1 and 23.2 ms, the
+  lagoon 28.9 and 27.2, the cliffs at noon 28.1 and 25.5, under the trees 24.0 and 22.3, a building from outside 26.9 and
+  24.5, a ship's engine 31.0 and 28.5; ten views are 1.5 to 2.6 ms faster, and the rest are within what two runs of one
+  commit differ by. One cannot be read: a ship's turn, whose median went from 24.8 to 27.2 ms while its mean went from 30.2
+  to 28.2, with stalled frames of 85 ms in every run of it, the frame or not.
+- **The pixel watch** (`fine.js`) is not touched. At each of its steps the picture costs what the canvas alone did or
+  less, so wherever the watch comes to rest a frame is no slower than it was there. Where it comes to rest is its own
+  matter, and within the first half minute it is fickle, before the frame as after it: it tries its last step for a second
+  and a half, one stalled frame fails the try, and then it waits 20 seconds, then 40. Because full pixels are cheaper now a
+  step down buys less, and at the island's beach it has been seen to stay at full pixels and 23 ms where it had come to
+  rest at 1.5 pixels a point and 18 ms: sharper and slower, by its own rule.
+- **Asked from the page.** `Y3K.game.frame()` says how the page was born, the tier, the curve, the picture's size and
+  samples, and the passes. `Y3K.game.frame({ on, curve, exposure, tier, samples, pass })` sets them for a look.
+- **Looked at, and not.** A headless Chromium for everything above. A headless Firefox 157 with a profile of its own: the
+  island by day and on a true-sky night, drawn right through the picture (half floats, two samples). Not tried: a real
+  phone, a real Firefox window, Safari, and a machine that truly lacks float colour buffers.
+- **Found on the way, and not the frame's.** After a lost context is given back the island's ground and far palms come
+  back black, with the frame and without it.
+
 ### The town it lives in (24 December 2026)
 
 Colin, that day: "the game and the life have plenty of room to grow into themselves. they're just baby starts." The game
@@ -3062,6 +3133,7 @@ suite runs them; those that draw are read as text and looked at.
 | `state.js`, `gate.js` | what is kept between visits; the door between the void and the societies |
 | `lights.js` | pale, dusk, night |
 | `solar/` | the solar system as numbers ([`SOLAR.md`](SOLAR.md)): the clockwork (`ephemeris.js` and its tables); `clock.js`, the world's clock; `air.js`, the air and the eye's exposure; `daylight.js`, what the Sun and the air give a place at an instant |
+| `frame.js` | the picture the world is drawn into and the last step that brings it to the canvas: the curve, the chain of passes and their tiers, how many samples, the way back for a machine that cannot hold it ("Layers of realism" above) |
 | `sky.js` | the true sky drawn (asked for with `?sky=true`): the air's tables on the GPU, the dome and the Sun's disc, the air between the eye and every material, the lights, the exposure (draws) |
 | `shelter.js` | the shelter as numbers: its shell, what of it is solid, where a body may go and stand, where the eye may stand, where the sun gets in, how it goes up |
 | `world.js` | what stands in the void: the buildings, the build key, and what they ask of the body, the eye and the light |
@@ -3108,6 +3180,9 @@ Fixed in the code, so nobody has to find them again:
 - `Y3K.game.read()` in the page answers where the body is and what it is
   doing, which kind it is and how it looks, and whether it is posing for the
   sheet. The smoke reads the game through it.
+- `?frame=off` in the address is the game drawn straight to its canvas, as
+  it was before the frame (`frame.js`); `?tone=` tries another curve; and
+  `Y3K.game.frame()` answers what the frame is doing.
 
 ## How it is looked at
 
