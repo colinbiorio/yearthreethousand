@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { PAINTS, TRIMS, FINISHES, DRIVES, MARKS, cleanLook } from './looks.js';
 import { glowTexture } from '../fight.js';
 import { createForge, dice, part, STUFF } from './forge.js';
+import { drawnOf } from '../ships.js';
 
 // ---- the grain of a worn surface, made once, 256 x 256 and seamless: large cloudy wear, streaks, scratches, fine speckle
 let GRAIN = null;
@@ -171,11 +172,13 @@ export function shipKit(kind, S, { lite = false, look = null, unit = 0.1, size =
       const pm = mesh(c, plume, jet); pm.position.z = -0.3 * r; pm.renderOrder = 4; plumes.push([pm, r * long]);
       const s = K.glow(jet, [0, 0, -0.7 * r], r * 3); s.userData.r = r;
     },
-    // the ship where its numbers put it (its bob is its own, ships.js BOB: what stands on it rides it), and its drives as
-    // bright as they are driven
+    // the ship where its numbers put it (its bob is its own, ships.js: what stands on it rides it), turned as it rides
+    // (ships.js RIDE: the rule's heading, tilt and bank, and what its body adds to them), and its drives as bright as
+    // they are driven
     place(s, t, night) {
+      const d = drawnOf(s);
       group.position.set(s.p[0], s.p[1] + (s.bob || 0), s.p[2]);
-      body.rotation.set(s.tilt, s.yaw, s.bank);
+      body.rotation.set(d[0], d[1], d[2]);
       const on = Math.min(1.4, s.thrust || 0);
       driveU.uTime.value = t; driveU.uOn.value = Math.min(1, on); U.uNight.value = night;
       for (const [m, l] of plumes) { m.visible = on > 0.03; m.scale.set(1, 1, l * (0.25 + 0.95 * on)); }

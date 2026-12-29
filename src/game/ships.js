@@ -156,9 +156,12 @@ export const leftOf = (s) => [Math.cos(s.yaw), 0, -Math.sin(s.yaw)];
 export function shipPoint(s, [x, y, z]) { const c = Math.cos(s.yaw), n = Math.sin(s.yaw); return [s.p[0] + c * x + n * z, s.p[1] + y, s.p[2] - n * x + c * z]; }
 // …and turned as it is turned: its bank (about its length), its tilt (nose down is +: three's x), its heading: three's
 // 'YXZ', as the drawings turn it (ships/*.js), riding on its bob. Where its pilot sits is this (a ship pointing straight
-// up carries its helm straight up with it)
+// up carries its helm straight up with it). It is turned as it is DRAWN: what the hands' rule says, and what its ride
+// adds to that (RIDE, below: s.ride; a ship with none is turned by the rule alone, as what is solid asks of it).
+export const drawnOf = (s) => { const r = s.ride; return r ? [(s.tilt || 0) + r.nod, s.yaw + r.swing, (s.bank || 0) + r.roll] : [s.tilt || 0, s.yaw, s.bank || 0]; };
 export function posePoint(s, [x, y, z]) {
-  const cb = Math.cos(s.bank || 0), sb = Math.sin(s.bank || 0), ct = Math.cos(s.tilt || 0), st = Math.sin(s.tilt || 0), c = Math.cos(s.yaw), n = Math.sin(s.yaw);
+  const [tilt, yaw, bank] = drawnOf(s);
+  const cb = Math.cos(bank), sb = Math.sin(bank), ct = Math.cos(tilt), st = Math.sin(tilt), c = Math.cos(yaw), n = Math.sin(yaw);
   const x1 = x * cb - y * sb, y1 = x * sb + y * cb, y2 = y1 * ct - z * st, z2 = y1 * st + z * ct;
   return [s.p[0] + c * x1 + n * z2, s.p[1] + (s.bob || 0) + y2, s.p[2] - n * x1 + c * z2];
 }
@@ -176,6 +179,45 @@ export const doorAt = (s) => shipPoint(s, kindOf(s).door || kindOf(s).seat);   /
 // small ones steeper than the big), never so far that its side would touch the water, and it levels out of it.
 export const PITCH_GAIN = 1.5;
 export const BANK = { skiff: 1.1, dart: 1.3, dhow: 0.75, ark: 0.7, carrier: 0.55 };
+// HOW A SHIP RIDES (29 Dec 2026: under way a ship is to look as a real one flies, not stiff). Each ship's own numbers in
+// ONE table (a sixth ship is one more row), and three things done with them:
+// 1. THE ROLL COMES FIRST, AND THE TURN OF IT. Its bank is a weight on a spring (`pace`, radians a second; `ease`, how
+//    hard it is damped: under 1, so it goes a little past and comes back). Asked into a turn it rolls toward the bank that
+//    turn needs (BANK, above), slowly at first; and where the turn is a banked one, its heading comes round only as far as
+//    its roll has come (`lead`: 1 wholly, 0 not at all: the winged dart turns because it rolls; the carrier swings its
+//    length round on its thrusters and heels as it goes). Hanging still it turns as it ever did, there being nothing to
+//    bank against, and at any speed it still comes onto the eye's way and not past it.
+// 2. A HARD TURN COSTS. Banked, it gives up a share of its speed (`drag`: at a bank of a quarter turn) and sags (`sag`,
+//    metres, at the same; never into what is under it), and has both back as it levels.
+// 3. THE BODY ANSWERS WHAT IS DONE TO IT (stepRide: s.ride, what is drawn over the rule; what is solid goes by the rule).
+//    Its nose dips as it gathers speed and lifts as it slows (`nose`, radians at its own acceleration), so a stop is a
+//    flare that rocks back; its tail swings wide as a turn comes on and goes off (`tail`), its nose carries on a moment
+//    when it is pitched (`give`), it lags a rise and floats over the top of one (`float`); hanging still it wanders and is
+//    brought back (`wander`, radians), never twice the same; the wind leans it and turns its nose (`gust`, radians in
+//    20 m/s); far over its own speed, or in rough air, or in the light, it shudders (`shake`). All of these on springs
+//    of its own pace (`rock` their damping), so each ship settles at its own weight; standing on its feet it is still.
+// The pace goes down with the size as a real craft's does (its quickness about as the root of its length, eased for the
+// great ones so that they still answer the hand), and so do the angles: a degree at the carrier's prow is three metres.
+export const RIDE = {
+  skiff: { pace: 9, ease: 0.64, rock: 0.42, lead: 0.8, drag: 0.07, sag: 0.25, nose: 0.14, give: 0.45, tail: 0.4, float: 0.3, wander: 0.02, gust: 0.1, shake: 0.005 },
+  dart: { pace: 7, ease: 0.64, rock: 0.44, lead: 0.9, drag: 0.08, sag: 0.6, nose: 0.09, give: 0.45, tail: 0.35, float: 0.3, wander: 0.012, gust: 0.06, shake: 0.004 },
+  dhow: { pace: 3.8, ease: 0.62, rock: 0.46, lead: 0.55, drag: 0.06, sag: 0.9, nose: 0.07, give: 0.4, tail: 0.3, float: 0.3, wander: 0.01, gust: 0.05, shake: 0.002 },
+  ark: { pace: 2.4, ease: 0.64, rock: 0.5, lead: 0.4, drag: 0.05, sag: 1.5, nose: 0.045, give: 0.35, tail: 0.22, float: 0.25, wander: 0.005, gust: 0.02, shake: 0.0008 },
+  carrier: { pace: 1.5, ease: 0.66, rock: 0.55, lead: 0.25, drag: 0.04, sag: 3, nose: 0.025, give: 0.3, tail: 0.15, float: 0.25, wander: 0.002, gust: 0.008, shake: 0.0003 },
+};
+// a weight on a spring, one step of it: from x (moving at u) toward `to`, at w radians a second, damped z (under 1). The
+// step is the spring's own answer, not a sum of small pushes, so it is the same at 30, 60 or 120 frames a second and
+// after one long frame (a tab that slept) it has simply settled. → [x, u]
+const SPRUNG = [0, 0];
+export function sprung(x, u, to, w, z, dt) {
+  const wd = w * Math.sqrt(1 - z * z), e = Math.exp(-z * w * dt), c = Math.cos(wd * dt), n = Math.sin(wd * dt), a = x - to, b = (u + z * w * a) / wd;
+  SPRUNG[0] = to + e * (a * c + b * n); SPRUNG[1] = e * (u * c - (z * w * b + wd * a) * n);
+  return SPRUNG;
+}
+// a slow wandering in -1..1 that never comes round (three rates with no common measure), each wave leaning: slowly
+// out, quickly back, as a hand corrects a drift
+const lean = (x) => Math.sin(x + 0.55 * Math.sin(x));
+const wob = (x, ph) => (lean(x + ph) + 0.6 * lean(x * 1.618 + ph * 2.3 + 1.7) + 0.4 * lean(x * 2.717 + ph * 3.1 + 4.1)) / 2;
 // THE THRUSTERS POINT THE WAY THE SHIP IS DRIVEN (Colin, 19 Nov 2026: "make the thrusters point in the direction that
 // the ship is moving, and for the giant carrier, perhaps add some to the bottom of the craft too"). What drives a ship
 // is what holds it up and what sends it the way asked of it: up, and JET_PUSH times the speed asked over its own. s.jet
@@ -202,8 +244,9 @@ export const GEAR_TIME = 1.2;
 // should its legs be down: slow, and its keel within a few leg-lengths of what is under it
 export const gearWanted = (S, G, over, speed) => over < 3 * G.len + 2 && speed < 0.6 * S.speed;
 // a way in the world (a direction, not a place) in a ship's own frame, turned as it is turned: posePoint, undone
-export function toPose(s, [X, Y, Z]) {
-  const cb = Math.cos(s.bank || 0), sb = Math.sin(s.bank || 0), ct = Math.cos(s.tilt || 0), st = Math.sin(s.tilt || 0), c = Math.cos(s.yaw), n = Math.sin(s.yaw);
+export function toPose(s, [X, Y, Z], rule = false) {
+  const [tilt, yaw, bank] = rule ? [s.tilt || 0, s.yaw, s.bank || 0] : drawnOf(s);
+  const cb = Math.cos(bank), sb = Math.sin(bank), ct = Math.cos(tilt), st = Math.sin(tilt), c = Math.cos(yaw), n = Math.sin(yaw);
   const x1 = c * X - n * Z, z2 = n * X + c * Z, y1 = Y * ct + z2 * st;
   return [x1 * cb + y1 * sb, -x1 * sb + y1 * cb, -Y * st + z2 * ct];
 }
@@ -218,7 +261,7 @@ function swing(a, b, max) {
 }
 // the way a ship's exhaust would go to push it along `push` (the world's), kept within its swivel of astern
 export function jetFor(s, push) {
-  const d = toPose(s, push), n = Math.hypot(d[0], d[1], d[2]);
+  const d = toPose(s, push, true), n = Math.hypot(d[0], d[1], d[2]);   // (by the rule's pose: its nozzles do not chase its own swaying)
   if (!(n > 1e-9)) return [0, 0, -1];
   const j = [-d[0] / n, -d[1] / n, -d[2] / n], most = SWIVEL[s.kind] ?? 1, off = Math.acos(Math.max(-1, Math.min(1, -j[2])));
   if (off <= most) return j;
@@ -234,7 +277,7 @@ export function jetFor(s, push) {
 export function placeShip(body, floorAt = () => 0, kind = 'skiff') {
   const k = cleanShip(kind), S = KIND[k], [side, fwd] = S.put, c = Math.cos(body.yaw), n = Math.sin(body.yaw);
   const x = body.p[0] + n * fwd + c * side, z = body.p[2] + c * fwd - n * side, low = floorAt(x, z) + S.hover;
-  return { kind: k, p: [x, Math.max(low, (body.p[1] || 0) - S.seat[1]), z], v: [0, 0, 0], yaw: body.yaw, spin: 0, bank: 0, tilt: 0, thrust: 0, t: 0, bob: 0, thr: 0, light: null, jet: jetFor({ kind: k, yaw: body.yaw }, [0, 1, 0]), lift: 0.5, gear: 1 };
+  return { kind: k, p: [x, Math.max(low, (body.p[1] || 0) - S.seat[1]), z], v: [0, 0, 0], yaw: body.yaw, spin: 0, bank: 0, roll: 0, tilt: 0, thrust: 0, t: 0, bob: 0, thr: 0, light: null, jet: jetFor({ kind: k, yaw: body.yaw }, [0, 1, 0]), lift: 0.5, gear: 1 };
 }
 
 // THE THROTTLE (Colin, 19 Nov 2026: "for speed -- let's actually do this right. when you hold down shift, speed should
@@ -314,15 +357,18 @@ export function lightLine(L, ahead = '') {
 
 // One step of a ship under the hands (inp: move [right, forward], yaw and pitch of the eye, up, down, sprint), over a
 // floor (floorAt(x, z): the water's or the ground's height there) and against what is solid (solid([x, y, z])).
-export function stepShip(s, inp, dt, { floorAt = () => 0, solid = () => false } = {}) {
+export function stepShip(s, inp, dt, { floorAt = () => 0, solid = () => false, air = null } = {}) {
   const S = kindOf(s);
   s.t += dt;
-  const was = s.yaw;
   // its heading turns toward where the eye looks (the eye looks along −Z at its yaw 0: the way a body faces is that plus
   // π): as fast as its turn, but never faster than lets its spin stop it on that way, and the turning comes on and goes
   // off at its spin
-  const want = wrap(inp.yaw + Math.PI), err = wrap(want - s.yaw), spin = S.spin || S.turn * 10;
-  s.spin = toward(s.spin || 0, Math.sign(err) * Math.min(S.turn, Math.sqrt(2 * spin * Math.abs(err))), spin * dt);
+  const want = wrap(inp.yaw + Math.PI), err = wrap(want - s.yaw), spin = S.spin || S.turn * 10, R = RIDE[s.kind] || RIDE.skiff;
+  // …and where that turn is a banked one (RIDE, 1), no further than its roll has come toward the bank the turn needs
+  const ask = Math.sign(err) * Math.min(S.turn, Math.sqrt(2 * spin * Math.abs(err)));
+  const needs = Math.min(Math.atan((Math.hypot(s.v[0], s.v[2]) * Math.abs(ask)) / 9.8), BANK[s.kind] || 1, s.room ?? 2);
+  const come = needs > 1e-6 ? Math.min(1, Math.max(0, (-Math.sign(ask) * (s.bank || 0)) / needs)) : 1;
+  s.spin = toward(s.spin || 0, ask * (1 - R.lead * smooth01(0.05, 0.35, needs) * (1 - come)), spin * dt);
   if (Math.abs(err) <= Math.abs(s.spin * dt) + 1e-9 && s.spin * err >= 0) { s.yaw = want; s.spin = 0; }
   else s.yaw = wrap(s.yaw + s.spin * dt);
   const f = ahead(s), l = leftOf(s), mx = inp.move?.[0] || 0, mz0 = inp.move?.[1] || 0;
@@ -335,7 +381,7 @@ export function stepShip(s, inp, dt, { floorAt = () => 0, solid = () => false } 
   // ahead, level when it is not (and as it comes out of the light); it goes the way its nose points (backing, level)
   const p0 = inp.pitch || 0, aim = Math.sign(p0) * Math.min(Math.PI / 2, Math.max(0, Math.abs(p0) - 0.15) * PITCH_GAIN);
   s.tilt = -toward(-(s.tilt || 0), mz > 0 && L?.phase !== 'out' ? aim * Math.min(1, mz) : 0, S.turn * dt);
-  const nose = noseOf(s), top = speedAt(S, thr);
+  const nose = noseOf(s), top = speedAt(S, thr) * (1 - R.drag * Math.sin(s.bank || 0) ** 2);   // (RIDE, 2: a hard turn costs)
   const lift = ((inp.up ? 1 : 0) - (inp.down ? 1 : 0)) * S.climb;
   const h = S.length * 0.48;
   let asked = [0, 0, 0];                                 // the speed asked of it (its thrusters point for it, below)
@@ -369,18 +415,64 @@ export function stepShip(s, inp, dt, { floorAt = () => 0, solid = () => false } 
   s.gear = toward(s.gear ?? 1, gearWanted(S, G, s.p[1] - floor - S.keel, Math.hypot(s.v[0], s.v[1], s.v[2])) ? 1 : 0, dt / GEAR_TIME);
   const low = floor + Math.max(S.keel * Math.abs(Math.cos(s.tilt)), h * Math.abs(Math.sin(s.tilt))) + G.len * s.gear;
   if (s.p[1] < low) { s.p[1] = low; if (s.v[1] < 0) s.v[1] = 0; }
-  // banked into a turn as a plane is, and out of it; its engine as bright as it is driven
-  const turnRate = dt > 0 ? wrap(s.yaw - was) / dt : 0, k = (r) => 1 - Math.exp(-r * dt);
+  // banked into the turn asked of it as a plane is, and out of it, on its spring (RIDE, 1), and never past the room it
+  // has over what is under it; its engine as bright as it is driven
+  const k = (r) => 1 - Math.exp(-r * dt);
   const room = Math.asin(Math.min(1, Math.max(0, (s.p[1] - floor) / (S.beam / 2)))), most = Math.min(BANK[s.kind] || 1, room);
-  const bank = -Math.atan((Math.hypot(s.v[0], s.v[2]) * turnRate) / 9.8) - mx * 0.12;
-  s.bank += (Math.max(-most, Math.min(most, bank)) - s.bank) * k(Math.max(1.2, Math.min(5, S.spin * 0.8)));
+  const bank = -Math.atan((Math.hypot(s.v[0], s.v[2]) * ask) / 9.8) - mx * 0.12;
+  if (dt > 0) { const b = sprung(s.bank || 0, s.roll || 0, Math.max(-most, Math.min(most, bank)), R.pace, R.ease, dt); s.bank = b[0]; s.roll = b[1]; }
+  if (Math.abs(s.bank) > room) { s.bank = Math.sign(s.bank) * room; s.roll = 0; }
+  if (bank === 0 && Math.abs(s.bank) < 1e-9 && Math.abs(s.roll) < 1e-9) { s.bank = 0; s.roll = 0; }
+  s.room = room;
   s.thrust += (Math.min(1.4, Math.abs(mz) * (1 + 0.4 * Math.min(1, thr / THROTTLE.notches) + (L ? 0.4 : 0)) + 0.25 * Math.abs(lift) / S.climb + 0.1 * Math.abs(mx)) - s.thrust) * k(4);
   // its thrusters: against what holds it up and what sends it the way asked (never pushing it down), swung there
   const push = [(JET_PUSH * asked[0]) / S.speed, Math.max(0.15, 1 + (JET_PUSH * asked[1]) / S.speed), (JET_PUSH * asked[2]) / S.speed];
   s.jet = swing(s.jet || [0, 0, -1], jetFor(s, push), JET_RATE * dt);
   const rising = Math.max(0, s.v[1]) / S.climb, under = 1 - Math.min(1, Math.hypot(s.v[0], s.v[2]) / S.speed);
   s.lift = (s.lift || 0) + (Math.min(1.4, inp.down ? 0.08 : 0.3 + 0.25 * under + (inp.up ? 0.5 : 0) + 0.5 * Math.min(1, rising)) - (s.lift || 0)) * k(3);
-  const [amp, rate] = BOB[s.kind] || BOB.skiff; s.bob = amp * Math.sin(s.t * rate) * (1 - Math.min(1, s.thrust));
+  return stepRide(s, dt, { floor, low, air });
+}
+
+// HOW ITS BODY ANSWERS (RIDE, 3), one step of it: what is drawn over the rule (s.ride: roll, nod, swing, radians added to
+// its bank, its tilt and its heading; s.bob, metres added to its height). `floor` and `low` are the height of what is
+// under it and the lowest it may ride there; `air` is the air it is in ({ wind: [x, y, z] in m/s as the weather has it,
+// calm: true for a person who asked for stillness: then nothing wanders, leans in the wind or shudders, and only what
+// the hands themselves did to it is answered, and of that the share `soft` (1 where it is not said: from its seat, where
+// the ship is all round the eye, a third); level: true for a ship somebody stands on: it holds its deck level under
+// them (what is solid of a ship is level, so a deck that leaned would leave their feet), and only rides up and down).
+export function stepRide(s, dt, { floor = null, low = null, air = null } = {}) {
+  const S = kindOf(s), R = RIDE[s.kind] || RIDE.skiff;
+  const r = s.ride || (s.ride = { x: [0, 0, 0, 0], u: [0, 0, 0, 0], roll: 0, nod: 0, swing: 0, v: [...s.v], spin: s.spin || 0, tilt: s.tilt || 0, turn: 0, load: 0 });
+  if (!(dt > 0)) return s;
+  const f = ahead(s), l = leftOf(s), flat = Math.hypot(s.v[0], s.v[2]), lit = !!s.light && s.light.phase !== 'gather';
+  const cap = (x) => Math.max(-2, Math.min(2, x));
+  // what was done to it since the last step: its speed's change along it (in its own acceleration's measure) and
+  // upward, its turning's change, its nose's swing's change
+  const along = lit ? 0 : cap(((s.v[0] - r.v[0]) * f[0] + (s.v[2] - r.v[2]) * f[2]) / dt / S.accel), up = lit ? 0 : s.v[1] - r.v[1];
+  const turn = wrap((s.tilt || 0) - r.tilt) / dt, dSpin = (s.spin || 0) - r.spin, dTurn = turn - r.turn;
+  r.v[0] = s.v[0]; r.v[1] = s.v[1]; r.v[2] = s.v[2]; r.spin = s.spin || 0; r.tilt = s.tilt || 0; r.turn = turn;
+  // standing on its feet (or its keel) the ground has its weight (load), and it is still
+  const clear = low == null ? Infinity : Math.max(0, s.p[1] - low);
+  r.load += ((clear < 0.02 && s.v[1] <= 0 ? 1 : 0) - r.load) * (1 - Math.exp(-5 * dt));
+  const free = 1 - r.load, hang = 1 - Math.min(1, flat / (0.4 * S.speed)), live = air?.calm ? 0 : free, loose = air?.level ? 0 : live, ans = free * (air?.calm ? air.soft ?? 1 : 1);
+  // the wind: across it and along it, in twenties of metres a second; it moves a ship most as it hangs still
+  const wx = air?.wind?.[0] || 0, wz = air?.wind?.[2] || 0, blow = Math.hypot(wx, wz) / 20, held = loose / (1 + flat / S.speed);
+  const across = ((wx * l[0] + wz * l[2]) / 20) * held, head = ((wx * f[0] + wz * f[2]) / 20) * held;
+  const W = R.wander * loose * (0.5 + 0.5 * hang) * (1 + 2 * blow), t = s.t * R.pace;
+  // its tail follows a turn as it comes on and goes off, its nose carries on, it lags a rise and floats over its top
+  r.u[2] -= R.tail * dSpin * ans; r.u[1] -= R.give * dTurn * ans; r.u[3] -= R.float * Math.max(-S.climb, Math.min(S.climb, up)) * ans;
+  // banked in a turn it sags, as far as there is room under it and under its low side
+  const side = floor == null ? Infinity : s.p[1] - floor - (S.beam / 2) * Math.abs(Math.sin(s.bank || 0));
+  const sag = Math.min(R.sag * Math.sin(s.bank || 0) ** 2 * Math.min(1, flat / S.speed), 0.5 * Math.max(0, Math.min(clear, side)));
+  const [amp, rate] = BOB[s.kind] || BOB.skiff, w = R.pace * (1 + r.load);
+  const to = [W * wob(t * 0.13, 0.4) + R.gust * across, R.nose * along * ans + 0.7 * W * wob(t * 0.11, 2.1) - 0.5 * R.gust * head,
+    0.8 * W * wob(t * 0.09, 3.9) - 0.7 * R.gust * across, amp * live * (0.25 + 0.75 * hang) * (1 + blow) * wob(s.t * rate, 5.3) - sag * ans];
+  for (let i = 0; i < 4; i++) { const q = sprung(r.x[i], r.u[i], to[i], w, R.rock, dt); r.x[i] = q[0]; r.u[i] = q[1]; }
+  if (r.x[3] < -clear) { r.x[3] = -clear; if (r.u[3] < 0) r.u[3] = 0; }
+  // the shudder: far over its own speed, in rough air under way, in the light
+  const b = R.shake * live * Math.min(1.5, smooth01(1.2, 4, flat / S.speed) + 0.6 * blow * Math.min(1, flat / S.speed) + (lit ? 1 : 0));
+  r.roll = r.x[0] + b * Math.sin(s.t * 67 + 0.3); r.nod = r.x[1] + 0.6 * b * Math.sin(s.t * 59 + 1.9); r.swing = r.x[2];
+  s.bob = r.x[3] + 0.3 * b * S.length * Math.sin(s.t * 73 + 3.3);
   return s;
 }
 

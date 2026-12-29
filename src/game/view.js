@@ -56,7 +56,7 @@ import { glyphSvg, BAR } from './glyphs.js';
 import { createWorkshopArt } from './buildings/workshop.js';
 import { createTowerArt } from './buildings/tower.js';
 import { createHallArt } from './buildings/hall.js';
-import { SHIPS, KIND as SHIP_KIND, placeShip, stepShip, nearShip, shipGap, board, carry, leave, carryOn, setThrottle, lightLine, THROTTLE } from './ships.js';
+import { SHIPS, KIND as SHIP_KIND, placeShip, stepShip, nearShip, shipGap, board, carry, leave, carryOn, setThrottle, lightLine, THROTTLE, drawnOf } from './ships.js';
 import { GLOBE, midOf, roundOf, wentRound, comeOut } from './wrap.js';
 import { createSkiffArt } from './ships/skiff.js';
 import { createDartArt } from './ships/dart.js';
@@ -162,13 +162,13 @@ const SHIPQ = new THREE.Quaternion(), SHIPE = new THREE.Euler(), YAWQ = new THRE
 // sideways (roll, radians; + to its right) as it runs along a wall; aboard a ship, turned as the ship is (its nose up or
 // down, its bank: ships.js posePoint carries the seat round with it)
 function tip(figure, at, yaw, k, roll = 0, ship = null) {
-  const g = figure.group, turned = !!ship && (Math.abs(ship.tilt || 0) > 1e-3 || Math.abs(ship.bank || 0) > 1e-3);
+  const g = figure.group, drawn = ship ? drawnOf(ship) : null, turned = !!ship && (Math.abs(drawn[0]) > 1e-3 || Math.abs(drawn[2]) > 1e-3 || Math.abs(drawn[1] - ship.yaw) > 1e-3);
   if (k < 1e-3 && Math.abs(roll) < 1e-3 && !turned) { if (g.position.lengthSq() > 0 || g.quaternion.w < 1) { g.position.set(0, 0, 0); g.quaternion.identity(); } return; }
   TIPA.set(-Math.cos(yaw), 0, Math.sin(yaw));
   TIP.setFromAxisAngle(TIPA, 1.38 * k);
   TIPA.set(Math.sin(yaw), 0, Math.cos(yaw));
   ROLL.setFromAxisAngle(TIPA, roll); TIP.premultiply(ROLL);
-  if (turned) { SHIPE.set(ship.tilt || 0, ship.yaw, ship.bank || 0, 'YXZ'); SHIPQ.setFromEuler(SHIPE); YAWQ.setFromAxisAngle(UPV, -ship.yaw); SHIPQ.multiply(YAWQ); TIP.premultiply(SHIPQ); }
+  if (turned) { SHIPE.set(drawn[0], drawn[1], drawn[2], 'YXZ'); SHIPQ.setFromEuler(SHIPE); YAWQ.setFromAxisAngle(UPV, -ship.yaw); SHIPQ.multiply(YAWQ); TIP.premultiply(SHIPQ); }
   TIPV.set(at[0], at[1], at[2]).applyQuaternion(TIP);
   g.quaternion.copy(TIP); g.position.set(at[0] - TIPV.x, at[1] - TIPV.y, at[2] - TIPV.z);
 }
@@ -1268,6 +1268,8 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   const SEAT_KEY = 'y3k.game.seat', head = { yaw: 0, pitch: 0 }, EYE = new THREE.Vector3(), still0 = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
   let inside = false; try { inside = storage?.getItem?.(SEAT_KEY) === '1'; } catch { /* outside, then */ }
   const flown = () => (K?.space ? K.space.sh : K?.aboard) || null, inSeat = () => inside && !!flown() && pose < 0.05;
+  // somebody who asked their system for less motion: nothing aboard sways, trembles or tilts the horizon for them
+  const calmEye = () => !!still0?.matches;
   function sit(on) {
     if (inside === on) return; inside = on; head.yaw = head.pitch = 0; still = 0; if (K?.eye) K.eye.has = false;
     try { storage?.setItem?.(SEAT_KEY, on ? '1' : '0'); } catch { /* for this visit */ }
@@ -1346,12 +1348,17 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     thrShown = thr; el.style.setProperty('--thr', (thr / 10).toFixed(3)); el.classList.toggle('light', thr >= 10); el.setAttribute('aria-valuenow', String(Math.round(thr)));
     const n = el.querySelector('.game-throttle-n'); if (n) n.textContent = thr >= 10 ? 'c' : thr >= 0.5 ? String(Math.round(thr)) : '';
   }
+  // the air a ship rides in (ships.js RIDE): the weather's wind where there is weather; for the ship somebody flies who
+  // asked for less motion, a still air (nothing in it wanders or shudders: only what the hands did is answered, and from
+  // its seat a third of that); and a ship somebody stands on holds its deck level under them
+  const SHIP_AIR = [{ wind: null, calm: false, level: false, soft: 1 }, { wind: null, calm: true, level: false, soft: 1 }, { wind: null, calm: false, level: true, soft: 1 }];
+  const shipAir = (flown = false, stood = false) => { const a = SHIP_AIR[flown && calmEye() ? 1 : stood ? 2 : 0]; a.wind = weatherHere()?.wind || null; if (flown) a.soft = inSeat() ? 0.35 : 1; return a; };
   // the ships no one flies: they slow to a hover and ride it (ships.js), and a body standing on one goes with it
   function drift(dt) {
     for (const sh of K.world.ships) {
       if (sh === K.aboard) continue;
       const was = [...sh.p], wasYaw = sh.yaw, wasBob = sh.bob || 0;
-      stepShip(sh, { move: [0, 0], yaw: sh.yaw - Math.PI, pitch: 0 }, dt, { floorAt: sh.sub ? (x, z) => K.world.ground.height(x, z) : floorAt, solid: (q) => K.world.solid(q) });
+      stepShip(sh, { move: [0, 0], yaw: sh.yaw - Math.PI, pitch: 0 }, dt, { floorAt: sh.sub ? (x, z) => K.world.ground.height(x, z) : floorAt, solid: (q) => K.world.solid(q), air: sh.sub ? null : shipAir(false, K.body.on === sh) });
       if (K.body.on === sh && !K.body.light && K.body.p[1] - (K.body.floorY ?? 0) < 4) carryOn(sh, K.body, was, wasYaw, wasBob);
     }
   }
@@ -1687,7 +1694,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
         if ((climbing || settling) && (takesOver(inp) || K.aboard.light)) { climbing = 0; settling = null; }
         if (climbing) { climbing += dt; eye.pitch += (CLIMBS.pitch - eye.pitch) * (1 - Math.exp(-1.6 * dt)); if ((K.aboard.thr || 0) < 9) setThrottle(K.aboard, Math.min(9, (K.aboard.thr || 0) + 4 * dt)); K.aboard.p[1] += climbBy(climbing) * dt; }
         seaStep(dt, inp, now);          // SEA
-        stepShip(K.aboard, { move: inp.move, yaw: eye.yaw, pitch: eye.pitch, up: inp.up, down: inp.down, sprint: inp.sprintHeld ?? inp.sprint }, dt, K.aboard.sub ? hullOver(K.aboard) : { floorAt, solid: (q) => K.world.solid(q) }); if (K.aboard.sub) body.floorY = floorAt(K.aboard.p[0], K.aboard.p[2]);
+        stepShip(K.aboard, { move: inp.move, yaw: eye.yaw, pitch: eye.pitch, up: inp.up, down: inp.down, sprint: inp.sprintHeld ?? inp.sprint }, dt, K.aboard.sub ? hullOver(K.aboard) : { floorAt, solid: (q) => K.world.solid(q), air: shipAir(true) }); if (K.aboard.sub) body.floorY = floorAt(K.aboard.p[0], K.aboard.p[2]);
         if (settling) settles(dt, eye);
         if (K.place === 'earth' && K.aboard.light) { K.aboard.light = null; K.aboard.thr = 9; const v = Math.hypot(...K.aboard.v); if (v > 400) K.aboard.v = K.aboard.v.map((x) => x * 288 / v); say('the light is for the space between worlds · climb out of the air first', 5); }          // EARTH
         outOfLight(K.aboard);
@@ -2051,7 +2058,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
         flat: b.flat ? { level: Math.round(b.flat.level * 100) / 100, k: Math.round(b.flat.k * 100) / 100, blend: Math.round(b.flat.blend * 10) / 10 } : null,
         plinth: b.plinth ? { top: Math.round(b.plinth.top * 100) / 100, foot: Math.round(b.plinth.foot * 100) / 100, steps: b.plinth.steps, rose: Math.round(b.plinth.rose * 100) / 100 } : null, built: !!(KINDS[b.kind].phase(b).rest >= 1), open: Math.round((K.arts.get(b)?.open ?? 0) * 100) / 100 })), inside: K.world.inside(K.body.p)?.kind || null, indoor: Math.round(K.indoor * 100) / 100, eyeD: Math.round(K.eye.d * 100) / 100,
         climbing: !!K.body.climbing, wallrun: !!K.body.wallrun, place: K.place, town: K.place === 'town' && K.town ? { at: K.town.at?.id, line: K.town.line, list: [...K.town.panes.values()].map((p) => ({ id: p.id, x: p.x, z: p.z, been: p.been })), ...(K.townArt?.read() || {}) } : null, origin: K.origin || [0, 0], beside: K.beside?.p ? { p: K.beside.p.map((v) => Math.round(v * 100) / 100), yaw: Math.round(K.beside.yaw * 100) / 100, ...(K.roam ? { roams: K.roam.now(), doing: K.roam.doing() } : {}), ...(K.besideArt?.read() || {}) } : null, journey: K.journey ? { ...K.journey.tell(), k: Math.round(K.journey.k * 100) / 100, thread: Math.round(K.journey.thread * 100) / 100, rings: K.journey.rings, drawn: K.journeyArt?.read() || null } : null, things: K.world.things ? { list: K.world.things.tell(K.body.p), art: K.thingsArt?.read() || null, paddling: K.world.things.paddling(), afloat: !!K.world.things.afloat() } : null, aboard: !!K.aboard, seated: !!K.body.seated, on: K.body.on?.kind || null,
-        ships: K.world.ships.map((sh) => ({ kind: sh.kind, p: sh.p.map((v) => Math.round(v * 100) / 100), yaw: Math.round(sh.yaw * 1000) / 1000, tilt: Math.round((sh.tilt || 0) * 1000) / 1000, bank: Math.round((sh.bank || 0) * 1000) / 1000, thr: Math.round((sh.thr || 0) * 100) / 100, jet: (sh.jet || [0, 0, -1]).map((v) => Math.round(v * 1000) / 1000), lift: Math.round((sh.lift || 0) * 100) / 100, gear: Math.round((sh.gear ?? 1) * 100) / 100, speed: Math.round(Math.hypot(...sh.v) * 100) / 100 })), depth: Math.round((K.body.depth || 0) * 100) / 100, swim: !!K.body.swim,
+        ships: K.world.ships.map((sh) => { const d = drawnOf(sh); return { kind: sh.kind, p: [sh.p[0], sh.p[1] + (sh.bob || 0), sh.p[2]].map((v) => Math.round(v * 100) / 100), yaw: Math.round(d[1] * 1000) / 1000, tilt: Math.round(d[0] * 1000) / 1000, bank: Math.round(d[2] * 1000) / 1000, thr: Math.round((sh.thr || 0) * 100) / 100, jet: (sh.jet || [0, 0, -1]).map((v) => Math.round(v * 1000) / 1000), lift: Math.round((sh.lift || 0) * 100) / 100, gear: Math.round((sh.gear ?? 1) * 100) / 100, speed: Math.round(Math.hypot(...sh.v) * 100) / 100 }; }), depth: Math.round((K.body.depth || 0) * 100) / 100, swim: !!K.body.swim,
         ground: K.world.ground ? Math.round(K.world.ground.height(K.body.p[0], K.body.p[2]) * 100) / 100 : 0, life: K.void.life ? K.void.life.counts() : null, choice: st.building, hidden: !!K.eye.hide, eye: K.camera.position.toArray().map((v) => Math.round(v * 100) / 100) },
       fist: K.body.grip ? K.body.grip.map((v) => Math.round(v * 1000) / 1000) : null, held: K.fight.held?.() || null, hold: { carry: Math.round(HOLD.carry * 100) / 100, reach: Math.round(HOLD.reach * 100) / 100, closed: HOLD.closed },
       fight: { weapon: K.combat.weapon, bow: K.combat.bow.mode, draw: Math.round(K.combat.bow.draw * 100) / 100, bell: K.combat.bell.mode,

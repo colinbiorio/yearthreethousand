@@ -252,6 +252,40 @@ are made that way.
 - `node scripts/void-smoke.mjs yard gpu` looks at all of it (`yard small gpu` at a phone's size). Not tried on a real
   phone.
 
+### A ship that rides as it flies (29 December 2026)
+
+Asked for: a ship under way should not hang still and stiff; it should move as a real one flies. It is made in layers,
+the body first. What is in so far:
+
+- **One table** (`ships.js` `RIDE`): each ship's own numbers in one row: its pace, how hard it is damped, how far its
+  turn waits on its roll, what a banked turn costs it in speed and in height, how far its nose answers a push and its
+  tail a turn, how it wanders hanging still, how the wind leans it, how it shudders. A sixth ship is one more row. The
+  pace falls with the size (about as the root of the length, eased for the great ones) and so do the angles.
+- **The rule** (`stepShip`: what moves it). The bank is a weight on a spring (`sprung`: the spring's own answer and not
+  a sum of pushes, so it is the same at 30, 60 and 120 frames a second, and after one long frame it has only settled).
+  Asked into a turn at speed, a ship rolls first, slowly and then quicker, and its heading comes round as its roll comes
+  (`lead`); it goes a little past the bank the turn needs and, let go, a little past level. Banked, it gives up a few
+  hundredths of its speed (`drag`). Hanging still it turns as it did. It still comes onto the eye's way and never past
+  it; a quarter turn at speed takes about a tenth of a second longer than it did.
+- **What is drawn over the rule** (`stepRide`, kept in `s.ride`; `drawnOf(s)` is the tilt, heading and bank to draw).
+  The nose dips as it gathers speed and lifts as it slows, so a stop is a flare that rocks back. The tail swings a
+  little wide as a turn comes on and goes off. It sags in a banked turn, lags a rise and floats over the top of one.
+  Hanging still it wanders and is brought back, never the same twice, and the weather's wind leans it and turns its
+  nose. Far over its own speed, or in rough air, it shudders. On its feet it is still.
+- **Which goes by which.** What is solid of a ship, where it is and where its jets point go by the rule. The hull, the
+  seat (`seatAt`, `posePoint`), the figure in it and what `Y3K.game.read()` says of a ship go by what is drawn.
+- **Less motion.** With the system's reduced-motion setting, the ship somebody flies does not wander, lean or shudder,
+  and from its seat it answers the hands a third as far (`air.calm`, `air.soft`). A ship somebody stands on holds its
+  deck level under them and only rides up and down (`air.level`), because what is solid of a ship is level.
+- **Measured** (the dart at its speed, the eye drawn aside 0.72 rad/s for 0.7 s, a tenth of a second between readings).
+  Before: the heading at its full rate from the first reading; bank 0, 26, 44, 55, 62, 66, 68, 70 degrees; speed 42.0
+  throughout. After: bank 0, 13, 37, 59, 73, 79, 79, 77 degrees and 6 past level on the way out; the heading 1, 3, 8,
+  14, 19, 24, 29 degrees behind it; speed 42.0 down to 38.7 and back; half a metre of sag.
+- `test/ship-ride.test.mjs` holds it: the roll before the turn, what a turn costs, the flare, the tail, the hover, the
+  wind, the three frame rates and the long frame, every ship level at rest.
+- Not in this section yet: the eye that trails, engines that answer, the wake, the landing. Ships in space
+  (`space/space.js`) have their own frame and are as they were.
+
 ### It is heard (24 December 2026)
 
 The world had been silent since it began. [`src/game/sound.js`](src/game/sound.js), `test/game-sound.test.mjs`.
