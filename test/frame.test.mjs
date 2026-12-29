@@ -7,25 +7,32 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 registerHooks({ resolve: (id, ctx, next) => (id === 'three' ? { url: new URL('../src/vendor/three@0.160.0/build/three.module.min.js', import.meta.url).href, shortCircuit: true } : next(id, ctx)) });
 const THREE = await import('three');
-const { TIERS, ORDER, CURVES, DEFAULT, toLinear, toScreen, shoulder, LIGHT, lastOf, liteOf, modeOf, curveOf, canvasFor, running, createFrame } = await import('../src/game/frame.js');
+const { TIERS, ORDER, CURVES, DEFAULT, PROOF, proofOf, toLinear, toScreen, shoulder, LIGHT, lastOf, liteOf, modeOf, curveOf, canvasFor, running, createFrame } = await import('../src/game/frame.js');
 
 let passed = 0; const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' + name); };
 const near = (a, b, e, why = '') => assert.ok(Math.abs(a - b) <= e, `${why} ${a} is not within ${e} of ${b}`);
 const names = (l) => l.map((p) => p.name).join();
-// a renderer that draws nothing: it writes down where each drawing went, and with what
-function fake({ two = true, floats = true, halves = true, w = 300, h = 200 } = {}) {
-  const props = new WeakMap(), log = []; let cur = null;
+// a renderer that draws nothing: it writes down where each drawing went, and with what; what was asked of the card itself (gl);
+// and it can be a poorer card (card.halves: half floats cannot be drawn into; card.proof: what the canvas gives back for the
+// known colour), at birth or after its canvas was lost (heard: what the canvas was asked to tell)
+function fake({ two = true, floats = true, halves = true, proof = null, w = 300, h = 200 } = {}) {
+  const props = new WeakMap(), log = [], gl = [], heard = {}, card = { halves, proof }; let cur = null;
   const R = {
     capabilities: { isWebGL2: two }, extensions: { has: (n) => floats && n === 'EXT_color_buffer_float' },
     properties: { get: (o) => { let p = props.get(o); if (!p) props.set(o, p = {}); return p; } },
     getDrawingBufferSize: (v) => v.set(w, h),
-    getContext: () => ({ FRAMEBUFFER: 1, FRAMEBUFFER_COMPLETE: 2, checkFramebufferStatus: () => (!halves && cur?.texture.type === THREE.HalfFloatType ? 3 : 2) }),
+    domElement: { addEventListener: (n, fn) => { heard[n] = fn; }, removeEventListener: (n, fn) => { if (heard[n] === fn) delete heard[n]; } },
+    state: { buffers: { color: { setClear: (...a) => gl.push(['clear colour', ...a]), setMask: (m) => gl.push(['mask', m]) } } },
+    getContext: () => ({ FRAMEBUFFER: 1, FRAMEBUFFER_COMPLETE: 2, COLOR_BUFFER_BIT: 16384, RGBA: 3, UNSIGNED_BYTE: 4,
+      checkFramebufferStatus: () => (!card.halves && cur?.texture.type === THREE.HalfFloatType ? 3 : 2),
+      readPixels: (x, y, a, b, f, t, into) => { gl.push(['read', cur]); into.set([...(card.proof || proofOf()), 255]); },
+      clear: (bits) => gl.push(['clear', bits, cur]), colorMask: (...a) => gl.push(['colorMask', ...a]) }),
     autoClear: false, toneMapping: -1,
     setRenderTarget(t) { cur = t ?? null; }, getRenderTarget() { return cur; },
-    render(scene, camera) { const m = scene.children?.[0]?.material, u = m?.uniforms || {}; log.push({ to: cur, scene, camera, clear: R.autoClear, u: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, v.value])) }); },
+    render(scene, camera) { const m = scene.children?.[0]?.material, u = m?.uniforms || {}; log.push({ to: cur, scene, camera, clear: R.autoClear, shader: m?.fragmentShader || '', u: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, v.value])) }); },
     setSize(nw, nh) { w = nw; h = nh; },
   };
-  return { R, log, real: () => cur };
+  return { R, log, gl, card, heard, real: () => cur };
 }
 const world = new THREE.Scene(), cam = new THREE.PerspectiveCamera();
 const pass = (name, more = {}) => { const p = { name, made: 0, drawn: [], gone: 0, sized: [], make() { p.made += 1; }, draw(io) { p.drawn.push({ read: io.read, write: io.write, encoded: io.encoded, depth: io.depth, camera: io.camera }); return more.idle ? false : undefined; }, size(a, b) { p.sized.push([a, b]); }, dispose() { p.gone += 1; }, ...more }; delete p.idle; return p; };
@@ -108,7 +115,7 @@ await ok('a lighter page has the same curve inside three.js\'s own materials, an
 });
 
 await ok('three.js is told that the picture is the screen', () => {
-  const { R, log, real } = fake(), F = createFrame(R, { mode: 'full' }), pic = F.target;
+  const { R, log, real } = fake(), F = createFrame(R, { mode: 'full' }), pic = F.target; log.length = 0;
   assert.ok(pic?.isWebGLRenderTarget && pic.isXRRenderTarget, 'three.js makes its programs for such a picture as for the screen');
   assert.equal(pic.texture.type, THREE.HalfFloatType); assert.equal(pic.texture.internalFormat, 'RGBA16F'); assert.equal(pic.texture.colorSpace, THREE.SRGBColorSpace); assert.equal(pic.samples, 4); assert.ok(pic.depthBuffer && pic.stencilBuffer);
   assert.deepEqual([pic.width, pic.height], [300, 200]); assert.equal(pic.depthTexture, null);
@@ -123,7 +130,7 @@ await ok('three.js is told that the picture is the screen', () => {
   log.length = 0; R.render(world, cam); assert.equal(log[0].to, pic); assert.equal(F.present(), true);
   assert.equal(log.length, 2); assert.equal(log[1].to, null, 'the last step, and only it, draws to the canvas'); assert.equal(log[1].clear, true);
   assert.equal(log[1].u.tPicture, pic.texture); assert.equal(log[1].u.uPlain, false); assert.equal(log[1].u.uLinear, false); assert.equal(log[1].u.uCurve, 1); near(log[1].u.uKnee, 1, 1e-12);
-  assert.equal(log[1].u.uBehind, true, 'the canvas is given the alpha the world was drawn with: the page behind it shows as it did'); assert.equal(log[1].u.tBehind, pic.texture);
+  assert.equal(log[1].u.uBehind, false, 'the canvas is solid: the page behind it adds nothing'); assert.equal(log[1].u.tBehind, pic.texture);
   assert.equal(real(), pic, 'and the renderer rests on the picture again'); assert.equal(R.autoClear, false, 'as the game left it');
   assert.equal(F.present(), false); assert.equal(F.present(true), true, 'asked again, for a canvas read in a later breath'); assert.equal(log.length, 3);
   const r = F.read(); assert.deepEqual({ born: r.born, tier: r.tier, on: r.on, curve: r.curve, half: r.half, inside: r.inside, px: r.px, depth: r.depth }, { born: 'full', tier: 'full', on: true, curve: 'keep', half: true, inside: false, px: [300, 200], depth: false });
@@ -161,13 +168,23 @@ await ok('a pass is made when it first runs, runs in its place, and costs nothin
   F.set({ tier: 'full' }); assert.deepEqual(F.read().passes.filter((p) => p.runs).map((p) => p.name), ['occlusion', 'shafts', 'haze', 'glow']);
 });
 
-await ok('the page behind the canvas shows through as it did, until the canvas is made solid', () => {
+await ok('the canvas is solid: the page behind it adds nothing to the world, unless it is asked to', () => {
   const { R, log } = fake(), F = createFrame(R, { mode: 'full' });
-  assert.equal(F.read().behind, true, 'as it was before there was a frame');
-  R.render(world, cam); F.present(); assert.equal(log.at(-1).u.uBehind, true);
-  assert.equal(F.set({ behind: false }).behind, false); R.render(world, cam); F.present(); assert.equal(log.at(-1).u.uBehind, false, 'solid: only the world\'s own light');
+  assert.equal(F.read().behind, false, 'what is behind a frond is the world, never the page');
+  R.render(world, cam); F.present(); assert.equal(log.at(-1).u.uBehind, false);
   R.render(world, cam); F.flat(); F.present(); assert.equal(log.at(-1).u.uPlain, true); assert.equal(log.at(-1).u.uBehind, false, 'the shipyard\'s picture too');
-  assert.equal(createFrame(fake().R, { mode: 'full', behind: false }).read().behind, false, 'or born solid');
+  assert.equal(F.set({ behind: true }).behind, true); R.render(world, cam); F.present(); assert.equal(log.at(-1).u.uBehind, true, 'as it was: the canvas is given the alpha the world was drawn with');
+  assert.equal(createFrame(fake().R, { mode: 'full', behind: true }).read().behind, true, 'or born so');
+  // a page with no picture: the canvas's alpha is set to 1 after a frame that drew on it, and only then
+  { const { R, gl } = fake(), other = new THREE.WebGLRenderTarget(8, 8), L = createFrame(R, { mode: 'lite' });
+    assert.equal(L.present(), false); assert.equal(gl.length, 0, 'nothing was drawn: the canvas is left alone (touched, it would be shown empty)');
+    R.setRenderTarget(other); R.render(world, cam); R.setRenderTarget(null); L.present(); assert.equal(gl.length, 0, 'a drawing into something else is not the canvas\'s');
+    R.render(world, cam); L.present();
+    assert.deepEqual(gl, [['mask', true], ['clear colour', 0, 0, 0, 1], ['colorMask', false, false, false, true], ['clear', 16384, null], ['colorMask', true, true, true, true]], 'only the alpha is written, and three.js is left knowing what was set');
+    gl.length = 0; L.present(); assert.equal(gl.length, 0, 'once for a frame');
+    L.set({ behind: true }); R.render(world, cam); L.present(); assert.equal(gl.length, 0, 'asked to be as it was');
+    L.set({ behind: false, on: false }); R.render(world, cam); L.present(); assert.equal(gl.length, 0, 'the one switch: as it was before');
+    L.dispose(); }
   const src = readFileSync(new URL('../src/game/frame.js', import.meta.url), 'utf8');
   assert.ok(src.includes('float a = uBehind ? clamp(uLinear ? texture2D(tBehind, vUv).a : p.a, 0.0, 1.0) : 1.0;'), 'the alpha is the world\'s picture\'s, or 1');
   assert.ok(src.includes('gl_FragColor = vec4(e, a); return;') && src.includes('gl_FragColor = vec4(frameToScreen(clamp(l, 0.0, 1.0)), a);'), 'and both ways out of the last step write it');
@@ -201,7 +218,7 @@ await ok('a picture that has its own curve in it already is shown as it is, once
 
 await ok('a lighter page draws straight to its canvas, with the curve inside the materials', () => {
   const stock = THREE.ShaderChunk.tonemapping_pars_fragment, { R, log, real } = fake(), own = R.setRenderTarget, F = createFrame(R, { mode: 'lite' });
-  assert.equal(F.target, null); assert.equal(R.setRenderTarget, own, 'nothing stands between it and the canvas'); assert.equal(real(), null);
+  assert.equal(F.target, null); assert.equal(R.setRenderTarget, own, 'nothing stands between it and the canvas (only whether it was drawn into is watched)'); assert.equal(real(), null);
   assert.equal(R.toneMapping, THREE.CustomToneMapping); assert.ok(THREE.ShaderChunk.tonemapping_pars_fragment.includes('return frameShoulder(color, 1.0, 0.15);')); assert.ok(!THREE.ShaderChunk.tonemapping_pars_fragment.includes('{ return color; }'));
   const p = F.add(pass('glow', { tier: 'lite' })); R.render(world, cam); assert.equal(F.present(), false); assert.equal(log.length, 1); assert.equal(p.made, 0, 'no picture: no chain');
   assert.deepEqual({ tier: F.read().tier, half: F.read().half, inside: F.read().inside, px: F.read().px }, { tier: 'lite', half: false, inside: true, px: null }); assert.equal(F.set({ tier: 'full' }).tier, 'lite');
@@ -219,17 +236,47 @@ await ok('switched off, the game is as it was before there was a frame', () => {
   F.flat(); F.fit(); F.dispose();
 });
 
-await ok('a card with no picture to give: the old canvas, or eight bits with the curve inside the materials', () => {
+await ok('the way back: a machine that cannot hold the picture, or does not bring a known colour through it, is given none', () => {
   const stock = THREE.ShaderChunk.tonemapping_pars_fragment;
-  assert.equal(createFrame(fake({ two: false }).R, { mode: 'full' }), null, 'the caller makes its canvas the old way');
-  assert.ok(createFrame(fake({ two: false }).R, { mode: 'lite' }));
-  THREE.ShaderChunk.tonemapping_pars_fragment = stock;
-  for (const card of [{ floats: false }, { halves: false }]) {
-    const { R, log } = fake(card), F = createFrame(R, { mode: 'full' }), pic = F.target;
-    assert.equal(pic.texture.type, THREE.UnsignedByteType); assert.equal(pic.texture.internalFormat, 'RGBA8', 'its numbers stored as written: not encoded a second time by the card');
-    assert.ok(pic.isXRRenderTarget); assert.equal(R.getRenderTarget(), null); assert.equal(R.toneMapping, THREE.CustomToneMapping); assert.equal(F.read().tier, 'lite'); assert.equal(F.read().inside, true);
-    const p = F.add(pass('glow', { tier: 'lite' })); R.render(world, cam); assert.equal(F.present(), true); assert.equal(log.at(-1).u.uPlain, true); assert.equal(p.made, 0); assert.equal(F.set({ tier: 'full' }).tier, 'lite');
-    F.dispose(); assert.equal(THREE.ShaderChunk.tonemapping_pars_fragment, stock);
+  // the proof itself: one colour, its blue twice white, into the picture, through the last step, read back from the canvas
+  assert.deepEqual(PROOF.colour, [0.25, 0.5, 2]); assert.deepEqual(proofOf(), [165, 170, 255]);
+  assert.deepEqual(proofOf([0.25, 0.5, 1]), [64, 128, 255], 'what a picture cut off at white would give: far from it'); assert.ok(PROOF.within < 20);
+  { const { R, log, gl, real } = fake(), F = createFrame(R, { mode: 'full' }), pic = F.target;
+    assert.equal(log.length, 2); assert.equal(log[0].to, pic); assert.ok(log[0].shader.includes('gl_FragColor = vec4(0.25, 0.5, 2.0, 1.0);'), 'the known colour is drawn into the picture');
+    assert.equal(log[1].to, null); assert.equal(log[1].u.tPicture, pic.texture); assert.deepEqual([log[1].u.uCurve, log[1].u.uPlain, log[1].u.uLinear, log[1].u.uExposure, log[1].u.uBehind], [1, false, false, 1, false], 'and brought to the canvas by the last step, under the curve the numbers are for');
+    assert.deepEqual(gl[0], ['read', null], 'read from the canvas'); assert.deepEqual(gl.slice(1), [['clear colour', 0, 0, 0, 0], ['clear', 16384, null]], 'which is then left with nothing on it');
+    assert.equal(real(), pic); F.dispose(); }
+  // no picture to give
+  for (const card of [{ two: false }, { floats: false }, { halves: false }, { proof: [64, 128, 255] }, { proof: [0, 0, 0] }]) {
+    const { R, real } = fake(card), own = [R.setRenderTarget, R.getRenderTarget, R.render, R.setSize];
+    assert.equal(createFrame(R, { mode: 'full' }), null, JSON.stringify(card) + ': the caller makes its canvas the old way');
+    assert.deepEqual([R.setRenderTarget, R.getRenderTarget, R.render, R.setSize], own, 'and the renderer was left its own'); assert.equal(real(), null); assert.equal(R.toneMapping, -1);
+    const O = createFrame(fake(card).R, { mode: 'off' }); assert.equal(O.read().on, false); assert.equal(O.present(), false); O.dispose();
   }
+  assert.ok(createFrame(fake({ two: false }).R, { mode: 'lite' }), 'a lighter page needs no picture');
+  THREE.ShaderChunk.tonemapping_pars_fragment = stock;
+  // (view.js: one line in the console, the canvas made again the old way, the frame switched off)
+  const view = readFileSync(new URL('../src/game/view.js', import.meta.url), 'utf8');
+  assert.ok(view.includes("if (!frame) { console.warn('[frame] this machine cannot hold the brighter picture: the world is drawn straight to the screen, as before'); renderer.dispose(); renderer.forceContextLoss(); renderer = new THREE.WebGLRenderer({ ...canvasFor('off'), powerPreference: 'high-performance' }); frame = createFrame(renderer, { mode: 'off' }); }"));
+});
+
+await ok('a card that is lost and comes back: the picture is made and proved again, or eight bits take its place', () => {
+  const warn = console.warn, said = []; console.warn = (...a) => said.push(a.join(' '));
+  try {
+    const { R, log, card, heard, real } = fake(), F = createFrame(R, { mode: 'full' }), pic = F.target, glow = F.add(pass('glow'));
+    assert.equal(typeof heard.webglcontextrestored, 'function', 'the canvas is asked to tell');
+    R.render(world, cam); F.present(); assert.equal(glow.made, 1);
+    log.length = 0; heard.webglcontextrestored(); assert.equal(F.target, pic); assert.equal(real(), pic, 'bound again: three.js makes it anew'); assert.equal(log.length, 2, 'and proved again'); assert.equal(F.read().half, true); assert.equal(said.length, 0);
+    R.render(world, cam); F.present(); assert.equal(log.at(-1).u.uPlain, false); assert.equal(glow.drawn.length, 2);
+    // …and comes back poorer
+    card.proof = [64, 128, 255]; heard.webglcontextrestored();
+    const low = F.target; assert.notEqual(low, pic); assert.equal(low.texture.type, THREE.UnsignedByteType); assert.equal(low.texture.internalFormat, 'RGBA8', 'its numbers stored as written: not encoded a second time by the card');
+    assert.ok(low.isXRRenderTarget); assert.equal(real(), low); assert.equal(R.getRenderTarget(), null); assert.equal(glow.gone, 1, 'what the passes made is let go');
+    assert.deepEqual({ half: F.read().half, tier: F.read().tier, inside: F.read().inside }, { half: false, tier: 'lite', inside: false }); assert.equal(R.toneMapping, THREE.NoToneMapping, 'no curve anywhere: the game as it was');
+    assert.equal(said.length, 1); assert.match(said[0], /^\[frame\] /);
+    R.render(world, cam); assert.equal(F.present(), true); assert.equal(log.at(-1).u.uPlain, true, 'shown as it is drawn'); assert.equal(glow.drawn.length, 2); assert.equal(F.set({ tier: 'full' }).tier, 'lite');
+    heard.webglcontextrestored(); assert.equal(F.target, low, 'it does not climb back by itself'); assert.equal(said.length, 1);
+    F.dispose(); assert.equal(heard.webglcontextrestored, undefined, 'put away: the canvas is no longer listened to');
+  } finally { console.warn = warn; }
 });
 console.log(`${passed} checks passed.`);

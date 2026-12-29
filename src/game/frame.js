@@ -22,10 +22,11 @@
 // THE PAGE BEHIND. three.js's canvas always has an alpha of its own, and the browser lays the canvas over the page with it:
 // wherever the world's drawing leaves that alpha under 1, the colour of the page behind is ADDED on top (styles.css gives the
 // canvas's holder one colour per named light). The palms' fronds leave it so: their alpha is how much of a pixel they cover.
-// So until now every frond has been a little brighter than the world made it, by a colour that is not in the world: paler by
-// day, dotted white on a night of the true sky (whose hour no named light follows). `behind: true` is that, kept: the last
-// step hands the picture's alpha on to the canvas, and the picture is as it was before this module. `behind: false` makes the
-// canvas solid: only the world's own light. One switch, Y3K.game.frame({ behind }); a page with no picture is as it was.
+// So every frond was a little brighter than the world made it, by a colour that is not in the world: paler by day, dotted
+// white on a night of the true sky (whose hour no named light follows). What is behind a frond is the world, never the page:
+// THE CANVAS IS SOLID. The last step writes an alpha of 1; a page with no picture sets the canvas's alpha to 1 after each
+// frame it has drawn. `behind: true` (frame.set, Y3K.game.frame({ behind: true })) is the canvas as it was, the world's own
+// alpha handed on, for comparing, and for a place that shows the page through the game on purpose (none does today).
 //
 // HOW SOMETHING IS MADE BRIGHTER THAN WHITE. (1) A light, an emissive colour or an intensity above 1 on one of three's own
 // materials: it simply is. (2) A shader of our own: write more than 1 (in the screen's numbers 2 is about five times white,
@@ -61,9 +62,20 @@
 // whatever tier its chain is at. When the pixel watch (fine.js) makes the stuff plain on such a page the chain goes to `lite`
 // and nothing else changes: no program is made again, no colour moves. A page born `lite` (a phone, a person's lighter page)
 // has no picture: it draws straight to the canvas as it always did, with the same curve inside three's own materials
-// instead (its custom tone mapping), so at and under white the two show the same colours (test/frame.test.mjs). The same
-// where a card cannot draw into half floats: a picture of eight bits, the curve inside the materials. `?frame=off` is the
-// game as it was before this module, to measure against; `?frame=lite` and `?frame=full` ask for a birth.
+// instead (its custom tone mapping), so at and under white the two show the same colours (test/frame.test.mjs).
+// `?frame=lite` and `?frame=full` in the address ask for a birth.
+//
+// THE WAY BACK. This is drawn on machines nobody here has seen. (1) `?frame=off` in the page's address is the game as it was
+// before this module: no picture, no curve, nothing of this file between the world and the canvas. It is what a person in
+// trouble is told to try, and what the frame is measured against. (2) A machine that cannot hold the picture is given that
+// by itself: createFrame() answers null where there is no second version of WebGL, where half floats cannot be drawn into,
+// where the picture's buffer is not whole, and where ONE KNOWN COLOUR, brighter than white, drawn into the picture and
+// brought through the last step, does not come out of the canvas as the numbers below say it must (a picture that is cut
+// off at white after all, or comes out wrong, on a card that said it could). The caller then lets that canvas go, makes one
+// the old way and says so in one line of the console (view.js). (3) A card that is lost and comes back: three.js makes
+// itself anew, the picture is made again and proved again; if it cannot be had any more, a picture of eight bits takes its
+// place, shown as it is drawn (no pass, no curve), which is the game as it was. A pass keeps only three.js's own objects,
+// which come back by themselves.
 //
 // Numbers in, numbers out for everything above createFrame() (the test runs them without a screen).
 import * as THREE from 'three';
@@ -131,6 +143,10 @@ void main() {
   gl_FragColor = vec4(frameToScreen(clamp(l, 0.0, 1.0)), a);
 }`;
 const INDEX = { none: 0, keep: 1, soft: 1, neutral: 2, agx: 3, aces: 4 };
+/** THE PROOF (the way back, above): the colour drawn into the picture, in the screen's numbers, its blue twice white; and what
+ *  the canvas must then hold, 0 to 255, under `keep` (within PROOF.within levels). A picture cut off at white gives 64, 128, 255. */
+export const PROOF = { colour: [0.25, 0.5, 2], within: 4 };
+export const proofOf = (c = PROOF.colour) => shoulder(c.map(toLinear), CURVES.keep).map((v) => Math.round(toScreen(Math.min(1, Math.max(0, v))) * 255));
 
 /** what the last step is told for a curve and an exposure (the test reads this too) */
 export function lastOf(name, exposure = 1) {
@@ -166,19 +182,21 @@ export function running(passes, { tier = 'full', on = true } = {}) {
   return passes.filter((p) => p.on !== false && TIERS.indexOf(p.tier || 'full') <= TIERS.indexOf(tier)).sort((a, b) => a.order - b.order || (a.name < b.name ? -1 : 1));
 }
 
-/** The frame of one renderer. mode: modeOf(); curve: a name of CURVES; behind: THE PAGE BEHIND, above. Null where a picture of its own cannot be had at all
- *  (no second version of WebGL): the caller then makes its canvas the old way and asks again with mode 'lite'. */
-export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 4, behind = true } = {}) {
+/** The frame of one renderer. mode: modeOf(); curve: a name of CURVES; behind: THE PAGE BEHIND, above. NULL where a picture
+ *  of its own is asked for and cannot be had, or does not prove itself (THE WAY BACK, above): the caller then makes its
+ *  canvas the old way and asks again with mode 'off'. */
+export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 4, behind = false } = {}) {
   const born = mode;
-  if (born === 'full' && !R.capabilities.isWebGL2) return null;
+  if (born === 'full' && !(R.capabilities.isWebGL2 && (R.extensions.has('EXT_color_buffer_float') || R.extensions.has('EXT_color_buffer_half_float')))) return null;
   const own = { setRenderTarget: R.setRenderTarget, getRenderTarget: R.getRenderTarget, render: R.render, setSize: R.setSize };
   const set = (t) => own.setRenderTarget.call(R, t), bound = () => own.getRenderTarget.call(R), draw = (s, c) => own.render.call(R, s, c);
-  // half: the picture holds more than white. inside: it cannot (or there is none), and the curve is inside the materials
-  let half = born === 'full' && (R.extensions.has('EXT_color_buffer_float') || R.extensions.has('EXT_color_buffer_half_float'));
-  const inside = () => born === 'lite' || (born === 'full' && !half);
+  // half: the picture holds more than white (always, at birth: only a card lost and come back poorer leaves it without).
+  // inside: there is no picture, and the curve is inside the materials
+  let half = born === 'full';
+  const inside = () => born === 'lite';
   const S = { tier: half ? 'full' : 'lite', on: born !== 'off', curve: curve in CURVES ? curve : DEFAULT, exposure: 1, behind: !!behind };
   const passes = [], made = new Set(), px = new THREE.Vector2();
-  let target = null, deep = false, dirty = false, flat = false, flatWas = false, seen = null, pair = null, gone = false, stale = false, hooked = false;
+  let target = null, deep = false, dirty = false, flat = false, flatWas = false, seen = null, pair = null, gone = false, stale = false, hooked = false, drawn = false;
 
   // the last step, and what every pass fills the picture with: one triangle over the whole of it
   const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); tri.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
@@ -226,20 +244,53 @@ export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 4, be
   // shadows, the sky's tables, the environment, ready.js) goes on as written, fog and the clear colour are given in the
   // screen's numbers, and no program is compiled twice. (Nothing in the game asks for a part of the screen, setViewport or
   // setScissor: whoever comes to need one must teach the picture the same.)
+  build();
+  if (born === 'full' && !proves()) { target?.dispose(); target = null; tri.dispose(); last.dispose(); try { set(null); } catch { /* the context is gone */ } return null; }
   if (born === 'full') {
     R.setRenderTarget = (t, face, mip) => (t == null && target ? (R.properties.get(target).__ignoreDepthValues = !deep, own.setRenderTarget.call(R, target)) : own.setRenderTarget.call(R, t ?? null, face, mip));
     R.getRenderTarget = () => { const t = bound(); return t === target ? null : t; };
     R.render = (scene, camera) => { if (target && bound() === target) { if (stale) fit(); dirty = true; seen = camera; } return draw(scene, camera); };
     R.setSize = (w, h, style) => { own.setSize.call(R, w, h, style); stale = true; };          // (the picture follows at the next drawing: a new ratio and a new size come as two calls)
   }
+  // a page with no picture: whether the canvas was drawn into this frame is all that is watched (THE PAGE BEHIND)
+  if (born === 'lite') R.render = (scene, camera) => { if (bound() === null) drawn = true; return draw(scene, camera); };
   function tone() {
     const lit = inside() && S.on;
     if (lit || hooked) THREE.ShaderChunk.tonemapping_pars_fragment = TONE;
     hooked = lit; R.toneMapping = lit ? hookLite(S.curve) : THREE.NoToneMapping;
   }
-  build();
-  // a card that says it can draw into half floats and then cannot: eight bits, and the curve inside the materials
-  if (target && half) { const gl = R.getContext(); if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) { half = false; S.tier = 'lite'; build(); } }
+  // THE PROOF (THE WAY BACK, above): the picture's buffer is whole, and one known colour comes through all of it as it must
+  function proves() {
+    if (!target) return false;
+    const gl = R.getContext(), got = new Uint8Array(4), U = last.uniforms;
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) return false;
+    const known = new THREE.ShaderMaterial({ vertexShader: QUAD, fragmentShader: `void main() { gl_FragColor = vec4(${PROOF.colour.map(f).join(', ')}, 1.0); }`, depthTest: false, depthWrite: false, toneMapped: false, fog: false, blending: THREE.NoBlending });
+    try {
+      fill(known, target);
+      Object.entries(lastOf('keep', 1)).forEach(([k, v]) => { U[k].value = v; });
+      U.tPicture.value = U.tBehind.value = target.texture; U.uLinear.value = false; U.uPlain.value = false; U.uExposure.value = 1; U.uBehind.value = false;
+      fill(last, null);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, got);
+      R.state?.buffers.color.setClear(0, 0, 0, 0); gl.clear?.(gl.COLOR_BUFFER_BIT);          // (the canvas as a new one is: nothing on it)
+    } catch { got.fill(0); } finally { known.dispose(); quad.material = last; rest(); }
+    return proofOf().every((v, i) => Math.abs(got[i] - v) <= PROOF.within);
+  }
+  // the card was lost and has come back: three.js has made itself anew; the picture is made again when it is bound, and proved again
+  const back = () => {
+    if (gone || !target) return;
+    rest(); if (!half || proves()) return;
+    half = false; S.tier = 'lite'; for (const p of made) p.dispose?.(); made.clear(); if (pair) for (const t of pair) t.dispose(); pair = null;
+    build(); console.warn('[frame] the brighter picture could not be made again: the world is shown as it is drawn');
+  };
+  if (born === 'full') R.domElement?.addEventListener?.('webglcontextrestored', back);
+  // a page with no picture: the canvas's alpha back to 1 after the world has been drawn on it (through three.js where it
+  // remembers what it set, so that it is not surprised)
+  function solid() {
+    if (bound() !== null) return;
+    const gl = R.getContext(), C = R.state.buffers.color;
+    C.setMask(true); C.setClear(0, 0, 0, 1);
+    gl.colorMask(false, false, false, true); gl.clear(gl.COLOR_BUFFER_BIT); gl.colorMask(true, true, true, true);
+  }
   tone();
 
   const api = {
@@ -276,7 +327,7 @@ export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 4, be
     /** THE LAST STEP: the passes that are on, then the curve, to the canvas. Nothing is done when nothing was drawn since
      *  the last one, unless it is asked again (a canvas about to be read in a later breath than it was drawn in). */
     present(again = false) {
-      if (!target || gone) return false;
+      if (!target || gone) { if (drawn && !gone) { drawn = false; if (S.on && !S.behind) solid(); } return false; }
       if (!dirty && !again) { flat = false; return false; }
       if (dirty) flatWas = flat;
       dirty = false; flat = false; const plain = !half || !S.on || flatWas;
@@ -302,6 +353,7 @@ export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 4, be
       passes: passes.slice().sort((a, b) => a.order - b.order).map((p) => ({ name: p.name, order: p.order, tier: p.tier, on: p.on !== false, runs: now().includes(p) })) }),
     dispose() {
       gone = true; for (const p of made) p.dispose?.(); made.clear(); if (pair) for (const t of pair) t.dispose(); pair = null;
+      R.domElement?.removeEventListener?.('webglcontextrestored', back);
       Object.assign(R, own); try { set(null); } catch { /* the context is gone */ }
       target?.depthTexture?.dispose(); target?.dispose(); target = null; tri.dispose(); last.dispose();
       if (hooked) THREE.ShaderChunk.tonemapping_pars_fragment = TONE;

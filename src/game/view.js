@@ -189,7 +189,9 @@ function stage(lite, st) {
     const mode = modeOf(lite, location.search), tone = curveOf(location.search);
     let renderer = new THREE.WebGLRenderer({ ...canvasFor(mode), powerPreference: 'high-performance' });
     let frame = createFrame(renderer, { mode, curve: tone });
-    if (!frame) { renderer.dispose(); renderer = new THREE.WebGLRenderer({ ...canvasFor('lite'), powerPreference: 'high-performance' }); frame = createFrame(renderer, { mode: 'lite', curve: tone }); }          // (a card with no picture to give: the canvas is made the old way)
+    // THE WAY BACK (frame.js): a machine that cannot hold that picture, or does not bring a known colour through it whole. Its
+    // canvas is let go, one is made the old way, and the world is drawn straight to it as it was before there was a frame
+    if (!frame) { console.warn('[frame] this machine cannot hold the brighter picture: the world is drawn straight to the screen, as before'); renderer.dispose(); renderer.forceContextLoss(); renderer = new THREE.WebGLRenderer({ ...canvasFor('off'), powerPreference: 'high-performance' }); frame = createFrame(renderer, { mode: 'off' }); }
     // the kind of shadow is part of every program's name, in places with no shadow too: a ground that chose it as it was being
     // made had every program of the place still on screen made again, all in one frame, just before that place was put away. The
     // same for all of them, from the start (whether there are shadows at all is still each place's own)
