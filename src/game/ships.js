@@ -245,6 +245,14 @@ export const GEAR = {
 export const GEAR_TIME = 1.2;
 // should its legs be down: slow, and its keel within a few leg-lengths of what is under it
 export const gearWanted = (S, G, over, speed) => over < 3 * G.len + 2 && speed < 0.6 * S.speed;
+// SETTING DOWN (29 Dec 2026). Close over what is under it a ship comes down no faster than SETTLE lets it: `rate` a
+// second of the room it has left over where it would stand on its legs, and never slower than `least` (m/s). So the
+// last metres of a descent slow as a pilot flares one (the air under it cushions it), and its legs have the time to
+// come down. Then its legs take its weight (stepRide): they give `give` of their length at most; as its feet meet the
+// ground it goes down onto them by about `dip` of that and comes up again, and it stands `sit` of it down while it
+// stands, so that rising, its legs lengthen before its feet leave the ground. (s.ride.press: how far its legs are
+// pressed, metres; ships/gear.js draws them as much shorter.)
+export const SETTLE = { rate: 2, least: 1.2, give: 0.35, dip: 0.8, sit: 0.25 };
 // a way in the world (a direction, not a place) in a ship's own frame, turned as it is turned: posePoint, undone
 export function toPose(s, [X, Y, Z], rule = false) {
   const [tilt, yaw, bank] = rule ? [s.tilt || 0, s.yaw, s.bank || 0] : drawnOf(s);
@@ -506,6 +514,8 @@ export function stepShip(s, inp, dt, { floorAt = () => 0, solid = () => false, a
     // as quick to its speed at any throttle (a faster speed asks a harder push), and as quick to slow from it
     const a = S.accel * dt * Math.max(1, top / S.speed, Math.hypot(s.v[0], s.v[1], s.v[2]) / S.speed);
     for (let i = 0; i < 3; i++) s.v[i] = toward(s.v[i], target[i], (Math.abs(target[i]) < Math.abs(s.v[i]) || target[i] * s.v[i] < 0 ? BRAKE : 1) * a);
+    // (the ground's cushion, SETTLE: the last metres of a descent slow)
+    if (s.v[1] < 0) { const room = s.p[1] - floorAt(s.p[0], s.p[2]) - Math.max(S.keel * Math.abs(Math.cos(s.tilt)), h * Math.abs(Math.sin(s.tilt))) - (GEAR[s.kind] || GEAR.skiff).len; s.v[1] = Math.max(s.v[1], -Math.max(SETTLE.least, SETTLE.rate * room)); }
     // what is solid stops it: its middle, its bow and stern, its edges (outriggers', wings' tips), turned as it is turned,
     // looked at every fifth of a metre of its way, so a quick ship does not pass through a thin wall between two steps
     const pts = [[0, 0, 0], [0, 0.1, h], [0, 0.1, -h], ...S.edges];
@@ -561,8 +571,8 @@ export function stepRide(s, dt, { floor = null, low = null, air = null } = {}) {
   const turn = wrap((s.tilt || 0) - r.tilt) / dt, dSpin = (s.spin || 0) - r.spin, dTurn = turn - r.turn;
   r.v[0] = s.v[0]; r.v[1] = s.v[1]; r.v[2] = s.v[2]; r.spin = s.spin || 0; r.tilt = s.tilt || 0; r.turn = turn;
   // standing on its feet (or its keel) the ground has its weight (load), and it is still
-  const clear = low == null ? Infinity : Math.max(0, s.p[1] - low);
-  r.load += ((clear < 0.02 && s.v[1] <= 0 ? 1 : 0) - r.load) * (1 - Math.exp(-5 * dt));
+  const clear = low == null ? Infinity : Math.max(0, s.p[1] - low), stood = clear < 0.02 && s.v[1] <= 0;
+  r.load += ((stood ? 1 : 0) - r.load) * (1 - Math.exp(-5 * dt));
   const free = 1 - r.load, hang = 1 - Math.min(1, flat / (0.4 * S.speed)), live = air?.calm ? 0 : free, loose = air?.level ? 0 : live, ans = free * (air?.calm ? air.soft ?? 1 : 1);
   // the wind: across it and along it, in twenties of metres a second; it moves a ship most as it hangs still
   const wx = air?.wind?.[0] || 0, wz = air?.wind?.[2] || 0, blow = Math.hypot(wx, wz) / 20, held = loose / (1 + flat / S.speed);
@@ -574,15 +584,20 @@ export function stepRide(s, dt, { floor = null, low = null, air = null } = {}) {
   const side = floor == null ? Infinity : s.p[1] - floor - (S.beam / 2) * Math.abs(Math.sin(s.bank || 0));
   const sag = Math.min(R.sag * Math.sin(s.bank || 0) ** 2 * Math.min(1, flat / S.speed), 0.5 * Math.max(0, Math.min(clear, side)));
   const [amp, rate] = BOB[s.kind] || BOB.skiff, w = R.pace * (1 + r.load);
+  // its legs take its weight (SETTLE): as its feet meet the ground it goes down onto them, and it stands a little down
+  const give = low == null ? 0 : SETTLE.give * (GEAR[s.kind] || GEAR.skiff).len * (s.gear ?? 1);
+  if (stood && r.stood === false) r.u[3] -= SETTLE.dip * give * w * (air?.calm ? air.soft ?? 1 : 1);
+  r.stood = stood;
   const to = [W * wob(t * 0.13, 0.4) + R.gust * across, R.nose * along * ans + 0.7 * W * wob(t * 0.11, 2.1) - 0.5 * R.gust * head,
-    0.8 * W * wob(t * 0.09, 3.9) - 0.7 * R.gust * across, amp * live * (0.25 + 0.75 * hang) * (1 + blow) * wob(s.t * rate, 5.3) - sag * ans];
+    0.8 * W * wob(t * 0.09, 3.9) - 0.7 * R.gust * across, amp * live * (0.25 + 0.75 * hang) * (1 + blow) * wob(s.t * rate, 5.3) - sag * ans - SETTLE.sit * give * r.load];
   for (let i = 0; i < 4; i++) { const q = sprung(r.x[i], r.u[i], to[i], w, R.rock, dt); r.x[i] = q[0]; r.u[i] = q[1]; }
-  if (r.x[3] < -clear) { r.x[3] = -clear; if (r.u[3] < 0) r.u[3] = 0; }
+  if (r.x[3] < -clear - give) { r.x[3] = -clear - give; if (r.u[3] < 0) r.u[3] = 0; }
   // the shudder: far over its own speed, in rough air under way, in the light
   const b = R.shake * live * Math.min(1.5, smooth01(1.2, 4, flat / S.speed) + 0.6 * blow * Math.min(1, flat / S.speed) + (lit ? 1 : 0));
   r.shake = b / R.shake;                               // (how hard, 0 to 1.5: the eye trembles with it, ships/seat.js)
   r.roll = r.x[0] + b * Math.sin(s.t * 67 + 0.3); r.nod = r.x[1] + 0.6 * b * Math.sin(s.t * 59 + 1.9); r.swing = r.x[2];
   s.bob = r.x[3] + 0.3 * b * S.length * Math.sin(s.t * 73 + 3.3);
+  r.press = Math.max(0, -clear - s.bob);
   // its engines (JETS): they come up to what is asked of them as an engine spools, and a little past; hanging, its
   // nozzles burn to hold it up, as hard as what holds it up works, and on its feet they are out
   const J = JETS[s.kind] || JETS.skiff, q = sprung(r.burn || 0, r.ub || 0, Math.max(s.drive ?? (s.thrust || 0), J.hold * Math.min(1.4, (s.lift || 0) / 0.55) * free), J.spool, SPOOL_EASE, dt);

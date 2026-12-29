@@ -135,7 +135,7 @@ ok('every ship comes to rest level: on its feet it is still and level to the las
     // flown hard, then sunk onto the ground
     const s = fly(SP.placeShip({ p: [0, 0, 0], yaw: 0 }, () => 0, k), AHEAD, 3); fly(s, { move: [0, 1], yaw: Math.PI / 2 }, 2); fly(s, { yaw: Math.PI / 2, down: true }, 12 + 60 / S.climb); fly(s, { yaw: Math.PI / 2 }, 8);
     near(s.p[1], S.keel + SP.GEAR[k].len, 1e-9, k + ': on its feet'); const d = drawn(s);
-    assert.equal(s.bank, 0, k + ': its bank gone to nothing'); for (const v of [d.roll, d.nod, d.swing, d.bob]) assert.ok(Math.abs(v) < 1e-6, `${k}: level and still on its feet: ${v}`);
+    assert.equal(s.bank, 0, k + ': its bank gone to nothing'); for (const v of [d.roll, d.nod, d.swing, d.bob + SP.SETTLE.sit * SP.SETTLE.give * SP.GEAR[k].len, ...s.ride.u]) assert.ok(Math.abs(v) < 1e-6, `${k}: level and still on its feet (a little down on its legs: SETTLE): ${v}`);
     // hanging in a still air (somebody who asked for less motion)
     const q = fly(aloft(k), AHEAD, 4, 60, null, { air: { calm: true } }); fly(q, { yaw: Math.PI }, 30, 60, null, { air: { calm: true } });
     for (const v of [drawn(q).bank, drawn(q).nod, drawn(q).swing, q.bob]) assert.ok(Math.abs(v) < 1e-6, `${k}: level in a still air: ${v}`);
@@ -455,5 +455,42 @@ ok('the wake keeps its budget, and the view only hands it what the rule says: so
   assert.ok(view.includes('const list = washOf(K.world.ships, floorAt)') && view.includes('createWake(V.scene, { lite: K.lite })') && view.includes('A.wash(list, groundUnder, dt, K.clock);') && view.includes("const groundUnder = (x, z) => (K.world.wet(x, z) ? 'water' : soilAt(x, z) ? 'soil' : 'sand');"));
   assert.ok(view.includes('if (K.wake && K.wake.scene !== V.scene) { K.wake.dispose(); K.wake = null; }') && view.includes('kept.wake?.dispose();'), 'it goes with its place');
   assert.ok(view.includes('const k = tipsOn(sh, damp);') && view.includes('stirred(dt, V);'));
+});
+// ---- setting down (ships.js SETTLE)
+ok('setting down: the last metres of a descent slow, so its legs are down before its feet meet the ground, and it meets it gently; its legs take its weight: it goes down onto them, comes up again once and stands a little down on them; rising, it is off them; the same at 30 and 120 frames a second', () => {
+  const land = (kind, fps) => {
+    const S = SP.KIND[kind], G = SP.GEAR[kind], give = SP.SETTLE.give * G.len, stand = S.keel + G.len;
+    const s = SP.placeShip({ p: [0, 0, 0], yaw: 0 }, () => 0, kind); s.p[1] = stand + 3 * G.len + 30; s.gear = 0;
+    const seen = { met: null, sink: 0, gear: 0, most: 0, over: Infinity, dips: 0, fall: 0 }; let was = 0, low = false;
+    fly(s, { move: [0, 0], yaw: Math.PI, down: true }, 16, fps, (t) => {
+      seen.fall = Math.max(seen.fall, -s.v[1]);
+      if (seen.met == null) { if (s.p[1] - stand < 0.02) { seen.met = t; seen.sink = was; seen.gear = s.gear; } was = -s.v[1]; return; }
+      const p = s.ride.press; seen.most = Math.max(seen.most, p);
+      if (t - seen.met > 0.05) { if (p > 0.6 * give && !low && t - seen.met > 0.6) seen.dips++; low = p > 0.6 * give; }          // (a second going down onto them, after the first)
+      if (seen.most > 0.3 * give) seen.over = Math.min(seen.over, p);
+    }, { floorAt: () => 0 });
+    return { s, S, G, give, seen };
+  };
+  for (const kind of KINDS) {
+    const { s, S, give, seen } = land(kind, 60);
+    assert.ok(seen.fall > 0.9 * S.climb, kind + ': from high up it comes down as quickly as it ever did');
+    assert.ok(seen.met != null && seen.gear > 0.99, `${kind}: its legs are down as it meets the ground (${seen.gear.toFixed(2)})`);
+    assert.ok(seen.sink <= SP.SETTLE.least + 0.05 && seen.sink > 0.5, `${kind}: it meets it at ${seen.sink.toFixed(2)} m/s`);
+    assert.ok(seen.most > 0.4 * give && seen.most <= give + 1e-9, `${kind}: it goes down onto its legs by ${seen.most.toFixed(3)} m of ${give.toFixed(3)}`);
+    assert.ok(seen.over < SP.SETTLE.sit * give * 1.01 && seen.dips === 0, `${kind}: and comes up again, once (to ${seen.over.toFixed(3)}; again: ${seen.dips})`);
+    near(s.ride.press, SP.SETTLE.sit * give, 0.03 * give + 1e-4, kind + ': it stands a little down on them');
+    assert.ok(s.ride.load > 0.99 && SP.burn(s) < 0.02, kind + ': its weight is on them and its engines are out');
+    // the same at other frame rates
+    for (const fps of [30, 120]) { const o = land(kind, fps); near(o.seen.most, seen.most, 0.12 * give, `${kind} at ${fps}: down onto them as far`); near(o.s.ride.press, s.ride.press, 0.03 * give + 1e-4, `${kind} at ${fps}`); }
+    // rising: off them
+    fly(s, { move: [0, 0], yaw: Math.PI, up: true }, 1, 60, null, { floorAt: () => 0 }); assert.equal(s.ride.press, 0, kind + ': risen, nothing presses them');
+  }
+  // flown along (its legs folded), nothing gives under it; and a person who asked for stillness has a third of it from the seat
+  const calm = SP.placeShip({ p: [0, 0, 0], yaw: 0 }, () => 0, 'dart'); calm.p[1] = 6; let most = 0;
+  fly(calm, { move: [0, 0], yaw: Math.PI, down: true }, 8, 60, () => { most = Math.max(most, calm.ride.press || 0); }, { floorAt: () => 0, air: { calm: true, soft: 0.35 } });
+  const full = land('dart', 60).seen.most; assert.ok(most < 0.75 * full && most > 0, `calm from the seat: ${most.toFixed(3)} against ${full.toFixed(3)}`);
+  // the drawings: the hull notes the press on the body, the legs are drawn as much shorter
+  const hull = read('src/game/ships/hull.js'), gear = read('src/game/ships/gear.js');
+  assert.ok(hull.includes('body.userData.press = s.ride?.press || 0;') && gear.includes('1 - (body.userData.press || 0) / L') && gear.includes('p.scale.y = k;'));
 });
 console.log(`\n${n} checks passed.`);

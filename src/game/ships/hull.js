@@ -179,6 +179,7 @@ export function shipKit(kind, S, { lite = false, look = null, unit = 0.1, size =
       const d = drawnOf(s);
       group.position.set(s.p[0], s.p[1] + (s.bob || 0), s.p[2]);
       body.rotation.set(d[0], d[1], d[2]);
+      body.userData.press = s.ride?.press || 0;            // (how far its legs are pressed under its weight: gear.js)
       // (its engines as they have spooled up, ships.js JETS: each nozzle's flame as long as that nozzle burns, the one
       // on the outside of a turn longer; the light in their throats by the whole of it)
       const on = Math.min(1.4, burn(s)), J = JETS[kind]?.nozzles;

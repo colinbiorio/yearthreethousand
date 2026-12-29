@@ -326,8 +326,16 @@ the body first. What is in so far:
   all of it: 900 grains at most and at most 28 begun in a frame, 300 and 10 on a lighter page. A grain is written once
   (where it starts, how it is thrown, when, what it is) and its flight is reckoned where it is drawn, so a frame costs
   only the grains that begin in it; nothing is drawn when nothing has been stirred for a few seconds.
-- Not in this section yet: the landing. Ships in space (`space/space.js`) have their own frame and are as they were,
-  but for the calm setting; their flames and the shipyard's burn as they are asked, as before; nothing is stirred there.
+- **Setting down** (`ships.js` `SETTLE`). Close over what is under it a ship comes down no faster than twice a second
+  the room it has left over where it will stand, and never slower than 1.2 m/s: the last metres of a descent slow as
+  a pilot flares one, its legs are down before its feet meet the ground, and it meets it gently (from high up it comes
+  down as quickly as it ever did). Then its legs take its weight: they give up to a third of their length, it goes
+  down onto them and comes up again once (7 cm for the skiff, 13 for the dart, over a metre for the carrier), and it
+  stands a quarter of that give down while it stands (`s.ride.press`, metres; [`ships/gear.js`](src/game/ships/gear.js)
+  draws the legs as much shorter). A person who asked for less motion has a third of the dip from the seat.
+- Ships in space (`space/space.js`) have their own frame and are as they were, but for the calm setting; their flames
+  and the shipyard's burn as they are asked, as before; nothing is stirred there. Not done: control surfaces that
+  move, and puffs from small thrusters in airless space.
 
 ### It is heard (24 December 2026)
 
