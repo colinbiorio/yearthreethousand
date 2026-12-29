@@ -58,7 +58,7 @@
 //
 // THE TIERS. The chain has two: at `full` every pass that is switched on runs, at `lite` only those that say they are light
 // enough (none yet). THE PICTURE is another matter, settled when the canvas is made (modeOf) and never changed after: a page
-// born `full` draws into the picture, in half floats, its edges smoothed four times, and has the curve in its last step,
+// born `full` draws into the picture, in half floats, its edges smoothed (SMOOTH, below), and has the curve in its last step,
 // whatever tier its chain is at. When the pixel watch (fine.js) makes the stuff plain on such a page the chain goes to `lite`
 // and nothing else changes: no program is made again, no colour moves. A page born `lite` (a phone, a person's lighter page)
 // has no picture: it draws straight to the canvas as it always did, with the same curve inside three's own materials
@@ -82,15 +82,21 @@ import * as THREE from 'three';
 
 export const TIERS = ['lite', 'full'];
 /** HOW MANY TIMES THE PICTURE'S EDGES ARE SMOOTHED. A canvas itself is given four samples a pixel, and at the size of a
- *  full window on a screen with two pixels to a point that smoothing is most of what the frame costs: on an M2 Air at
- *  2940 x 1912, the island's beach and its forest, 25.1 and 28.1 ms drawn straight to the canvas; through the picture 27.5
- *  and 29.8 ms at four samples, 23.7 and 25.4 ms at two (29 December 2026; the page's own frame time, the pixel watch held).
- *  So the picture takes its samples from how dense the canvas is: where it has SMOOTH.dense pixels to a point or more, two
- *  (eight samples a point at two pixels a point, where a plain screen's canvas has four), else four. Never none: the palms'
- *  fronds are cut out by how many samples they cover. frame.set({ samples: 2 | 4 }) holds one for comparing, 'fit' lets go. */
+ *  full window on a screen with two pixels to a point that smoothing is most of what the frame costs. On an M2 Air at
+ *  2940 x 1912 with the pixel watch held (29 December 2026; the page's own frame time): the island's beach and its forest
+ *  25.1 and 28.1 ms drawn straight to the canvas; through the picture 27.5 and 29.8 ms at four samples, 23.7 and 25.4 ms
+ *  at two. From 260 m over the island, at each step of the watch (2, 1.75, 1.5, 1.25 and 1 pixels a point): 41.6, 28.2,
+ *  23.4, 19.6 and 17.5 ms straight to the canvas; 34.3, 29.8, 24.7, 21.7 and 16.7 ms through the picture at four samples;
+ *  30.1, 26.8, 23.7, 17.8 and 16.7 ms at two. At four samples the step at 1.25 crosses the watch's own line (fine.js
+ *  FINE.long) and the watch comes to rest a step lower than it does without the frame; at two it does not.
+ *  So: on a screen with SMOOTH.dense pixels to a point or more, while the canvas is drawn with at least SMOOTH.least of
+ *  them, the picture has two samples (never fewer than three samples to a point, and only where the canvas is shown on
+ *  pixels as fine as its own or finer); everywhere else four, as a canvas has. Never none: the palms' fronds are cut out
+ *  by how many samples they cover. frame.set({ samples: 2 | 4 }) holds one for comparing, 'fit' lets go. */
 export const SAMPLES = [2, 4];
-export const SMOOTH = { dense: 1.5 };
-export const smoothFor = (ratio) => (ratio >= SMOOTH.dense ? 2 : 4);
+export const SMOOTH = { dense: 1.5, least: 1.25 };
+/** ratio: the canvas's pixels to a point now; screen: the screen's own (a canvas by itself: its own) */
+export const smoothFor = (ratio, screen = ratio) => (screen >= SMOOTH.dense && ratio >= SMOOTH.least ? 2 : 4);
 /** where the passes to come stand in the chain (lower runs first); the curve is always last */
 export const ORDER = { occlusion: 100, shafts: 200, glow: 300, blur: 400 };
 /** the curves that can be compared, and the one in use. start: the share of white at which the shoulder begins (1: none of
@@ -182,6 +188,10 @@ export function modeOf(lite, search = '') {
   const q = /[?&]frame=(off|lite|full)\b/.exec(search)?.[1];
   return q === 'off' ? 'off' : q === 'lite' || (lite && q !== 'full') ? 'lite' : 'full';
 }
+/** A PHONE, told the way the island tells one (island.js): a finger for a pointer and a small screen. Its page is born `lite`:
+ *  a phone's canvas smooths its own edges for next to nothing, and a second picture of the whole screen in half floats is
+ *  not what its memory is for. (No real phone has been tried with a picture; `?frame=full` asks for one there.) */
+export const handheld = () => !!globalThis.matchMedia?.('(pointer: coarse)')?.matches && Math.min(globalThis.screen?.width || 1e4, globalThis.screen?.height || 1e4) < 900;
 export const curveOf = (search = '') => { const q = /[?&]tone=([a-z]+)\b/.exec(search)?.[1]; return q && q in CURVES ? q : DEFAULT; };
 /** what the canvas itself is asked for: with a picture of its own to draw into, the canvas needs no depth and no smoothing */
 export const canvasFor = (mode) => (mode === 'full' ? { antialias: false, depth: false, stencil: false } : { antialias: true });
@@ -205,7 +215,7 @@ export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 'fit'
   let half = born === 'full';
   const inside = () => born === 'lite';
   const S = { tier: half ? 'full' : 'lite', on: born !== 'off', curve: curve in CURVES ? curve : DEFAULT, exposure: 1, behind: !!behind, samples: SAMPLES.includes(samples) ? samples : null };          // (samples: null, by the canvas's density)
-  const smooth = () => S.samples ?? smoothFor(R.getPixelRatio?.() || 1);
+  const smooth = () => { const r = R.getPixelRatio?.() || 1; return S.samples ?? smoothFor(r, Math.max(r, globalThis.devicePixelRatio || 1)); };
   const passes = [], made = new Set(), px = new THREE.Vector2();
   let target = null, deep = false, dirty = false, flat = false, flatWas = false, seen = null, pair = null, gone = false, stale = false, hooked = false, drawn = false;
 

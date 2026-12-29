@@ -38,7 +38,7 @@ import { bodies, createFigure } from './figure-soon.js';
 export { ready } from './figure-soon.js';      // (gate.js asks, before it opens this)
 import { createBody, advance, shown, shift, setMode, wish, WATER, SPRINT } from './body.js';
 import { ready } from './ready.js';
-import { createFrame, modeOf, curveOf, canvasFor } from './frame.js';
+import { createFrame, modeOf, handheld, curveOf, canvasFor } from './frame.js';
 import { climbBy, handOf, settleAt, settleTime, takesOver, thumbs, CLIMBS } from './thumbs.mjs';
 import { createInput, wireInput, loadBindings, keyLabel, padLabel, DOES, ABOARD } from './input.js';
 import { rebase } from './rings.js';
@@ -185,8 +185,9 @@ function stage(lite, st) {
   }
   if (!kept?.renderer) {
     // THE FRAME (frame.js): the world is drawn into a picture that holds more than white, and one last step brings it to the
-    // canvas; a lighter page draws straight to its canvas, as it always did. Edges are smoothed either way, whatever else is plain
-    const mode = modeOf(lite, location.search), tone = curveOf(location.search);
+    // canvas; a lighter page and a phone draw straight to their canvas, as they always did. Edges are smoothed either way, whatever
+    // else is plain
+    const mode = modeOf(lite || handheld(), location.search), tone = curveOf(location.search);
     let renderer = new THREE.WebGLRenderer({ ...canvasFor(mode), powerPreference: 'high-performance' });
     let frame = createFrame(renderer, { mode, curve: tone });
     // THE WAY BACK (frame.js): a machine that cannot hold that picture, or does not bring a known colour through it whole. Its

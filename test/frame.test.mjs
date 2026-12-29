@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 registerHooks({ resolve: (id, ctx, next) => (id === 'three' ? { url: new URL('../src/vendor/three@0.160.0/build/three.module.min.js', import.meta.url).href, shortCircuit: true } : next(id, ctx)) });
 const THREE = await import('three');
-const { TIERS, ORDER, CURVES, DEFAULT, SAMPLES, SMOOTH, smoothFor, PROOF, proofOf, toLinear, toScreen, shoulder, LIGHT, lastOf, liteOf, modeOf, curveOf, canvasFor, running, createFrame } = await import('../src/game/frame.js');
+const { TIERS, ORDER, CURVES, DEFAULT, SAMPLES, SMOOTH, smoothFor, PROOF, proofOf, toLinear, toScreen, shoulder, LIGHT, lastOf, liteOf, modeOf, handheld, curveOf, canvasFor, running, createFrame } = await import('../src/game/frame.js');
 
 let passed = 0; const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' + name); };
 const near = (a, b, e, why = '') => assert.ok(Math.abs(a - b) <= e, `${why} ${a} is not within ${e} of ${b}`);
@@ -51,6 +51,14 @@ await ok('a canvas is born with a picture, or without one on a lighter page, and
   assert.equal(modeOf(false), 'full'); assert.equal(modeOf(true), 'lite');
   assert.equal(modeOf(false, '?frame=off'), 'off'); assert.equal(modeOf(true, '?a=1&frame=off'), 'off');
   assert.equal(modeOf(false, '?frame=lite'), 'lite'); assert.equal(modeOf(true, '?frame=full'), 'full'); assert.equal(modeOf(false, '?frame=fuller'), 'full'); assert.equal(modeOf(true, '?reframe=full'), 'lite');
+  // a phone is told as the island tells one, a finger for a pointer and a small screen, and is born without a picture
+  assert.equal(handheld(), false, 'no page at all: not a phone');
+  try {
+    const page = (coarse, width, height) => { globalThis.matchMedia = (q) => ({ matches: coarse && q === '(pointer: coarse)' }); globalThis.screen = { width, height }; return handheld(); };
+    assert.equal(page(true, 390, 844), true); assert.equal(page(true, 844, 390), true, 'held either way');
+    assert.equal(page(true, 1024, 1366), false, 'a large tablet keeps the picture'); assert.equal(page(false, 390, 844), false, 'a small window with a mouse is not a phone');
+    assert.equal(modeOf(page(true, 390, 844)), 'lite'); assert.equal(modeOf(page(true, 390, 844), '?frame=full'), 'full', 'and the address can still ask');
+  } finally { delete globalThis.matchMedia; delete globalThis.screen; }
   assert.equal(curveOf(''), DEFAULT); assert.equal(curveOf('?tone=agx'), 'agx'); assert.equal(curveOf('?x=1&tone=none'), 'none'); assert.equal(curveOf('?tone=purple'), DEFAULT); assert.equal(curveOf('?curve=aces'), DEFAULT, 'that word is the true sky\'s own');
   assert.deepEqual(canvasFor('full'), { antialias: false, depth: false, stencil: false }, 'the picture has the depth and the smoothing: the canvas needs neither');
   assert.deepEqual(canvasFor('lite'), { antialias: true }); assert.deepEqual(canvasFor('off'), { antialias: true });
@@ -209,9 +217,15 @@ await ok('the picture follows the canvas at its next drawing, and at once when t
 });
 
 await ok('the picture\'s edges are smoothed by how dense the canvas is: twice where it has pixels to spare, else four times', () => {
-  assert.deepEqual(SAMPLES, [2, 4], 'never none: the palms\' fronds are cut out by the samples they cover'); assert.equal(SMOOTH.dense, 1.5);
-  assert.deepEqual([1, 1.25, 1.49, 1.5, 1.75, 2, 3].map(smoothFor), [4, 4, 4, 2, 2, 2, 2]);
+  assert.deepEqual(SAMPLES, [2, 4], 'never none: the palms\' fronds are cut out by the samples they cover'); assert.deepEqual(SMOOTH, { dense: 1.5, least: 1.25 });
+  // a canvas at its screen's own pixels: two samples from one and a half pixels a point
+  assert.deepEqual([1, 1.25, 1.49, 1.5, 1.75, 2, 3].map((r) => smoothFor(r)), [4, 4, 4, 2, 2, 2, 2]);
   for (const r of [1, 1.25, 1.5, 1.75, 2, 3]) assert.ok(smoothFor(r) * r * r >= 4, 'at least the four samples a point of a plain screen\'s canvas: ' + r);
+  // a dense screen whose canvas the pixel watch has turned down: two while it keeps one and a quarter pixels a point, four under that
+  assert.deepEqual([2, 1.75, 1.5, 1.25, 1.24, 1, 0.75].map((r) => smoothFor(r, 2)), [2, 2, 2, 2, 4, 4, 4]);
+  for (const r of [2, 1.75, 1.5, 1.25, 1, 0.75]) assert.ok(smoothFor(r, 2) * r * r >= (r >= 1 ? 3 : 2.25), 'never under three samples a point where there is a pixel a point: ' + r);
+  // a screen of one and a quarter pixels a point shows its canvas pixel for pixel: four, as today
+  assert.deepEqual([1.25, 1.1, 0.94].map((r) => smoothFor(r, 1.25)), [4, 4, 4]);
   assert.equal(createFrame(fake().R, { mode: 'full' }).target.samples, 4);
   const { R, card } = fake({ ratio: 2 }), F = createFrame(R, { mode: 'full' }), glow = F.add(pass('glow')), dense = F.target;
   assert.equal(dense.samples, 2); assert.deepEqual({ samples: F.read().samples, held: F.read().held }, { samples: 2, held: false });
@@ -225,6 +239,14 @@ await ok('the picture\'s edges are smoothed by how dense the canvas is: twice wh
   card.ratio = 2; assert.equal(F.set({ samples: 4 }).samples, 4); assert.equal(F.read().held, true); R.setSize(300, 200); R.render(world, cam); assert.equal(F.target.samples, 4);
   assert.equal(F.set({ samples: 0 }).samples, 4, 'none is not offered'); assert.equal(F.set({ samples: 'fit' }).samples, 2); assert.equal(F.read().held, false);
   assert.equal(createFrame(fake({ ratio: 2 }).R, { mode: 'full', samples: 4 }).target.samples, 4);
+  // the page's own screen is asked: on one of two pixels a point the watch's step at one and a quarter keeps two samples, its last step has four
+  globalThis.devicePixelRatio = 2;
+  try {
+    const d = fake({ ratio: 2 }), G = createFrame(d.R, { mode: 'full' }); assert.equal(G.target.samples, 2);
+    d.card.ratio = 1.25; d.R.setSize(184, 120); d.R.render(world, cam); assert.equal(G.target.samples, 2); assert.deepEqual([G.target.width, G.target.height], [184, 120]);
+    d.card.ratio = 1; d.R.setSize(150, 100); d.R.render(world, cam); assert.equal(G.target.samples, 4);
+    d.card.ratio = 1.5; d.R.setSize(220, 140); d.R.render(world, cam); assert.equal(G.target.samples, 2);
+  } finally { delete globalThis.devicePixelRatio; }
 });
 
 await ok('a picture that has its own curve in it already is shown as it is, once', () => {
