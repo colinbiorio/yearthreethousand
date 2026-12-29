@@ -42,7 +42,7 @@ export function turnHead(head, look, held, dt) {
 // and not all of it (`lean`), a little late, and is carried a little late (`head`: metres to a radian a second of roll,
 // and under the ship's own acceleration). All at the ship's own pace (`pace`: a rate, and so much of ../ships.js RIDE's).
 // calm (the person's own setting, or their system's for less motion): none of it, and the horizon level.
-export const TRAIL = { pace: [2.2, 0.4], ease: 0.75, yaw: [0.2, 0.3], pitch: [0.09, 0.2], back: [0.1, 0.16], roll: 0.06, fov: 2.5, tremor: 0.0016, lean: 0.75, head: [0.012, 0.05] };
+export const TRAIL = { pace: [1.7, 0.32], ease: 0.75, yaw: [0.3, 0.42], pitch: [0.1, 0.22], back: [0.1, 0.18], roll: 0.06, fov: 2.5, tremor: 0.0016, lean: 0.75, head: [0.012, 0.05] };
 const wrapA = (a) => a - 2 * Math.PI * Math.round(a / (2 * Math.PI)), smooth01 = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** what the eye keeps of it between frames, and what it says: yaw and pitch (radians the boom is from the way the eye
  *  looks), back (a share of how far the eye stands), roll (radians), fov (degrees), shake ([pitch, yaw], radians); and

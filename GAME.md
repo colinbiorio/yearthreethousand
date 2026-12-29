@@ -285,10 +285,11 @@ the body first. What is in so far:
   wind, the three frame rates and the long frame, every ship level at rest.
 - **The eye that trails** (`ships/seat.js` `TRAIL`, `trail()`, pure; `view.js` `trailed`). Outside, the eye is carried
   behind the ship on a boom that has weight. The picture still turns with the hand at once; where the eye stands comes
-  round after it, so the ship is left toward the picture's edge, rolls, and swings back across it (11 degrees at most,
-  and never more than three tenths of the picture's half-width, so a phone held upright keeps it well inside). It falls
-  back up to a quarter of its distance as the ship gathers speed, stands a tenth further back at speed, and closes in
-  by a fifth as it stops. It leans a twentieth of the ship's bank, opens two degrees under a push, and trembles a
+  round after it, so the ship is left toward the picture's edge, rolls, and swings back across it (16 degrees at most,
+  and never more than four tenths of the picture's half-width, so a phone held upright keeps it well inside). The
+  hand's turn counts in a frame that took no time too (a browser with a coarse clock gives such frames); while the game
+  waits behind a sheet the eye may turn and nothing swings for it afterwards. It falls back up to a quarter of its
+  distance as the ship gathers speed, stands a tenth further back at speed, and closes in by a fifth as it stops. It leans a twentieth of the ship's bank, opens two degrees under a push, and trembles a
   pixel or two with the throttle at its top. In the seat the head takes three quarters of the bank, a tenth of a second
   late, and is pressed a few centimetres back or forward by the ship's push. All at each ship's own pace.
 - **A calm eye.** The menu's "looking" has "a calm eye aboard a ship" (kept with the other ways of looking,
