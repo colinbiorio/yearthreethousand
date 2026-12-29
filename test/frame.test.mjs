@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 registerHooks({ resolve: (id, ctx, next) => (id === 'three' ? { url: new URL('../src/vendor/three@0.160.0/build/three.module.min.js', import.meta.url).href, shortCircuit: true } : next(id, ctx)) });
 const THREE = await import('three');
-const { TIERS, ORDER, CURVES, DEFAULT, PROOF, proofOf, toLinear, toScreen, shoulder, LIGHT, lastOf, liteOf, modeOf, curveOf, canvasFor, running, createFrame } = await import('../src/game/frame.js');
+const { TIERS, ORDER, CURVES, DEFAULT, SAMPLES, SMOOTH, smoothFor, PROOF, proofOf, toLinear, toScreen, shoulder, LIGHT, lastOf, liteOf, modeOf, curveOf, canvasFor, running, createFrame } = await import('../src/game/frame.js');
 
 let passed = 0; const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' + name); };
 const near = (a, b, e, why = '') => assert.ok(Math.abs(a - b) <= e, `${why} ${a} is not within ${e} of ${b}`);
@@ -15,12 +15,12 @@ const names = (l) => l.map((p) => p.name).join();
 // a renderer that draws nothing: it writes down where each drawing went, and with what; what was asked of the card itself (gl);
 // and it can be a poorer card (card.halves: half floats cannot be drawn into; card.proof: what the canvas gives back for the
 // known colour), at birth or after its canvas was lost (heard: what the canvas was asked to tell)
-function fake({ two = true, floats = true, halves = true, proof = null, w = 300, h = 200 } = {}) {
-  const props = new WeakMap(), log = [], gl = [], heard = {}, card = { halves, proof }; let cur = null;
+function fake({ two = true, floats = true, halves = true, proof = null, w = 300, h = 200, ratio = 1 } = {}) {
+  const props = new WeakMap(), log = [], gl = [], heard = {}, card = { halves, proof, ratio }; let cur = null;
   const R = {
     capabilities: { isWebGL2: two }, extensions: { has: (n) => floats && n === 'EXT_color_buffer_float' },
     properties: { get: (o) => { let p = props.get(o); if (!p) props.set(o, p = {}); return p; } },
-    getDrawingBufferSize: (v) => v.set(w, h),
+    getDrawingBufferSize: (v) => v.set(w, h), getPixelRatio: () => card.ratio,
     domElement: { addEventListener: (n, fn) => { heard[n] = fn; }, removeEventListener: (n, fn) => { if (heard[n] === fn) delete heard[n]; } },
     state: { buffers: { color: { setClear: (...a) => gl.push(['clear colour', ...a]), setMask: (m) => gl.push(['mask', m]) } } },
     getContext: () => ({ FRAMEBUFFER: 1, FRAMEBUFFER_COMPLETE: 2, COLOR_BUFFER_BIT: 16384, RGBA: 3, UNSIGNED_BYTE: 4,
@@ -206,6 +206,25 @@ await ok('the picture follows the canvas at its next drawing, and at once when t
   R.render(world, cam); assert.deepEqual([pic.width, pic.height], [600, 400]); assert.deepEqual(glow.sized, [[600, 400]]); assert.equal(R.getRenderTarget(), null);
   F.present(); assert.deepEqual([glow.drawn.at(-1).write.width, glow.drawn.at(-1).write.height], [600, 400]);
   R.setSize(1, 1); F.fit(); assert.deepEqual([F.target.width, F.target.height], [1, 1]);
+});
+
+await ok('the picture\'s edges are smoothed by how dense the canvas is: twice where it has pixels to spare, else four times', () => {
+  assert.deepEqual(SAMPLES, [2, 4], 'never none: the palms\' fronds are cut out by the samples they cover'); assert.equal(SMOOTH.dense, 1.5);
+  assert.deepEqual([1, 1.25, 1.49, 1.5, 1.75, 2, 3].map(smoothFor), [4, 4, 4, 2, 2, 2, 2]);
+  for (const r of [1, 1.25, 1.5, 1.75, 2, 3]) assert.ok(smoothFor(r) * r * r >= 4, 'at least the four samples a point of a plain screen\'s canvas: ' + r);
+  assert.equal(createFrame(fake().R, { mode: 'full' }).target.samples, 4);
+  const { R, card } = fake({ ratio: 2 }), F = createFrame(R, { mode: 'full' }), glow = F.add(pass('glow')), dense = F.target;
+  assert.equal(dense.samples, 2); assert.deepEqual({ samples: F.read().samples, held: F.read().held }, { samples: 2, held: false });
+  R.render(world, cam); F.present();
+  // the pixel watch turns the pixels down: the picture is made again with four, at the canvas's new size, and the renderer rests on it
+  card.ratio = 1.25; R.setSize(184, 120); assert.equal(F.target, dense, 'at its next drawing, not before'); R.render(world, cam);
+  const plain = F.target; assert.notEqual(plain, dense); assert.equal(plain.samples, 4); assert.deepEqual([plain.width, plain.height], [184, 120]); assert.equal(R.getRenderTarget(), null); assert.deepEqual(glow.sized, [[184, 120]]);
+  F.present(); assert.deepEqual([glow.drawn.at(-1).write.width, glow.drawn.at(-1).write.height], [184, 120]);
+  card.ratio = 1; R.setSize(150, 100); R.render(world, cam); assert.equal(F.target, plain, 'the same samples: only its size changes'); assert.deepEqual([plain.width, plain.height], [150, 100]);
+  // one held, for comparing; and let go
+  card.ratio = 2; assert.equal(F.set({ samples: 4 }).samples, 4); assert.equal(F.read().held, true); R.setSize(300, 200); R.render(world, cam); assert.equal(F.target.samples, 4);
+  assert.equal(F.set({ samples: 0 }).samples, 4, 'none is not offered'); assert.equal(F.set({ samples: 'fit' }).samples, 2); assert.equal(F.read().held, false);
+  assert.equal(createFrame(fake({ ratio: 2 }).R, { mode: 'full', samples: 4 }).target.samples, 4);
 });
 
 await ok('a picture that has its own curve in it already is shown as it is, once', () => {

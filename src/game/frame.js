@@ -81,6 +81,16 @@
 import * as THREE from 'three';
 
 export const TIERS = ['lite', 'full'];
+/** HOW MANY TIMES THE PICTURE'S EDGES ARE SMOOTHED. A canvas itself is given four samples a pixel, and at the size of a
+ *  full window on a screen with two pixels to a point that smoothing is most of what the frame costs: on an M2 Air at
+ *  2940 x 1912, the island's beach and its forest, 25.1 and 28.1 ms drawn straight to the canvas; through the picture 27.5
+ *  and 29.8 ms at four samples, 23.7 and 25.4 ms at two (29 December 2026; the page's own frame time, the pixel watch held).
+ *  So the picture takes its samples from how dense the canvas is: where it has SMOOTH.dense pixels to a point or more, two
+ *  (eight samples a point at two pixels a point, where a plain screen's canvas has four), else four. Never none: the palms'
+ *  fronds are cut out by how many samples they cover. frame.set({ samples: 2 | 4 }) holds one for comparing, 'fit' lets go. */
+export const SAMPLES = [2, 4];
+export const SMOOTH = { dense: 1.5 };
+export const smoothFor = (ratio) => (ratio >= SMOOTH.dense ? 2 : 4);
 /** where the passes to come stand in the chain (lower runs first); the curve is always last */
 export const ORDER = { occlusion: 100, shafts: 200, glow: 300, blur: 400 };
 /** the curves that can be compared, and the one in use. start: the share of white at which the shoulder begins (1: none of
@@ -185,7 +195,7 @@ export function running(passes, { tier = 'full', on = true } = {}) {
 /** The frame of one renderer. mode: modeOf(); curve: a name of CURVES; behind: THE PAGE BEHIND, above. NULL where a picture
  *  of its own is asked for and cannot be had, or does not prove itself (THE WAY BACK, above): the caller then makes its
  *  canvas the old way and asks again with mode 'off'. */
-export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 4, behind = false } = {}) {
+export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 'fit', behind = false } = {}) {
   const born = mode;
   if (born === 'full' && !(R.capabilities.isWebGL2 && (R.extensions.has('EXT_color_buffer_float') || R.extensions.has('EXT_color_buffer_half_float')))) return null;
   const own = { setRenderTarget: R.setRenderTarget, getRenderTarget: R.getRenderTarget, render: R.render, setSize: R.setSize };
@@ -194,7 +204,8 @@ export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 4, be
   // inside: there is no picture, and the curve is inside the materials
   let half = born === 'full';
   const inside = () => born === 'lite';
-  const S = { tier: half ? 'full' : 'lite', on: born !== 'off', curve: curve in CURVES ? curve : DEFAULT, exposure: 1, behind: !!behind };
+  const S = { tier: half ? 'full' : 'lite', on: born !== 'off', curve: curve in CURVES ? curve : DEFAULT, exposure: 1, behind: !!behind, samples: SAMPLES.includes(samples) ? samples : null };          // (samples: null, by the canvas's density)
+  const smooth = () => S.samples ?? smoothFor(R.getPixelRatio?.() || 1);
   const passes = [], made = new Set(), px = new THREE.Vector2();
   let target = null, deep = false, dirty = false, flat = false, flatWas = false, seen = null, pair = null, gone = false, stale = false, hooked = false, drawn = false;
 
@@ -220,7 +231,7 @@ export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 4, be
     if (born !== 'full' || gone) return;
     R.getDrawingBufferSize(px);
     // (its numbers are stored as they are written: no second encoding by the card, which the colour space alone would ask for at eight bits)
-    target = new THREE.WebGLRenderTarget(Math.max(1, px.x), Math.max(1, px.y), { type: half ? THREE.HalfFloatType : THREE.UnsignedByteType, internalFormat: half ? 'RGBA16F' : 'RGBA8', samples, depthBuffer: true, stencilBuffer: true, colorSpace: THREE.SRGBColorSpace, generateMipmaps: false });
+    target = new THREE.WebGLRenderTarget(Math.max(1, px.x), Math.max(1, px.y), { type: half ? THREE.HalfFloatType : THREE.UnsignedByteType, internalFormat: half ? 'RGBA16F' : 'RGBA8', samples: smooth(), depthBuffer: true, stencilBuffer: true, colorSpace: THREE.SRGBColorSpace, generateMipmaps: false });
     target.texture.name = 'frame';
     target.isXRRenderTarget = true;          // three.js compiles for such a picture exactly as it does for the screen (WebGLPrograms; setProgram)
     deep = now().some((p) => p.depth);
@@ -232,10 +243,12 @@ export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 4, be
   function rest() { if (!target) return; R.properties.get(target).__ignoreDepthValues = !deep; set(target); }
   function fit() {
     stale = false; if (!target) return; R.getDrawingBufferSize(px);
-    if (target.width === Math.max(1, px.x) && target.height === Math.max(1, px.y)) return;
-    const home = bound() === target; target.setSize(Math.max(1, px.x), Math.max(1, px.y));
-    if (pair) for (const t of pair) t.setSize(target.width, target.height);
-    for (const p of made) p.size?.(target.width, target.height);
+    const w = Math.max(1, px.x), h = Math.max(1, px.y), same = target.samples === smooth();
+    if (same && target.width === w && target.height === h) return;
+    const home = bound() === target;
+    if (same) target.setSize(w, h); else build();          // (a denser or a plainer canvas: the picture is made again with its samples)
+    if (pair) for (const t of pair) t.setSize(w, h);
+    for (const p of made) p.size?.(w, h);
     if (home) rest();
   }
 
@@ -304,13 +317,15 @@ export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 4, be
       passes.push(pass); api.set({});
       return pass;
     },
-    /** the switches: on (the whole chain and its curve), curve, exposure, tier (of the chain), behind, pass: { name: on } */
-    set({ on, curve: c, exposure, tier, behind: b, pass } = {}) {
+    /** the switches: on (the whole chain and its curve), curve, exposure, tier (of the chain), behind, samples (SAMPLES, above:
+     *  one of them held, or 'fit'; the picture is made again), pass: { name: on } */
+    set({ on, curve: c, exposure, tier, behind: b, samples: n, pass } = {}) {
       const lit = S.on, cv = S.curve;
       if (on != null) S.on = !!on && born !== 'off';
       if (c != null && c in CURVES) S.curve = c;
       if (exposure > 0) S.exposure = +exposure;
       if (b != null) S.behind = !!b;
+      if (n != null && (n === 'fit' || SAMPLES.includes(n))) { S.samples = n === 'fit' ? null : n; if (target && target.samples !== smooth()) build(); }
       if (tier != null && TIERS.includes(tier)) S.tier = tier === 'full' && half ? 'full' : 'lite';
       for (const [n, v] of Object.entries(pass || {})) { const p = passes.find((x) => x.name === n); if (p) p.on = !!v; }
       const run = now();
@@ -349,7 +364,7 @@ export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 4, be
       rest();
       return true;
     },
-    read: () => ({ born, tier: S.tier, on: S.on, curve: S.curve, exposure: S.exposure, behind: S.behind, px: target ? [target.width, target.height] : null, half, inside: inside(), samples: target ? samples : 0, depth: deep,
+    read: () => ({ born, tier: S.tier, on: S.on, curve: S.curve, exposure: S.exposure, behind: S.behind, px: target ? [target.width, target.height] : null, half, inside: inside(), samples: target ? target.samples : 0, held: S.samples != null, depth: deep,
       passes: passes.slice().sort((a, b) => a.order - b.order).map((p) => ({ name: p.name, order: p.order, tier: p.tier, on: p.on !== false, runs: now().includes(p) })) }),
     dispose() {
       gone = true; for (const p of made) p.dispose?.(); made.clear(); if (pair) for (const t of pair) t.dispose(); pair = null;
