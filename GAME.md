@@ -184,12 +184,32 @@ order, the tier it runs at and its own switch, and one switch turns the whole ch
   on, which for the picture is the buffer its smoothed one is resolved into: what was drawn next would have been
   overwritten by the frame before. Seen in the browser on the island, after the sky's read of one pixel. The frame wraps
   the read and binds the picture again after it. Only tools read pixels today; the layers to come will.
-- **The pixel watch** (`fine.js`) is not touched. At each of its steps the picture costs what the canvas alone did or
-  less, so wherever the watch comes to rest a frame is no slower than it was there. Where it comes to rest is its own
-  matter, and within the first half minute it is fickle, before the frame as after it: it tries its last step for a second
-  and a half, one stalled frame fails the try, and then it waits 20 seconds, then 40. Because full pixels are cheaper now a
-  step down buys less, and at the island's beach it has been seen to stay at full pixels and 23 ms where it had come to
-  rest at 1.5 pixels a point and 18 ms: sharper and slower, by its own rule.
+- **The pixel watch** (`fine.js`) has one change, found through the frame. A page's frames come whole turns of the screen
+  apart: 16.7 ms, or 33.3 when one comes late. The watch judged a try by the middle frame, before it and at the step
+  tried. On main the island's shore costs 25 to 29 ms a picture at full pixels: more than half the frames come late, the
+  middle one is 33.3 ms, and a try at the last step (16.7) is kept. Through the picture the same views cost 23 ms: two
+  frames in five come late, the middle one is 16.7 ms, the same as at the last step, and the try was taken back as
+  having bought nothing. Arriving at the beach, the lagoon and the cliffs at dusk with the machine quiet, the first try
+  was taken back 7 times in 7 (40 frames in a hundred late before it, none at the step tried) and the picture left at two
+  pixels a point and 23 ms; the next try came 24 s later and was taken back 5 times in 7. With the machine busy as the
+  island came, frames were 25 ms and more and the try was kept, 5 times in 5. Now a try is judged by what the frames
+  take on the whole: their mean, hitches left out (`usual`: a frame two and a half times the middle one, or more, is a
+  hitch). A step up is judged the same way; judged by the middle frame it would stand where a frame in three comes
+  late, and the picture would then go down to its last step and up again for good. After it, the same arrivals: the try
+  is kept 2.2 s after the island is there, a step up follows at 8.7 s and at 15.3 s, and the picture rests at 1.5 pixels
+  a point, the beach at 17.0 to 17.3 ms, the lagoon at 17.9 to 18.2, the cliffs at dusk at 17.6 to 18.7. Main rests at
+  1.5 there too, at 17.9, 20.1 and 20.7 ms. A view that pixels cannot help is given its sharp picture back as before
+  (the check plays one). What changes on main's side: a view of 21 to 25 ms at full pixels was held there by the same
+  blindness, stuttering. Under the palms (24 ms on main, 22 through the picture) the watch now rests at 1.75 pixels a
+  point and 19.5 ms. By the house, in a room and beside a ship were not looked at.
+- **For whoever measures the watch.** A look that steps the page's clock (to clear the weather, say) hands the watch
+  frames of the stepped length: it tries, sees the same at the last step, and waits 20 s, then 40, then 80, so what is
+  read in the minutes after is the look's own doing, through the picture and on the old canvas alike. Take `FINE.long`
+  in hand while the clock is stepped, or do not step it.
+- **Left as it was.** When the machine is busy as the island comes, the last step itself can run long for some seconds,
+  and the watch then makes the stuff plain for as long as the page lives. Seen in 3 of the 5 arrivals through the
+  picture whose first try was kept before this change, and in none of 5 on the old canvas, which sat at one pixel a
+  point until the machine was calm. It belongs with the work on sixty pictures a second.
 - **Asked from the page.** `Y3K.game.frame()` says how the page was born, the tier, the curve, the picture's size and
   samples, and the passes. `Y3K.game.frame({ on, curve, exposure, tier, samples, pass })` sets them for a look.
 - **Looked at, and not.** A headless Chromium for everything above. A headless Firefox 157 with a profile of its own: the

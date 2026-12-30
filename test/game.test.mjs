@@ -1670,12 +1670,16 @@ ok('a waiting picture is not drawn again, and the standing hint is put away once
 const VS = 1000 / 60, r3 = (a) => a.map((x) => Math.round(x * 1000) / 1000);
 // A machine, for the watch: a sixty-a-second screen and a frame that costs `costOf(w)` ms. A frame not done by
 // the screen's next turn waits for the one after; `cap`: a browser that holds its pages to that many ms a frame.
+// `card`: the slow part is the card and not the page's own work (the island on his Mac). The frames still come whole
+// turns apart, but at the pace the card keeps: a picture of 24 ms comes a turn late a little under half the time
+// and on time the rest (measured, 29 Dec 2026), where 24 ms of the page's own work would make every frame two turns long.
 // Answers what the watch did ([what, the step, the second]) and how many times it tried fewer pixels.
-function play(w, rs, seconds, costOf, { cap = 0 } = {}) {
-  const did = [], t0 = w.trials; let ms = VS;
+function play(w, rs, seconds, costOf, { cap = 0, card = false } = {}) {
+  const did = [], t0 = w.trials; let ms = VS, owed = 0;
   for (let t = 0; t < seconds * 1000; t += ms) {
     const d = F.watch(w, ms, rs); if (d) did.push([d, w.level, Math.round(t / 1000)]);
-    ms = Math.max(cap, Math.ceil(costOf(w) / VS - 1e-9) * VS);
+    if (card) { owed += Math.max(VS, costOf(w)); ms = Math.max(1, Math.floor(owed / VS + 1e-9)) * VS; owed -= ms; }
+    else ms = Math.max(cap, Math.ceil(costOf(w) / VS - 1e-9) * VS);
   }
   return { did, tried: w.trials - t0 };
 }
@@ -1760,6 +1764,32 @@ ok('fewer pixels are given back where they buy nothing: a page slow with its own
   // half and half (9 and 9): the bottom keeps up, and the climb stops where the frames would miss again
   w = F.createWatch(); const m = machine(MAC, 9, 9); got = play(w, MAC, 120, m);
   assert.ok(w.level > 0 && m({ level: w.level }) <= VS && m({ level: w.level - 1 }) > VS, 'settled at ' + w.level);
+});
+ok('frames come whole turns of the screen apart: a try is judged by what they take on the whole, not by the middle one', () => {
+  // The island's shore on his Mac, once the frame had made its full pixels cheaper (29 Dec 2026): the card needs 23 to
+  // 24 ms a picture at two pixels a point, so three frames in five come on time and two a turn late. The middle frame
+  // is a short one, as it is at the last step where none comes late: judged by it fewer pixels bought nothing, and
+  // the picture went back to its stutter (two tries in 26 s, both taken back). On the whole they are 23 ms against 16.7
+  const short = Array(18).fill(VS), late = Array(12).fill(2 * VS);
+  assert.ok(Math.abs(F.usual([...short, ...late]) - 1.4 * VS) < 1e-6 && 1.4 * VS > F.FINE.long, 'two in five a turn late: 23 ms on the whole, and long');
+  assert.ok(Math.abs(F.usual([...short, 400, 250, 90]) - VS) < 1e-6, 'hitches among them are left out, as the middle one leaves them');
+  assert.equal(F.usual([]), 0);
+  const m = machine(MAC, 2, 22); let w = F.createWatch(), got = play(w, MAC, 120, m, { card: true });
+  assert.equal(got.did[0][1], MAC.length - 1); assert.ok(got.did[0][2] <= 3 && got.tried === 1, 'turned down within a few seconds, at its first try: ' + JSON.stringify(got.did));
+  assert.equal(w.level, 1, 'and climbed back to the finest step whose frames are not long: ' + JSON.stringify(got.did));
+  assert.ok(m({ level: 1 }) < F.FINE.long && m({ level: 0 }) > F.FINE.long && m({ level: 0 }) < 1.5 * VS, 'under half its frames were late at the finest');
+  assert.ok(got.did[got.did.length - 1][2] <= 30, 'there within half a minute'); assert.equal(w.plain, false);
+  // …and a view that pixels cannot help (the same share of frames late at every step) still gets its sharp picture back
+  w = F.createWatch(); got = play(w, MAC, 600, () => 24, { card: true });
+  assert.ok(got.tried >= 2 && got.tried <= 6 && got.did.every((d, i) => d[0] === 'ratio' && d[1] === (i % 2 ? 0 : MAC.length - 1)), 'each try given back: ' + JSON.stringify(got.did));
+  assert.deepEqual([w.level, w.plain], [0, false]);
+  // a step up is judged the same way: one whose frames come late one time in three is taken back, each time later.
+  // The middle frame would have let it stand, and the picture would then have gone down to its last step and up again
+  w = F.createWatch(); w.level = 3; got = play(w, MAC, 900, (x) => (x.level >= 2 ? 5 : 22.5), { card: true });
+  assert.equal(w.level, 2, JSON.stringify(got.did)); assert.equal(got.tried, 0, 'never down to the last step: ' + JSON.stringify(got.did));
+  const back = got.did.filter((d, i) => i && d[1] > got.did[i - 1][1]).map((d) => d[2]);
+  assert.ok(back.length >= 2 && back.length <= 8, 'taken back a few times in the quarter hour: ' + back);
+  for (let i = 2; i < back.length; i += 1) assert.ok(back[i] - back[i - 1] > 1.5 * (back[i - 1] - back[i - 2]), 'each wait longer than the last: ' + back);
 });
 ok('where there is room again it is turned back up, a step at a time; a step up that had to be taken back makes it slower to try', () => {
   // turned down to the fourth step, and then the machine has room (5 ms at the finest): a step every half minute

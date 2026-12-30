@@ -26,6 +26,19 @@
 // last step is too slow, its stuff is made plain. A step up that had to be
 // taken back makes the next look up twice as slow to come.
 //
+// How long the frames are, at a try, is what they take on the whole: their
+// mean, the hitches among them left out (usual, below). It was once the middle
+// frame, and that one cannot tell. A page's frames come whole turns of the
+// screen apart, one turn or two. Where the card needs 23 ms for a picture, two
+// frames in five come a turn late and three on time: the middle frame is a
+// short one, the same as at the last step, where none comes late. So fewer
+// pixels seemed to buy nothing there, and the picture went back to its
+// stutter and waited 20 s, then 40 (measured, 29 Dec 2026, on the island's
+// shore once its full pixels had come down from 25 ms and more to 23: two
+// tries in 26 s, both taken back, 40 frames in a hundred late before and none
+// after). A step up is judged the same way, or it would be let stand where
+// one frame in three comes late, and the picture would go down and up for good.
+//
 // Nothing here touches the page or three.js: numbers in, numbers out
 // (test/game.test.mjs).
 
@@ -40,6 +53,7 @@ export const FINE = {
   settle: 0.5,                // s after a change before frames are counted (the canvas's first frames are not yet its own)
   trial: 1.5,                 // s of frames counted at the step tried
   gain: 0.8,                  // fewer pixels are kept only if the frames there are this share of what they were, or shorter
+  hitch: 2.5,                 // a frame this many times the middle one among those counted, or more, is a hitch: left out of what they take on the whole
   quick: 4,                   // s of good frames before a step up, just after fewer pixels were kept
   look: 30,                   // s of good frames before a step up, otherwise
   wary: 16,                   // …the wait to look up grows to at most this many times `look`, after steps up that had to be taken back
@@ -67,6 +81,9 @@ export const createWatch = () => ({ level: 0, plain: false, mean: 16.7, hold: FI
   phase: '', why: '', from: 0, before: 0, ring: [], got: [], t: 0, trials: 0 });
 // the middle one of some frame times: a hitch among them does not move it
 const middle = (a) => { const b = [...a].sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 0; };
+// what some frames take on the whole: their mean, the hitches among them left out. A hitch does not move it, as it
+// does not move the middle one; frames that come a turn of the screen late count for what they are
+export const usual = (a) => { const top = FINE.hitch * middle(a); let n = 0, sum = 0; for (const x of a) if (x <= top) { n += 1; sum += x; } return n ? sum / n : 0; };
 
 // It was away (the tab hidden, the void left): what it was in the middle of is dropped, and a try under way is
 // taken back (the frames it counted were not all its own). Answers 'ratio' when that changed the step.
@@ -91,7 +108,7 @@ export function watch(w, ms, rs) {
   if (w.phase === 'trial') {
     w.got.push(Math.min(ms, 1000)); w.t += dt;
     if (w.t < FINE.trial || w.got.length < 3) return null;
-    const after = middle(w.got), why = w.why;
+    const after = usual(w.got), why = w.why;
     w.got = [];
     w.phase = ''; w.why = ''; w.slow = 0; w.good = 0; w.hold = FINE.settle;
     if (why === 'down') {
@@ -111,7 +128,7 @@ export function watch(w, ms, rs) {
     w.good = 0; w.calm = 0; w.slow += Math.min(dt, 0.1);
     if (w.slow < FINE.patience) return null;
     w.slow = 0;
-    if (w.level < floor) { w.why = 'down'; w.from = w.level; w.before = middle(w.ring); w.level = floor; w.phase = 'settle'; w.hold = FINE.settle; w.trials += 1; return 'ratio'; }
+    if (w.level < floor) { w.why = 'down'; w.from = w.level; w.before = usual(w.ring); w.level = floor; w.phase = 'settle'; w.hold = FINE.settle; w.trials += 1; return 'ratio'; }
     if (!w.plain) { w.plain = true; w.hold = 2 * FINE.again; return 'plain'; }        // at the bottom already: its stuff is made plain
     w.hold = 3 * FINE.again; return null;                                     // nothing is left to turn down
   }
@@ -120,7 +137,7 @@ export function watch(w, ms, rs) {
   if (w.back > FINE.again && (w.calm += dt) >= FINE.look) { w.back = FINE.again; w.calm = 0; }     // good for a while: the next try is quick again
   if (w.level > 0) {
     w.good += dt;
-    if (w.good >= w.wait) { w.good = 0; w.why = 'up'; w.from = w.level; w.before = middle(w.ring); w.level -= 1; w.phase = 'settle'; w.hold = FINE.settle; return 'ratio'; }
+    if (w.good >= w.wait) { w.good = 0; w.why = 'up'; w.from = w.level; w.before = usual(w.ring); w.level -= 1; w.phase = 'settle'; w.hold = FINE.settle; return 'ratio'; }
   }
   return null;
 }
