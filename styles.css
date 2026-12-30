@@ -5170,7 +5170,7 @@ body.in-code .home-panel-head { display: none; }
   animation: cx-in 0.16s ease-out both; }
 @keyframes cx-in { from { opacity: 0; transform: translateY(-4px) scale(0.985); } to { opacity: 1; transform: none; } }
 :root[data-motion="less"] :is(.code-root .cx-panel, .cup-panel) { animation: none; }
-:root:is([data-gfx="smooth"], [data-gfx="low"]) :is(.code-root .cx-panel, .cup-panel) { backdrop-filter: none; -webkit-backdrop-filter: none; background: #15171d; }
+:root[data-gfx="smooth"] .code-root .cx-panel, :root[data-gfx="low"] .code-root .cx-panel { backdrop-filter: none; -webkit-backdrop-filter: none; background: #15171d; }
 .cx-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; margin: 0 0 9px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .cx-title { color: #9aa0ab; }
 .cx-sum { margin-left: auto; color: #b9bec8; font-variant-numeric: tabular-nums; }
@@ -5224,6 +5224,7 @@ body.in-code .home-panel-head { display: none; }
    While it holds the computer awake the cup glows as keep going's loop and burn's flame do (the toolbar's glyphs,
    further down), in a pale gold of its own (render/unimat.js MORNING): the time chosen wears it too. */
 .cup-panel { width: min(396px, calc(100vw - 24px)); --glow: 255, 232, 148; }
+:root[data-glass="none"] .cup-panel { background: #15171d; }   /* (no blur, by the drawing level or by Settings: solid, so that no words behind it show through) */
 .cup-panel [hidden] { display: none; }
 .cup-panel:focus { outline: none; }   /* (it holds the keyboard itself only where nothing in it can be pressed) */
 .cup-says { margin-top: 2px; font-size: 1.08rem; font-weight: 550; line-height: 1.35; }
@@ -5251,8 +5252,9 @@ body.in-code .home-panel-head { display: none; }
 .cup-row:hover .tog-sw { border-color: rgba(220, 226, 233, 0.5); }
 .cup-row[aria-checked="true"] .tog-sw { background: linear-gradient(180deg, #eef1f4, #b8bfc9); border-color: rgba(255, 255, 255, 0.55); }
 .cup-row[aria-checked="true"] .tog-sw::after { transform: translateX(15px); background: #1c1f24; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
-.cup-panel .cx-roomopt:focus-visible, .cup-row:focus-visible { outline: 1.5px solid rgba(214, 224, 244, 0.85); outline-offset: 2px; }
+.cup-panel :is(.cx-roomopt, .cv-link):focus-visible, .cup-row:focus-visible { outline: 1.5px solid rgba(214, 224, 244, 0.85); outline-offset: 2px; }
 .cup-row:focus-visible { outline-offset: 0; background: none; }
+.cup-panel .cv-link { border-radius: 3px; }
 .cup-line { display: block; margin-top: 8px; padding: 8px 11px; border-radius: 9px; font-size: 0.76rem; color: #cfd4dd; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.07); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 .cv-bar .cv-glyphbtn.cv-cup { isolation: isolate; --glow: 255, 232, 148; }
 .cv-bar .cv-glyphbtn.cv-cup[hidden] { display: none; }   /* (a glyph button's own display would beat it: not a Mac, no cup) */
