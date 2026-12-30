@@ -1364,7 +1364,12 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // its seat a third of that); and a ship somebody stands on holds its deck level under them
   const SHIP_AIR = [{ wind: null, calm: false, level: false, soft: 1 }, { wind: null, calm: true, level: false, soft: 1 }, { wind: null, calm: false, level: true, soft: 1 }];
   const shipAir = (flown = false, stood = false) => { const a = SHIP_AIR[flown && calmEye() ? 1 : stood ? 2 : 0]; a.wind = weatherHere()?.wind || null; if (flown) a.soft = inSeat() ? 0.35 : 1; return a; };
-  const wetAt = (x, z) => K.world.wet(x, z);          // (over water a ship's legs have nothing to stand on: ships.js SETTLE)
+  // WATER UNDER A SHIP: where the world says no ground stands at or over the sea's level and, where the place has a
+  // ground that says how deep its sea is, that there is one over it (a dry world's low ground is not water). A ship's
+  // legs have nothing to stand on there (ships.js SETTLE); in the void, whose floor is water one walks on, it stands
+  // on them as it always did.
+  const waterAt = (x, z) => K.world.wet(x, z) && !(K.world.ground?.depth && !(K.world.ground.depth(x, z) > 0));
+  const wetAt = (x, z) => !!K.world.ground && waterAt(x, z);
   // the ships no one flies: they slow to a hover and ride it (ships.js), and a body standing on one goes with it
   function drift(dt) {
     for (const sh of K.world.ships) {
@@ -1383,7 +1388,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
   // litter and soil some, grass and rock hardly any)
   const WET_UNDER = { wet: true }, UNDER = { wet: false, tint: [0, 0, 0], dry: 1 }, SOIL = [0.2, 0.15, 0.1], LOOSE = { sand: 1, litter: 0.3, grass: 0.12, rock: 0.06, shore: 0.1 };
   const groundUnder = (x, z) => {
-    if (K.world.wet(x, z)) return WET_UNDER;
+    if (waterAt(x, z)) return WET_UNDER;
     const G = K.world.ground; let is = soilAt(x, z) ? 'litter' : 'sand', dark = 1, dry = LOOSE[is], c = null;
     if (K.place === 'island' && G) {
       const k = cover(G, x, z), h = G.height(x, z);
@@ -1400,7 +1405,7 @@ export function createGameView({ toast = () => {}, toSocieties = null, storage =
     const A = K.wake ||= createWake(V.scene, { lite: K.lite }), W = tipped || list.length ? weatherHere() : null, damp = clamp(0.35 * (K.world.damp ?? 0.7) + 0.5 * (W?.cloud || 0) + (W?.rain > 0 ? 0.4 : 0), 0, 1);
     ringT -= dt;
     A.wash(list, groundUnder, dt, K.clock);
-    if (ringT <= 0 && dt > 0) { ringT = 0.14; for (const e of list) if (e.jet && K.world.wet(e.p[0], e.p[2])) V.drop(e.p[0], e.p[2], 0.04 + 0.22 * e.k); }
+    if (ringT <= 0 && dt > 0) { ringT = 0.14; for (const e of list) if (e.jet && waterAt(e.p[0], e.p[2])) V.drop(e.p[0], e.p[2], 0.04 + 0.22 * e.k); }
     let i = 0; for (const sh of K.world.ships) { const T = TIPS[sh.kind]; if (!T) continue; const k = tipsOn(sh, damp); for (const q of T) { const p = posePoint(sh, q); A.tip(i++, p[0], p[1], p[2], k, dt, K.clock); } }
     if (W?.wind) { windXZ[0] = W.wind[0] || 0; windXZ[1] = W.wind[2] || 0; }
     A.update(K.clock, K.renderer.domElement.height / (2 * Math.tan(K.camera.fov * Math.PI / 360)), windXZ);

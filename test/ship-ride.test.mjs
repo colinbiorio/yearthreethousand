@@ -468,7 +468,7 @@ ok('the wake keeps its budget, and the view only hands it what the rule says: so
   assert.ok(/new THREE\.Points\(G, M\)/.test(wake) && (wake.match(/new THREE\.(Points|Mesh|Sprite)\(/g) || []).length === 1, 'one set of points for all of it');
   assert.ok(wake.includes('depthWrite: false') && !/AdditiveBlending/.test(wake), 'it is dust and water, not light');
   assert.ok(wake.includes('Math.min(dt, 0.05)'), 'a long frame begins no more than a short one');
-  assert.ok(view.includes('const list = washOf(K.world.ships, floorAt)') && view.includes('createWake(V.scene, { lite: K.lite })') && view.includes('A.wash(list, groundUnder, dt, K.clock);') && view.includes('if (K.world.wet(x, z)) return WET_UNDER;'));
+  assert.ok(view.includes('const list = washOf(K.world.ships, floorAt)') && view.includes('createWake(V.scene, { lite: K.lite })') && view.includes('A.wash(list, groundUnder, dt, K.clock);') && view.includes('if (waterAt(x, z)) return WET_UNDER;') && view.includes('if (e.jet && waterAt(e.p[0], e.p[2])) V.drop('));
   assert.ok(view.includes('if (K.wake && K.wake.scene !== V.scene) { K.wake.dispose(); K.wake = null; }') && view.includes('kept.wake?.dispose();'), 'it goes with its place');
   assert.ok(view.includes('const k = tipsOn(sh, damp);') && view.includes('stirred(dt, V);'));
 });
@@ -515,7 +515,7 @@ ok('over water there is nothing to stand on: where the view says it is wet a shi
     fly(d, { move: [0, 0], yaw: Math.PI, down: true }, 14, 60, null, { floorAt: () => 0, wet: () => false }); assert.ok(d.gear === 1 && Math.abs(d.p[1] - S.keel - G.len) < 1e-6, kind + ': over ground, on its legs');
   }
   const view = read('src/game/view.js');
-  assert.ok(view.includes('const wetAt = (x, z) => K.world.wet(x, z);') && (view.match(/wet: wetAt/g) || []).length === 2, 'the view tells the rule where it is wet, for the ship that is flown and the ones that are not');
+  assert.ok(view.includes('const waterAt = (x, z) => K.world.wet(x, z) && !(K.world.ground?.depth && !(K.world.ground.depth(x, z) > 0));') && view.includes('const wetAt = (x, z) => !!K.world.ground && waterAt(x, z);') && (view.match(/wet: wetAt/g) || []).length === 2, 'the view tells the rule where it is wet, for the ship that is flown and the ones that are not');
 });
 ok('setting down: the last metres of a descent slow, so its legs are down before its feet meet the ground, and it meets it gently; its legs take its weight: it goes down onto them, comes up again once and stands a little down on them; rising, it is off them; the same at 30 and 120 frames a second', () => {
   const land = (kind, fps) => {

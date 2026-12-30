@@ -356,7 +356,10 @@ the body first. What is in so far:
   sinking they take away (`SETTLE.flare`; a dart that came down with its engines nearly out burns at four fifths of
   its cruise as its feet meet the ground), and they spool down in about half a second once it stands, so what it
   stirs is strongest in the last metres and just after. Over water there is nothing to stand on: the rule is told
-  what is under it (`wet`, the world's own `wet`), its legs stay folded there, and it comes down onto its keel.
+  what is under it (`wet`; the view's `wetAt`), its legs stay folded there, and it comes down onto its keel. Water is
+  where the world says no ground stands at the sea's level and the place's ground says a sea lies over it: a dry
+  world's low ground is not water (dust rises from it, not spray), and in the void, whose floor is water one walks
+  on, a ship stands on its legs as it always did.
 - Ships in space (`space/space.js`) have their own frame and are as they were, but for the calm setting; their flames
   and the shipyard's burn as they are asked, as before; nothing is stirred there. Not done: control surfaces that
   move, puffs from small thrusters in airless space, palms and grass that bend in a ship's wash, and the streak left
