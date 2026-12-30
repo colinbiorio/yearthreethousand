@@ -228,7 +228,7 @@ const wob = (x, ph) => (lean(x + ph) + 0.6 * lean(x * 1.618 + ph * 2.3 + 1.7) + 
 // never upward. Its nozzles turn no further from astern than its SWIVEL (the skiff's right down; the great ones' part of
 // the way: the carrier has thrusters under it for the rest), and swing there at JET_RATE, not at once. s.lift is how
 // hard what holds it up works (those thrusters under the carrier are as bright): most as it rises, some as it hangs
-// still, less as its speed carries it, least as it sinks.
+// still, less as its speed carries it, least as it sinks (until the ground is near and it burns to slow itself: SETTLE).
 export const SWIVEL = { skiff: Math.PI / 2, dart: 1.2, dhow: 1.0, ark: 0.75, carrier: 0.6 };
 export const JET_PUSH = 3, JET_RATE = 3.5;
 // LANDING GEAR (Colin, 19 Nov 2026: "landing gear would be sick"). Each kind's legs: where they hinge under it (y, and
@@ -251,8 +251,11 @@ export const gearWanted = (S, G, over, speed) => over < 3 * G.len + 2 && speed <
 // come down. Then its legs take its weight (stepRide): they give `give` of their length at most; as its feet meet the
 // ground it goes down onto them by about `dip` of that and comes up again, and it stands `sit` of it down while it
 // stands, so that rising, its legs lengthen before its feet leave the ground. (s.ride.press: how far its legs are
-// pressed, metres; ships/gear.js draws them as much shorter.)
-export const SETTLE = { rate: 2, least: 1.2, give: 0.35, dip: 0.8, sit: 0.25 };
+// pressed, metres; ships/gear.js draws them as much shorter.) What slows it is its engines: the more of its sinking the
+// cushion holds back, the harder they burn, up to `flare` of their burn at its own speed over all the rest (the flare
+// of a landing: it is what throws the ground out from under it, washOf), and they are out again as its feet take it.
+// Over water there is nothing to stand on: where `wet` says so its legs stay folded, and it comes down to its keel.
+export const SETTLE = { rate: 2, least: 1.2, give: 0.35, dip: 0.8, sit: 0.25, flare: 0.8 };
 // a way in the world (a direction, not a place) in a ship's own frame, turned as it is turned: posePoint, undone
 export function toPose(s, [X, Y, Z], rule = false) {
   const [tilt, yaw, bank] = rule ? [s.tilt || 0, s.yaw, s.bank || 0] : drawnOf(s);
@@ -471,7 +474,7 @@ export function lightLine(L, ahead = '') {
 
 // One step of a ship under the hands (inp: move [right, forward], yaw and pitch of the eye, up, down, sprint), over a
 // floor (floorAt(x, z): the water's or the ground's height there) and against what is solid (solid([x, y, z])).
-export function stepShip(s, inp, dt, { floorAt = () => 0, solid = () => false, air = null } = {}) {
+export function stepShip(s, inp, dt, { floorAt = () => 0, solid = () => false, air = null, wet = null } = {}) {
   const S = kindOf(s);
   s.t += dt;
   // its heading turns toward where the eye looks (the eye looks along −Z at its yaw 0: the way a body faces is that plus
@@ -498,7 +501,8 @@ export function stepShip(s, inp, dt, { floorAt = () => 0, solid = () => false, a
   const nose = noseOf(s), top = speedAt(S, thr) * (1 - R.drag * Math.sin(s.bank || 0) ** 2);   // (RIDE, 2: a hard turn costs)
   const lift = ((inp.up ? 1 : 0) - (inp.down ? 1 : 0)) * S.climb;
   const h = S.length * 0.48;
-  let asked = [0, 0, 0];                                 // the speed asked of it (its thrusters point for it, below)
+  let asked = [0, 0, 0], flare = 0;                      // the speed asked of it (its thrusters point for it, below); how much of its sinking the ground's cushion holds back
+  const dry = !wet || !wet(s.p[0], s.p[2]), G = GEAR[s.kind] || GEAR.skiff;          // (over water its legs have nothing to stand on)
   if (L) stepLight(s, S, dt);
   if (L && L.phase !== 'gather') {
     // in the light: the way its nose points (coming out, level along its heading), no faster than CAP itself; through what
@@ -515,7 +519,7 @@ export function stepShip(s, inp, dt, { floorAt = () => 0, solid = () => false, a
     const a = S.accel * dt * Math.max(1, top / S.speed, Math.hypot(s.v[0], s.v[1], s.v[2]) / S.speed);
     for (let i = 0; i < 3; i++) s.v[i] = toward(s.v[i], target[i], (Math.abs(target[i]) < Math.abs(s.v[i]) || target[i] * s.v[i] < 0 ? BRAKE : 1) * a);
     // (the ground's cushion, SETTLE: the last metres of a descent slow)
-    if (s.v[1] < 0) { const room = s.p[1] - floorAt(s.p[0], s.p[2]) - Math.max(S.keel * Math.abs(Math.cos(s.tilt)), h * Math.abs(Math.sin(s.tilt))) - (GEAR[s.kind] || GEAR.skiff).len; s.v[1] = Math.max(s.v[1], -Math.max(SETTLE.least, SETTLE.rate * room)); }
+    if (s.v[1] < 0) { const room = s.p[1] - floorAt(s.p[0], s.p[2]) - Math.max(S.keel * Math.abs(Math.cos(s.tilt)), h * Math.abs(Math.sin(s.tilt))) - (dry ? G.len : 0), most = Math.max(SETTLE.least, SETTLE.rate * room); if (lift < 0) flare = Math.max(0, 1 - most / S.climb); s.v[1] = Math.max(s.v[1], -most); }
     // what is solid stops it: its middle, its bow and stern, its edges (outriggers', wings' tips), turned as it is turned,
     // looked at every fifth of a metre of its way, so a quick ship does not pass through a thin wall between two steps
     const pts = [[0, 0, 0], [0, 0.1, h], [0, 0.1, -h], ...S.edges];
@@ -527,8 +531,8 @@ export function stepShip(s, inp, dt, { floorAt = () => 0, solid = () => false, a
     }
   }
   // never lower than its keel over the water or the ground; nose up or down, its stern or its bow is what is lowest
-  const floor = floorAt(s.p[0], s.p[2]), G = GEAR[s.kind] || GEAR.skiff;
-  s.gear = toward(s.gear ?? 1, gearWanted(S, G, s.p[1] - floor - S.keel, Math.hypot(s.v[0], s.v[1], s.v[2])) ? 1 : 0, dt / GEAR_TIME);
+  const floor = floorAt(s.p[0], s.p[2]);
+  s.gear = toward(s.gear ?? 1, dry && gearWanted(S, G, s.p[1] - floor - S.keel, Math.hypot(s.v[0], s.v[1], s.v[2])) ? 1 : 0, dt / GEAR_TIME);
   const low = floor + Math.max(S.keel * Math.abs(Math.cos(s.tilt)), h * Math.abs(Math.sin(s.tilt))) + G.len * s.gear;
   if (s.p[1] < low) { s.p[1] = low; if (s.v[1] < 0) s.v[1] = 0; }
   // banked into the turn asked of it as a plane is, and out of it, on its spring (RIDE, 1), and never past the room it
@@ -540,15 +544,17 @@ export function stepShip(s, inp, dt, { floorAt = () => 0, solid = () => false, a
   if (Math.abs(s.bank) > room) { s.bank = Math.sign(s.bank) * room; s.roll = 0; }
   if (bank === 0 && Math.abs(s.bank) < 1e-9 && Math.abs(s.roll) < 1e-9) { s.bank = 0; s.roll = 0; }
   s.room = room;
-  // (s.drive is what is asked of its engines this moment: rising works them, sinking hardly, and pressed down onto what
-  // it stands on, not at all; s.thrust is that, eased, as it ever was; how its flames come up to it is its ride's: JETS)
-  s.drive = Math.min(1.4, Math.abs(mz) * (1 + 0.4 * Math.min(1, thr / THROTTLE.notches) + (L ? 0.4 : 0)) + (lift > 0 ? 0.25 : s.p[1] > low + 0.02 ? 0.06 : 0) * Math.abs(lift) / S.climb + 0.1 * Math.abs(mx));
+  // (s.drive is what is asked of its engines this moment: rising works them, sinking hardly, until the ground is near:
+  // there they burn to slow it, SETTLE's flare; and pressed down onto what it stands on, not at all; s.thrust is that,
+  // eased, as it ever was; how its flames come up to it is its ride's: JETS)
+  if (!(s.p[1] > low + 0.02)) flare = 0;
+  s.drive = Math.min(1.4, Math.abs(mz) * (1 + 0.4 * Math.min(1, thr / THROTTLE.notches) + (L ? 0.4 : 0)) + (lift > 0 ? 0.25 : s.p[1] > low + 0.02 ? 0.06 + SETTLE.flare * flare : 0) * Math.abs(lift) / S.climb + 0.1 * Math.abs(mx));
   s.thrust += (s.drive - s.thrust) * k(4);
   // its thrusters: against what holds it up and what sends it the way asked (never pushing it down), swung there
   const push = [(JET_PUSH * asked[0]) / S.speed, Math.max(0.15, 1 + (JET_PUSH * asked[1]) / S.speed), (JET_PUSH * asked[2]) / S.speed];
   s.jet = swing(s.jet || [0, 0, -1], jetFor(s, push), JET_RATE * dt);
   const rising = Math.max(0, s.v[1]) / S.climb, under = 1 - Math.min(1, Math.hypot(s.v[0], s.v[2]) / S.speed);
-  s.lift = (s.lift || 0) + (Math.min(1.4, inp.down ? 0.08 : 0.3 + 0.25 * under + (inp.up ? 0.5 : 0) + 0.5 * Math.min(1, rising)) - (s.lift || 0)) * k(3);
+  s.lift = (s.lift || 0) + (Math.min(1.4, inp.down ? 0.08 + 0.9 * flare : 0.3 + 0.25 * under + (inp.up ? 0.5 : 0) + 0.5 * Math.min(1, rising)) - (s.lift || 0)) * k(3);
   return stepRide(s, dt, { floor, low, air });
 }
 

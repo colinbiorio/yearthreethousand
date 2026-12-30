@@ -201,7 +201,7 @@ ok('drawn: the hull is turned as it rides, the seated figure with it; the game s
   assert.ok(hull.includes("import { drawnOf, JETS, burn, burnOf } from '../ships.js';") && hull.includes('const d = drawnOf(s);') && hull.includes('body.rotation.set(d[0], d[1], d[2]);'));
   assert.ok(view.includes('drawn = ship ? drawnOf(ship) : null') && view.includes("SHIPE.set(drawn[0], drawn[1], drawn[2], 'YXZ')"));
   assert.ok(view.includes('const d = drawnOf(sh); return { kind: sh.kind, p: [sh.p[0], sh.p[1] + (sh.bob || 0), sh.p[2]]'));
-  assert.ok(view.includes('air: shipAir(true) }') && view.includes('air: sh.sub ? null : shipAir(false, K.body.on === sh) }') && view.includes('SHIP_AIR[flown && calmEye() ? 1 : stood ? 2 : 0]') && view.includes('if (flown) a.soft = inSeat() ? 0.35 : 1;'));
+  assert.ok(view.includes('air: shipAir(true), wet: wetAt }') && view.includes('air: sh.sub ? null : shipAir(false, K.body.on === sh), wet: wetAt }') && view.includes('SHIP_AIR[flown && calmEye() ? 1 : stood ? 2 : 0]') && view.includes('if (flown) a.soft = inSeat() ? 0.35 : 1;'));
   assert.ok(/const calmEye = \(\) => [^;]*still0\?\.matches/.test(view), 'the system\'s own setting for less motion is heard');
 });
 // ---- THE EYE THAT TRAILS (ships/seat.js TRAIL): a ship and the eye over it, stepped together as the view steps them
@@ -452,11 +452,55 @@ ok('the wake keeps its budget, and the view only hands it what the rule says: so
   assert.ok(/new THREE\.Points\(G, M\)/.test(wake) && (wake.match(/new THREE\.(Points|Mesh|Sprite)\(/g) || []).length === 1, 'one set of points for all of it');
   assert.ok(wake.includes('depthWrite: false') && !/AdditiveBlending/.test(wake), 'it is dust and water, not light');
   assert.ok(wake.includes('Math.min(dt, 0.05)'), 'a long frame begins no more than a short one');
-  assert.ok(view.includes('const list = washOf(K.world.ships, floorAt)') && view.includes('createWake(V.scene, { lite: K.lite })') && view.includes('A.wash(list, groundUnder, dt, K.clock);') && view.includes("const groundUnder = (x, z) => (K.world.wet(x, z) ? 'water' : soilAt(x, z) ? 'soil' : 'sand');"));
+  assert.ok(view.includes('const list = washOf(K.world.ships, floorAt)') && view.includes('createWake(V.scene, { lite: K.lite })') && view.includes('A.wash(list, groundUnder, dt, K.clock);') && view.includes('if (K.world.wet(x, z)) return WET_UNDER;'));
   assert.ok(view.includes('if (K.wake && K.wake.scene !== V.scene) { K.wake.dispose(); K.wake = null; }') && view.includes('kept.wake?.dispose();'), 'it goes with its place');
   assert.ok(view.includes('const k = tipsOn(sh, damp);') && view.includes('stirred(dt, V);'));
 });
+ok('dust is the ground\'s own: the view says the floor\'s colour where the wash lands and how loose and dry it lies (the island\'s surfaces as its rocks\' feet have them; wet sand at the water\'s edge less and darker; grass and rock hardly any), the wake makes it a little paler, throws it out in a ring that rolls up at its edge, and lights it with the place\'s own lamps', () => {
+  const wake = read('src/game/ships/wake.js'), view = read('src/game/view.js');
+  assert.ok(view.includes("import { blockCells, FOOT } from './island/rocks.js';") && view.includes('const k = cover(G, x, z), h = G.height(x, z);') && view.includes('c ||= FOOT[is];'), 'the floor\'s own colour, not a chosen one');
+  assert.ok(view.includes('LOOSE = { sand: 1, litter: 0.3, grass: 0.12, rock: 0.06, shore: 0.1 }') && view.includes('const w = 1 - smooth(0.15, 0.4, h); dark = 1 - 0.55 * w; dry = 1 - 0.7 * w;'), 'less and darker off wet sand');
+  assert.ok(wake.includes('export const WAKE_PALE = 0.25, WAKE_SKY = 1;') && wake.includes('g.tint[c] = Math.min(0.95, (on.tint || STUFF.ground)[c] * (1 + WAKE_PALE) + 0.03);') && wake.includes('Math.max(0, Math.min(1, on.dry ?? 1))'));
+  assert.ok(wake.includes('aTo.y * (k < 0.5 ? s * s : 1.0)') && wake.includes('wet ? 0.55 + 0.9 * R() : 0.8 + 0.4 * R()'), 'a ring, rolling up as it slows');
+  assert.ok(wake.includes('o.isDirectionalLight && o.visible') && wake.includes('o.isHemisphereLight && o.visible') && wake.includes('#include <colorspace_fragment>') && !/uDay/.test(wake), 'lit by the lamps that are there');
+  assert.ok(wake.includes('smoothstep(-0.15, 0.5, vK.z - q.y * vK.w)'), 'no edge cut where it meets the floor');
+  assert.ok(view.includes('windXZ[0] = W.wind[0] || 0; windXZ[1] = W.wind[2] || 0;') && wake.includes('p.xz += uWind * soft * (t - s / hold);'), 'it goes with the wind');
+});
 // ---- setting down (ships.js SETTLE)
+ok('the flare of a landing: coming down from high its engines hardly burn; in the last metres they burn to slow it, harder the nearer the ground, and the ground under it is stirred hardest as its feet meet it; within a second of standing they are out and nothing is stirred', () => {
+  for (const kind of KINDS) {
+    const S = SP.KIND[kind], G = SP.GEAR[kind], stand = S.keel + G.len;
+    const s = SP.placeShip({ p: [0, 0, 0], yaw: 0 }, () => 0, kind); s.p[1] = stand + 60; s.gear = 0;
+    const seen = { high: 0, near: 0, kNear: 0, met: null, after: 1, kAfter: 1 };
+    fly(s, { move: [0, 0], yaw: Math.PI, down: true }, 16, 60, (t) => {
+      const room = s.p[1] - stand, b = SP.burn(s), k = SP.washOf([s], () => 0, []).reduce((a, e) => Math.max(a, e.k), 0);
+      if (t > 1.5 && room > S.climb / SP.SETTLE.rate + 2) seen.high = Math.max(seen.high, b);          // (once the burn it hung with has died down)
+      if (room < 0.5) { seen.near = Math.max(seen.near, b); seen.kNear = Math.max(seen.kNear, k); }
+      if (seen.met == null && room < 0.02) seen.met = t;
+      if (seen.met != null && t - seen.met > (kind === 'carrier' ? 3 : 1.2)) { seen.after = Math.min(seen.after, b); seen.kAfter = Math.min(seen.kAfter, k); }
+    }, { floorAt: () => 0 });
+    assert.ok(seen.high < 0.1, `${kind}: from high up its engines hardly burn (${seen.high.toFixed(2)})`);
+    assert.ok(seen.near > 0.6 && seen.near < 0.9, `${kind}: in the last metre they burn to slow it (${seen.near.toFixed(2)})`);
+    assert.ok(seen.kNear > (kind === 'ark' ? 0.15 : 0.45), `${kind}: the ground under it is stirred as its feet meet it (${seen.kNear.toFixed(2)})`);
+    assert.ok(seen.after < 0.05 && seen.kAfter === 0, `${kind}: standing, they are out and nothing is stirred (${seen.after.toFixed(2)})`);
+  }
+  // let go of in the cushion, there is no flare: it hangs as it hangs
+  const s = SP.placeShip({ p: [0, 0, 0], yaw: 0 }, () => 0, 'dart'); s.p[1] = SP.DART.keel + SP.GEAR.dart.len + 3;
+  fly(s, { move: [0, 0], yaw: Math.PI }, 3, 60, null, { floorAt: () => 0 }); near(SP.burn(s), SP.JETS.dart.hold, 0.03, 'hanging low it burns to hold itself, no more');
+});
+ok('over water there is nothing to stand on: where the view says it is wet a ship\'s legs stay folded and it comes down to its keel; over ground they come down as ever', () => {
+  for (const kind of KINDS) {
+    const S = SP.KIND[kind], G = SP.GEAR[kind];
+    const w = SP.placeShip({ p: [0, 0, 0], yaw: 0 }, () => 0, kind); w.p[1] = S.keel + G.len + 12;
+    let legs = 0; fly(w, { move: [0, 0], yaw: Math.PI, down: true }, 14, 60, () => { legs = Math.max(legs, w.gear); }, { floorAt: () => 0, wet: () => true });
+    assert.ok(w.gear === 0 && legs <= 1 && Math.abs(w.p[1] - S.keel) < 1e-6, `${kind}: on the water, on its keel, legs ${w.gear.toFixed(2)}`);
+    const hang = SP.placeShip({ p: [0, 0, 0], yaw: 0 }, () => 0, kind); fly(hang, { move: [0, 0], yaw: Math.PI }, 4, 60, null, { floorAt: () => 0, wet: () => true }); assert.equal(hang.gear, 0, kind + ': hanging low over the water, legs folded');
+    const d = SP.placeShip({ p: [0, 0, 0], yaw: 0 }, () => 0, kind); d.p[1] = S.keel + G.len + 12;
+    fly(d, { move: [0, 0], yaw: Math.PI, down: true }, 14, 60, null, { floorAt: () => 0, wet: () => false }); assert.ok(d.gear === 1 && Math.abs(d.p[1] - S.keel - G.len) < 1e-6, kind + ': over ground, on its legs');
+  }
+  const view = read('src/game/view.js');
+  assert.ok(view.includes('const wetAt = (x, z) => K.world.wet(x, z);') && (view.match(/wet: wetAt/g) || []).length === 2, 'the view tells the rule where it is wet, for the ship that is flown and the ones that are not');
+});
 ok('setting down: the last metres of a descent slow, so its legs are down before its feet meet the ground, and it meets it gently; its legs take its weight: it goes down onto them, comes up again once and stands a little down on them; rising, it is off them; the same at 30 and 120 frames a second', () => {
   const land = (kind, fps) => {
     const S = SP.KIND[kind], G = SP.GEAR[kind], give = SP.SETTLE.give * G.len, stand = S.keel + G.len;
