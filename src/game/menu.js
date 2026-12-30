@@ -167,6 +167,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
         <label class="game-range"><span>mouse</span><input type="range" id="game-look-mouse" min="0.2" max="3" step="0.05" value="${look.mouse}" aria-label="How fast the mouse turns the eye" /><output>${look.mouse.toFixed(2)}</output></label>
         <label class="game-range"><span>stick</span><input type="range" id="game-look-stick" min="0.2" max="3" step="0.05" value="${look.stick}" aria-label="How fast the stick turns the eye" /><output>${look.stick.toFixed(2)}</output></label>
         <label class="game-check"><input type="checkbox" id="game-look-invert" aria-label="Invert looking up and down"${look.invertY ? ' checked' : ''} /><span>invert up and down</span></label>
+        <label class="game-check"><input type="checkbox" id="game-look-calm" aria-label="A calm eye aboard a ship: it does not sway, lag or tremble, and the horizon stays level"${look.calm ? ' checked' : ''} /><span>a calm eye aboard a ship (no sway, no tremor, a level horizon)</span></label>
       </div>
       <div class="sec"><h3>the light</h3>${seg('light', LIGHT_NAMES, getLight(), 'The light')}</div>
       ${getTime?.() ? `<div class="sec"><h3>the time of the year</h3>${seg('time', getTime().all, getTime().now, 'The time of the year')}<p class="muted game-line">the river, the fields, the sky and what people do go by it.</p></div>` : ''}
@@ -211,6 +212,7 @@ export function createMenu({ doc = globalThis.document, win = globalThis.window,
       const out = t.parentElement?.querySelector('output'); if (out) out.textContent = (+t.value).toFixed(2);
       keep();
     } else if (t.id === 'game-look-invert') { look.invertY = !!t.checked; keep(); }
+    else if (t.id === 'game-look-calm') { look.calm = !!t.checked; keep(); }
   });
   // a listening box takes the next key before the page hears it
   on(win, 'keydown', (e) => {

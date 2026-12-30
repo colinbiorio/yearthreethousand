@@ -20,6 +20,7 @@ export function createGear(body, G, keel, mat) {
   }
   return {
     geos: [g],
-    update(down = 0) { for (const p of legs) { p.visible = down > 0.02; p.rotation.x = (1 - down) * 1.5; } },
+    // (down, they are as much shorter as the ship's weight presses them: ../ships.js SETTLE, hull.js notes it on the body)
+    update(down = 0) { const k = down > 0.98 ? Math.max(0.55, 1 - (body.userData.press || 0) / L) : 1; for (const p of legs) { p.visible = down > 0.02; p.rotation.x = (1 - down) * 1.5; p.scale.y = k; } },
   };
 }

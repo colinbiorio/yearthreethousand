@@ -252,6 +252,120 @@ are made that way.
 - `node scripts/void-smoke.mjs yard gpu` looks at all of it (`yard small gpu` at a phone's size). Not tried on a real
   phone.
 
+### A ship that rides as it flies (29 December 2026)
+
+Asked for: a ship under way should not hang still and stiff; it should move as a real one flies. It is made in layers,
+the body first. What is in so far:
+
+- **One table** (`ships.js` `RIDE`): each ship's own numbers in one row: its pace, how hard it is damped, how far its
+  turn waits on its roll, what a banked turn costs it in speed and in height, how far its nose answers a push and its
+  tail a turn, how it wanders hanging still, how the wind leans it, how it shudders. A sixth ship is one more row. The
+  pace falls with the size (about as the root of the length, eased for the great ones) and so do the angles.
+- **The rule** (`stepShip`: what moves it). The bank is a weight on a spring (`sprung`: the spring's own answer and not
+  a sum of pushes, so it is the same at 30, 60 and 120 frames a second, and after one long frame it has only settled).
+  Asked into a turn at speed, a ship rolls first, slowly and then quicker, and its heading comes round as its roll comes
+  (`lead`); it goes a little past the bank the turn needs and, let go, a little past level. Banked, it gives up a few
+  hundredths of its speed (`drag`). Hanging still it turns as it did. It still comes onto the eye's way and never past
+  it; a quarter turn at speed takes about a tenth of a second longer than it did.
+- **What is drawn over the rule** (`stepRide`, kept in `s.ride`; `drawnOf(s)` is the tilt, heading and bank to draw).
+  The nose dips as it gathers speed and lifts as it slows, so a stop is a flare that rocks back. The tail swings a
+  little wide as a turn comes on and goes off. It sags in a banked turn, lags a rise and floats over the top of one.
+  Hanging still it wanders and is brought back, never the same twice, and the weather's wind leans it and turns its
+  nose. Far over its own speed, or in rough air, it shudders. On its feet it is still.
+- **Which goes by which.** What is solid of a ship, where it is and where its jets point go by the rule. The hull, the
+  seat (`seatAt`, `posePoint`), the figure in it and what `Y3K.game.read()` says of a ship go by what is drawn.
+- **Less motion.** With the system's reduced-motion setting, the ship somebody flies does not wander, lean or shudder,
+  and from its seat it answers the hands a third as far (`air.calm`, `air.soft`). A ship somebody stands on holds its
+  deck level under them and only rides up and down (`air.level`), because what is solid of a ship is level.
+- **Measured** (the dart at its speed, the eye drawn aside 0.72 rad/s for 0.7 s, a tenth of a second between readings).
+  Before: the heading at its full rate from the first reading; bank 0, 26, 44, 55, 62, 66, 68, 70 degrees; speed 42.0
+  throughout. After: bank 0, 13, 37, 59, 73, 79, 79, 77 degrees and 6 past level on the way out; the heading 1, 3, 8,
+  14, 19, 24, 29 degrees behind it; speed 42.0 down to 38.7 and back; half a metre of sag.
+- `test/ship-ride.test.mjs` holds it: the roll before the turn, what a turn costs, the flare, the tail, the hover, the
+  wind, the three frame rates and the long frame, every ship level at rest.
+- **The eye that trails** (`ships/seat.js` `TRAIL`, `trail()`, pure; `view.js` `trailed`). Outside, the eye is carried
+  behind the ship on a boom that has weight. The picture still turns with the hand at once; where the eye stands comes
+  round after it, so the ship is left toward the picture's edge, rolls, and swings back across it (16 degrees at most,
+  and never more than four tenths of the picture's half-width, so a phone held upright keeps it well inside). The
+  hand's turn counts in a frame that took no time too (a browser with a coarse clock gives such frames); while the game
+  waits behind a sheet the eye may turn and nothing swings for it afterwards. It falls back up to a quarter of its
+  distance as the ship gathers speed, stands a tenth further back at speed, and as it stops comes in to where it
+  stands and a twentieth past it at most (nearer, a stopping ship fills the picture); as the nose comes up on a stop
+  the eye rises half as far over it, so the way ahead is not hidden. It leans a twentieth of the ship's bank, opens two degrees under a push, and trembles a
+  pixel or two with the throttle at its top. In the seat the head takes three quarters of the bank, a tenth of a second
+  late, and is pressed a few centimetres back or forward by the ship's push. All at each ship's own pace.
+- **A calm eye.** The menu's "looking" has "a calm eye aboard a ship" (kept with the other ways of looking,
+  `look.calm`); the system's reduced-motion setting does the same without being asked. Calm, the eye is as it was
+  before this: straight behind, no tremor, no lean, the horizon level from the seat (in space too).
+- **Engines that answer** (`ships.js` `JETS`, `burn`, `burnOf`, `flameLong`; drawn in `ships/hull.js` `place`). A
+  flame is as long as its nozzle burns, and that comes up to what is asked as an engine spools: the skiff's in a fifth
+  of a second, the carrier's in most of one, each a little past and back. Hanging, a ship's nozzles burn low to hold it
+  up (a skiff's flame is 0.8 m then, 1.7 m at its speed), more as it rises, hardly at all as it sinks until the ground
+  is near (Setting down, below), and on its feet they are out; the carrier's own are the eight under it. In a turn the nozzles on the outside of it burn harder and
+  the inner ones less, and the upper ones as the nose goes down. `JETS` holds each ship's nozzles as its drawing puts
+  them, and a test holds the two together. How a flame looks (its colour, its shape) is not this section's.
+- **A neck for a small nozzle** (`ships.js` `JET_NECK`; drawn in `ships/hull.js` `nozzle`). The dart's two nozzles
+  are a ring nine centimetres long each and swing through 69 degrees, which could not be seen. Each now has a neck: a
+  ball in its mount and a banded sleeve a little over two of its radii long, with the petals, the plasma, the flame and
+  the glow at its end, and all of it turns with the pivot, so the way the thrust points is seen from any side. Its
+  flame and its heat begin at the neck's end. The greater ships' nozzles are seen to turn by their size; the skiff's
+  and the dhow's ring engines turn whole and have none.
+- **The heat of the engines** (`ships.js` `HEAT`, kept up to date by `heatOf(ships)`, which `view.js` calls once a
+  frame; nothing is drawn for it). A plain list for whoever draws the air shimmering over an engine: one entry for
+  each nozzle that burns, `{ p: [x, y, z] the middle of its flame in the world, r: metres (half the flame's length,
+  never less than the nozzle's radius), k: how hard it burns (0 to about 1.4; 1 at the ship's own speed) }`. Empty when
+  no engine burns. The entries are written over each frame: read them, do not keep them.
+- **What a ship stirs under it** (`ships.js` `WASH`, kept up to date by `washOf(ships, floorAt)`, as `HEAT` is; drawn
+  by [`src/game/ships/wake.js`](src/game/ships/wake.js)). Two things stir the ground or the water: a nozzle that points
+  down, where its jet lands, if that is within four of its flame's lengths and two metres (a ship that hangs low blows
+  the sand out from under it all round; the carrier's eight under it do the same to the sea); and a hull that goes low
+  and quick, under its stern, when its keel is within three metres and half its beam of the floor and it goes faster
+  than four metres a second (a dart three metres over the lagoon at its own speed stirs it a third as hard as it can
+  be). A ship in the light, under the water or on its feet stirs nothing. What is stirred is drawn as it would be:
+  over dry ground, dust; over water, drops thrown up that fall back, a mist over them, and rings on the water under a
+  jet. The wake behind a hull goes out to both sides of its way and is drawn on after it.
+- **Dust is the ground's own** (`view.js` `groundUnder`; `wake.js` `WAKE_PALE`, `WAKE_SKY`). Where a jet lands the
+  view says the floor's own colour and how loose and dry it lies: on the island by what covers it there
+  (`island/life.js` `cover`) and the mean colours of its surfaces (`island/rocks.js` `FOOT`): dry sand gives all of its
+  dust, the wet sand at the water's edge less and darker, the forest's litter a third, grass and rock hardly any. The
+  wake makes it a little paler than that ground and lights it with the place's own lamps as they are that frame: the
+  sun from its side, the sky over it, the ground under it, and the sky from all round about as much as the ground has
+  it from the sky's mirror. So it is pale in the sun, grey in shade and dark at night, without a colour of its own.
+  Under a jet it is thrown out along the ground all round, rolls up as it slows, and then goes with the wind. Off the
+  island it takes one of a few colours by the kind of ground (sand or soil), not yet the floor's own.
+- **For whoever draws the water** (`ships.js` `washOf(ships, floorAt)`, the list `WASH`). This is where the streak a
+  ship leaves ON the water is to be read; nothing here draws on the water's own surface but the rings under a jet. An
+  entry is `{ p: [x, y, z] where it is stirred, k: how hard (0 to 1), r: metres across, v: [x, z] which way it is
+  blown along the surface (m/s), jet: true under a nozzle, false behind a hull going low }`. The entries are written
+  over each frame: read them, do not keep them.
+- **Vapour off its tips** (`TIPS`, `tipsOn(ship, damp)`). The skiff's outriggers and the dart's wings draw a thread out
+  of the air in a hard turn at speed (banked past about thirty degrees and going faster than four tenths of its own
+  speed), as strongly as the air is damp: faint in the island's clear air, plain under cloud and in rain.
+- **The wake's budget** (`WAKE_MOST`, `WAKE_FRAME`, `WAKE_RATE` in `wake.js`; a test pins them). One set of points for
+  all of it: 900 grains at most and at most 28 begun in a frame, 300 and 10 on a lighter page. A grain is written once
+  (where it starts, how it is thrown, when, what it is) and its flight is reckoned where it is drawn, so a frame costs
+  only the grains that begin in it; nothing is drawn when nothing has been stirred for a few seconds.
+- **Setting down** (`ships.js` `SETTLE`). Close over what is under it a ship comes down no faster than twice a second
+  the room it has left over where it will stand, and never slower than 1.2 m/s: the last metres of a descent slow as
+  a pilot flares one, its legs are down before its feet meet the ground, and it meets it gently (from high up it comes
+  down as quickly as it ever did). Then its legs take its weight: they give up to a third of their length, it goes
+  down onto them and comes up again once (7 cm for the skiff, 13 for the dart, over a metre for the carrier), and it
+  stands a quarter of that give down while it stands (`s.ride.press`, metres; [`ships/gear.js`](src/game/ships/gear.js)
+  draws the legs as much shorter). A person who asked for less motion has a third of the dip from the seat.
+  What slows it is its engines: as it sinks into those last metres its nozzles burn again, the harder the more of its
+  sinking they take away (`SETTLE.flare`; a dart that came down with its engines nearly out burns at four fifths of
+  its cruise as its feet meet the ground), and they spool down in about half a second once it stands, so what it
+  stirs is strongest in the last metres and just after. Over water there is nothing to stand on: the rule is told
+  what is under it (`wet`; the view's `wetAt`), its legs stay folded there, and it comes down onto its keel. Water is
+  where the world says no ground stands at the sea's level and the place's ground says a sea lies over it: a dry
+  world's low ground is not water (dust rises from it, not spray), and in the void, whose floor is water one walks
+  on, a ship stands on its legs as it always did.
+- Ships in space (`space/space.js`) have their own frame and are as they were, but for the calm setting; their flames
+  and the shipyard's burn as they are asked, as before; nothing is stirred there. Not done: control surfaces that
+  move, puffs from small thrusters in airless space, palms and grass that bend in a ship's wash, and the streak left
+  on the water (the water's own piece: it reads `washOf`). The game's read-out for tests says the wake's budget, how
+  many grains have begun and the lamps it found (`world.wake`).
+
 ### It is heard (24 December 2026)
 
 The world had been silent since it began. [`src/game/sound.js`](src/game/sound.js), `test/game-sound.test.mjs`.
