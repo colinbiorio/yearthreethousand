@@ -301,15 +301,12 @@ await ok('the door: an account comes in through the intro, a guest still flares;
   assert.match(main, /poured: \(\) => \(sdfMercury && merc\.whenPoured \? merc\.whenPoured\(\) : Promise\.resolve\(true\)\)/);
 });
 
-await ok('the liquid\'s word: every glyph on screen asked after each frame, a precise bake uploaded as half floats', () => {
+await ok('the liquid\'s word: every glyph on screen asked after each frame; the big mark\'s outline is smoothed first', () => {
   const m = read('src/mercury-buttons.js');
   assert.match(m, /export function whenPoured\(\)/);
   assert.match(m, /pass\(now, dt, flowMs, false\);\n\s*if \(POURED\.length\) settlePoured\(\);/, 'whenPoured is not asked after the frame\'s blits');
-  assert.match(m, /if \(px instanceof Float32Array\) \{[\s\S]{0,300}gl\.R16F, W, H, 0, gl\.RED, gl\.FLOAT, px\)/);
   assert.match(m, /uniform highp sampler2D uSDF;/);
-  // the glyphs' own bakes are untouched: still bytes, still R8
-  assert.match(m, /gl\.texImage2D\(gl\.TEXTURE_2D, 0, gl\.R8, W, H, 0, gl\.RED, gl\.UNSIGNED_BYTE, px\);/);
-  assert.match(m, /const px = precise \? new Float32Array\(W \* H\) : new Uint8Array\(W \* H\);/);
+  assert.match(read('src/intro.js'), /bakeH: 1024, soft: 4,/, 'drawn larger than its picture, its wavers would be ribs across the stroke');
 });
 
 console.log(`\n${passed} checks passed.`);

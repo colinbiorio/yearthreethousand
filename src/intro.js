@@ -71,11 +71,11 @@ export function createIntro({ el, pour = null, poured = () => Promise.resolve(tr
       // this size to plastic), on a dark floor, in a ROUND profile about a stroke's half-width deep (a polished tube,
       // where the glyphs' deep dome left a crease down every letter), with a fine rim; the liquid still flows, slowly
       material: 0.2, envFloor: 0.03, band: 1, round: 0.1, bevel: 1.5, rim: 0.035, flowSpeed: 0.3, viscosity: 2,
-      // drawn ~4x larger than any glyph: its canvas is ~1000 px tall, so its bake is that tall too, and precise (floats,
-      // smoothed: mercury-buttons.js encodeSDF), where the glyphs' 8-bit 512 faceted and banded every stroke; on a
-      // Retina screen it draws at the screen's own pixels (ss 2 there would make a canvas twice the bake again); one
-      // size for every window, so a device bakes it once
-      ss: dense ? 1 : 2, bakeH: 1024,
+      // drawn ~4x larger than any glyph: its canvas is ~1000 px tall, so its bake is that tall too, and the picture is
+      // larger there than it is: its outline is smoothed first (soft), or every waver of its pixels is a rib across the
+      // stroke; on a Retina screen it draws at the screen's own pixels (ss 2 there would make a canvas twice the bake
+      // again); one size for every window, so a device bakes it once
+      ss: dense ? 1 : 2, bakeH: 1024, soft: 4,
       interactive: false, seed: 30.3,
       // drawn only from the moment it forms (intro-lit): a frame drawn earlier, unseen, would show for a frame
       visibleWhen: () => cls().contains('intro-lit'),
