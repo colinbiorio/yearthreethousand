@@ -384,17 +384,17 @@ ok('one key does one thing: giving it to an action takes it from the one that ha
 
 ok('what was chosen is kept, and what is not what it should be is not believed', () => {
   const st = store(), b = I.defaults();
-  I.bindKey(b, 'jump', 0, 'KeyJ'); I.bindPad(b, 'dash', 5); b.look = { mouse: 2.5, stick: 0.5, invertY: true };
+  I.bindKey(b, 'jump', 0, 'KeyJ'); I.bindPad(b, 'dash', 5); b.look = { mouse: 2.5, stick: 0.5, invertY: true, calm: true };
   assert.equal(I.saveBindings(st, b), true);
   assert.deepEqual(I.loadBindings(st), b);
   assert.deepEqual(I.loadBindings(store()), I.defaults(), 'nothing kept');
   assert.deepEqual(I.loadBindings(null), I.defaults(), 'nowhere to keep it');
   for (const junk of ['{not json', '[]', '"words"', '7', 'null', '{"keys":7,"pad":"x","look":[]}'])
     assert.deepEqual(I.loadBindings(store({ [I.STORE_KEY]: junk })), I.defaults(), junk);
-  const odd = I.loadBindings(store({ [I.STORE_KEY]: JSON.stringify({ keys: { jump: [7, 'KeyJ', 'KeyX'], dash: 'KeyQ', gone: ['KeyP', ''] }, pad: { jump: 99, dash: 1.5, forward: 3, fly: 7 }, look: { mouse: -1, stick: 400, invertY: 'yes' } }) }));
+  const odd = I.loadBindings(store({ [I.STORE_KEY]: JSON.stringify({ keys: { jump: [7, 'KeyJ', 'KeyX'], dash: 'KeyQ', gone: ['KeyP', ''] }, pad: { jump: 99, dash: 1.5, forward: 3, fly: 7 }, look: { mouse: -1, stick: 400, invertY: 'yes', calm: 'yes' } }) }));
   assert.deepEqual(odd.keys.jump, ['', 'KeyJ']); assert.deepEqual(odd.keys.dash, I.defaults().keys.dash); assert.equal(odd.keys.gone, undefined);
   assert.equal(odd.pad.jump, 0); assert.equal(odd.pad.dash, 1); assert.equal(odd.pad.forward, -1); assert.equal(odd.pad.fly, 7);
-  assert.deepEqual(odd.look, { mouse: 1, stick: 1, invertY: false });
+  assert.deepEqual(odd.look, { mouse: 1, stick: 1, invertY: false, calm: false });
   assert.equal(I.saveBindings({ setItem() { throw new Error('full'); } }, b), false, 'a full store is not a crash');
 });
 
