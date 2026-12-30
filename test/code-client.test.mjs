@@ -4491,7 +4491,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     let version = '0.3.8', able = true;
     window.y3kCode.cmd = async (o) => {
       const r = await plain(o);
-      if (o.cmd === 'engine.hello') return { ok: true, name: 'y3k-code', version, update: able, providers: [], recent: [], sessions: [] };
+      if (o.cmd === 'engine.hello') return { ok: true, name: 'y3k-code', version, update: able, platform: 'darwin', providers: [], recent: [], sessions: [] };
       if (o.cmd === 'engine.update') return { ok: true, restarting: true, version: o.version };
       return r;
     };
@@ -4529,6 +4529,12 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     await settle(); tick();
     assert.equal(cv._offer(), null, 'put away stays put away');
     assert.equal($('div.cv-note.cv-update'), null);
+    // (what needs that version still offers it, asked for: the cup's sheet, 0.3.86)
+    $('button.cv-cup').dispatch('click', { detail: 1 }); await settle();
+    const go = document.querySelector('div.cup-panel').querySelector('button.cv-link');
+    assert.equal(go?.textContent, 'update y3kode', 'the sheet says to update, and there is nothing to press');
+    go.click(); await settle(); tick();
+    assert.deepEqual([asked('engine.update').length, asked('engine.update').at(-1).version, document.querySelector('div.cup-panel')], [2, '0.3.10', null]);
     cv.close();
     localStorage.removeItem('y3k-code:update-later');
     // current, or unable: nothing offered

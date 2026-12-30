@@ -606,8 +606,9 @@ when its element leaves the page, and every pour when the room closes.
   its name (`awake.cup`), the letters stay in the engine, and what is drawn is the engine's answer. It is a hold of its
   own beside the one y3kode has by itself, whose switch the sheet has too. One thing that keeps a computer awake is
   always chosen, because caffeinate with no letter means `-i`. Kept in config.json, it goes on after an update's restart
-  and is off after a reboot. An older y3kode on a Mac has the cup, and its sheet says which one brings it. Where
-  nothing can hold a computer awake there is no cup.
+  and is off after a reboot. An older y3kode on a Mac has the cup, and its sheet says which one brings it and offers the
+  update, also after "not now" has put the update's own banner away. Where nothing can hold a computer awake there is no
+  cup.
 - **The modes**: the thought tab's lights, a disc of the material tinted with each mode's colour, before its word. The
   chosen mode is lit, and its word wears its colour on a clearer bubble of glass. The switch is built once for a
   conversation and only marked after, so a change of mode moves the light and pours nothing anew.

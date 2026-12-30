@@ -1630,7 +1630,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     b.setAttribute('aria-expanded', String(!!cupSheet));
     if (cupSheet) b.setAttribute('aria-controls', CUP_ID); else b.removeAttribute('aria-controls');
     tintSwitch(b, on && MORNING);
-    if (cupSheet) { if (b.hidden) closeCup(); else cupSheet.draw({ awake: S.awake, offer: !!offer }); }
+    if (cupSheet) { if (b.hidden) closeCup(); else cupSheet.draw({ awake: S.awake, offer: !!newest }); }
   }
   // fixed, its middle under the cup's, and never past the window's edges; taller than what is left under it, it scrolls
   function placeCup() {
@@ -1922,7 +1922,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (S.conn === 'reconnecting') banners.push(h('div.cv-note', 'Reconnecting to y3kode on this computer…'));
     // A NEWER y3kode (offerUpdate): said here, where the person is, with the
     // update one press away — asked on the computer first, as every update is
-    if (updating) banners.push(h('div.cv-note.cv-update', updating === 'asking' ? 'Updating y3kode — if this computer asks, say yes there…' : `y3kode is restarting with ${offer?.version || 'the new version'}; the conversation comes back with it…`));
+    if (updating) banners.push(h('div.cv-note.cv-update', updating === 'asking' ? 'Updating y3kode — if this computer asks, say yes there…' : `y3kode is restarting with ${newest?.version || 'the new version'}; the conversation comes back with it…`));
     else if (offer) {
       const go = h('button.cv-link', { type: 'button' }, 'update y3kode');
       go.addEventListener('click', () => doUpdate());
@@ -2319,20 +2319,21 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // was (continueLast). An engine that cannot update itself (the desktop app
   // from before, a hand-run tarball) is left to Settings → Brain.
   const UPDATE_LATER = 'y3k-code:update-later';
-  let offer = null;       // { version, token }: the site's newer y3kode
+  let newest = null;      // { version, token }: the site's newer y3kode
+  let offer = null;       // the same, while its banner stands. ("not now" puts the banner away; what needs that version may still offer it: the cup's sheet)
   let updating = '';      // '' | 'asking' | 'restarting'
   async function offerUpdate(r) {
-    if (!r?.update || !link?.setup) { offer = null; return; }
+    if (!r?.update || !link?.setup) { offer = newest = null; return; }
     const setup = await link.setup().catch(() => null);
     if (!root || hello !== r) return;
     const v = typeof setup?.engine === 'string' ? setup.engine : '';
-    if (!v || !setup?.token || versionAtLeast(r.version, v) || pref(UPDATE_LATER) === v) { offer = null; return; }
-    offer = { version: v, token: setup.token };
-    renderChrome();
+    newest = v && setup?.token && !versionAtLeast(r.version, v) ? { version: v, token: setup.token } : null;
+    offer = pref(UPDATE_LATER) === v ? null : newest;
+    if (newest) renderChrome();
   }
   async function doUpdate() {
-    if (updating || !offer) return;
-    const { version, token } = offer;
+    if (updating || !newest) return;
+    const { version, token } = newest;
     updating = 'asking'; renderChrome();
     const r = await cmd({ cmd: 'engine.update', token, version }).catch(() => null);
     if (!root) return;
@@ -2340,7 +2341,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       updating = 'restarting'; renderChrome();
       const back = await waitFor(r.version || version, { cmd: (o) => cmd(o).catch(() => null) });
       if (!root) return;
-      updating = ''; offer = null; renderChrome();
+      updating = ''; offer = newest = null; renderChrome();
       toast(back ? `y3kode ${r.version || version} is here.` : 'y3kode did not come back yet — it reconnects on its own in a moment.');
       // The one that answered is a new process: hello again, fresh — a stream
       // left on the old one is dropped there (doHello), and the conversation
@@ -2349,7 +2350,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       return;
     }
     updating = ''; renderChrome();
-    if (r?.ok && r.current) { offer = null; renderChrome(); toast(`y3kode is already ${r.current}`); return; }
+    if (r?.ok && r.current) { offer = newest = null; renderChrome(); toast(`y3kode is already ${r.current}`); return; }
     toast(r?.code === 'declined' ? 'Not updated: the computer said no.' : refusedWhy(r, 'y3kode could not update'));
   }
 
