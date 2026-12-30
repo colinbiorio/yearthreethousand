@@ -55,7 +55,7 @@ ok("the dhow's crates are solid where they are drawn, and none stands where a bo
 ok('the shipyard is a sheet the page keeps, and has the canvas while it is open', () => {
   const html = read('index.html'), view = read('src/game/view.js'), yard = read('src/game/shipyard.js'), css = read('styles.css');
   assert.ok(html.includes('<div id="game-yard" class="modal" hidden>')); assert.ok(html.includes('id="game-yard-close" class="x mercury" aria-label="Close"')); assert.match(read('src/mercury-mount.js'), /\['game-yard-close', [\d.]+\]/);
-  assert.ok(view.includes('if (yard.isOpen()) { yard.frame(dt); still = 0; return; }')); assert.ok(view.includes("else if (k === 'yard') openYard();")); assert.ok(view.includes('look: looks[sh.kind] })')); assert.ok(view.includes('yard?.off(); yard = null;'));
+  assert.ok(view.includes('if (yard.isOpen()) { yard.frame(dt); K.frame.flat(); still = 0; return; }')); assert.ok(view.includes("else if (k === 'yard') openYard();")); assert.ok(view.includes('look: looks[sh.kind] })')); assert.ok(view.includes('yard?.off(); yard = null;'));
   assert.ok(!/WebGLRenderer\(/.test(yard + read('src/game/ships/hangar.js')), "it draws with the game's own renderer");
   for (const s of ['role="radiogroup"', 'role="radio"', 'aria-checked="${isOn}"', 'aria-labelledby="game-yard-l-${esc(r.id)}"', 'prefers-reduced-motion']) assert.ok(yard.includes(s), s);
   assert.ok(css.includes('#game-yard .sheet { width: 100vw; max-height: 52vh;'));

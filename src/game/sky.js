@@ -166,6 +166,7 @@ const ADOPTED = new WeakSet();
 function adopt(material) {
   if (!material || ADOPTED.has(material) || !material.isMaterial) return;
   ADOPTED.add(material);
+  material.toneMapped = false;          // the air has a curve of its own (airShow): the frame's is not to bend its light first (frame.js, a lighter page)
   const before = material.onBeforeCompile, key = material.customProgramCacheKey();
   // a thing the lights fall on (and the sea, which is lit by the same numbers in its own drawing); a glow; or a thing of its own brightness
   const kind = material.blending === THREE.AdditiveBlending ? 'add' : material.isMeshStandardMaterial || material.isMeshLambertMaterial || material.isMeshPhongMaterial || material.isMeshToonMaterial || material.isShaderMaterial ? 'lit' : 'own';
