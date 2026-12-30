@@ -2994,7 +2994,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       const sid = 'cu1', base = { screen: false, computer: true, disk: false, charger: false, keys: false, line: 'caffeinate -i', work: false, trouble: null };
       let cup = { hold: null, minutes: null, until: null, ...base };
       const says = (more, rest = {}) => { cup = { ...cup, ...more }; cv._feed({ type: 'awake.changed', able: true, on: true, held: null, why: null, plugged: null, ...rest, cup }); tick(); };
-      const btn = () => $('button.cv-cup'), sheet = () => $('div.cup-panel'), pills = () => [...sheet().querySelectorAll('button.cx-roomopt')], rows = () => [...sheet().querySelectorAll('button.cup-row')];
+      const btn = () => $('button.cv-cup'), sheet = () => document.querySelector('div.cup-panel'), pills = () => [...sheet().querySelectorAll('button.cx-roomopt')], rows = () => [...sheet().querySelectorAll('button.cup-row')];
       const pill = (w) => pills().find((b) => b.textContent === w), row = (w) => rows().find((b) => b.textContent.startsWith(w)), last = () => { const { cmd, ...x } = asked('awake.cup').at(-1); return x; };
       const point = (target) => { for (const fn of points.slice()) fn({ target }); };
       cv.open(); await settle(); tick();
@@ -3084,12 +3084,13 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       says({ hold: 'open', screen: true }, { on: false });
       assert.match($('div.cx-awake').textContent, /Off\. The cup is on: awake until you turn it off\.$/, 'it said that the screen sleeps, and the cup keeps it lit');
       btn().dispatch('click', { detail: 1 }); await settle();
-      assert.deepEqual([$$('div.cx-panel').length, !!sheet()], [1, true]);
-      press(document.body, 'Escape');
+      assert.deepEqual([$('div.cx-panel'), !!sheet()], [null, true]);
 
-      // the finder has it, by its name and by what it does; it stands there how it is
+      // the finder has it, by its name and by what it does; it stands there how it is, and the sheet is not left over it
       for (const q of ['caffein', 'awake']) {
-        cv._find(); const box = $('input.fd-in'); box.value = q; box.dispatch('input');
+        if (!sheet()) { btn().dispatch('click', { detail: 1 }); await settle(); }
+        cv._find(); assert.equal(sheet(), null, 'the finder opened under the sheet');
+        const box = $('input.fd-in'); box.value = q; box.dispatch('input');
         assert.match($('div.fd-row').textContent, /^Caffeinateawake until you turn it off/, q);
         $('div.fd-row').click(); await settle();
         assert.ok(sheet(), q); assert.equal(document.activeElement, pill('until I turn it off'));

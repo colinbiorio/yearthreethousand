@@ -1412,6 +1412,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // ONE KEY THAT FINDS EVERYTHING (finder.js)
   function find() {
     if (finder || !root) return;
+    closeCup();   // (it hangs over the room, and the finder is in it)
     const s = currentSession(), items = [], put2 = (group, label, note, ic, run, words) => items.push({ group, label, note, icon: ic, run, words });
     const ic = { threads: 'agent', jobs: 'todo', checklist: 'plan', files: 'folder', memory: 'file', side: 'question', term: 'terminal', changes: 'branch', pr: 'branch', context: 'compact', agents: 'agents', connectors: 'plug', activity: 'activity', providers: 'key' };
     for (const [id, title, , , , what] of PANELS) put2('Panels', title, isUp(id) ? 'open' : what, ic[id], () => { if (id === 'context') { if (!panel.open) togglePanel(); } else deck.open(id, { focus: true }); }, what);
@@ -1592,7 +1593,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     cupSheet.el.setAttribute('id', CUP_ID);
     cupSheet.el.tabIndex = -1;
     paintCup();
-    root.appendChild(cupSheet.el);
+    document.body.appendChild(cupSheet.el);   // (on the body, as a dropdown's list is: in a low window it reaches below the frame, over the message box)
     bar.cup.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });   // (on a narrow screen the toolbar goes sideways, and ⌘K opens this too)
     placeCup();
     window.addEventListener('resize', placeCup);
@@ -2442,6 +2443,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function confirmDialog({ title, text, ok = 'Continue', cancel = 'Cancel' } = {}) {
     if (!ui) return Promise.resolve(false);
     if (dialog.el) closeDialog(false);
+    closeCup();
     return new Promise((resolve) => {
       const no = h('button.btn.cv-dlg-no', { type: 'button' }, cancel);
       const yes = h('button.btn.btn-allow.cv-dlg-yes', { type: 'button' }, ok);

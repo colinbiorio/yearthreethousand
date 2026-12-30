@@ -6,7 +6,6 @@
 //
 //   Caffeinate
 //   Awake until 5:20 pm.
-//   How long
 //   [ Off ][ 30 min ][ 1 h ][ 2 h ][ 5 h ]
 //   [ until I turn it off ][ until the work ends ]
 //   What stays awake
@@ -41,7 +40,7 @@ const KINDS = [
   ['computer', '-i', 'The computer', 'It does not go to sleep by itself.'],
   ['screen', '-d', 'The screen', 'It stays lit, so it does not go dark and lock.'],
   ['disk', '-m', 'The disk', 'Drives do not spin down when they are idle.'],
-  ['charger', '-s', 'On the charger', 'A stronger hold, only while it is plugged in.'],
+  ['charger', '-s', 'On the charger', 'Harder to put to sleep, and only while plugged in.'],
   ['keys', '-u', 'As if you were at the keys', 'It lights the screen if it is dark, and keeps it lit.'],
 ];
 
@@ -76,8 +75,7 @@ export function cupPanel({ when, onHold, onWhat, onAuto, onUpdate } = {}) {
   const pills = [pill('off', 'Off'), ...TIMES.map(([m, word]) => pill('time', word, m)), pill('open', 'until I turn it off'), pill('work', 'until the work ends')];
   const work = pills.at(-1).b;
   const noWork = h('div.cx-muted.cx-roomnote', { id: NO_WORK });
-  const long = h('div.cx-room.cup-long', h('div.cx-roomhead', 'How long'),
-    h('div.cup-pills', { role: 'group', 'aria-label': 'How long to keep this computer awake' }, pills.map((p) => p.b)), noWork);
+  const long = h('div.cup-long', h('div.cup-pills', { role: 'group', 'aria-label': 'How long to keep this computer awake' }, pills.map((p) => p.b)), noWork);
 
   // WHAT STAYS AWAKE: each a row that is a switch, its whole width
   const row = (name, flag, note, fn) => {
@@ -94,7 +92,7 @@ export function cupPanel({ when, onHold, onWhat, onAuto, onUpdate } = {}) {
   // THE HOLD y3kode HAS BY ITSELF (0.3.52): the context panel's switch, here too
   const auto = row('By itself, while there is work', '', '', (on) => onAuto?.(on));
   const rule = h('div.cx-rule');
-  const foot = h('div.cx-muted.cup-foot', 'Closing the lid can still put it to sleep. It holds only while y3kode is open. ', h('span.cup-flag', '-w'));
+  const foot = h('div.cx-muted.cup-foot', 'A closed lid can still put it to sleep. It needs y3kode open.');
 
   // AN OLDER y3kode: which one brings it, and the way there
   const how = h('span');

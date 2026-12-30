@@ -733,6 +733,12 @@ await ok('the page hears whether the computer is held awake, and both lists of t
   assert.deepEqual(P.awake, { able: true, on: true, held: 'work', why: 'turn', plugged: false });
   apply(P, { type: 'awake.changed', able: true, on: false, held: null });
   assert.deepEqual(P.awake, { able: true, on: false, held: null, why: null, plugged: null });
+  // the person's own hold goes with it, as the engine has it; an engine older than the cup says nothing of one
+  const cup = { hold: 'time', minutes: 60, until: 1766556420000, screen: true, computer: true, line: 'caffeinate -di -t 3600' };
+  apply(P, { type: 'awake.changed', able: true, on: true, held: null, cup });
+  assert.deepEqual(P.awake.cup, cup);
+  apply(P, { type: 'awake.changed', able: true, on: true, held: null });
+  assert.ok(!('cup' in P.awake), 'an older engine was given a cup');
   apply(P, { type: 'awake.changed', able: false, on: true });
   assert.equal(P.awake, null, 'one that cannot is not offered');
   assert.ok(EVENTS.includes('awake.changed') && pageProtocol.EVENTS.includes('awake.changed'));

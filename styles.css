@@ -5161,7 +5161,7 @@ body.in-code .home-panel-head { display: none; }
 .cv-dlg-acts { display: flex; justify-content: flex-end; gap: 8px; }
 :root[data-gfx="smooth"] .cv-dlg, :root[data-gfx="low"] .cv-dlg { backdrop-filter: none; -webkit-backdrop-filter: none; background: #15171d; }
 :root[data-motion="less"] .cv-scrim { animation: none; }
-.code-root .cx-panel { position: fixed; z-index: 60; width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 120px); overflow-y: auto;
+.code-root .cx-panel, .cup-panel { position: fixed; z-index: 60; width: min(420px, calc(100vw - 24px)); max-height: calc(100vh - 120px); overflow-y: auto;
   padding: 14px 16px 16px; border-radius: 16px; color: #e7e9ee; font-size: 0.86rem;
   background: linear-gradient(180deg, rgba(34, 37, 46, 0.86), rgba(18, 20, 26, 0.92));
   backdrop-filter: blur(22px) saturate(1.3); -webkit-backdrop-filter: blur(22px) saturate(1.3);
@@ -5169,8 +5169,8 @@ body.in-code .home-panel-head { display: none; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 24px 60px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(0, 0, 0, 0.35);
   animation: cx-in 0.16s ease-out both; }
 @keyframes cx-in { from { opacity: 0; transform: translateY(-4px) scale(0.985); } to { opacity: 1; transform: none; } }
-:root[data-motion="less"] .code-root .cx-panel { animation: none; }
-:root[data-gfx="smooth"] .code-root .cx-panel, :root[data-gfx="low"] .code-root .cx-panel { backdrop-filter: none; -webkit-backdrop-filter: none; background: #15171d; }
+:root[data-motion="less"] :is(.code-root .cx-panel, .cup-panel) { animation: none; }
+:root:is([data-gfx="smooth"], [data-gfx="low"]) :is(.code-root .cx-panel, .cup-panel) { backdrop-filter: none; -webkit-backdrop-filter: none; background: #15171d; }
 .cx-head { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; margin: 0 0 9px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; text-align: left; }
 .cx-title { color: #9aa0ab; }
 .cx-sum { margin-left: auto; color: #b9bec8; font-variant-numeric: tabular-nums; }
@@ -5219,27 +5219,30 @@ body.in-code .home-panel-head { display: none; }
 .mt-cost.billed { color: #f2c27a; }    /* an API key is paying, per token */
 
 /* THE CUP (caffeinate; render/cup-panel.js, code-view.js openCup; 30 Dec 2026). Its sheet is the context panel's glass,
-   hung under the cup on the toolbar; its switches are the settings' own (.tog-sw), lit by what the row says of itself.
+   hung under the cup on the toolbar, but on the page's body, as a dropdown's list is: in a low window it reaches below
+   the frame. Its switches are the settings' own (.tog-sw), lit by what the row says of itself.
    While it holds the computer awake the cup glows as keep going's loop and burn's flame do (the toolbar's glyphs,
    further down), in a pale gold of its own (render/unimat.js MORNING): the time chosen wears it too. */
-.code-root .cup-panel { width: min(384px, calc(100vw - 24px)); --glow: 255, 232, 148; }
+.cup-panel { width: min(396px, calc(100vw - 24px)); --glow: 255, 232, 148; }
 .cup-panel [hidden] { display: none; }
-.cup-says { margin-top: 3px; font-size: 1.08rem; font-weight: 550; line-height: 1.35; }
+.cup-says { margin-top: 2px; font-size: 1.08rem; font-weight: 550; line-height: 1.35; }
 .cup-says.on { color: rgb(var(--glow)); }
 .cup-older { margin-top: 8px; line-height: 1.5; color: #c3c8d1; }
-.cup-pills { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; margin-top: 8px; }
-.cup-pills > .cx-roomopt { grid-column: span 2; height: 30px; padding: 0 4px; }
+.cup-pills { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; margin-top: 11px; }
+.cup-pills > .cx-roomopt { grid-column: span 2; height: 30px; padding: 0 2px; white-space: nowrap; }
 .cup-pills > .cx-roomopt:nth-child(n + 6) { grid-column: span 5; }
 .cup-pills > .cx-roomopt.on:not(:first-child) { color: rgb(var(--glow)); background: rgba(var(--glow), 0.14); border-color: rgba(var(--glow), 0.5); }
 .cup-rows { margin-top: 2px; }
-.cup-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 8px 0; border: 0; border-top: 1px solid rgba(190, 198, 208, 0.1); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cup-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 6px 0; border: 0; border-top: 1px solid rgba(190, 198, 208, 0.1); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .cup-rows > .cup-row:first-child, .cx-rule + .cup-row { border-top: 0; }
+.cup-panel > .cx-rule { margin: 11px 0 9px; }
 .cx-rule + .cup-row { padding-top: 0; }
-.cup-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.cup-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
 .cup-name { font-size: 0.86rem; color: #e7e9ee; }
-.cup-flag { margin-left: 4px; font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 0.72rem; color: #8b93a1; }
-.cup-note, .cup-foot { font-size: 0.76rem; line-height: 1.4; color: #8b93a1; }
-.cup-foot > .cup-flag { margin-left: 0; }
+.cup-flag, .cup-line { font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', 'Cascadia Code', Menlo, Consolas, monospace; font-variant-ligatures: none; }
+.cup-flag { margin-left: 4px; font-size: 0.72rem; color: #8b93a1; }
+.cup-note, .cup-foot { font-size: 0.76rem; line-height: 1.35; color: #8b93a1; }
+.cup-foot { margin-top: 5px; }
 .cup-row .tog-sw { width: 36px; height: 21px; }
 .cup-row .tog-sw::after { width: 15px; height: 15px; }
 .cup-row:hover .tog-sw { border-color: rgba(220, 226, 233, 0.5); }

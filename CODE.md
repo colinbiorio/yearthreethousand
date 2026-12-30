@@ -147,7 +147,8 @@ command-line tool and turns what it does into one stream the page can draw.
    is plugged in, the engine keeps it from going to sleep
    (`y3k-code/awake.mjs`; it has its own switch, in the context panel, and a
    turn that is running holds the computer awake on battery too). The sheet
-   that asks for the switch says each of these.
+   that asks for the switch says each of these. Awake because the person says
+   so is the cup on the toolbar (0.3.86; "kode in unimat", below).
 
 ## your presence, thinking on your own sign-in
 
@@ -596,6 +597,17 @@ when its element leaves the page, and every pour when the room closes.
   language: a red dot over it that blinks while it listens and holds, dimmer, while it is hands-free between listens.
 - **The toolbar**: its buttons are bare glyphs. A switch that is on wears its colour (burn's ember, keep going's
   green) and a dot over it. The tell-it dot is a bead of the presence's pink.
+- **The cup** (30 Dec 2026, y3kode 0.3.86; `render/cup-panel.js`, `code-view.js` openCup, `y3k-code/awake.mjs`
+  createCup), right after keep going's loop: macOS's own `caffeinate` as a button, asked for by Colin. The computer is
+  awake because the person says so, for as long as they say. Its sheet opens under it, in the context panel's glass, on
+  the page's body as a dropdown's list is, so that a low window does not cut it. A press on a time starts it; under the
+  times are caffeinate's switches in plain words, each with its letter, and the line as a terminal would have it, which
+  is the line that runs (but for the `-w` that ties it to y3kode). The page decides nothing: a press sends a choice by
+  its name (`awake.cup`), the letters stay in the engine, and what is drawn is the engine's answer. It is a hold of its
+  own beside the one y3kode has by itself, whose switch the sheet has too. One thing that keeps a computer awake is
+  always chosen, because caffeinate with no letter means `-i`. Kept in config.json, it goes on after an update's restart
+  and is off after a reboot. An older y3kode on a Mac has the cup, and its sheet says which one brings it. Where
+  nothing can hold a computer awake there is no cup.
 - **The modes**: the thought tab's lights, a disc of the material tinted with each mode's colour, before its word. The
   chosen mode is lit, and its word wears its colour on a clearer bubble of glass. The switch is built once for a
   conversation and only marked after, so a change of mode moves the light and pours nothing anew.
@@ -610,7 +622,7 @@ when its element leaves the page, and every pour when the room closes.
   scrolls, so nothing reads as slid under the bar.
 - **A switch that is on glows** in its own colour behind its glyph, breathing, where a dot sat (slice 5; Colin, 1 Dec
   2026: "an ambient glow would look nicer"): keep going's green, burn's ember, rapid's electric sky, ultracode's
-  violet. The chat bar's marks do the same: the komputer alive in Orion's violet, the dance in the whole spectrum,
+  violet, the cup's pale gold. The chat bar's marks do the same: the komputer alive in Orion's violet, the dance in the whole spectrum,
   turning. The camera and the microphone (the chat bar's and kode's) glow in their red with its blink, because what can
   see or hear you says so unmistakably, at least as plainly as the dot did, on a phone and on the lighter path too.
 - **Follow up**: while the coder works and the box has words, a poured arrow beside stop says them without stopping it
