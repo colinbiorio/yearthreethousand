@@ -5233,7 +5233,7 @@ body.in-code .home-panel-head { display: none; }
 .cv-desk { position: relative; flex: 1; min-height: 0; display: flex; }
 .cv-mid { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .cv-below { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 4; display: inline-flex; align-items: center; gap: 6px; padding: 6px 13px 6px 10px; border: 0; border-radius: 999px; font: inherit; font-size: 0.78rem; color: #eef1f6; background: linear-gradient(180deg, #343844, #20232c); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.16); cursor: pointer; transition: background 0.16s ease; }
-.cv-below[hidden] { display: none; } .cv-below:hover { background: linear-gradient(180deg, #434857, #2a2e39); } .cv-below .ic { width: 13px; height: 13px; } .cv-below:focus-visible { outline: 1.5px solid rgba(214, 224, 244, 0.85); outline-offset: 2px; }
+.cv-below[hidden] { display: none; } .cv-below:hover { background: linear-gradient(180deg, #434857, #2a2e39); } .cv-below > .cv-g, .cv-below > .cv-g > svg { width: 16px; height: 16px; } .cv-below:focus-visible { outline: 1.5px solid rgba(214, 224, 244, 0.85); outline-offset: 2px; }
 .cv-main { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .cv-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.14) transparent; }
 .cv-scroll[hidden], .cv-home[hidden] { display: none; }
@@ -5604,7 +5604,7 @@ body.in-code .home-panel-head { display: none; }
 .cv-heromark, .cv-emptymark { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 20px; color: #fff;
   background: radial-gradient(circle at 30% 25%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0.04) 60%);
   border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 18px 40px -16px rgba(126, 146, 255, 0.5); }
-.cv-heromark .ic, .cv-emptymark .ic { width: 30px; height: 30px; }
+.cv-heromark > .cv-g, .cv-emptymark > .cv-g { width: 40px; height: 40px; } :is(.cv-heromark, .cv-emptymark) > .cv-g > svg { width: 32px; height: 32px; }
 .cv-title { margin: 6px 0 0; font-size: 1.55rem; font-weight: 650; letter-spacing: -0.01em; color: #fff; }
 .cv-sub { margin: 0; color: #9aa2af; line-height: 1.55; max-width: 52ch; }
 .cv-card { display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 18px;
@@ -5809,7 +5809,7 @@ body.in-code .home-panel-head { display: none; }
 .code-root .cv-signedout code { background: rgba(255, 255, 255, 0.09); color: #fff; padding: 1px 6px; border-radius: 6px; font-size: 0.92em; }
 /* "y3kode is better on desktop": the build for this computer already chosen,
    the other five as chips — one click to choose another. */
-.ob-desktop .ob-dl .ic { width: 15px; height: 15px; }
+.cv-home .btn > .cv-g, .cv-home .btn > .cv-g > svg { width: 18px; height: 18px; } .cv-home .btn > .cv-g { display: inline-grid; vertical-align: -4px; }   /* the home screen's buttons: their glyphs, poured */
 .ob-builds { display: flex; flex-wrap: wrap; gap: 6px; }
 .ob-build { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px; cursor: pointer;
   background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.08); color: #cfd4dc; font: inherit; font-size: 0.78rem; }
@@ -7327,6 +7327,7 @@ body:has(#game-yard:not([hidden])) :is(.game-touch, .game-bar, .game-hint, .game
 .cv-bar .cv-iconbtn.cv-glyphbtn { width: 34px; height: 34px; }
 .cv-bar .cv-glyphbtn > .cv-g { width: 24px; height: 24px; }
 .cv-bar .cv-glyphbtn > .cv-g > svg { width: 20px; height: 20px; }
+.cv-bar :is(.cv-chip, .cv-sel, .cv-branch) > .cv-g, .cv-bar :is(.cv-chip, .cv-sel, .cv-branch) > .cv-g > svg { width: 17px; height: 17px; }   /* the chips' own marks, poured too */
 /* A SWITCH THAT IS ON GLOWS IN ITS OWN COLOUR (slice 5; Colin, 1 Dec 2026: "the dot indicator when a button is
    selected ... an ambient glow would look nicer"): a soft light behind its glyph, breathing slowly, where a dot sat
    over it. Keep going's green, burn's ember, rapid's electric sky, ultracode's violet (slice 4), each its glyph's own

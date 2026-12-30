@@ -10,12 +10,13 @@
 // mount every glyph on the rails, in the chat bar and in the world's bar is poured by). Until the pour lands, and
 // wherever there is no WebGL2, the drawing itself stands in. No page and no WebGL here: the suite reads it.
 
-import { s, h } from '../dom.js';
+import { s, h, ICONS } from '../dom.js';
 import { AI_LOGOS } from '../../ai-logos.js';
 
-// THE DRAWINGS, on a 24-unit square: strokes 2.2 wide with round ends, as the world's glyphs are drawn
-// (src/game/glyphs.js), so that at the chat bar's size the pour has body enough to shine. The microphone is the
-// presence's own (index.html #chat-voice), so one bar has one microphone.
+// THE DRAWINGS, on a 24-unit square: strokes with round ends, STROKE wide (they were 2.2, as the world's glyphs are; 30 Dec
+// 2026: the metal shows its light only where it has body, and at these sizes that is a stroke three points wide). The
+// microphone is the presence's own (index.html #chat-voice), so one bar has one microphone.
+const STROKE = 2.8;
 const DRAW = {
   clip: { d: 'M20.5 11.5l-8.4 8.4a5.2 5.2 0 0 1-7.4-7.4l8.6-8.6a3.4 3.4 0 0 1 4.8 4.8l-8.6 8.6a1.7 1.7 0 0 1-2.4-2.4l7.9-7.9' },
   mic: { d: 'M12 14a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z', fill: true },
@@ -52,6 +53,10 @@ const DRAW = {
   shield: { d: 'M12 3.2c2.3 1.7 4.7 2.5 7.4 2.6 0 6.9-1.9 11.6-7.4 14.9-5.5-3.3-7.4-8-7.4-14.9 2.7-.1 5.1-.9 7.4-2.6zM8.8 11.8l2.3 2.3 4.2-4.6' },
   gauge: { d: 'M4.6 17.8a9 9 0 1 1 14.8 0M12 13.4l4-5M12 13.4h.02' },
   desk: { d: 'M3.6 5h16.8v14H3.6zM8.6 5v14M15.4 5v14M15.4 11h5' },
+  // (a pencil of one body: the room's line one, dom.js, is two strokes side by side at a chip's size)
+  pencil: { d: 'M3.6 20.4l1.3-5.4L15.6 4.3a2.4 2.4 0 0 1 3.4 0l.7.7a2.4 2.4 0 0 1 0 3.4L9 19.1z', fill: true },
+  // (GitHub's own mark, whole: its outline alone, dom.js, closed up at a button's size)
+  github: { d: 'M12 1.6C6.25 1.6 1.6 6.25 1.6 12c0 4.6 2.98 8.49 7.11 9.87 .52 .09 .72-.22 .72-.49 0-.25-.01-1.07-.01-1.94-2.61 .48-3.29-.64-3.5-1.22-.12-.3-.62-1.22-1.07-1.47-.36-.2-.88-.68-.01-.69 .82-.01 1.4 .75 1.6 1.07 .94 1.57 2.43 1.13 3.03 .86 .09-.68 .36-1.13 .66-1.39-2.31-.26-4.73-1.16-4.73-5.14 0-1.13 .4-2.07 1.07-2.79-.1-.26-.47-1.33 .1-2.76 0 0 .87-.27 2.86 1.07 .83-.23 1.72-.35 2.6-.35 .88 0 1.77 .12 2.6 .35 1.99-1.35 2.86-1.07 2.86-1.07 .57 1.43 .21 2.5 .1 2.76 .66 .73 1.07 1.65 1.07 2.79 0 3.99-2.43 4.88-4.75 5.14 .38 .33 .7 .95 .7 1.92 0 1.39-.01 2.51-.01 2.86 0 .27 .2 .6 .72 .49A10.42 10.42 0 0 0 22.4 12c0-5.75-4.65-10.4-10.4-10.4z', fill: true },
   find: { d: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.4 15.4 20.4 20.4' },
   key: { d: 'M7.5 10a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM10.7 11.3 20 2M16.5 5.5l2.5 2.5M14 8l2 2' },
   // RAPID and ULTRACODE (slice 4, 1 Dec 2026): Claude Code's own mark for fast mode is ↯, drawn here as a bolt; ultracode
@@ -77,41 +82,61 @@ export const GREEN = [0.53, 0.92, 0.61];
 export const ELECTRIC = [0.56, 0.86, 1.00];
 export const VIOLET = [0.74, 0.60, 1.00];
 export const STEEL = [0.62, 0.67, 0.76];
+const INK = [0.34, 0.36, 0.42];
 
+// SMALL, AND STILL METAL (30 Dec 2026; Colin: "change all the glyphs to unimat"). Every small mark of kode's is the house's
+// material, poured for its size: stiffer (on a stroke three points wide a waver is a broken line), its dome deeper, its rim
+// a hair, brighter where the room is dark and less clear, or a dark room shows through and it greys.
+const SMALL = { size: 28, trans: 0.1, envFloor: 0.45, viscosity: 2.2, bevel: 1.6, rim: 0.03 };
 // What each piece is poured as. svg recipes pour the host's own drawing; a shape recipe is the material itself in that
-// shape, the size of its host. trans 0.6 is the presence's microphone and camera's own, in the same bar.
+// shape, the size of its host (a host may say its own size: data-size, the shelf's).
 export const POUR = {
-  clip: { size: 28, trans: 0.6, seed: 61.7 },
-  mic: { size: 27, trans: 0.6, seed: 63.1 },
-  send: { size: 29, thicken: 1.3, trans: 0.6, seed: 64.9 },
-  stop: { size: 27, trans: 0.6, tint: RED, seed: 66.3 },
-  follow: { size: 27, trans: 0.6, seed: 65.6 },
-  mark: { size: 24, thicken: 1.1, trans: 0.6, seed: 67.7 },
-  // the toolbar's glyphs, a size down from the chat bar's; the tell-it dot is a bead of the presence's pink
-  flame: { size: 24, trans: 0.6, seed: 83.3 },
-  loop: { size: 24, trans: 0.6, seed: 84.7 },
-  plan: { size: 24, trans: 0.6, seed: 86.3 },
-  agents: { size: 24, trans: 0.6, seed: 86.1 },
-  plug: { size: 24, trans: 0.6, seed: 87.5 },
-  activity: { size: 24, trans: 0.6, seed: 88.9 },
-  key: { size: 24, trans: 0.6, seed: 90.3 },
-  threads: { size: 24, trans: 0.6, seed: 101.3 },
-  jobs: { size: 24, trans: 0.6, seed: 102.7 },
-  files: { size: 24, trans: 0.6, seed: 104.1 },
-  memory: { size: 24, trans: 0.6, seed: 117.9 },
-  kit: { size: 24, trans: 0.6, seed: 88.1 },
-  preview: { size: 24, trans: 0.6, seed: 73.9 },
-  pages: { size: 24, trans: 0.6, seed: 58.7 },
-  side: { size: 24, trans: 0.6, seed: 41.3 },
-  term: { size: 24, trans: 0.6, seed: 105.5 },
-  diff: { size: 24, trans: 0.6, seed: 106.9 },
-  merge: { size: 24, trans: 0.6, seed: 61.7 },
-  shield: { size: 24, trans: 0.6, seed: 73.9 },
-  gauge: { size: 24, trans: 0.6, seed: 108.3 },
-  desk: { size: 24, trans: 0.6, seed: 109.7 },
-  find: { size: 24, trans: 0.6, seed: 111.1 },
-  bolt: { size: 24, trans: 0.6, seed: 92.9 },
-  ultra: { size: 24, trans: 0.6, seed: 94.3 },
+  clip: { ...SMALL, size: 28, seed: 61.7 },
+  mic: { ...SMALL, size: 27, seed: 63.1 },
+  send: { ...SMALL, size: 29, thicken: 1.3, seed: 64.9 },
+  stop: { ...SMALL, size: 27, tint: RED, seed: 66.3 },
+  follow: { ...SMALL, size: 27, seed: 65.6 },
+  mark: { ...SMALL, size: 24, thicken: 1.1, seed: 67.7 },
+  // the toolbar's glyphs and the shelf's; the tell-it dot is a bead of the presence's pink
+  flame: { ...SMALL, seed: 83.3 },
+  loop: { ...SMALL, seed: 84.7 },
+  plan: { ...SMALL, seed: 86.3 },
+  agents: { ...SMALL, seed: 86.1 },
+  plug: { ...SMALL, seed: 87.5 },
+  activity: { ...SMALL, seed: 88.9 },
+  key: { ...SMALL, seed: 90.3 },
+  threads: { ...SMALL, seed: 101.3 },
+  jobs: { ...SMALL, seed: 102.7 },
+  files: { ...SMALL, seed: 104.1 },
+  memory: { ...SMALL, seed: 117.9 },
+  kit: { ...SMALL, seed: 88.1 },
+  preview: { ...SMALL, seed: 73.9 },
+  pages: { ...SMALL, seed: 58.7 },
+  side: { ...SMALL, seed: 41.3 },
+  term: { ...SMALL, seed: 105.5 },
+  diff: { ...SMALL, seed: 106.9 },
+  merge: { ...SMALL, seed: 61.7 },
+  shield: { ...SMALL, seed: 73.9 },
+  gauge: { ...SMALL, seed: 108.3 },
+  desk: { ...SMALL, seed: 109.7 },
+  find: { ...SMALL, seed: 111.1 },
+  bolt: { ...SMALL, seed: 92.9 },
+  ultra: { ...SMALL, seed: 94.3 },
+  // the least of them, drawn as the room's own line icons are (dom.js ICONS): a panel's head, and the top box's chips
+  popout: { ...SMALL, size: 20, seed: 96.1 },
+  chevron: { ...SMALL, size: 20, seed: 97.7 },
+  close: { ...SMALL, size: 20, seed: 99.1 },
+  pencil: { ...SMALL, size: 20, seed: 112.3 },
+  folder: { ...SMALL, size: 20, seed: 113.9 },
+  agent: { ...SMALL, size: 20, seed: 115.3 },
+  branch: { ...SMALL, size: 20, seed: 122.5 },
+  plus: { ...SMALL, size: 20, seed: 118.3 },
+  back: { ...SMALL, size: 20, seed: 119.7 },
+  down: { ...SMALL, size: 20, seed: 121.1 },
+  github: { ...SMALL, size: 20, seed: 123.9 },
+  download: { ...SMALL, size: 20, seed: 125.3 },
+  // the mark over a page with nothing on it yet: the home screen's, and a new conversation's
+  laptop: { ...SMALL, size: 40, seed: 126.7 },
   tell: { shape: 'disc', size: 20, tint: PINK, trans: 0, envFloor: 0.45, seed: 91.7 },
   // the personality: a track poured in the rainbow (the material's ramp, mercury-buttons.js uRamp), the size of its host,
   // held still as the house's borders are; and a bead that wears the colour where it sits (its host's data-tint)
@@ -120,11 +145,12 @@ export const POUR = {
 };
 
 // A glyph's host: the drawing, ready to pour.
-export function glyph(name) {
-  const g = DRAW[name];
+// `size`: another size than its recipe's, for the same drawing in a smaller place.
+export function glyph(name, size = 0) {
+  const g = DRAW[name] || { d: ICONS[name] };
   const art = s('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true', focusable: 'false' },
-    s('path', g.fill ? { d: g.d, fill: 'currentColor' } : { d: g.d, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-  return h('span.cv-g.g-' + name, { 'aria-hidden': 'true', dataset: { pour: name } }, art);
+    s('path', g.fill ? { d: g.d, fill: 'currentColor' } : { d: g.d, fill: 'none', stroke: 'currentColor', 'stroke-width': STROKE, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+  return h('span.cv-g.g-' + name, { 'aria-hidden': 'true', dataset: { pour: name, ...(size ? { size: String(size) } : {}) } }, art);
 }
 
 // THE MODEL'S MAKER, poured as its own published mark (ai-logos.js: the marks the house already pours under its name,
@@ -158,6 +184,8 @@ export function recipeFor(g) {
   if (!cfg) return null;
   if (kind === 'mark') Object.assign(cfg, MARK_COLOUR[g.dataset.maker] || {});
   if (g.dataset.tint) cfg.tint = g.dataset.tint.split(',').map(Number);
+  else if (g.closest?.('.btn-allow')) cfg.tint = INK;   // on the house's white button the same metal, dark: silver on white is not seen
+  if (g.dataset.size) cfg.size = Number(g.dataset.size);
   if (!cfg.shape) { cfg.svgEl = g.querySelector('svg'); if (!cfg.svgEl) return null; }
   return cfg;
 }

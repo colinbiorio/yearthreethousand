@@ -7,6 +7,7 @@
 //   solids, folderName, ago, recent(), ... } and, for each panel, what only the room can do.
 
 import { h, s as svg, icon, swap } from './dom.js';
+import { glyph } from './render/unimat.js';
 import { taskName, taskStats, taskTook, todoList } from './render/items.js';
 import { highlight, langOf } from './render/highlight.js';
 import { copyText, markdown } from './render/markdown.js';
@@ -46,6 +47,7 @@ export function createThreads(d) {
   let list = [], asked = 0, timer = 0, was = '', form = null, folded = true, copyDefault = false;
   const rows = new Map();   // tid → { el, solid, name, line, when, acts }
   let top = null, more = null, groups = null;
+  const plus = glyph('plus');   // (one, kept through every drawing of the list: it is poured once)
   const able = () => d.least(d.version(), THREADS_ENGINE);
 
   async function read() {
@@ -124,7 +126,7 @@ export function createThreads(d) {
     }
     swap(groups, parts);
     swap(more, !able() ? h('div.cv-small.muted', `Threads come with y3kode ${THREADS_ENGINE}: a piece of work with a fresh memory of its own, beside this conversation. Update y3kode to have them.`)
-      : form ? form.el : [btn('th-new', 'A piece of work with a fresh memory of its own', [icon('plus'), 'New thread'], () => begin()),
+      : form ? form.el : [btn('th-new', 'A piece of work with a fresh memory of its own', [plus, 'New thread'], () => begin()),
         list.length ? null : h('div.cv-small.muted.th-why', 'One long conversation has to hold every job at once, and that is where a coder loses its way. Give a big piece of work a thread: it starts fresh with only what you tell it, and what it comes to is told back here.')]);
   }
   const threadNow = (tid) => list.find((t) => t.tid === tid);
@@ -375,9 +377,10 @@ export function createFiles(d) {
       find.addEventListener('input', () => { q = find.value.trim(); clearTimeout(wait); wait = setTimeout(drawTree, 130); });
       tree = h('div.fl-tree');
     }
-    const again = btn('dk-btn', 'Read the folder again', icon('loop'), () => { kept.clear(); drawTree(); });
+    const again = btn('dk-btn', 'Read the folder again', glyph('loop', 20), () => { kept.clear(); drawTree(); });
     chips();
     if (find.parentNode?.parentNode !== d.body('files')) swap(d.body('files'), rooms, more, h('div.fl-top', find, again), tree);
+    d.pour?.();   // (its glyph, poured in unimat: the view's pourIn)
     if (q || !able()) {
       const r = await d.cmd({ cmd: 'workspace.files', cwd, q });
       if (mine !== asked) return;
@@ -400,13 +403,14 @@ export function createFiles(d) {
     keep();
     const name = path.split('/').pop();
     d.say('files', name, path.split('/').slice(0, -1).join('/') || d.folderName(cwd));
-    const back = btn('dk-btn', 'Back to the folder', icon('back'), () => drawTree().then(() => [...tree.querySelectorAll('.fl-row')].find((x) => x.dataset.path === path)?.focus()));
+    const back = btn('dk-btn', 'Back to the folder', glyph('back'), () => drawTree().then(() => [...tree.querySelectorAll('.fl-row')].find((x) => x.dataset.path === path)?.focus()));
     const ask = btn('btn.fl-ask', 'Write it into your message', 'mention', () => d.mention(named(path)));
     const n = r?.text ? r.text.split('\n').length - (r.text.endsWith('\n') ? 1 : 0) : 0;
     const mark = line > 0 && line <= n ? h('i.fl-at', { 'aria-hidden': 'true', style: { top: `calc(${line - 1} * 1.55em)` } }) : null;
     const code = r?.ok && r.text != null ? h('div.fl-code', mark, h('pre.fl-nums', { 'aria-hidden': 'true' }, Array.from({ length: n }, (_, i) => i + 1).join('\n')), h('pre.fl-text', { tabindex: '0', 'aria-label': name }, r.text.length < 120000 ? highlight(r.text, langOf(name)) : r.text)) : null;
     swap(d.body('files'), h('div.fl-top', back, h('span.fl-path', { title: path }, path), code ? (() => { const c = btn('btn.fl-ask', 'Copy the file', 'copy', () => copyText(r.text, c)); return c; })() : null, r?.ok && d.page && kindOf(path) ? btn('btn.fl-ask', 'Shows it in the Pages panel, as it will look', 'see it', () => d.page(cwd, path)) : null, ask),
       code || h('div.muted.cv-small', r?.ok ? (r.binary ? `Not words: ${Math.round(r.size / 1024)} KB.` : 'Empty.') : r?.error || 'could not be read'), r?.cut ? h('div.muted.cv-small', 'Only its beginning is shown: it is a long file.') : null);
+    d.pour?.();
     if (code && mark) mark.scrollIntoView?.({ block: 'center' });
   }
   function draw() {
@@ -854,7 +858,7 @@ export function createMemory(d) {
     const s = d.session(), files = got.files || [];
     const states = files.map((f) => memoryState(f, got, s)), n = states.filter((x) => x.state === 'loaded').length;
     d.say('memory', 'Memory', s && files.length ? `${n} loaded` : d.folderName(cwd));
-    const again = btn('dk-btn', 'Read the folder again', icon('loop'), () => { got = null; gather(); });
+    const again = btn('dk-btn', 'Read the folder again', glyph('loop', 20), () => { got = null; gather(); });
     note = h('div.mm-note.cv-small.muted', { role: 'status' }, memorySource(s));
     const rows = files.map((f, i) => {
       const st = states[i], at = f.path.lastIndexOf('/');
@@ -874,6 +878,7 @@ export function createMemory(d) {
       e.preventDefault(); all[(i + by + all.length) % all.length].focus();
     });
     swap(body(), h('div.fl-top', note, again), list);
+    d.pour?.();
   }
   async function gather() {
     const mine = ++asked, c = cwd;
@@ -894,13 +899,14 @@ export function createMemory(d) {
     const f = got?.files?.find((x) => x.path === path), st = f ? memoryState(f, got, d.session()) : null;
     d.say('memory', path.split('/').pop(), path.split('/').slice(0, -1).join('/') || d.folderName(c));
     const leave = () => { reading = null; keep(); const to = () => [...body().querySelectorAll('button.mm-row')].find((x) => x.dataset.path === path)?.focus(); if (got) { paint(); to(); } else gather().then(to); };
-    const back = btn('dk-btn', 'Back to the folder’s memory', icon('back'), leave);
+    const back = btn('dk-btn', 'Back to the folder’s memory', glyph('back'), leave);
     const text = r?.ok && r.text != null && !r.binary ? h('pre.mm-text', { tabindex: '0', 'aria-label': path }, r.text) : null;   // (as plain words: nothing in it is drawn, run or fetched)
     const top = h('div.fl-top', back, h('span.fl-path', { title: path }, path), text ? (() => { const cp = btn('btn.fl-ask', 'Copy the file', 'copy', () => copyText(r.text, cp)); return cp; })() : null);
     const page = h('div.mm-read', top, st ? h('div.mm-says.mm-of', { role: 'status' }, stateEl(st)) : null,
       text || h('div.muted.cv-small', r?.ok ? (r.binary ? 'Not words.' : 'Empty.') : r?.error || 'could not be read'), r?.cut ? h('div.muted.cv-small', 'Only its beginning is shown: it is a long file.') : null);
     page.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); leave(); } });
     swap(body(), page);
+    d.pour?.();
   }
   // what the list says depends on: the conversation, when it began, what Claude Code said it loaded
   const sig = () => { const s = d.session(); return JSON.stringify([cwd, s?.sid, s?.provider, !!s?.hands, s?.startedAt, s?.usage?.context?.memory?.map((m) => m.path)]); };
