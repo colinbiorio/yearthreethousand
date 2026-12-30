@@ -10,13 +10,16 @@
 // after a dropped connection and takes the checklist first (y3k-code/keep.mjs); every row of a conversation's file
 // keeps its time (y3k-code/engine.mjs, against the stand-in `claude`); and the page never makes a time up
 // (src/code/state.js).
+//
+// And the cup (0.3.86): the person's own hold, with macOS's own switches (y3k-code/awake.mjs createCup), the same
+// stand-in for caffeinate. The page's half of it, the button and its sheet, is in test/code-client.test.mjs.
 import assert from 'node:assert';
 import { mkdtempSync, writeFileSync, readFileSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { performance } from 'node:perf_hooks';
-import { createAwake, readPower, sleptLine, clockOf, AWAKE_LOOK_MS, AWAKE_LINGER_MS, AWAKE_GAP_MS, AWAKE_SETTLE_MS } from '../y3k-code/awake.mjs';
+import { createAwake, createCup, CUP, CUP_MOST, CUP_TRIES, readPower, sleptLine, clockOf, AWAKE_LOOK_MS, AWAKE_LINGER_MS, AWAKE_GAP_MS, AWAKE_SETTLE_MS } from '../y3k-code/awake.mjs';
 import { createKeeper, FREE_REIGN, GO_ON, RESTARTED, NET_GO_ON, NET_TEXT, LIMIT_TEXT, KEEP_NET_STEPS, SAYS } from '../y3k-code/keep.mjs';
 import { createStore } from '../y3k-code/store.mjs';
 import { validateCommand, EVENTS } from '../y3k-code/protocol.mjs';
@@ -225,6 +228,233 @@ await ok('what the conversation is told: the times, how long, and why it could s
   assert.equal(clockOf(at(24, 0, 5)), '12:05 am');
 });
 
+// --- the cup: awake because the person says so -----------------------------------------------------------------------
+function cupRig(over = {}) {
+  const r = { t: new Date(2026, 11, 30, 16, 20).getTime(), boot: 7 * H, want: null, starts: [], said: [], cfg: null, fail: false };
+  r.make = (more = {}) => {
+    r.cup = createCup({ able: true, need: () => r.want, now: () => r.t, pid: 4242, started: () => r.boot, kept: () => r.cfg, keep: (c) => { r.cfg = c; },
+      start: (args) => {
+        if (r.fail) throw new Error('no such tool');
+        const c = { args, at: r.t, killed: false, fns: {}, on(ev, fn) { c.fns[ev] = fn; }, unref() {}, kill() { c.killed = r.starts.length; } };
+        r.starts.push(c); return c;
+      },
+      onChange: (st) => r.said.push(st), ...over, ...more });
+    return r.cup;
+  };
+  r.make();
+  r.pass = (ms) => { r.t += ms; r.cup.look(); };
+  r.up = () => r.starts.filter((c) => !c.killed && !c.gone).map((c) => c.args.join(' '));
+  r.dies = () => { const c = r.starts.filter((x) => !x.killed && !x.gone).at(-1); c.gone = true; c.fns.exit(); };
+  r.st = () => r.cup.status();
+  return r;
+}
+
+console.log('the cup: awake because the person says so (y3k-code/awake.mjs createCup):');
+await ok('off until they press; a time, or until they turn it off: caffeinate\'s own line, tied to the engine\'s process', async () => {
+  const r = cupRig();
+  assert.deepEqual(r.st(), { hold: null, minutes: null, until: null, screen: false, computer: true, disk: false, charger: false, keys: false, line: 'caffeinate -i', work: false, trouble: null });
+  r.pass(M);
+  assert.equal(r.starts.length, 0, 'nothing is held until they say so');
+  assert.deepEqual(r.cup.set({ hold: 'time', minutes: 60 }), { ok: true });
+  assert.deepEqual(r.starts[0].args, ['-i', '-t', '3600', '-w', '4242']);
+  assert.deepEqual([r.st().hold, r.st().minutes, r.st().until - r.t, r.st().line], ['time', 60, H, 'caffeinate -i -t 3600']);
+  assert.equal(r.said.at(-1).hold, 'time', 'and the page is told');
+  r.cup.set({ hold: 'open' });
+  assert.deepEqual([r.up(), r.st().until, r.st().minutes, r.st().line], [['-i -w 4242'], null, null, 'caffeinate -i']);
+  r.pass(20 * H);
+  assert.equal(r.up().length, 1, 'until they turn it off is until they turn it off');
+  r.cup.set({ hold: 'off' });
+  assert.deepEqual([r.up(), r.st().hold], [[], null]);
+  r.cup.dispose();
+});
+
+await ok('each switch is one of caffeinate\'s letters, and the line said is the line run, but for the -w', async () => {
+  assert.deepEqual(CUP, { screen: 'd', computer: 'i', disk: 'm', charger: 's', keys: 'u' });
+  for (const [name, letters] of [['screen', '-di'], ['disk', '-im'], ['charger', '-is'], ['keys', '-iu']]) {
+    const r = cupRig();
+    r.cup.set({ [name]: true });
+    assert.equal(r.starts.length, 0, 'a switch alone holds nothing');
+    assert.equal(r.st().line, `caffeinate ${letters}`, 'the line follows the choices while it is off too');
+    r.cup.set({ hold: 'time', minutes: 30 });
+    assert.deepEqual(r.starts[0].args, [letters, '-t', '1800', '-w', '4242']);
+    r.cup.dispose();
+  }
+  const all = cupRig();
+  all.cup.set({ screen: true, disk: true, charger: true, keys: true, hold: 'time', minutes: 120 });
+  assert.deepEqual([all.up(), all.st().line], [['-dimsu -t 7200 -w 4242'], 'caffeinate -dimsu -t 7200']);
+  // what is not a choice is nothing: never an argument
+  all.cup.set({ flags: '-x', mode: 'rm', '-d': true, hold: 'open', keys: false });
+  assert.deepEqual(all.up(), ['-dims -w 4242']);
+  all.cup.dispose();
+});
+
+await ok('a time is whole minutes, from one to a day; anything else is refused and changes nothing', async () => {
+  const r = cupRig();
+  for (const [asked, given] of [[0, 1], [-5, 1], [0.4, 1], [90.4, 90], [CUP_MOST, 1440], [1e9, 1440]]) {
+    r.cup.set({ hold: 'time', minutes: asked });
+    assert.deepEqual([r.st().minutes, r.starts.at(-1).args[2]], [given, String(given * 60)]);
+  }
+  const n = r.starts.length;
+  for (const bad of [{ hold: 'time' }, { hold: 'time', minutes: NaN }, { hold: 'time', minutes: Infinity }, { hold: 'forever' }, { hold: '-t 5', screen: true }]) assert.equal(r.cup.set(bad).code, 'invalid');
+  assert.deepEqual([r.starts.length, r.st().screen, r.st().minutes], [n, false, 1440]);
+  r.cup.dispose();
+});
+
+await ok('its time up, it is off: when the tool ends, at the next look, or at the first look after a sleep', async () => {
+  const r = cupRig();
+  r.cup.set({ hold: 'time', minutes: 30 });
+  r.pass(29 * M);
+  assert.equal(r.st().hold, 'time');
+  r.t += M; r.dies();
+  assert.deepEqual([r.st().hold, r.st().trouble, r.starts.length, r.said.at(-1).hold], [null, null, 1, null], 'it ended as it should: off, said at once, and no trouble');
+  assert.equal(r.cfg.hold, undefined, 'and nothing of it is kept');
+  // the tool's own clock may stand still while the computer sleeps: the time they were told is what counts
+  const s = cupRig();
+  s.cup.set({ hold: 'time', minutes: 60 });
+  s.pass(5 * H);
+  assert.deepEqual([s.st().hold, s.up()], [null, []]);
+  r.cup.dispose(); s.cup.dispose();
+});
+
+await ok('a choice changed while it is on: the new one first, then the old let go, with the time that is left', async () => {
+  const r = cupRig();
+  r.cup.set({ hold: 'time', minutes: 60 });
+  r.t += 10 * M;
+  r.cup.set({ screen: true });
+  assert.deepEqual(r.up(), ['-di -t 3000 -w 4242']);
+  assert.equal(r.starts[0].killed, 2, 'the old one was let go before the new one was up');
+  assert.deepEqual([r.st().minutes, r.st().until - r.t, r.st().line], [60, 50 * M, 'caffeinate -di -t 3000']);
+  r.starts[0].fns.exit();
+  assert.equal(r.st().trouble, null, 'the old one\'s end is not this one\'s');
+  r.cup.set({ screen: true });
+  assert.equal(r.starts.length, 2, 'the same again changes nothing');
+  r.cup.set({});
+  assert.equal(r.starts.length, 2, 'and asking how it stands starts nothing');
+  r.cup.dispose();
+});
+
+await ok('one that keeps the computer awake is always chosen: the last of them stays, and the disk alone brings the computer back', async () => {
+  const r = cupRig();
+  r.cup.set({ computer: false });
+  assert.deepEqual([r.st().computer, r.st().line], [true, 'caffeinate -i'], 'with none, caffeinate means -i');
+  r.cup.set({ screen: true }); r.cup.set({ computer: false });
+  assert.equal(r.st().line, 'caffeinate -d', 'a lit screen keeps the computer awake by itself');
+  r.cup.set({ disk: true }); r.cup.set({ screen: false });
+  assert.deepEqual([r.st().line, r.st().computer], ['caffeinate -im', true], 'the disk alone keeps no computer awake');
+  r.cup.dispose();
+});
+
+await ok('until the work here ends: only with work running, on battery too, and let go a while after the last of it', async () => {
+  const r = cupRig();
+  assert.equal(r.cup.set({ hold: 'work' }).code, 'no-work');
+  assert.deepEqual([r.starts.length, r.st().hold, r.st().work], [0, null, false]);
+  r.want = WAIT;
+  assert.equal(r.cup.set({ hold: 'work' }).ok, true, 'what waits is work here too, as it is for the hold above');
+  assert.deepEqual([r.up(), r.st().hold, r.st().work, r.st().line], [['-i -w 4242'], 'work', true, 'caffeinate -i']);
+  r.pass(9 * H);
+  r.want = null; r.pass(AWAKE_LINGER_MS - S);
+  assert.deepEqual([r.st().hold, r.st().work], ['work', false], 'the next turn often follows at once');
+  r.want = WORK; r.pass(S); r.want = null; r.pass(AWAKE_LINGER_MS - S);
+  assert.equal(r.st().hold, 'work');
+  r.pass(S);
+  assert.deepEqual([r.st().hold, r.up()], [null, []]);
+  r.cup.dispose();
+});
+
+await ok('-u lasts five seconds by itself: with no end it is given a day, and a new one before that one is up', async () => {
+  const r = cupRig();
+  r.cup.set({ keys: true, hold: 'open' });
+  assert.deepEqual([r.up(), r.st().line], [['-iu -t 86400 -w 4242'], 'caffeinate -iu -t 86400']);
+  r.pass(23 * H);
+  assert.equal(r.starts.length, 1);
+  r.pass(H - M);
+  assert.deepEqual([r.starts.length, r.up().length, r.starts[0].killed, r.st().hold], [2, 1, 2, 'open'], 'a new day, first the new one and then the old let go');
+  // a day that was up before anybody looked: started again at once, and no trouble
+  r.t += 24 * H; r.dies();
+  assert.deepEqual([r.starts.length, r.up().length, r.st().trouble, r.st().hold], [3, 1, null, 'open']);
+  r.cup.dispose();
+});
+
+await ok('one that ends by itself or cannot start is said, tried a few times, and then it is off and says so', async () => {
+  const r = cupRig();
+  r.cup.set({ hold: 'time', minutes: 60 });
+  r.dies();
+  assert.deepEqual([r.st().hold, r.st().trouble, r.said.at(-1).trouble], ['time', 'again', 'again'], 'said at once');
+  r.pass(S);
+  assert.equal(r.starts.length, 1, 'not again in the same breath');
+  r.pass(AWAKE_LOOK_MS);
+  assert.deepEqual(r.up(), [`-i -t ${3600 - 31} -w 4242`], 'the time that is left, not a new hour');
+  r.pass(AWAKE_LOOK_MS);
+  assert.equal(r.st().trouble, null, 'it held: nothing more to say');
+  for (let i = 1; i < CUP_TRIES; i++) { r.dies(); assert.equal(r.st().trouble, 'again'); r.pass(AWAKE_LOOK_MS); }
+  r.dies();
+  assert.deepEqual([r.starts.length, r.st().hold, r.st().trouble, r.up()], [1 + CUP_TRIES, null, 'ended', []]);
+  r.pass(H); r.pass(H);
+  assert.equal(r.starts.length, 1 + CUP_TRIES, 'and it is not tried for ever');
+  r.cup.set({ hold: 'open' });
+  assert.deepEqual([r.st().trouble, r.up().length], [null, 1], 'their press begins anew');
+  // one that held for a while and then ended is not one of a row
+  for (let i = 0; i < 6; i++) { r.pass(H); r.dies(); r.pass(AWAKE_LOOK_MS); assert.equal(r.st().hold, 'open'); }
+  // one that cannot be started at all
+  const f = cupRig(); f.fail = true;
+  f.cup.set({ hold: 'open' });
+  assert.deepEqual([f.st().hold, f.st().trouble], ['open', 'again'], 'not said as awake');
+  for (let i = 0; i < 9; i++) f.pass(AWAKE_LOOK_MS);
+  assert.deepEqual([f.st().hold, f.st().trouble, f.cfg.hold], [null, 'ended', undefined]);
+  r.cup.dispose(); f.cup.dispose();
+});
+
+await ok('an engine that restarts goes on with the time that is left; after a reboot it is off, and the choices are still theirs', async () => {
+  const r = cupRig();
+  r.cup.set({ screen: true, hold: 'time', minutes: 120 });
+  const until = r.st().until;
+  r.cup.dispose();
+  assert.deepEqual([r.up(), r.cfg.hold], [[], 'time'], 'the engine lets go as it goes down, and what they asked for is kept');
+  r.t += 5 * M; r.boot += 900;   // (the clock was put right by a second: the same start)
+  r.make().look();
+  assert.deepEqual([r.up(), r.st().until, r.st().minutes], [[`-di -t ${115 * 60} -w 4242`], until, 120]);
+  r.cup.dispose();
+  // its time was up while no engine ran
+  r.t += 2 * H; r.make().look();
+  assert.deepEqual([r.up(), r.st().hold, r.st().screen], [[], null, true]);
+  // until they turn it off goes on too, and until the work ends has its while for the work to come back
+  for (const hold of ['open', 'work']) {
+    r.want = WORK; r.cup.set({ hold }); r.cup.dispose();
+    r.want = null; r.t += M; r.make().look();
+    assert.deepEqual([r.st().hold, r.up().length], [hold, 1]);
+  }
+  r.pass(AWAKE_LINGER_MS);
+  assert.equal(r.st().hold, null);
+  // another start of the computer
+  r.cup.set({ hold: 'open' }); r.cup.dispose();
+  r.t += H; r.boot += 50 * M; r.make().look();
+  assert.deepEqual([r.up(), r.st().hold, r.st().screen], [[], null, true]);
+  // and a file somebody wrote in holds nothing it should not
+  for (const cfg of [{ hold: 'time', until: r.t + 90 * H, started: r.boot }, { hold: 'time', started: r.boot }, { hold: 'rm -rf', started: r.boot }, { hold: 'open' }, 'open', { computer: false, screen: 'yes' }]) {
+    r.cup.dispose(); r.cfg = cfg; r.make().look();
+    assert.deepEqual([r.up(), r.st().hold, r.st().computer, r.st().screen], [[], null, true, false], JSON.stringify(cfg));
+  }
+  r.cup.dispose();
+});
+
+await ok('where it cannot, it holds nothing and says so; a sleep under the cup is put down to the lid', async () => {
+  const r = cupRig({ able: false });
+  assert.equal(r.cup.set({ hold: 'open' }).code, 'unable');
+  r.pass(H);
+  assert.deepEqual([r.starts.length, r.said.length], [0, 0]);
+  // on battery with the hold above switched off, what waits would have been said to sleep for that: but the cup held it
+  let held = true;
+  const a = rig({ cup: () => held });
+  a.on = false; a.want = WAIT; a.pass(S);
+  const from = a.t;
+  a.pass(4 * H); a.pass(M);
+  assert.deepEqual(a.slept, [{ from, to: from + 4 * H, held: null, plugged: null, on: false, cup: true }]);
+  assert.match(sleptLine(a.slept[0]), /You had asked for it to stay awake \(the cup in kode's toolbar\), so the lid was closed, Sleep was chosen, or the battery ran out\.$/);
+  held = false; a.pass(S); a.pass(4 * H); a.pass(M);
+  assert.equal(a.slept[1].cup, undefined);
+  a.awake.dispose();
+});
+
 // --- keep going ---------------------------------------------------------------------------------------------------
 const GONE = 'API Error: Can\'t reach the API server — check your internet or DNS (ENOTFOUND)';
 const ASLEEP = 'API Error: Your computer went to sleep mid-response. The response above may be incomplete.';
@@ -370,7 +600,9 @@ console.log('the engine holds it, and says so (y3k-code/engine.mjs):');
 await ok('a turn running holds the computer awake, and it is let go a while after; the page is told, and the switch is the person\'s', async () => {
   const c = standIn();
   const a = await room('held', { awake: c.with, system: 'darwin' });
-  assert.deepEqual((await a.cmd({ cmd: 'engine.hello' })).awake, { able: true, on: true, held: null, why: null, plugged: null });
+  const { cup, ...hold } = (await a.cmd({ cmd: 'engine.hello' })).awake;
+  assert.deepEqual(hold, { able: true, on: true, held: null, why: null, plugged: null });
+  assert.deepEqual([cup.hold, cup.line, cup.work], [null, 'caffeinate -i', false], 'the cup is off until they press it');
   await a.say('hello', 1);
   assert.ok(c.starts.some((p) => p.args.join(' ') === `-i -s -w ${process.pid}`), 'held from the turn\'s start, tied to this process');
   assert.ok(a.live.some((e) => e.type === 'awake.changed' && e.held === 'work' && e.why === 'turn' && e.sid == null), 'said to every page');
@@ -397,7 +629,9 @@ await ok('keep going due to go on holds it too, and a sleep is said in the conve
   assert.equal((await a.cmd({ cmd: 'keep.set', on: true, sid: a.st.sid })).ok, true);
   await a.say('hello', 1);
   await a.until(() => c.live().join() === '-s', 4000);
-  assert.deepEqual((await a.cmd({ cmd: 'engine.hello' })).awake, { able: true, on: true, held: 'wait', why: 'keep', plugged: true });
+  const { cup, ...hold } = (await a.cmd({ cmd: 'engine.hello' })).awake;
+  assert.deepEqual(hold, { able: true, on: true, held: 'wait', why: 'keep', plugged: true });
+  assert.equal(cup.work, true, 'what waits to go on is work here: the cup may be held until it ends');
   // the clock that counts time asleep jumps ten minutes: the computer slept
   c.skew += 10 * M;
   await a.until(() => a.mine('notice').some((e) => e.code === 'slept'), 4000);
@@ -411,10 +645,40 @@ await ok('keep going due to go on holds it too, and a sleep is said in the conve
   a.done();
 });
 
+await ok('the cup: one command, by name; said to every page, kept, written in the audit, and gone on with by the engine after this one', async () => {
+  const c = standIn();
+  const a = await room('cup', { awake: c.with, system: 'darwin' });
+  for (const bad of [{ hold: 1 }, { minutes: '60' }, { screen: 'yes' }, { flags: '-x' }, { hold: 'until I say so' }, { mode: 'open' }]) assert.equal(validateCommand({ cmd: 'awake.cup', ...bad }).ok, false, JSON.stringify(bad));
+  const on = await a.cmd({ cmd: 'awake.cup', hold: 'time', minutes: 60, screen: true });
+  assert.deepEqual([on.ok, on.able, on.on, on.cup.hold, on.cup.minutes, on.cup.line], [true, true, true, 'time', 60, 'caffeinate -di -t 3600']);
+  assert.ok(Math.abs(on.cup.until - Date.now() - H) < 5 * S);
+  const cups = () => c.starts.filter((p) => p.args[0] === '-di');
+  assert.deepEqual(cups().map((p) => p.args), [['-di', '-t', '3600', '-w', String(process.pid)]], 'a caffeinate of its own');
+  assert.ok(a.live.some((e) => e.type === 'awake.changed' && e.cup?.hold === 'time' && e.on === true && e.sid == null), 'said to every page');
+  assert.equal((await a.cmd({ cmd: 'awake.cup', hold: 'work' })).code, 'no-work');
+  assert.ok((await a.cmd({ cmd: 'audit.tail', n: 30 })).entries.some((x) => x.kind === 'awake.cup' && x.hold === 'time' && x.line === 'caffeinate -di -t 3600'));
+  // the other switch, and a turn that comes and goes, leave it as it is
+  assert.equal((await a.cmd({ cmd: 'awake.set', on: false })).cup.hold, 'time');
+  await a.say('hello', 1);
+  assert.ok(a.live.some((e) => e.type === 'awake.changed' && e.cup?.work === true) && !cups()[0].killed);
+  a.done();
+  assert.deepEqual(c.live(), [], 'an engine going down holds nothing');
+  // the engine after it, on the same folder: the time that is left
+  const none = join(base, 'not-installed');
+  const next = createEngine({ store: createStore(join(base, 'cfg-cup')), consent: fixedConsent(true), env: { ...process.env, CLAUDE_CONFIG_DIR: join(base, 'cup-claude') }, bins: { claude: FAKE, codex: none, gemini: none, opencode: none }, awake: c.with, system: 'darwin' });
+  const st = (await next.handle({ cmd: 'engine.hello' })).awake;
+  assert.deepEqual([st.on, st.cup.hold, st.cup.until, st.cup.screen], [false, 'time', on.cup.until, true]);
+  assert.equal(cups().length, 2);
+  assert.ok(Number(cups()[1].args[2]) <= 3600 && Number(cups()[1].args[2]) > 3500);
+  assert.equal((await next.handle({ cmd: 'awake.cup', hold: 'off' })).cup.hold, null);
+  assert.deepEqual([c.live(), next.shutdown()], [[], undefined]);
+});
+
 await ok('an engine nobody told to hold the computer (a test\'s, another system\'s) holds nothing and offers no switch', async () => {
   const a = await room('plain');
   assert.deepEqual((await a.cmd({ cmd: 'engine.hello' })).awake, { able: false, on: true, held: null, why: null, plugged: null });
   assert.equal((await a.cmd({ cmd: 'awake.set', on: false })).code, 'unable');
+  assert.equal((await a.cmd({ cmd: 'awake.cup', hold: 'open' })).code, 'unable');
   const c = standIn();
   const b = await room('linux', { awake: c.with, system: 'linux' });
   await b.say('hello', 1);
@@ -473,6 +737,7 @@ await ok('the page hears whether the computer is held awake, and both lists of t
   assert.equal(P.awake, null, 'one that cannot is not offered');
   assert.ok(EVENTS.includes('awake.changed') && pageProtocol.EVENTS.includes('awake.changed'));
   assert.ok(pageProtocol.COMMANDS.includes('awake.set') && validateCommand({ cmd: 'awake.set', on: true }).ok);
+  assert.ok(pageProtocol.COMMANDS.includes('awake.cup') && validateCommand({ cmd: 'awake.cup', hold: 'time', minutes: 60, screen: true }).ok);
 });
 
 console.log('what goes with it (legal.html, package.json):');

@@ -156,7 +156,7 @@ try {
     const n = spawns().length, no = (await cmd(thought(), { token })).json;
     assert.equal(no.code, 'daily'); assert.match(no.error, /200/); assert.equal(spawns().length, n, 'it ran all the same');
     for (const more of [{ thinkPerDay: 999 }, { perDay: 999 }, { config: { thinkPerDay: 999 } }]) assert.notEqual((await cmd(thought(more), { token })).json.ok, true);
-    for (const c of ['compact.set', 'awake.set', 'provider.auth', 'config.set']) assert.equal((await cmd({ cmd: c, thinkPerDay: 999 }, { token })).json.code, 'not-allowed');
+    for (const c of ['compact.set', 'awake.set', 'awake.cup', 'provider.auth', 'config.set']) assert.equal((await cmd({ cmd: c, thinkPerDay: 999 }, { token })).json.code, 'not-allowed');
     assert.equal(countThought(createStore(join(base, 'config')), AIRDEN_WWW, Date.now()), false, 'its other address, and a restart, are the same count');
     const again = (await call('POST', '/v1/pair', { body: { ask: true } })).json.token;
     assert.equal((await cmd(thought(), { token: again })).json.code, 'daily', 'connecting again started it over');
