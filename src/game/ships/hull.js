@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { PAINTS, TRIMS, FINISHES, DRIVES, MARKS, cleanLook } from './looks.js';
 import { glowTexture } from '../fight.js';
 import { createForge, dice, part, STUFF } from './forge.js';
-import { drawnOf, JETS, burn, burnOf } from '../ships.js';
+import { drawnOf, JETS, JET_NECK, burn, burnOf } from '../ships.js';
 
 // ---- the grain of a worn surface, made once, 256 x 256 and seamless: large cloudy wear, streaks, scratches, fine speckle
 let GRAIN = null;
@@ -154,23 +154,29 @@ export function shipKit(kind, S, { lite = false, look = null, unit = 0.1, size =
       const m = keep(new THREE.SpriteMaterial({ map: tex, color: new THREE.Color(...(color || [1, 1, 1])), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity }));
       const s = new THREE.Sprite(m); s.position.set(...at); s.scale.setScalar(scale); to.add(s); if (!color) glows.push(s); return s;
     },
-    // A NOZZLE IN ITS PIVOT (jets.js turns it): petals round a throat, the plasma in it, its flame and its glow
+    // A NOZZLE IN ITS PIVOT (jets.js turns it): petals round a throat, the plasma in it, its flame and its glow. Where
+    // the kind has a neck (ships.js JET_NECK) there is a ball in the mount and a banded sleeve behind it, the petals at its
+    // end: all of it turns with the pivot, so the way the thrust is turned is seen from any side
     nozzle(jet, r, { long = 5, petals = 12, ring = false } = {}) {
-      const f = K.forge(), T = STUFF.trim, D = STUFF.frame, n = petals;
+      const f = K.forge(), T = STUFF.trim, D = STUFF.frame, n = petals, neck = ring ? 0 : JET_NECK[kind] || 0, o = neck * r;
       if (ring) f.turned([[r * 0.98, 0.16 * r], [r * 1.12, 0.1 * r], [r * 1.12, -0.1 * r], [r * 0.98, -0.2 * r], [r * 0.86, -0.1 * r], [r * 0.86, 0.1 * r], [r * 0.98, 0.16 * r]], { n: 40, stuff: T, edge: 0.8 });
       else {
-        f.turned([[r * 0.8, 0.35 * r], [r * 0.98, 0.25 * r], [r, 0]], { n: 24, stuff: D });
+        if (neck) {
+          const m = -(0.98 + neck) / 2;                    // (the sleeve's middle, in radii)
+          f.turned([[0.835, 0.55], [0.954, 0.3], [1, 0], [0.954, -0.3], [0.835, -0.55], [0.7, -0.714]].map(([a, z]) => [a * r, z * r]), { n: 24, stuff: D });
+          f.turned([[0.7, -0.66], [0.86, -0.74, T], [0.86, -0.9], [0.78, -0.98], [0.82, m + 0.08], [0.9, m + 0.03, T], [0.9, m - 0.09], [0.84, m - 0.14], [0.94, 0.1 - neck], [1, -neck]].map(([a, z, st]) => [a * r, z * r, st]), { n: 24, stuff: D });
+        } else f.turned([[r * 0.8, 0.35 * r], [r * 0.98, 0.25 * r], [r, 0]], { n: 24, stuff: D });
         for (let k = 0; k < n; k++) {
-          const a = (k / n) * 2 * Math.PI, b = ((k + 0.86) / n) * 2 * Math.PI, p = (q, z, rr) => [rr * Math.cos(q), rr * Math.sin(q), z];
+          const a = (k / n) * 2 * Math.PI, b = ((k + 0.86) / n) * 2 * Math.PI, p = (q, z, rr) => [rr * Math.cos(q), rr * Math.sin(q), z - o];
           f.plate([p(a, 0.04 * r, r * 1.03), p(b, 0.04 * r, r * 1.03), p(b, -0.55 * r, r * 0.86), p(a, -0.55 * r, r * 0.86)].reverse(), { rise: r * 0.05, gap: 0, bevel: r * 0.02, wear: r * 0.08, stuff: k % 3 ? D : T });
           f.quad([p(a, -0.55 * r, r * 0.85), p(b, -0.55 * r, r * 0.85), p(b, 0, r * 0.92), p(a, 0, r * 0.92)].reverse(), D);
         }
       }
       mesh(f.geometry({ shade: 0 }), hull, jet);
-      const g = new THREE.CircleGeometry(r * (ring ? 0.86 : 0.88), 32); g.rotateY(Math.PI); g.translate(0, 0, ring ? 0 : -0.02 * r); mesh(g, swirl, jet);
+      const g = new THREE.CircleGeometry(r * (ring ? 0.86 : 0.88), 32); g.rotateY(Math.PI); g.translate(0, 0, ring ? 0 : -0.02 * r - o); mesh(g, swirl, jet);
       const c = new THREE.CylinderGeometry(r * 0.8, r * 0.16, 1, 20, 8, true); c.rotateX(Math.PI / 2); c.translate(0, 0, -0.5); { const uv = c.attributes.uv, p = c.attributes.position; for (let i = 0; i < uv.count; i++) uv.setY(i, -p.getZ(i)); }
-      const pm = mesh(c, plume, jet); pm.position.z = -0.3 * r; pm.renderOrder = 4; plumes.push([pm, r * long]);
-      const s = K.glow(jet, [0, 0, -0.7 * r], r * 3); s.userData.r = r;
+      const pm = mesh(c, plume, jet); pm.position.z = -0.3 * r - o; pm.renderOrder = 4; plumes.push([pm, r * long]);
+      const s = K.glow(jet, [0, 0, -0.7 * r - o], r * 3); s.userData.r = r;
     },
     // the ship where its numbers put it (its bob is its own, ships.js: what stands on it rides it), turned as it rides
     // (ships.js RIDE: the rule's heading, tilt and bank, and what its body adds to them), and its drives as bright as

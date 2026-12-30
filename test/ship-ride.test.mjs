@@ -198,7 +198,7 @@ ok('the pilot rides it: the seat is where the ship is drawn, a body aboard is ca
 
 ok('drawn: the hull is turned as it rides, the seated figure with it; the game says of a ship what is seen of it; the ship somebody flies has a still air when their system asks for less motion', () => {
   const hull = read('src/game/ships/hull.js'), view = read('src/game/view.js');
-  assert.ok(hull.includes("import { drawnOf, JETS, burn, burnOf } from '../ships.js';") && hull.includes('const d = drawnOf(s);') && hull.includes('body.rotation.set(d[0], d[1], d[2]);'));
+  assert.ok(hull.includes("import { drawnOf, JETS, JET_NECK, burn, burnOf } from '../ships.js';") && hull.includes('const d = drawnOf(s);') && hull.includes('body.rotation.set(d[0], d[1], d[2]);'));
   assert.ok(view.includes('drawn = ship ? drawnOf(ship) : null') && view.includes("SHIPE.set(drawn[0], drawn[1], drawn[2], 'YXZ')"));
   assert.ok(view.includes('const d = drawnOf(sh); return { kind: sh.kind, p: [sh.p[0], sh.p[1] + (sh.bob || 0), sh.p[2]]'));
   assert.ok(view.includes('air: shipAir(true), wet: wetAt }') && view.includes('air: sh.sub ? null : shipAir(false, K.body.on === sh), wet: wetAt }') && view.includes('SHIP_AIR[flown && calmEye() ? 1 : stood ? 2 : 0]') && view.includes('if (flown) a.soft = inSeat() ? 0.35 : 1;'));
@@ -331,6 +331,21 @@ ok('the engines\' table is the drawings\' own: every ship\'s nozzles where its d
   assert.equal(SP.burn({ kind: 'dart', thrust: 0.7 }), 0.7); assert.equal(SP.burnOf({ kind: 'dart', thrust: 0.7 }, SP.JETS.dart.nozzles[0]), 0.7);
 });
 
+ok('a small nozzle that turns far has a neck, so its turning is seen: the dart\'s (a ring 9 cm long that swings through 69 degrees) is a ball in its mount and a banded sleeve over two of its radii long, its petals, its plasma, its flame and its glow at the end of it, all turning with the pivot; the other kinds are drawn as they were', () => {
+  assert.deepEqual(SP.JET_NECK, { dart: 2.2 });
+  const r = SP.JETS.dart.nozzles[0].r, long = SP.JET_NECK.dart * r; assert.ok(long > 0.3 && long < 0.5, 'a neck a forearm long: ' + long);
+  // as it swings from astern to as far down as it goes, the end of its neck moves by more than twice the nozzle's own width (it moved by nothing)
+  assert.ok(2 * long * Math.sin(SP.SWIVEL.dart / 2) > 2 * r, 'seen to swing');
+  const hull = read('src/game/ships/hull.js');
+  assert.ok(hull.includes('neck = ring ? 0 : JET_NECK[kind] || 0, o = neck * r;'), 'a ring engine turns whole and has none');
+  assert.ok(hull.includes('f.turned([[0.835, 0.55], [0.954, 0.3], [1, 0], [0.954, -0.3], [0.835, -0.55], [0.7, -0.714]].map(([a, z]) => [a * r, z * r]), { n: 24, stuff: D });'), 'the ball in the mount');
+  assert.ok(hull.includes('[0.94, 0.1 - neck], [1, -neck]].map(([a, z, st]) => [a * r, z * r, st]), { n: 24, stuff: D });') && hull.includes('} else f.turned([[r * 0.8, 0.35 * r], [r * 0.98, 0.25 * r], [r, 0]], { n: 24, stuff: D });'), 'the sleeve; without a neck, the collar as it was');
+  assert.ok(hull.includes('p = (q, z, rr) => [rr * Math.cos(q), rr * Math.sin(q), z - o];') && hull.includes("g.translate(0, 0, ring ? 0 : -0.02 * r - o);") && hull.includes('pm.position.z = -0.3 * r - o;') && hull.includes('K.glow(jet, [0, 0, -0.7 * r - o], r * 3);'), 'petals, plasma, flame and glow at its end');
+  // the heat begins where the flame does; a kind without a neck as before
+  const src = read('src/game/ships.js'); assert.ok(src.includes('put(s, z.at, way, (0.3 + (JET_NECK[s.kind] || 0)) * z.r + long / 2, Math.max(z.r, long / 2), on);'));
+  for (const k of KINDS) if (k !== 'dart') assert.equal(SP.JET_NECK[k], undefined, k);
+});
+
 ok('its engines come up as an engine spools: later than they are asked, each ship at its own pace, a little past and back; hanging they burn low to hold it up, more as it rises, hardly as it sinks, and on its feet they are out; the same at 30, 60 and 120 frames a second', () => {
   let slower = 0;
   for (const k of KINDS) {
@@ -382,7 +397,8 @@ ok('the heat of the engines is said, and nothing more: a plain list, one entry f
   assert.ok(foot[1] - e.p[1] > 0.9 * (0.3 * z.r + long / 2), 'under it: ' + (foot[1] - e.p[1]));
   // a dart at speed: two, astern of it, a flame's half-length away; the same two entries written over the next frame
   const d = fly(aloft('dart'), AHEAD, 6), two = SP.heatOf([d]); assert.equal(two.length, 2); assert.equal(two[0], e, 'the entries are kept and written over');
-  for (const [i, q] of two.entries()) { const n = SP.JETS.dart.nozzles[i], at = SP.posePoint(d, n.at), l = SP.flameLong(n, 1); near(q.k, 1, 0.01); near(q.r, l / 2, 0.02); assert.ok(q.p[2] < at[2] - 0.8 * (l / 2) && Math.abs(q.p[0] - at[0]) < 0.2, 'astern of nozzle ' + i); }
+  for (const [i, q] of two.entries()) { const n = SP.JETS.dart.nozzles[i], at = SP.posePoint(d, n.at), l = SP.flameLong(n, 1); near(q.k, 1, 0.01); near(q.r, l / 2, 0.02); assert.ok(q.p[2] < at[2] - 0.8 * (l / 2) && Math.abs(q.p[0] - at[0]) < 0.2, 'astern of nozzle ' + i);
+    near(Math.hypot(q.p[0] - at[0], q.p[1] - at[1], q.p[2] - at[2]), (0.3 + SP.JET_NECK.dart) * n.r + SP.flameLong(n, SP.burnOf(d, n)) / 2, 1e-9, 'its flame begins at the end of its neck'); }
   // the carrier: its five astern as it flies, and the eight under it as hard as they hold it up; several ships, one list
   const c = fly(aloft('carrier', 600), AHEAD, 12), many = SP.heatOf([h, d, c]); assert.equal(many.length, 1 + 2 + 5 + 8);
   for (const q of many.slice(-8)) { near(q.k, Math.min(1.4, c.lift), 1e-12); assert.ok(q.p[1] < c.p[1] - 20 && q.r >= 5); }

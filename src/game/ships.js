@@ -303,6 +303,11 @@ export const JETS = {
     under: CARRIER_UNDER.map(([x, z]) => ({ at: [x, CARRIER_TERRACES[0].y0 - 0.9, z], r: 5 })) },
 };
 export const SPOOL_EASE = 0.62, JET_DIFF = 0.3;
+// A NECK FOR A SMALL NOZZLE (JET_NECK): a small nozzle that turns far cannot be seen to turn (the dart's is a ring a hand's breadth long, and it
+// swings through 69 degrees), so it has one: so many of its own radii of ball and banded sleeve between its mount and
+// its petals (ships/hull.js draws it; its flame and its heat begin that much further along its jet). The greater
+// ships' nozzles are seen to turn by their size, and the skiff's and the dhow's ring engines turn whole.
+export const JET_NECK = { dart: 2.2 };
 // how hard a ship's engines burn (0 to about 1.4; 1 at its own speed): what its ride has spooled up (a ship that has
 // not ridden yet: what is asked)…
 export const burn = (s) => s.ride?.burn ?? (s.thrust || 0);
@@ -330,7 +335,7 @@ export function heatOf(ships, out = HEAT) {
   for (const s of ships || []) {
     const J = JETS[s.kind]; if (!J) continue;
     const way = s.jet || [0, 0, -1];
-    for (const z of J.nozzles) { const on = burnOf(s, z); if (on > 0.03) { const long = flameLong(z, on); put(s, z.at, way, 0.3 * z.r + long / 2, Math.max(z.r, long / 2), on); } }
+    for (const z of J.nozzles) { const on = burnOf(s, z); if (on > 0.03) { const long = flameLong(z, on); put(s, z.at, way, (0.3 + (JET_NECK[s.kind] || 0)) * z.r + long / 2, Math.max(z.r, long / 2), on); } }
     const up = Math.min(1.4, s.lift || 0);
     if (J.under && up > 0.03) for (const z of J.under) put(s, z.at, [0, -1, 0], z.r * up, z.r * (1 + up), up);
   }
