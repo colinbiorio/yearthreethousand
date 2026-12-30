@@ -208,10 +208,12 @@ order, the tier it runs at and its own switch, and one switch turns the whole ch
   frames of the stepped length: it tries, sees the same at the last step, and waits 20 s, then 40, then 80, so what is
   read in the minutes after is the look's own doing, through the picture and on the old canvas alike. Take `FINE.long`
   in hand while the clock is stepped, or do not step it.
-- **Left as it was.** When the machine is busy as the island comes, the last step itself can run long for some seconds,
-  and the watch then makes the stuff plain for as long as the page lives. Seen in 3 of the 5 arrivals through the
-  picture whose first try was kept before this change, and in none of 5 on the old canvas, which sat at one pixel a
-  point until the machine was calm. It belongs with the work on sixty pictures a second.
+- **Not plain for a busy moment.** When the machine is busy as the island comes, the last step itself can run long for
+  some seconds, and the watch used to make the stuff plain there and then, for as long as the page lives: in 3 of 5
+  such arrivals through the picture. The page does not take that back, so it now needs the frames to be long at the
+  last step for some ten seconds (`sure`), fewer the longer they are: a machine that draws in software is still made
+  plain within ten seconds of arriving, a busy one waits at one pixel a point until it is calm and climbs back. The
+  check plays both.
 - **Asked from the page.** `Y3K.game.frame()` says how the page was born, the tier, the curve, the picture's size and
   samples, and the passes. `Y3K.game.frame({ on, curve, exposure, tier, samples, pass })` sets them for a look.
 - **Looked at, and not.** A headless Chromium for everything above. A headless Firefox 157 with a profile of its own: the

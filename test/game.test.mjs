@@ -1743,10 +1743,10 @@ ok('a drawing that is the cause is turned down, then climbs back as far as the f
   assert.ok(m({ level: 1 }) <= VS && m({ level: 0 }) > VS, 'the finest step that keeps up');
   assert.ok(got.did.findIndex((d) => d[1] === 1) >= 0 && got.did.find((d) => d[1] === 1)[2] <= 40, 'there within forty seconds');
   assert.equal(w.plain, false);
-  // a machine that draws in software: 153 ms. To the bottom, and since even there it is slow, plain; then nothing more
+  // a machine that draws in software: 153 ms. To the bottom, and since it stays slow there, plain; then nothing more
   w = F.createWatch(); got = play(w, MAC, 300, machine(MAC, 3, 150));
   assert.deepEqual(got.did.map((d) => d.slice(0, 2)), [['ratio', 4], ['plain', 4]]);
-  assert.ok(got.did[1][2] <= 6, 'both within a few seconds: ' + got.did[1][2]);
+  assert.ok(got.did[1][2] <= 10, 'both within ten seconds, so far past long: ' + got.did[1][2]);
   // software drawing on a big canvas: 900 ms a frame at the finest, 250 at the last step. Both far past what a hitch
   // is cut to; the try is judged by the frames as they were, and kept
   w = F.createWatch(); got = play(w, MAC, 300, machine(MAC, 30, 870));
@@ -1755,6 +1755,21 @@ ok('a drawing that is the cause is turned down, then climbs back as far as the f
   const one = F.ratios(0.5, 800, 600); assert.equal(one.length, 1);
   w = F.createWatch(); got = play(w, one, 60, () => 33);
   assert.deepEqual(got.did.map((d) => d.slice(0, 2)), [['plain', 0]]);
+});
+
+ok('a busy moment at the last step is not a slow machine: its stuff is made plain only where the frames stay long, since the page does not take that back', () => {
+  // The island coming on a Mac that is busy besides (29 Dec 2026): 40 ms a frame at full pixels, and 26 at the last
+  // step too, for some seconds. It was made plain there and then, in 3 of 5 such arrivals, and stayed so
+  const until = (s, busy, calm) => { let t = 0; return (x) => { const c = (t < s * 1000 ? busy : calm)(x); t += Math.max(VS, c); return c; }; };
+  const busy = (x) => (x.level === MAC.length - 1 ? 26 : 40), calm = machine(MAC, 2, 14);
+  let w = F.createWatch(), got = play(w, MAC, 120, until(9, busy, calm), { card: true });
+  assert.equal(got.did[0][1], MAC.length - 1); assert.ok(got.did[0][2] <= 3, 'turned down at once: ' + JSON.stringify(got.did));
+  assert.deepEqual([w.plain, got.did.some((d) => d[0] === 'plain')], [false, false], 'never plain: ' + JSON.stringify(got.did));
+  assert.equal(w.level, 0, 'and back at full pixels once the machine is calm: ' + JSON.stringify(got.did));
+  // …and one that stays so is made plain, a little later than it was
+  w = F.createWatch(); got = play(w, MAC, 120, busy, { card: true });
+  assert.deepEqual(got.did.map((d) => d.slice(0, 2)), [['ratio', 4], ['plain', 4]], JSON.stringify(got.did));
+  assert.ok(got.did[1][2] >= 9 && got.did[1][2] <= 16, 'after some ten seconds of it: ' + got.did[1][2]);
 });
 
 ok('fewer pixels are given back where they buy nothing: a page slow with its own work keeps its sharp picture', () => {

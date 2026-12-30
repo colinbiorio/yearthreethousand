@@ -23,8 +23,10 @@
 // which is taken back. If the frames are no shorter, the pixels were not the
 // cause (a page busy with its own work; a browser saving power): the picture
 // goes back as it was, and the next try waits twice as long. Where even the
-// last step is too slow, its stuff is made plain. A step up that had to be
-// taken back makes the next look up twice as slow to come.
+// last step stays too slow, its stuff is made plain. The page does not take
+// that back, so it is not done for a busy moment: the frames have to be long
+// there for some ten seconds, fewer the longer they are (`sure`). A step up
+// that had to be taken back makes the next look up twice as slow to come.
 //
 // How long the frames are, at a try, is what they take on the whole: their
 // mean, the hitches among them left out (usual, below). It was once the middle
@@ -50,6 +52,7 @@ export const FINE = {
   long: 21,                   // ms: frames are long past this (under 48 a second)
   good: 18,                   // ms: frames are good under this (a sixty-a-second screen keeping up, give or take)
   patience: 1.5,              // s of long frames before fewer pixels are tried
+  sure: 10,                   // s of long frames at the last step before its stuff is made plain, for as long as the page lives; counted as many times faster as they are longer than `long`
   settle: 0.5,                // s after a change before frames are counted (the canvas's first frames are not yet its own)
   trial: 1.5,                 // s of frames counted at the step tried
   gain: 0.8,                  // fewer pixels are kept only if the frames there are this share of what they were, or shorter
@@ -114,8 +117,7 @@ export function watch(w, ms, rs) {
     if (why === 'down') {
       if (after <= FINE.gain * w.before) {                                    // fewer pixels bought something: kept, and soon a step back up is tried
         w.back = FINE.again; w.wait = FINE.quick;
-        if (after > FINE.long && !w.plain) { w.plain = true; w.wait = FINE.look; return 'plain'; }      // …and even there it is slow: plain stuff too
-        return null;
+        return null;                                                          // (where even there it is slow: below, and not from this one look)
       }
       w.level = w.from; w.hold = w.back; w.back = Math.min(2 * w.back, FINE.most_again);     // it bought nothing: as it was, and longer before the next try
       return 'ratio';
@@ -125,11 +127,12 @@ export function watch(w, ms, rs) {
   }
   if (w.hold > 0) { w.hold -= dt; return null; }
   if (w.mean > FINE.long) {
-    w.good = 0; w.calm = 0; w.slow += Math.min(dt, 0.1);
-    if (w.slow < FINE.patience) return null;
+    const last = w.level >= floor && !w.plain;                               // nothing is left to turn down but its stuff
+    w.good = 0; w.calm = 0; w.slow += Math.min(dt, 0.1) * (last ? w.mean / FINE.long : 1);
+    if (w.slow < (last ? FINE.sure : FINE.patience)) return null;
     w.slow = 0;
     if (w.level < floor) { w.why = 'down'; w.from = w.level; w.before = usual(w.ring); w.level = floor; w.phase = 'settle'; w.hold = FINE.settle; w.trials += 1; return 'ratio'; }
-    if (!w.plain) { w.plain = true; w.hold = 2 * FINE.again; return 'plain'; }        // at the bottom already: its stuff is made plain
+    if (!w.plain) { w.plain = true; w.hold = 2 * FINE.again; return 'plain'; }        // at the bottom, and long there for all that time: its stuff is made plain
     w.hold = 3 * FINE.again; return null;                                     // nothing is left to turn down
   }
   w.slow = 0;
