@@ -12,14 +12,15 @@ import { h, icon, clear, swap, timeAgo } from './dom.js';
 import { MODES, MODE_INFO } from './protocol.js';
 import { waitForVersion, setLiveModel, roomModel, roomEffort, roomUltracode } from '../own-brain.js';
 import { HANDS_ENGINE } from '../room-hands.js';
-import { createState, apply, activeSession, needsYou, openRequest, justCome, lessFree, liveSessions, localItem, nowDoing, writingRate, harnessRate, asideTools, openCompare, closeCompare, compareOf, compareEnded, compareAnswers, stillAnswering, turnToRemember, askedHost, hostTail, helpersOf } from './state.js';
+import { createState, apply, activeSession, needsYou, openRequest, justCome, lessFree, liveSessions, localItem, nowDoing, writingRate, harnessRate, asideTools, openCompare, closeCompare, compareOf, compareEnded, compareAnswers, stillAnswering, turnToRemember, askedHost, hostTail, helpersOf, awakeOf } from './state.js';
 import { renderItem, updateItem, childrenOf, agentLine, todoList, taskName, taskStats, taskSummary, runningFor } from './render/items.js';
 import { guessHeight } from './render/sizes.js';
 import { updateRing, updateBars, updateCost, billingOf, usdText, fullWindows } from './render/meters.js';
 import { mdStream } from './render/markdown.js';
 import { contextPanel } from './render/context-panel.js';
+import { cupPanel, cupOn, cupSays, cupHolds, CUP_ENGINE } from './render/cup-panel.js';
 import { makerOf, makerMark, modelName } from './render/maker.js';
-import { glyph, markGlyph, tellGlyph, modePour, recipeFor, rainbowAt, rgb, EMBER, GREEN, ELECTRIC, VIOLET, STEEL } from './render/unimat.js';
+import { glyph, markGlyph, tellGlyph, modePour, recipeFor, rainbowAt, rgb, EMBER, GREEN, ELECTRIC, VIOLET, STEEL, MORNING } from './render/unimat.js';
 import { glassSelect } from '../glass-select.js';
 import { modelPicker, pickOption } from '../model-picker.js';
 import { claudeMenu, siteCatalog, notOffered, familiesFor, claudeVersion, modelVersion } from '../models.js';
@@ -288,7 +289,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (r.epoch && transport?.epoch && r.epoch !== transport.epoch) transport.resync?.(r.epoch);
     if (r.keep) S.keep = r.keep;   // the switch (keep going), as the engine has it
     S.compact = r.compact && Array.isArray(r.compact.choices) ? r.compact : null;   // the room (y3kode 0.3.28; an older engine has none)
-    S.awake = r.awake?.able ? r.awake : null;   // staying awake while there is work (y3kode 0.3.52; an older engine, or one that cannot, has none)
+    S.awake = awakeOf(r.awake);   // staying awake while there is work (y3kode 0.3.52; an older engine, or one that cannot, has none), and the cup (0.3.86)
     S.helpers = helpersOf(r.helpers);   // lighter helpers (2026-12-10; an older engine has none: nothing is drawn)
     if (r.burn) S.burn = r.burn;   // the burn switch (0.3.16), as the engine has it
     if (r.wake) readWake();        // after a limit (0.3.27): what waits for a reset in this account's conversations
@@ -1079,7 +1080,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (dialog.el) closeDialog(false);
     closeSlash(); slash.el = null; slash.wrap = null;
     shortcuts.open = false; shortcuts.el = null;
-    closePanel();
+    closePanel(); closeCup();
     closePicture();                  // (a picture opened large goes with the room)
     forgetNear();                    // (and nothing is watched for a room that is gone)
     closeCompareView(); cmp.key = null;
@@ -1421,6 +1422,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       for (const m of MODES) put2('Do', `Mode: ${MODE_INFO[m].label}`, s.mode === m ? 'now' : MODE_INFO[m].long, 'dot', () => setMode(s, m));
       for (const [name, c] of [['Status', 'status'], ['Export this conversation', 'export'], ['Rename this conversation', 'rename'], ['Stop what it is doing', 'stop'], ['Every key and command', 'help']]) put2('Do', name, '/' + c, 'dot', () => localCommand(s, '/' + c));
     }
+    if (cupAble()) put2('Do', 'Caffeinate', cupOn(S.awake?.cup) ? midSentence(cupSays(S.awake.cup, resetAt)) : 'keep this computer awake', 'cup', () => openCup(true), 'keep awake, stay awake, no sleep, the screen, the lid');
     if (wideEnough() && deskMet()) put2('Do', deck.desk ? 'The room around the orb' : 'The desk', deck.desk ? 'put the panels away' : 'panels around the conversation', 'laptop', () => deck.setDesk(!deck.wants));
     if (s && !viewingSid) for (const c of slashCommands(s) || []) if (!c.local) put2('Commands', '/' + c.name, plainNote(c.description), 'chevron', () => { setDraft('/' + c.name + ' '); dockUi?.ta?.focus(); });
     // (words inside the folder's files, under the names: asked of an engine that has workspace.search, 0.3.73, and opened
@@ -1460,6 +1462,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       return;
     }
     panel.from = from;
+    closeCup();
     cmd({ cmd: 'session.contextUsage', sid: s.sid }).catch(() => {});
     cmd({ cmd: 'session.limits', sid: s.sid }).catch(() => {});
     renderPanel();
@@ -1496,13 +1499,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       // (the room is Claude Code's: another coder's conversation is offered no choice that would do nothing)
       ctx: s.usage.context, limits, plan, open: panel.details, busy, room: s.provider === 'claude' ? S.compact : null, reread: s.usage.reread || null, helpers: s.provider === 'claude' ? S.helpers : null,
       // staying awake while there is work (y3kode 0.3.52): the engine keeps the switch, and says it back to every page
-      awake: S.awake,
-      onAwake: async (on) => {
-        const r = await cmd({ cmd: 'awake.set', on });
-        if (!r?.ok) { toast(r?.error || 'could not change it'); return; }
-        // (its answer says how it now stands; so does awake.changed, to this page and every other)
-        if (r.able) { S.awake = { able: true, on: !!r.on, held: r.held || null, why: r.why || null, plugged: r.plugged ?? null }; renderPanel(); }
-      },
+      awake: S.awake, cup: cupOn(S.awake?.cup) ? cupSays(S.awake.cup, resetAt) : '',
+      onAwake: (on) => askAwake('awake.set', { on }),
       onToggle: () => { panel.details = !panel.details; renderPanel(); },
       // the room: the engine keeps it, and says it back (compact.changed) to every page
       onRoom: async (window) => {
@@ -1576,6 +1574,75 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     closePanel();
   }, true);
 
+  // THE CUP (render/cup-panel.js; y3kode 0.3.86, 30 Dec 2026): caffeinate as a button, Colin's ask. Awake because the
+  // person says so, beside the hold y3kode has by itself while there is work. Its sheet hangs under the cup as the
+  // context panel hangs under the ring, the same in the room and on the desk, and closes the same three ways. The cup
+  // stands where y3kode can hold the computer awake, and on a Mac whose y3kode is older than it: there its sheet says
+  // which one brings it.
+  const CUP_ID = 'cv-cup-sheet';
+  let cupSheet = null;   // { el, draw, first }, while it is open
+  const cupAble = () => !!S.awake || (hello?.platform === 'darwin' && !versionAtLeast(hello.version, CUP_ENGINE));
+  const midSentence = (t) => t.charAt(0).toLowerCase() + t.slice(1).replace(/\.$/, '');   // a sentence, said after another word
+  function toggleCup(byKey = false) { if (cupSheet) closeCup(byKey); else openCup(byKey); }
+  function openCup(byKey = false) {
+    if (cupSheet || !ui || !bar?.cup || !cupAble()) return;
+    if (panel.open && !panel.docked) closePanel();
+    cupSheet = cupPanel({ when: resetAt, onHold: (x) => askAwake('awake.cup', x), onWhat: (x) => askAwake('awake.cup', x),
+      onAuto: (on) => askAwake('awake.set', { on }), onUpdate: () => { closeCup(); doUpdate(); } });
+    cupSheet.el.setAttribute('id', CUP_ID);
+    cupSheet.el.tabIndex = -1;
+    paintCup();
+    root.appendChild(cupSheet.el);
+    bar.cup.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });   // (on a narrow screen the toolbar goes sideways, and ⌘K opens this too)
+    placeCup();
+    window.addEventListener('resize', placeCup);
+    if (byKey) cupSheet.first().focus();
+    // how it stands now: whether there is work to wait for is only as new as the engine's last look
+    if (S.awake?.cup) askAwake('awake.cup');
+  }
+  function closeCup(refocus = false) {
+    if (!cupSheet) return;
+    const back = refocus && cupSheet.el.contains(document.activeElement);
+    cupSheet.el.remove();
+    cupSheet = null;
+    window.removeEventListener('resize', placeCup);
+    paintCup();
+    if (back) bar?.cup?.focus();
+  }
+  // What the person chose goes to the engine by its name, and the answer is how it now stands (awake.changed says the
+  // same, to this page and every other). With nothing chosen it only asks.
+  async function askAwake(name, chose = null) {
+    const r = await cmd({ cmd: name, ...chose }).catch(() => null);
+    if (!r?.ok) { if (chose) toast(r?.error || 'could not change it'); return; }
+    S.awake = awakeOf(r) || S.awake;
+    paintCup();
+    if (panel.open) renderPanel();
+  }
+  // the cup itself: lit in its own colour while it holds the computer awake, its title how it stands and until when
+  function paintCup() {
+    const b = bar?.cup;
+    if (!b) return;
+    const c = S.awake?.cup || null, on = cupOn(c);
+    put(b, 'hidden', !cupAble());
+    b.classList.toggle('on', on);
+    put(b, 'title', on ? `Caffeinate: ${midSentence(cupSays(c, resetAt))}` : c?.trouble ? cupSays(c, resetAt) : 'Caffeinate: keep this computer awake');
+    b.setAttribute('aria-expanded', String(!!cupSheet));
+    if (cupSheet) b.setAttribute('aria-controls', CUP_ID); else b.removeAttribute('aria-controls');
+    tintSwitch(b, on && MORNING);
+    if (cupSheet) { if (b.hidden) closeCup(); else cupSheet.draw({ awake: S.awake, offer: !!offer }); }
+  }
+  // fixed, its middle under the cup's, and never past the window's edges; taller than what is left under it, it scrolls
+  function placeCup() {
+    if (!cupSheet || !bar?.cup) return;
+    let at = bar.cup.getBoundingClientRect();
+    if (!at.width) at = ui.bar.getBoundingClientRect();   // (somebody new has no glyphs on the toolbar yet: desk.css .dk-newhere)
+    const el = cupSheet.el, wide = el.offsetWidth || 380, top = Math.round(at.bottom + 8);
+    el.style.top = top + 'px';
+    el.style.maxHeight = Math.max(160, Math.round(window.innerHeight - top - 12)) + 'px';
+    el.style.left = Math.max(12, Math.min(window.innerWidth - wide - 12, Math.round(at.left + (at.width - wide) / 2))) + 'px';
+  }
+  document.addEventListener('pointerdown', (e) => { if (cupSheet && !cupSheet.el.contains(e.target) && !bar?.cup?.contains(e.target)) closeCup(); }, true);
+
   // THE TOOLBAR IS PATCHED, NOT REBUILT. It was torn down and made again on
   // every meta event — usage, git, todos, each subagent's progress line — and,
   // through its chrome, on every delta from a session not on screen. That
@@ -1591,7 +1658,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!bar) {
       const right = toolButtons();
       bar = {
-        right, tools: [...right.children], keep: right.querySelector('.cv-keep'), burn: right.querySelector('.cv-burn'),
+        right, tools: [...right.children], keep: right.querySelector('.cv-keep'), cup: right.querySelector('.cv-cup'), burn: right.querySelector('.cv-burn'),
         rapid: right.querySelector('.cv-rapid'), ultra: right.querySelector('.cv-ultra'),
         ring: null, bars: null, cost: null, tell: slot(), back: slot(), usage: slot(),
         row2: h('div.cv-controls'), name: slot(), folder: slot(), provider: slot(), model: slot(), effort: slot(), modes: slot(), persona: slot(),
@@ -1691,6 +1758,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     paintUltra(s);
     if (bar.burn) { const on = !!S.burn?.on; bar.burn.classList.toggle('on', on); bar.burn.setAttribute('aria-pressed', String(on)); bar.burn.title = burnTitle(S.burn); bar.burn.hidden = !S.burn?.available && !on; tintSwitch(bar.burn, on && EMBER); }
     if (bar.keep) { const on = !!S.keep?.on; bar.keep.classList.toggle('on', on); bar.keep.setAttribute('aria-pressed', String(on)); bar.keep.title = on ? KEEP_TITLE.on : KEEP_TITLE.off; tintSwitch(bar.keep, on && GREEN); }
+    paintCup();
     expanded();
     if (panel.open) renderPanel();
   }
@@ -1808,6 +1876,9 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // nothing has been asked for a while, after a restart — see toggleKeep.
     const keep = h('button.cv-iconbtn.cv-glyphbtn.cv-keep', { type: 'button', title: KEEP_TITLE.off, 'aria-pressed': 'false' }, glyph('loop'));
     keep.addEventListener('click', () => toggleKeep());
+    // THE CUP (0.3.86): caffeinate, with its options, on a sheet of its own (toggleCup)
+    const cup = h('button.cv-iconbtn.cv-glyphbtn.cv-cup', { type: 'button', title: 'Caffeinate: keep this computer awake', 'aria-haspopup': 'dialog', 'aria-expanded': 'false', hidden: true }, glyph('cup'));
+    cup.addEventListener('click', (e) => toggleCup(e.detail === 0));   // (0: the keyboard pressed it)
     // THE CHECKLIST (checklist.js; 23 Dec 2026): what is planned, beside the switch that carries it on
     const plan = h('button.cv-iconbtn.cv-glyphbtn.cv-planbtn.dk-dup', { type: 'button', title: 'Checklist: what is planned, in order' }, glyph('plan'));
     plan.addEventListener('click', () => toggleDrawer('checklist'));
@@ -1837,7 +1908,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     findBtn.addEventListener('click', () => find());
     const deskBtn = h('button.cv-iconbtn.cv-glyphbtn.cv-deskbtn', { type: 'button', title: DESK_TITLE.off, 'aria-pressed': 'false' }, glyph('desk'));
     deskBtn.addEventListener('click', () => { if (!deskMet()) { deck.setDesk(true); meetDesk(); } else deck.setDesk(!deck.wants); });
-    right.append(rapid, ultra, burnBtn, keep, plan, threadsBtn, agentsBtn, plug, act, keys, findBtn, deskBtn);
+    right.append(rapid, ultra, burnBtn, keep, cup, plan, threadsBtn, agentsBtn, plug, act, keys, findBtn, deskBtn);
     return right;
   }
 
@@ -1934,6 +2005,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function keepAwake(k) {
     const a = S.awake;
     if (!a || !k?.on || k.paused || !k.waiting) return '';
+    if (cupHolds(a.cup, k.waiting.until, a.plugged)) return '';   // (the person holds it awake themselves: the cup, 0.3.86)
     if (!a.on) return ' · this computer may be asleep by then: staying awake is switched off';
     if (a.held === 'wait' && a.plugged === false) return ' · on battery this computer sleeps when it is idle: plug it in to keep going';
     return '';
@@ -5306,6 +5378,8 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (shortcuts.open && e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); showKeys(false); return; }
     // so is a picture opened large: Esc puts it away and stops nothing
     if (picBox && e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); closePicture(); return; }
+    // so is the cup's sheet, with a conversation open or not
+    if (cupSheet && e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); closeCup(true); return; }
     // so is the comparison: Esc closes the view and stops nothing (the strip stays)
     if (cmp.view && e.key === 'Escape' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); closeCompareView(true); return; }
     const s = currentSession();

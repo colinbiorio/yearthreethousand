@@ -27,6 +27,8 @@ const DRAW = {
   // traditional round beads"), drawn as the room's own icons are (code/dom.js), in the glyphs' weight
   flame: { d: 'M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 0 2 1 3 2 3.5C11.5 9 11 6 12 3z' },
   loop: { d: 'M4 12a8 8 0 0 1 13.7-5.7L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.7L4 15.5M4 20v-4.5h4.5' },
+  // (caffeinate, 30 Dec 2026: a cup with its handle, and two lines of steam)
+  cup: { d: 'M5 10h11v5.5a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 11.5h1.2a2.3 2.3 0 0 1 0 4.8H16M8.5 3.6q1.2 1.4 0 2.8M12.5 3.6q1.2 1.4 0 2.8' },
   plan: { d: 'M3.6 5.8l1.9 1.9 3.3-3.8M12.6 6h7.8M3.6 12.4l1.9 1.9 3.3-3.8M12.6 12.6h7.8M5.8 19.2h.02M12.6 19.2h7.8' },
   agents: { d: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3.3 2.7-5 6-5s6 1.7 6 5M16 5.5a3 3 0 0 1 0 5.6M18 14.4c1.8.6 3 2 3 4.6' },
   plug: { d: 'M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5V21' },
@@ -77,6 +79,9 @@ export const GREEN = [0.53, 0.92, 0.61];
 export const ELECTRIC = [0.56, 0.86, 1.00];
 export const VIOLET = [0.74, 0.60, 1.00];
 export const STEEL = [0.62, 0.67, 0.76];
+// the cup's, while it keeps the computer awake: a pale gold, the first light of a morning. Paler and yellower than burn's
+// ember, so that the two are told apart side by side
+export const MORNING = [1.00, 0.91, 0.58];
 
 // What each piece is poured as. svg recipes pour the host's own drawing; a shape recipe is the material itself in that
 // shape, the size of its host. trans 0.6 is the presence's microphone and camera's own, in the same bar.
@@ -90,6 +95,7 @@ export const POUR = {
   // the toolbar's glyphs, a size down from the chat bar's; the tell-it dot is a bead of the presence's pink
   flame: { size: 24, trans: 0.6, seed: 83.3 },
   loop: { size: 24, trans: 0.6, seed: 84.7 },
+  cup: { size: 24, trans: 0.6, seed: 112.5 },
   plan: { size: 24, trans: 0.6, seed: 86.3 },
   agents: { size: 24, trans: 0.6, seed: 86.1 },
   plug: { size: 24, trans: 0.6, seed: 87.5 },

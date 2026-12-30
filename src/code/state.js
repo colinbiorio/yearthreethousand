@@ -15,7 +15,8 @@ export function createState() {
     active: null,
     notices: [],
     keep: null,           // the switch (keep going): { on, sid, since, waiting, paused } from the engine's hello and keep.changed
-    awake: null,          // staying awake while there is work (y3kode 0.3.52): { able, on, held, why, plugged } from the engine's hello and awake.changed
+    awake: null,          // staying awake while there is work (y3kode 0.3.52): { able, on, held, why, plugged } from the engine's hello and awake.changed;
+                          // and `cup`, the person's own hold (0.3.86; y3k-code/awake.mjs createCup): absent on an older one
     compact: null,        // the room (y3kode 0.3.28): { window, own, choices, default } from the engine's hello and compact.changed
     helpers: null,        // lighter helpers (2026-12-10): { model, own, choices } from the hello and helpers.changed
     // after a limit, go on by itself (y3kode 0.3.27, wake.mjs): sid → { state: 'offered' | 'armed', resetsAt, until, by },
@@ -306,6 +307,13 @@ function answerOf(S, g, sid, now) {
   return a;
 }
 
+// staying awake as the engine says it (hello's `awake`, awake.changed, and what awake.set and awake.cup answer), or null
+// where there is nothing to hold a computer awake with. `cup` only where the engine has one (0.3.86).
+export function awakeOf(e) {
+  if (!e?.able) return null;
+  return { able: true, on: !!e.on, held: e.held || null, why: e.why || null, plugged: e.plugged ?? null, ...(e.cup && typeof e.cup === 'object' ? { cup: e.cup } : {}) };
+}
+
 // the helpers' choice as the engine says it (hello's `helpers`, helpers.changed, helpers.set's answer), or null
 export function helpersOf(e) {
   if (!e || !Array.isArray(e.choices)) return null;
@@ -344,9 +352,10 @@ export function apply(S, e, { replay = false } = {}) {
     case 'compact.changed':
       S.compact = { window: e.window | 0, own: e.own || null, choices: Array.isArray(e.choices) ? e.choices : [], default: e.default | 0 };
       out.engine = true; return out;
-    // staying awake while there is work (y3kode 0.3.52): the switch, and what the computer is held awake for now
+    // staying awake while there is work (y3kode 0.3.52): the switch, and what the computer is held awake for now; and the
+    // cup, the person's own (0.3.86)
     case 'awake.changed':
-      S.awake = e.able ? { able: true, on: !!e.on, held: e.held || null, why: e.why || null, plugged: e.plugged ?? null } : null;
+      S.awake = awakeOf(e);
       out.engine = true; return out;
     case 'helpers.changed':
       S.helpers = helpersOf(e);

@@ -5218,6 +5218,42 @@ body.in-code .home-panel-head { display: none; }
 .cx-more { margin-top: 2px; }
 .mt-cost.billed { color: #f2c27a; }    /* an API key is paying, per token */
 
+/* THE CUP (caffeinate; render/cup-panel.js, code-view.js openCup; 30 Dec 2026). Its sheet is the context panel's glass,
+   hung under the cup on the toolbar; its switches are the settings' own (.tog-sw), lit by what the row says of itself.
+   While it holds the computer awake the cup glows as keep going's loop and burn's flame do (the toolbar's glyphs,
+   further down), in a pale gold of its own (render/unimat.js MORNING): the time chosen wears it too. */
+.code-root .cup-panel { width: min(384px, calc(100vw - 24px)); --glow: 255, 232, 148; }
+.cup-panel [hidden] { display: none; }
+.cup-says { margin-top: 3px; font-size: 1.08rem; font-weight: 550; line-height: 1.35; }
+.cup-says.on { color: rgb(var(--glow)); }
+.cup-older { margin-top: 8px; line-height: 1.5; color: #c3c8d1; }
+.cup-pills { display: grid; grid-template-columns: repeat(10, 1fr); gap: 6px; margin-top: 8px; }
+.cup-pills > .cx-roomopt { grid-column: span 2; height: 30px; padding: 0 4px; }
+.cup-pills > .cx-roomopt:nth-child(n + 6) { grid-column: span 5; }
+.cup-pills > .cx-roomopt.on:not(:first-child) { color: rgb(var(--glow)); background: rgba(var(--glow), 0.14); border-color: rgba(var(--glow), 0.5); }
+.cup-rows { margin-top: 2px; }
+.cup-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 8px 0; border: 0; border-top: 1px solid rgba(190, 198, 208, 0.1); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.cup-rows > .cup-row:first-child, .cx-rule + .cup-row { border-top: 0; }
+.cx-rule + .cup-row { padding-top: 0; }
+.cup-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.cup-name { font-size: 0.86rem; color: #e7e9ee; }
+.cup-flag { margin-left: 4px; font-family: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace; font-size: 0.72rem; color: #8b93a1; }
+.cup-note, .cup-foot { font-size: 0.76rem; line-height: 1.4; color: #8b93a1; }
+.cup-foot > .cup-flag { margin-left: 0; }
+.cup-row .tog-sw { width: 36px; height: 21px; }
+.cup-row .tog-sw::after { width: 15px; height: 15px; }
+.cup-row:hover .tog-sw { border-color: rgba(220, 226, 233, 0.5); }
+.cup-row[aria-checked="true"] .tog-sw { background: linear-gradient(180deg, #eef1f4, #b8bfc9); border-color: rgba(255, 255, 255, 0.55); }
+.cup-row[aria-checked="true"] .tog-sw::after { transform: translateX(15px); background: #1c1f24; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.6); }
+.cup-panel :is(.cx-roomopt, .cup-row):focus-visible { outline: 1.5px solid rgba(214, 224, 244, 0.85); outline-offset: 2px; border-radius: 8px; }
+.cup-line { display: block; margin-top: 8px; padding: 8px 11px; border-radius: 9px; font-size: 0.76rem; color: #cfd4dd; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.07); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.cv-bar .cv-glyphbtn.cv-cup { isolation: isolate; --glow: 255, 232, 148; }
+.cv-bar .cv-glyphbtn.cv-cup[hidden] { display: none; }   /* (a glyph button's own display would beat it: not a Mac, no cup) */
+.cv-bar .cv-glyphbtn.cv-cup::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; z-index: -1; background: radial-gradient(closest-side, rgba(var(--glow), 0.8), rgba(var(--glow), 0.34) 50%, rgba(var(--glow), 0) 100%); opacity: 0; pointer-events: none; transition: opacity 0.45s ease; }
+.cv-bar .cv-glyphbtn.cv-cup.on::after { opacity: 1; animation: glow-breathe 3.2s ease-in-out infinite; }
+:root[data-motion="less"] .cv-bar .cv-glyphbtn.cv-cup.on::after { animation: none; }
+.cv-bar .cv-glyphbtn.cv-cup.on > .cv-g { color: rgb(var(--glow)); }
+
 /* banners */
 .cv-banner { padding: 0 14px; }
 .cv-banner[hidden] { display: none; }
