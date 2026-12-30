@@ -20,9 +20,9 @@
 //
 // The screen still goes to sleep: only the computer stays up. Closing the lid,
 // or choosing Sleep, still puts it to sleep, and nothing here tries to stop
-// that (but on the charger -s does more than wait out an idle hour: a Mac's own
-// sleep log showed a closed lid giving a dark wake then, the screen off and the
-// computer up, and sleep only once the charger was pulled; 30 Dec 2026).
+// that (on the charger, with -s up, a closed lid gave a dark wake and no sleep,
+// five times in one Mac's own log, but for seconds only: a lid closed for longer
+// has not been tried; 30 Dec 2026).
 // caffeinate is tied to the engine's own process (-w), so an engine that
 // is killed lets go too. One switch (`awake` in config.json, on unless it says
 // off), in kode's context panel. On another system nothing is held, and the

@@ -2,6 +2,7 @@
 // its letters. What it lists is made as it opens (code-view.js finds()); files are asked of this computer as they are typed.
 
 import { h, icon, swap } from './dom.js';
+import { glyph } from './render/unimat.js';
 
 // How well `q` names `text`: 0 is best, -1 not at all. Its start, a word's start, anywhere, then its letters in order.
 export function rankOf(text, q) {
@@ -48,7 +49,7 @@ export function openFinder({ root, items, files = null, inside = null, open: ope
   const from = document.activeElement;
   const input = h('input.fd-in', { type: 'text', placeholder: inside ? 'Find a panel, a file, words in a file, what was said before…' : 'Find a panel, a thread, a file, a command…', 'aria-label': 'Find', autocomplete: 'off', spellcheck: 'false', role: 'combobox', 'aria-expanded': 'true', 'aria-controls': 'fd-list' });
   const list = h('div.fd-list', { id: 'fd-list', role: 'listbox', 'aria-label': 'What was found' });
-  const box = h('div.fd', { role: 'dialog', 'aria-label': 'Find anything in y3kode' }, h('div.fd-top', icon('search'), input, h('kbd', 'esc')), list);
+  const box = h('div.fd', { role: 'dialog', 'aria-label': 'Find anything in y3kode' }, h('div.fd-top', glyph('find', 22), input, h('kbd', 'esc')), list);
   const wrap = h('div.fd-wrap', box);
   let rows = [], at = 0, more = [], deep = [], said = [], asked = 0, timer = 0, open = true;
   function light(i) { rows[at]?.el.classList.remove('on'); rows[at]?.el.setAttribute('aria-selected', 'false'); at = rows.length ? (i + rows.length) % rows.length : 0; const r = rows[at]; if (r) { r.el.classList.add('on'); r.el.setAttribute('aria-selected', 'true'); input.setAttribute('aria-activedescendant', r.el.id); r.el.scrollIntoView?.({ block: 'nearest' }); } }

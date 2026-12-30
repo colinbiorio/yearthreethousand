@@ -49,7 +49,7 @@ const REFORM_MS = 700;       // droplets → body
 const SDF_RANGE = 0.6;       // shape units encoded either side of an SDF texture edge
 const BAKE_H = 512;          // raster→SDF bake height (the distance transform
                              //   quantizes to this grid — too low reads blocky)
-const BAKE_VERSION = 1;      // bump when the SDF ENCODING changes (not the art:
+const BAKE_VERSION = 2;      // bump when the SDF ENCODING changes (not the art:
                              //   art changes rehash on their own — see bakeBytes)
 // A touch device renders at dpr 3 with a fraction of the fill rate, so the
 // supersample that buys crispness on a desktop just costs frames there. The
@@ -72,6 +72,16 @@ const COARSE = typeof matchMedia !== 'undefined'
 // resample at all, so the analytic edge survives to the screen intact — and it
 // costs 45% fewer fragments than the 2.7x it replaces.
 const SS = 1.0;              // backing == device pixels, exactly
+// ...AND A SMALL MARK TWICE AS FINE (30 Dec 2026; Colin: "greatly improving their individual resolution"). The edge is
+// exact at one sample a pixel; the METAL is not. A stroke of a 24px glyph is four or five pixels across and holds a rim,
+// a dark side, a bright side and the crease between them, and one sample a pixel picks among them. Against the same
+// metal drawn twelve times finer and averaged down, a 24px glyph was off by 39 of 255 on average, and at two samples each
+// way it is off by 8; a 44px one 27, then 5; a 70px one 24, then 11 at one sample, and stays there: it has pixels
+// enough, and four times as many of them is a millisecond of every frame. A whole factor, so nothing is resampled.
+const FINE = 2;
+const FINE_PX = 170 * 170;   // up to this many device pixels at one sample a pixel (a 48px mark at dpr 2)
+const SLOPE_PX = 0.75;       // how far to either side a baked glyph's slope is read, in pixels (see THE SLOPE)
+const SLAB_PX = 1.5;         // the same for a plaque (spin3D), whose rounded edge leaves a sharper crease to round
 
 // ---------------------------------------------------------------------------
 // TUNING — the feel of the liquid, in one place.
@@ -260,7 +270,7 @@ precision highp float;
 in vec2 vUv; out vec4 frag;
 
 uniform int   uShape;        // 0 plus · 1 bars · 2 broadcast · 3 bubble · 4 ring · 5 blobs · 6 texture SDF
-uniform highp sampler2D uSDF; // raster→SDF shapes (highp: a precise bake is half floats)
+uniform highp sampler2D uSDF; // raster→SDF shapes (highp: half floats)
 uniform float uTime, uSeed, uFlow, uVisc;
 uniform int   uOctaves;      // fbm octaves (degrades before resolution)
 uniform vec4  uTrail[${TRAIL_N}];   // xy pos (shape space) · z age 0..1 · w valid
@@ -511,11 +521,10 @@ float iconSDF(vec2 p){
     // the metal visibly drains into the border
     return mix(df, abs(df) - max(uFrameT, 0.02), clamp(uHollow, 0., 1.));
   }
-  // texture SDF (raster pipeline): r stores 0.5 + d/(2*SDF_RANGE), shape units.
+  // texture SDF (raster pipeline): r stores d/SDF_RANGE, shape units.
   // uv.x spans uRangeX so wide marks (the wordmark) bake at their own aspect.
   vec2 uv = clamp(vec2(p.x/uRangeX, p.y/uRangeY)*0.5+0.5, 0.001, 0.999);
-  float s = texture(uSDF, uv).r;
-  return (s - 0.5) * ${(2 * SDF_RANGE).toFixed(2)};
+  return texture(uSDF, uv).r * ${SDF_RANGE.toFixed(2)};
 }
 // THE SLAB. The mark as a solid: its 2D field extruded to half-thickness H
 // with every edge rounded by RR (opExtrude + rounding) — faces, side walls and
@@ -536,6 +545,14 @@ float sdSlab(vec3 pp, float H, float RR){
 
 void main(){
   vec2 p = vec2((vUv.x*2.-1.) * uRangeX, (vUv.y*2.-1.) * uRangeY);
+  float pxUv = fwidth(vUv.x) + 1e-6;
+  // ONE DEVICE PIXEL, in shape units. p.x = (vUv.x*2-1)*uRangeX, so 1/uPx is
+  // px-per-shape-unit: ~77 on a rail glyph, ~80 on every ring, ~19 on a close
+  // button. Every band limit below is written in it, and it is measured LIVE,
+  // so it is right at every breakpoint and can never go stale the way a
+  // mount-time threshold on cfg.size does (setSize rewrites cfg.size on every
+  // window resize).
+  float uPx = pxUv * 2.0 * uRangeX;
 
   // ---- 3D spin (the wordmark medallion) ------------------------------------
   // The logo is a thin plaque in 3D: uSpin = (yaw, pitch) rotates it, and the
@@ -689,7 +706,7 @@ void main(){
     }
     float hit = 1.0 - smoothstep(0.0015, 0.004, near);
     vec3 hp3 = ro + rd * tt;
-    vec2 e = vec2(0.004, 0.0);
+    vec2 e = vec2(max(0.004, uPx * ${SLAB_PX.toFixed(2)}), 0.0);
     vec3 nl = normalize(vec3(sdSlab(hp3 + e.xyy, H, RR) - sdSlab(hp3 - e.xyy, H, RR),
                              sdSlab(hp3 + e.yxy, H, RR) - sdSlab(hp3 - e.yxy, H, RR),
                              sdSlab(hp3 + e.yyx, H, RR) - sdSlab(hp3 - e.yyx, H, RR)));
@@ -708,9 +725,9 @@ void main(){
     // above, so a settling spin hands over to this without a seam.
     const float H = 0.10, RR = 0.10;
     spinOn = 1.0;
-    vec2 e2 = vec2(0.004, 0.0);
-    vec2 g2 = vec2(iconSDF(q + e2.xy) - iconSDF(q - e2.xy), iconSDF(q + e2.yx) - iconSDF(q - e2.yx));
-    g2 = g2 / max(length(g2), 1e-5);
+    vec2 e2 = vec2(max(0.004, uPx * ${SLAB_PX.toFixed(2)}), 0.0);
+    vec2 g2 = vec2(iconSDF(q + e2.xy) - iconSDF(q - e2.xy), iconSDF(q + e2.yx) - iconSDF(q - e2.yx)) / (2.0 * e2.x);
+    g2 = g2 / max(length(g2), 1.0);   // 1 on a stroke's side, 0 on its crown: a round top, not a crease a pixel cannot hold
     float wx = clamp(dIcon + RR, 0.0, RR);
     float wy = sqrt(max(RR * RR - wx * wx, 0.0));
     n3 = normalize(vec3(wx * g2, wy));
@@ -719,7 +736,9 @@ void main(){
     dIcon = mix(near, -0.5, hit);
   }
   float dRound = sdCircle(q, 0.55 + 0.06*uClump);
-  float d = mix(dIcon, dRound, clamp(uClump,0.,1.2)*0.85);
+  float round01 = clamp(uClump,0.,1.2)*0.85;
+  float d = mix(dIcon, dRound, round01);
+  float own = 1.0 - round01;   // how much of d's slope is still the glyph's own (1 at rest): see THE SLOPE below
   // settle wobble: the surface breathes once as it comes back together
   d += uWobble * 0.032 * sin(t*18.0 + length(p)*9.0);
   // core presence: erode to nothing at pop, regrow through reform
@@ -736,6 +755,7 @@ void main(){
     float cap = sdCapsule(p, uTrail[i].xy, uTrail[i+1].xy, 0.001);
     float cutW = 0.085 * heal;
     // the cut: smooth-subtract the blade's wake
+    own *= clamp(0.5 + 0.5*(d + cap - cutW)/0.05, 0.0, 1.0);
     d = smax(d, -(cap - cutW), 0.05);
     // conservation of volume: displaced mercury bulges along both edges,
     // with a rebound wobble rippling out as the surface seals
@@ -751,6 +771,7 @@ void main(){
     if(uDrops[i].w < 0.5) continue;
     dd = min(dd, sdCircle(p - uDrops[i].xy, uDrops[i].z));
   }
+  own *= clamp(0.5 + 0.5*(dd - d)/0.09, 0.0, 1.0);
   d = smin(d, dd, 0.09);
 
   // A STILL surface's one gesture, made visible: the field INFLATES toward
@@ -762,15 +783,18 @@ void main(){
 
   // ---- derivatives FIRST (control flow is uniform up to here) --------------
   float aa = fwidth(d) + 1e-4;
-  float pxUv = fwidth(vUv.x) + 1e-6;
-  // ONE DEVICE PIXEL, in shape units. p.x = (vUv.x*2-1)*uRangeX, so 1/uPx is
-  // px-per-shape-unit: ~77 on a rail glyph, ~80 on every ring, ~19 on a close
-  // button. Every band limit below is written in it, and it is measured LIVE,
-  // so it is right at every breakpoint and can never go stale the way a
-  // mount-time threshold on cfg.size does (setSize rewrites cfg.size on every
-  // window resize).
-  float uPx = pxUv * 2.0 * uRangeX;
   vec2 dgd = vec2(dFdx(d), dFdy(d));           // raw d-gradient, per PIXEL
+  // THE SLOPE, READ FROM THE FIELD (30 Dec 2026). The screen gives a derivative once for every 2x2 pixels, so where the
+  // two sides of a stroke meet it came out as a dotted line, half the pixels level and half not. A baked glyph has its
+  // whole field to read: the slope across this very point, a little under a pixel to either side. Whatever was laid over
+  // the glyph since (a press, the blade, a drop) keeps its own screen slope: only the glyph's share of it is replaced.
+  // (Frames keep the screen's: read this way their straight runs gained a line down the middle.)
+  vec2 qdx = dFdx(q), qdy = dFdy(q), idg = vec2(dFdx(dIcon), dFdy(dIcon));
+  if (uShape == 6 && uSlab < 0.5) {
+    vec2 fe = vec2(uPx * ${SLOPE_PX.toFixed(2)}, 0.0);
+    vec2 fg = vec2(iconSDF(q + fe.xy) - iconSDF(q - fe.xy), iconSDF(q + fe.yx) - iconSDF(q - fe.yx)) / (2.0 * fe.x);
+    dgd += own * (vec2(dot(fg, qdx), dot(fg, qdy)) - idg);
+  }
   vec2 gd = dgd / pxUv;                        // d-gradient per uv unit
   // fwidth is |dFdx| + |dFdy|, which over-estimates the true footprint by up to
   // sqrt(2) — and it does so EXACTLY on the diagonals, i.e. on the corner
@@ -1201,75 +1225,113 @@ void main(){
 }`;
 
 // ---------------------------------------------------------------------------
-// raster → SDF (8SSEDT signed distance transform)
+// raster → SDF: the distance field a glyph's metal is poured from
 // ---------------------------------------------------------------------------
-// THE STARTUP BAKE, MADE CHEAP. Every raster glyph used to be baked as ONE
-// synchronous task — ~20 of them, ~1.5s in all by gfx.js's figure, 50-150ms
-// each, landing while the orb and the entrance were already animating, and
-// each dropping ~10MB of short-lived arrays on the collector. Four changes, and
-// not one of them moves a single output byte (checked against the old
-// transform on random blobs, empty and full masks, 64x48 up to 977x333):
-//   · FASTER. The same 8SSEDT with the per-pixel closure calls and bounds
-//     checks gone. The grids carry a one-pixel border of "infinitely far"
-//     cells, which is exactly what the old bounds check pretended, so every
-//     neighbour exists. Measured in node: 512x512 57ms → 18ms, 333x333 37 → 8.
-//   · SLICED. Rows go in ~5ms slices with a macrotask between them, so a bake
-//     is never one long task. (No requestIdleCallback: APPSTORE.md.)
-//   · SMALLER on desktop — see bakeHeightFor().
-//   · CACHED ACROSS VISITS in IndexedDB, keyed by a hash of the rasterized
-//     mask itself, so a return visit uploads bytes and computes nothing.
-const EDT_FAR = 1e9;   // "no seed has reached this pixel" — the old INF, to the digit
+// MEASURED TO THE OUTLINE, NOT TO THE PIXELS (30 Dec 2026; Colin: "they're still pixelated"). The shine of the metal is
+// read from how fast this distance changes from one pixel to the next, so the field must be true in its SLOPE and not
+// only in where it crosses zero. It used to be measured between pixel centres, the inside and the outside apart: next to
+// every outline it was off by up to a texel and a half, its slope by a half on average, and it was kept in 256 steps
+// besides. That was the speckle inside every glyph. Now every pixel the outline crosses gives one short piece of the
+// outline itself, placed by how much of the pixel is covered and which way the coverage falls (Gustavson and Strand's
+// anti-aliased transform, 2011), and every other texel keeps the piece nearest to it. Against shapes whose distance is
+// known: within 0.03 texel on average (0.9 before), its slope within 0.03 (0.5 before), hairlines within 0.05
+// (test/mercury.test.mjs holds it there).
+//   · ONE GRID, where the inside and the outside each had their own: the outline is the same outline from both sides.
+//   · SLICED. Rows go in ~5ms slices with a macrotask between them, so a bake is never one long task: the marks used to
+//     be ~1.5s of the entrance (gfx.js). (No requestIdleCallback: APPSTORE.md.)
+//   · A one-pixel border of cells nothing has reached, so that every neighbour exists.
+//   · CACHED ACROSS VISITS in IndexedDB, keyed by a hash of the rasterized mask itself, so a return visit uploads
+//     bytes and computes nothing.
+const EDT_FAR = 1e9;   // "nothing has reached this texel"
 
-// One row of the forward pass over one grid. gx/gy hold, per pixel, the offset
-// to the nearest seed found so far; each relaxation asks a neighbour whether
-// its seed is nearer. Every write re-reads what the Float32Array actually
-// stored, as the old code did implicitly — that rounding is why the output is
-// bit-identical even in the far-field cells.
-function edtFwdRow(gx, gy, P, W, y) {
+// One row of the sweep down, one of the sweep up. near[i] is the piece of outline (its number, 0 for none) nearest to
+// cell i so far, best[i] its distance squared; each step asks a neighbour whether its piece is nearer.
+function edtFwdRow(near, best, SX, SY, P, W, y) {
   let i = y * P + 1;
   for (let x = 1; x <= W; x++, i++) {
-    let bx = gx[i], by = gy[i], bd = bx * bx + by * by, cx, cy, cd;
-    cx = gx[i - 1] - 1; cy = gy[i - 1]; cd = cx * cx + cy * cy;
-    if (cd < bd) { gx[i] = cx; gy[i] = cy; bx = gx[i]; by = gy[i]; bd = bx * bx + by * by; }
-    cx = gx[i - P]; cy = gy[i - P] - 1; cd = cx * cx + cy * cy;
-    if (cd < bd) { gx[i] = cx; gy[i] = cy; bx = gx[i]; by = gy[i]; bd = bx * bx + by * by; }
-    cx = gx[i - P - 1] - 1; cy = gy[i - P - 1] - 1; cd = cx * cx + cy * cy;
-    if (cd < bd) { gx[i] = cx; gy[i] = cy; bx = gx[i]; by = gy[i]; bd = bx * bx + by * by; }
-    cx = gx[i - P + 1] + 1; cy = gy[i - P + 1] - 1; cd = cx * cx + cy * cy;
-    if (cd < bd) { gx[i] = cx; gy[i] = cy; }
+    let s = near[i], b = best[i], t = near[i - 1], dx, dy, q;
+    if (t !== 0 && t !== s) { dx = x - SX[t]; dy = y - SY[t]; q = dx * dx + dy * dy; if (q < b) { b = q; s = t; } }
+    t = near[i - P];
+    if (t !== 0 && t !== s) { dx = x - SX[t]; dy = y - SY[t]; q = dx * dx + dy * dy; if (q < b) { b = q; s = t; } }
+    t = near[i - P - 1];
+    if (t !== 0 && t !== s) { dx = x - SX[t]; dy = y - SY[t]; q = dx * dx + dy * dy; if (q < b) { b = q; s = t; } }
+    t = near[i - P + 1];
+    if (t !== 0 && t !== s) { dx = x - SX[t]; dy = y - SY[t]; q = dx * dx + dy * dy; if (q < b) { b = q; s = t; } }
+    near[i] = s; best[i] = b;
   }
   i = y * P + W;
   for (let x = W; x >= 1; x--, i--) {
-    const cx = gx[i + 1] + 1, cy = gy[i + 1], bx = gx[i], by = gy[i];
-    if (cx * cx + cy * cy < bx * bx + by * by) { gx[i] = cx; gy[i] = cy; }
+    const t = near[i + 1];
+    if (t !== 0 && t !== near[i]) { const dx = x - SX[t], dy = y - SY[t], q = dx * dx + dy * dy; if (q < best[i]) { best[i] = q; near[i] = t; } }
   }
 }
-function edtBwdRow(gx, gy, P, W, y) {
+function edtBwdRow(near, best, SX, SY, P, W, y) {
   let i = y * P + W;
   for (let x = W; x >= 1; x--, i--) {
-    let bx = gx[i], by = gy[i], bd = bx * bx + by * by, cx, cy, cd;
-    cx = gx[i + 1] + 1; cy = gy[i + 1]; cd = cx * cx + cy * cy;
-    if (cd < bd) { gx[i] = cx; gy[i] = cy; bx = gx[i]; by = gy[i]; bd = bx * bx + by * by; }
-    cx = gx[i + P]; cy = gy[i + P] + 1; cd = cx * cx + cy * cy;
-    if (cd < bd) { gx[i] = cx; gy[i] = cy; bx = gx[i]; by = gy[i]; bd = bx * bx + by * by; }
-    cx = gx[i + P - 1] - 1; cy = gy[i + P - 1] + 1; cd = cx * cx + cy * cy;
-    if (cd < bd) { gx[i] = cx; gy[i] = cy; bx = gx[i]; by = gy[i]; bd = bx * bx + by * by; }
-    cx = gx[i + P + 1] + 1; cy = gy[i + P + 1] + 1; cd = cx * cx + cy * cy;
-    if (cd < bd) { gx[i] = cx; gy[i] = cy; }
+    let s = near[i], b = best[i], t = near[i + 1], dx, dy, q;
+    if (t !== 0 && t !== s) { dx = x - SX[t]; dy = y - SY[t]; q = dx * dx + dy * dy; if (q < b) { b = q; s = t; } }
+    t = near[i + P];
+    if (t !== 0 && t !== s) { dx = x - SX[t]; dy = y - SY[t]; q = dx * dx + dy * dy; if (q < b) { b = q; s = t; } }
+    t = near[i + P - 1];
+    if (t !== 0 && t !== s) { dx = x - SX[t]; dy = y - SY[t]; q = dx * dx + dy * dy; if (q < b) { b = q; s = t; } }
+    t = near[i + P + 1];
+    if (t !== 0 && t !== s) { dx = x - SX[t]; dy = y - SY[t]; q = dx * dx + dy * dy; if (q < b) { b = q; s = t; } }
+    near[i] = s; best[i] = b;
   }
   i = y * P + 1;
   for (let x = 1; x <= W; x++, i++) {
-    const cx = gx[i - 1] - 1, cy = gy[i - 1], bx = gx[i], by = gy[i];
-    if (cx * cx + cy * cy < bx * bx + by * by) { gx[i] = cx; gy[i] = cy; }
+    const t = near[i - 1];
+    if (t !== 0 && t !== near[i]) { const dx = x - SX[t], dy = y - SY[t], q = dx * dx + dy * dy; if (q < best[i]) { best[i] = q; near[i] = t; } }
   }
 }
+// How far the outline lies from the centre of a pixel it covers by `a`, along (gx, gy), the way into the glyph (a unit
+// vector): positive where the centre is outside. Exact for a straight edge.
+function edgeAt(gx, gy, a) {
+  gx = Math.abs(gx); gy = Math.abs(gy);
+  if (gx < gy) { const t = gx; gx = gy; gy = t; }
+  if (gy < 1e-6) return 0.5 - a;
+  const a1 = 0.5 * gy / gx;
+  if (a < a1) return 0.5 * (gx + gy) - Math.sqrt(2 * gx * gy * a);
+  if (a < 1 - a1) return (0.5 - a) * gx;
+  return Math.sqrt(2 * gx * gy * (1 - a)) - 0.5 * (gx + gy);
+}
 
-// The four grids are reused from bake to bake (bakes run one at a time — see
+// The mask smoothed over about `sigma` texels: three box averages each way, which is a Gaussian as near as the eye goes.
+// pause() is asked between the rows.
+async function softened(mask, W, H, sigma, pause) {
+  const r = Math.max(1, Math.round((Math.sqrt(4 * sigma * sigma + 1) - 1) / 2)), n = 1 / (2 * r + 1);
+  const a = Float32Array.from(mask), b = new Float32Array(W * H), sum = new Float64Array(W);
+  for (let pass = 0; pass < 3; pass++) {
+    for (let y = 0; y < H; y++) {
+      const k = y * W;
+      let t = 0;
+      for (let x = 0; x < r && x < W; x++) t += a[k + x];
+      for (let x = 0; x < W; x++) {
+        if (x + r < W) t += a[k + x + r];
+        b[k + x] = t * n;
+        if (x >= r) t -= a[k + x - r];
+      }
+      const p = pause(); if (p) await p;
+    }
+    sum.fill(0);
+    for (let y = 0; y < r && y < H; y++) for (let x = 0, k = y * W; x < W; x++) sum[x] += b[k + x];
+    for (let y = 0; y < H; y++) {
+      const k = y * W, on = (y + r) * W, off = (y - r) * W;
+      if (y + r < H) for (let x = 0; x < W; x++) sum[x] += b[on + x];
+      for (let x = 0; x < W; x++) a[k + x] = sum[x] * n;
+      if (y >= r) for (let x = 0; x < W; x++) sum[x] -= b[off + x];
+      const p = pause(); if (p) await p;
+    }
+  }
+  return a;
+}
+
+// The grids are reused from bake to bake (bakes run one at a time — see
 // queueBake) and dropped when the queue drains, rather than allocated and
-// thrown away twice per glyph.
+// thrown away for every glyph.
 let edtScratch = null;
 function edtGrids(n) {
-  if (!edtScratch || edtScratch[0].length < n) edtScratch = [0, 1, 2, 3].map(() => new Float32Array(n));
+  if (!edtScratch || edtScratch[0].length < n) edtScratch = [new Int32Array(n), new Float32Array(n)];
   return edtScratch.map((a) => a.subarray(0, n));
 }
 
@@ -1290,74 +1352,88 @@ function yieldTask() {
   return new Promise((res) => { yieldWaiting.push(res); yieldPort.postMessage(0); });
 }
 
-// alpha (W*H, 0..255) → the R8 SDF bytes, in slices. Returns the CPU time it
-// actually spent (not the wall time it took), for the ?perf HUD.
-async function encodeSDF(alpha, W, H, rangeY, precise = false) {
+// alpha (W*H, 0..255) → the field, in slices: distance in SHAPE units over SDF_RANGE, -1 (deep inside) to 1 (far
+// outside), as half floats — finest where it is nearest zero, which is the outline. `grow` moves the outline out by that
+// many texels. Returns the CPU time it actually spent (not the wall time it took), for the ?perf HUD.
+async function encodeSDF(mask, W, H, rangeY, { grow = 0, soft = 0 } = {}) {
   const P = W + 2, n = P * (H + 2);
-  const [ox, oy, ix, iy] = edtGrids(n);
-  ox.fill(EDT_FAR); oy.fill(EDT_FAR); ix.fill(EDT_FAR); iy.fill(EDT_FAR);
-  // dIn: distance to the glyph (0 inside it) · dOut: distance to the outside
-  // (0 outside). Signed = dIn − dOut → negative inside, positive outside.
-  for (let y = 0, k = 0; y < H; y++) {
-    let i = (y + 1) * P + 1;
-    for (let x = 0; x < W; x++, i++, k++) {
-      if (alpha[k] / 255 > 0.5) { ix[i] = 0; iy[i] = 0; } else { ox[i] = 0; oy[i] = 0; }
-    }
-  }
+  const [near, best] = edtGrids(n);
+  near.fill(0); best.fill(EDT_FAR);
   let t0 = performance.now(), ms = 0;
   const over = () => performance.now() - t0 > SLICE_MS;
   const rest = async () => { ms += performance.now() - t0; await yieldTask(); t0 = performance.now(); };
-  for (let y = 1; y <= H; y++) {
-    edtFwdRow(ox, oy, P, W, y); edtFwdRow(ix, iy, P, W, y);
+  const alpha = soft > 0 ? await softened(mask, W, H, soft, () => (over() ? rest() : null)) : mask;
+  // THE OUTLINE, a piece from every pixel it crosses: a point of it (SX, SY) and the way into the glyph there (NX, NY).
+  // Piece 0 is no piece.
+  let room = 2048, m = 1;
+  let SX = new Float32Array(room), SY = new Float32Array(room), NX = new Float32Array(room), NY = new Float32Array(room);
+  const more = (a) => { const b = new Float32Array(room); b.set(a); return b; };
+  // Nearly none is none and nearly all is all: a cut-out's body is 253 here and 254 there, and no part of that is an edge.
+  const NONE = 13, ALL = 242;
+  const at = (x, y) => { const a = x < 0 || y < 0 || x >= W || y >= H ? 0 : alpha[y * W + x]; return a < NONE ? 0 : a > ALL ? 255 : a; };
+  for (let y = 0, k = 0; y < H; y++) {
+    for (let x = 0; x < W; x++, k++) {
+      const a = alpha[k];
+      let gx = 0, gy = 0, df = 0.5;
+      // an outline that runs exactly between two pixels lies half way (and into the glyph is away from an empty neighbour)
+      if (a < NONE) {
+        if (x + 1 < W && alpha[k + 1] > ALL) gx = 1; else if (x > 0 && alpha[k - 1] > ALL) gx = -1;
+        else if (y + 1 < H && alpha[k + W] > ALL) gy = 1; else if (y > 0 && alpha[k - W] > ALL) gy = -1;
+        else continue;
+      } else if (a > ALL) {
+        if (x + 1 < W && alpha[k + 1] < NONE) gx = -1; else if (x > 0 && alpha[k - 1] < NONE) gx = 1;
+        else if (y + 1 < H && alpha[k + W] < NONE) gy = -1; else if (y > 0 && alpha[k - W] < NONE) gy = 1;
+        else continue;
+        df = -0.5;
+      } else {
+        const nw = at(x - 1, y - 1), ne = at(x + 1, y - 1), sw = at(x - 1, y + 1), se = at(x + 1, y + 1);
+        const no = at(x, y - 1), so = at(x, y + 1), we = at(x - 1, y), ea = at(x + 1, y);
+        gx = ne + se - nw - sw + Math.SQRT2 * (ea - we);
+        gy = sw + se - nw - ne + Math.SQRT2 * (so - no);
+        const l = Math.sqrt(gx * gx + gy * gy);
+        if (l < 0.25) continue;
+        gx /= l; gy /= l;
+        // the outline is where the picture crosses its HALF, between this pixel and the next one across it
+        const wide = Math.abs(gx) >= Math.abs(gy), sx = wide ? Math.sign(gx) : 0, sy = wide ? 0 : Math.sign(gy);
+        const inn = at(x + sx, y + sy), out = at(x - sx, y - sy), nb = a > 127 ? out : inn;
+        if ((a > 127) === (nb > 127)) continue;
+        // A crisp edge is crossed within a pixel, and its coverage says where. A softer one (a picture drawn smaller) goes on
+        // rising beyond the next: there the half is found along the ramp.
+        if (inn - out < 235 && inn >= a && at(x + 2 * sx, y + 2 * sy) >= inn) df = (127.5 - a) / Math.abs(nb - a) * Math.abs(wide ? gx : gy);
+        else df = edgeAt(gx, gy, a / 255);
+      }
+      if (m === room) { room *= 2; SX = more(SX); SY = more(SY); NX = more(NX); NY = more(NY); }
+      SX[m] = x + 1 + gx * df; SY[m] = y + 1 + gy * df; NX[m] = gx; NY[m] = gy;
+      const i = (y + 1) * P + x + 1;
+      near[i] = m++; best[i] = df * df;
+    }
     if (over()) await rest();
   }
-  for (let y = H; y >= 1; y--) {
-    edtBwdRow(ox, oy, P, W, y); edtBwdRow(ix, iy, P, W, y);
-    if (over()) await rest();
-  }
-  // Encode in SHAPE units (±RANGE about the edge), so the shader math is
-  // independent of bake resolution / devicePixelRatio. Math.fround stands where
-  // the old Float32Array stores stood.
-  const pxPerUnit = H / (2 * rangeY);   // match the range the shader samples with
-  // A PRECISE BAKE (cfg.bakeH, the intro's mark) keeps the same 0..1 value unrounded, for a half-float texture
-  const px = precise ? new Float32Array(W * H) : new Uint8Array(W * H);
-  const f = Math.fround;
+  for (let y = 1; y <= H; y++) { edtFwdRow(near, best, SX, SY, P, W, y); if (over()) await rest(); }
+  for (let y = H; y >= 1; y--) { edtBwdRow(near, best, SX, SY, P, W, y); if (over()) await rest(); }
+  // In SHAPE units, so the shader math is independent of bake resolution / devicePixelRatio.
+  const perUnit = 1 / (H / (2 * rangeY) * SDF_RANGE);   // match the range the shader samples with
+  const row = new Float32Array(W), bits = new Uint32Array(row.buffer), px = new Uint16Array(W * H);
   for (let y = 0, k = 0; y < H; y++) {
     let i = (y + 1) * P + 1;
-    for (let x = 0; x < W; x++, i++, k++) {
-      const dOut = f(Math.sqrt(ox[i] * ox[i] + oy[i] * oy[i]));
-      const dIn = f(Math.sqrt(ix[i] * ix[i] + iy[i] * iy[i]));
-      // subpixel: the binarized transform lands on the grid, so nudge the edge by
-      // the pixel's own coverage — this is what stops thin marks reading blocky
-      const cov = alpha[k] / 255 - 0.5;
-      const v = (f(dIn - dOut) - cov) / pxPerUnit / SDF_RANGE;
-      px[k] = precise ? Math.max(0, Math.min(1, 0.5 + v * 0.5)) : Math.max(0, Math.min(255, 127.5 + v * 127.5));
+    for (let x = 0; x < W; x++, i++) {
+      const s = near[i];
+      let d = EDT_FAR;
+      if (s !== 0) {
+        // the outline near its point is a short straight piece, a texel long, and not a dot
+        const dx = x + 1 - SX[s], dy = y + 1 - SY[s], nx = NX[s], ny = NY[s];
+        const across = dx * nx + dy * ny, along = Math.abs(dx * ny - dy * nx) - 0.5;
+        d = along > 0 ? Math.sqrt(across * across + along * along) : Math.abs(across);
+      }
+      d = ((alpha[k + x] > 127 ? -d : d) - grow) * perUnit;
+      row[x] = d > 1 ? 1 : d < -1 ? -1 : d;
+    }
+    // to half floats: nothing here is over 1, so there is no overflow to mind
+    for (let x = 0; x < W; x++, k++) {
+      const u = bits[x], sign = (u >>> 16) & 0x8000, v = (u & 0x7fffffff) + 0x1000, e = (v >>> 23) - 112;
+      px[k] = e > 0 ? sign | (e << 10) | ((v >>> 13) & 0x3ff) : sign;   // under 1/16384 of the range: on the outline
     }
     if (over()) await rest();
-  }
-  // ...and smoothed by a 5-tap binomial each way, SMOOTH_PASSES times (sigma ~2.4 texels): the transform of a
-  // binarized raster ripples along every edge it staircased (periods of one to a few texels, longest on the shallow
-  // diagonals), a ripple too small to see in a glyph's outline and a hatching across every stroke in the chrome of a
-  // mark this large. A straight ramp blurs to itself, so the edges stay where they are; only the corners round, by a
-  // few thousandths of the mark's height.
-  if (precise) {
-    const tmp = new Float32Array(W * H);
-    // along x (stride 1, n = W per line) or along y (stride W, n = H per line); the ends clamp
-    const pass = async (src, dst, stride, n, lines, step) => {
-      for (let l = 0; l < lines; l++) {
-        const o = l * step;
-        for (let j = 0; j < n; j++) {
-          const a = o + Math.max(0, j - 2) * stride, b = o + Math.max(0, j - 1) * stride, c = o + j * stride;
-          const d = o + Math.min(n - 1, j + 1) * stride, e = o + Math.min(n - 1, j + 2) * stride;
-          dst[c] = (src[a] + 4 * src[b] + 6 * src[c] + 4 * src[d] + src[e]) / 16;
-        }
-        if (over()) await rest();
-      }
-    };
-    for (let k = 0; k < SMOOTH_PASSES; k++) {
-      await pass(px, tmp, 1, W, H, W);
-      await pass(tmp, px, W, H, W, 1);
-    }
   }
   ms += performance.now() - t0;
   return { px, ms };
@@ -1480,10 +1556,9 @@ function bakeHeightFor(outH, full) {
   if (full && !COARSE) return BAKE_H;
   return Math.min(BAKE_H, Math.max(128, Math.round(outH * 1.4)));
 }
-// cfg.bakeH's ceiling: a 1024-square bake is 4 MB of floats kept (a precise bake, encodeSDF) and ~4x a full glyph
+// cfg.bakeH's ceiling: a 1024-square bake is 2 MB kept and ~4x a full glyph
 // bake's work, once per device
 const BAKE_H_MAX = 1024;
-const SMOOTH_PASSES = 6;   // a precise bake's binomial passes each way (variance adds: sigma = sqrt(6) texels)
 function bakeKeyFor(src, ratio, bakeH, rangeY) {
   // the source svg may be showing as a placeholder (see mount) — its inline
   // placement style is not part of the art
@@ -1498,7 +1573,7 @@ function bakeKeyFor(src, ratio, bakeH, rangeY) {
   // rangeY belongs in the key: it sets how far the mark is inset in the
   // texture, so two mounts of the same art at different ranges are NOT the
   // same bake and must not share one.
-  return id + '||' + (src.thicken ?? '') + '|' + ratio.toFixed(3) + '|' + bakeH + '|' + rangeY.toFixed(3) + (src.spanX ? '|' + src.spanX.toFixed(4) : '') + (src.precise ? '|f' : '');
+  return id + '||' + (src.thicken ?? '') + (src.soft ? '~' + src.soft : '') + '|' + ratio.toFixed(3) + '|' + bakeH + '|' + rangeY.toFixed(3) + (src.spanX ? '|' + src.spanX.toFixed(4) : '');
 }
 
 // Two mounts can ask for the SAME bake: the wordmark and the login logo are the
@@ -1528,21 +1603,14 @@ function texFor(e) {
   return e.tex;
 }
 
-// R8, one byte a texel: the shader only ever samples .r, so the RGBA upload was
-// four times the bytes, the upload time and the VRAM for three dead channels.
+// R16F, one half float a texel: the shader only ever samples .r. Half floats are filtered in WebGL2 with no extension.
 function uploadSDF(gl, { W, H, px }) {
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); // canvas rows are top-first
-  if (px instanceof Float32Array) {
-    // A PRECISE BAKE (cfg.bakeH, the intro's mark): half floats, still filtered (R16F filters in WebGL2 with no
-    // extension). Eight bits of distance stepped the normal of every pixel on a mark drawn that large.
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, W, H, 0, gl.RED, gl.FLOAT, px);
-  } else {
-    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);       // a row is W bytes, not a multiple of 4
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, W, H, 0, gl.RED, gl.UNSIGNED_BYTE, px);
-    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
-  }
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 2);       // a row is 2W bytes, not a multiple of 4
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, W, H, 0, gl.RED, gl.HALF_FLOAT, px);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
@@ -1556,16 +1624,15 @@ function uploadSDF(gl, { W, H, px }) {
 async function bakeBytes(source, H, ratio, rangeY, visible) {
   await yieldTask();
   const W = Math.round(H * ratio);
-  const alpha = await rasterize(source, W, H, rangeY);
+  const { alpha, grow, soft } = await rasterize(source, W, H, rangeY);
   await yieldTask();   // the hash is its own task (~2ms for the wordmark's 560k texels)
-  // a precise bake (cfg.bakeH) is its own entry: the same art, kept as floats
-  const id = 'v' + BAKE_VERSION + '|' + W + 'x' + H + '|' + rangeY.toFixed(3) + (source.precise ? '|f' + SMOOTH_PASSES : '') + '|' + hashMask(alpha);
+  const id = 'v' + BAKE_VERSION + '|' + W + 'x' + H + '|' + rangeY.toFixed(3) + '|' + grow.toFixed(2) + '|' + soft.toFixed(2) + '|' + hashMask(alpha);
   const hit = await sdfStore.get(id);
-  if (hit && hit.px instanceof (source.precise ? Float32Array : Uint8Array) && hit.px.length === W * H) {
+  if (hit && hit.px instanceof Uint16Array && hit.px.length === W * H) {
     if (typeof window !== 'undefined') window.__mercBakeHits = (window.__mercBakeHits || 0) + 1;
     return { W, H, px: hit.px };
   }
-  const { px, ms } = await queueBake(() => encodeSDF(alpha, W, H, rangeY, !!source.precise), visible);
+  const { px, ms } = await queueBake(() => encodeSDF(alpha, W, H, rangeY, { grow, soft }), visible);
   // Boot cost, for the ?perf HUD: CPU time actually spent, summed over slices.
   if (typeof window !== 'undefined') {
     window.__mercBakePx = (window.__mercBakePx || 0) + W * H;
@@ -1576,12 +1643,14 @@ async function bakeBytes(source, H, ratio, rangeY, visible) {
 }
 
 async function rasterize(source, W, H, rangeY) {
-  // source: {svgPath, strokeWidth?} | {svgEl} | {imageEl} → alpha (W*H bytes).
+  // source: {svgPath, strokeWidth?} | {svgEl} | {imageEl} → alpha (W*H bytes), how far the field is to move its
+  // outline out, and how much the outline is to be smoothed first (texels, both).
   // W/H come from ratio = rangeX/EXTENT: the texture is baked at the shape's own
   // aspect so a wide mark spends its pixels on the mark, not on empty margin.
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
   const g = c.getContext('2d', { willReadFrequently: true });
+  let grow = 0, soft = 0;
   // The mark occupies the inner 1/rangeY of the texture, matching the range the
   // shader will sample with. Baking against EXTENT while sampling a tighter
   // range would render the mark smaller by exactly that ratio.
@@ -1641,27 +1710,25 @@ async function rasterize(source, W, H, rangeY) {
     const iw = img.naturalWidth || img.width || 1, ih = img.naturalHeight || img.height || 1;
     const s = Math.min(boxW / iw, box / ih);
     const w = iw * s, hgt = ih * s;
-    // thin marks get body: nudged copies before the distance transform act as
-    // a dilate; thicken > 1 widens the radius and adds the diagonals. The
-    // radius is a fraction of the MARK, so weight is identical at any bake
-    // resolution (absolute px made it dpr-dependent and over-fat at 512).
-    const rad = 0.012 * (source.thicken || 1) * box;
-    const taps = [[0, 0], [rad, 0], [-rad, 0], [0, rad], [0, -rad]];
-    if ((source.thicken || 1) > 1) {
-      const dg = rad * 0.71;
-      taps.push([dg, dg], [-dg, dg], [dg, -dg], [-dg, -dg]);
-    }
-    for (const [ox, oy] of taps) {
-      g.drawImage(img, (W - w) / 2 + ox, (H - hgt) / 2 + oy, w, hgt);
-    }
+    // thin marks get body: the outline moved out by a radius that is a fraction of the MARK, so weight is identical at
+    // any bake resolution (absolute px made it dpr-dependent and over-fat at 512). It is moved in the FIELD, where it is
+    // one subtraction (encodeSDF): this used to be up to nine nudged copies of the picture, and a stroke thinner than
+    // the nudge left holes between them, which is what made the cursive lumpy.
+    if (source.imageEl) grow = 0.012 * (source.thicken || 1) * box;
+    // A picture drawn at its own size or larger brings the wavers of its own pixels: a twentieth of one here and there,
+    // and each a rib across the whole stroke, for the metal reads which way the outline runs. A mark that size asks for
+    // its outline smoothed (cfg.soft, in the picture's own pixels). Drawn several times smaller they average away.
+    if (source.imageEl && source.soft) soft = source.soft * s;
+    g.imageSmoothingQuality = 'high';   // a picture is several times the bake: averaged down, not picked from
+    g.drawImage(img, (W - w) / 2, (H - hgt) / 2, w, hgt);
   }
-  // Up to nine software draws of the mark, then a readback of all of it: two
-  // tasks, not one — for the wordmark each half is several ms on its own.
+  // The draw, then a readback of all of it: two tasks, not one — for the
+  // wordmark each half is several ms on its own.
   await yieldTask();
   const data = g.getImageData(0, 0, W, H).data;
   const alpha = new Uint8Array(W * H);
   for (let i = 0; i < alpha.length; i++) alpha[i] = data[i * 4 + 3];
-  return alpha;
+  return { alpha, grow, soft };
 }
 
 // ---------------------------------------------------------------------------
@@ -1740,10 +1807,11 @@ let R = null;
 //     moves only while it is touched. Each body keeps its OWN flow clock, which
 //     advances only while that body is active — so a hover resumes the flow
 //     exactly where it stopped, with no jump in the pattern.
-//   tier 'smooth', on top of that  canvases at most maxDpr device px per CSS
-//     px and no supersampling (the wordmark's ss 2 was 4 device px per CSS px
-//     at dpr 2, ~45% of every idle frame's fragments on its own); the noise
-//     pinned to one octave; and borders do not swell toward the cursor at all.
+//   tier 'smooth', on top of that  a ring's canvas at most maxDpr device px per
+//     CSS px, and no supersampling of a large mark (the wordmark's ss 2 was 4
+//     device px per CSS px at dpr 2, ~45% of every idle frame's fragments on its
+//     own); the noise pinned to one octave; and borders do not swell toward the
+//     cursor at all. A mark keeps the screen's own pixels (markScale).
 // No call = today's behaviour.
 const Q = {
   still: false,          // liquid 'still'
@@ -1752,8 +1820,22 @@ const Q = {
   octPin: 0,             // 0 = the CPU governor decides; else the octave count
   ringHover: true,       // borders swell toward a nearby cursor
 };
-// Device px per CSS px for a canvas with this supersample (0 = SS).
-function pxScale(ss) { return R.dprEff * Math.min(ss || SS, Q.ssMax); }
+// Device px per CSS px for a RING's canvas, which is as large as what it goes round: the tier's cap holds.
+function pxScale() { return R.dprEff * Math.min(SS, Q.ssMax); }
+// ...and for a MARK's, which is small and is looked at: the screen's own pixels, on every machine and in every tier. The
+// smooth tier and every touch screen drew it at 1.5 a CSS px and stretched it, which was a third of the pixelation Colin
+// saw (Firefox settles there). It costs next to nothing: where the tier is smooth nothing flows, so a mark is drawn once;
+// on touch it flows one frame in five. What its mount asks for (ss), else FINE while it is small. Two things stay off:
+// a large mark's own ss in the smooth tier (the name, while a hand turns it), and more than 3 a CSS px on touch.
+function markScale(cfg, cssW, cssH) {
+  const px = R.screen, small = !COARSE && cssW * cssH * px * px <= FINE_PX;
+  const ss = small ? Math.max(FINE, cfg.ss || 0) : Math.min(cfg.ss || SS, COARSE ? Math.max(1, Math.floor(3 / px)) : Q.ssMax);
+  return resScale(px * ss, cssW, cssH);
+}
+// ONTO WHOLE PIXELS. 44px across 1.7 is 74.8: a canvas of 150 pixels shown on 149.6 of the screen's, every one of them a
+// blend of two. Rounded to the screen's own pixels it lands on them one to one (the browser sets a canvas on a whole
+// pixel by itself, wherever its host stands).
+function onPixels(css) { return Math.max(1, Math.round(css * R.screen)) / R.screen; }
 
 export function setMercuryQuality(profile) {
   const p = profile || {};
@@ -1858,8 +1940,8 @@ function renderer() {
   // ratio is higher — browser zoom multiplies devicePixelRatio, so 125% zoom
   // on a retina screen is dpr 2.5 and the whole UI rendered at 80% and was
   // scaled up soft ("pixelage" nothing else explained). Fine pointers get the
-  // truth up to 3; touch keeps 1.5 (fill-rate bound).
-  const dpr = Math.min(COARSE ? 1.5 : 3, window.devicePixelRatio || 1);
+  // truth up to 3; touch keeps 1.5 (fill-rate bound) for its rings, and draws its marks at the screen's own (`screen`).
+  const screen = Math.min(3, window.devicePixelRatio || 1), dpr = COARSE ? Math.min(1.5, screen) : screen;
   const tile = Math.round(TILE * dpr); // SDF bake resolution (rendering is display-res)
   const canvas = document.createElement('canvas');
   canvas.__mercShared = true;   // the ?perf HUD counts snapshots out of this one
@@ -1875,11 +1957,11 @@ function renderer() {
   if (!U) return { gl: null };
   // octaves 2: the 3rd octave is fine detail the smooth look doesn't want,
   // and it's ~a third of the noise cost across every pixel of every button
-  // dprEff is dpr under the quality tier's cap (see QUALITY); every canvas
-  // size in this file is derived from it through pxScale().
+  // dprEff is dpr under the quality tier's cap (see QUALITY); every ring's canvas
+  // is sized from it through pxScale(), and every mark's from `screen` through markScale().
   // primeFrom: the mount sequence the loop's last pass had reached (renderNow
   // primes only bodies mounted after it).
-  R = { gl, canvas, tile, dpr, dprEff: Math.min(dpr, Q.cap), U, buttons: new Set(), running: false, frameMs: [],
+  R = { gl, canvas, tile, screen, dpr, dprEff: Math.min(dpr, Q.cap), U, buttons: new Set(), running: false, frameMs: [],
     octaves: Q.octPin || 2, fc: 0, primeFrom: 0 };
   // Survive GPU resets: preventDefault invites a restore; on restore, rebuild
   // program state and hand every raster body its texture again. Frames are
@@ -2696,7 +2778,7 @@ export function mount(el, config = {}) {
     trackTarget: null,          // track a DIFFERENT element's size (chat pill)
     framePx: 6,                 // frame rings: total metal thickness in px
     band: 1,                    // horizon hot-band + sheen strength (wide flats: lower)
-    ss: 0,                      // per-button supersample override (0 = SS)
+    ss: 0,                      // per-button supersample override (0 = SS, or FINE while it is small)
     still: null,                // freeze ambient motion. Default: TRUE for the
                                 //   border shapes (frame/line) whatever the call
                                 //   site says — a border that ripples pulls the
@@ -2719,6 +2801,7 @@ export function mount(el, config = {}) {
     fullBake: false,            // raster marks with hairlines (the cursive, the
                                 //   univispira): keep the full BAKE_H on desktop
     round: 0,                   // > 0: a round profile this deep instead of the dome (uRound)
+    soft: 0,                    // a picture's outline smoothed over this many of its own pixels before it is baked
     bakeH: 0,                   // a bake height of its own, past BAKE_H (up to BAKE_H_MAX):
                                 //   only for a mark drawn far larger than any glyph (the
                                 //   intro's, src/intro.js), whose canvas is ~1000px tall. A
@@ -2799,13 +2882,13 @@ export function mount(el, config = {}) {
   // on a mark this small; the bake keeps the mark inset by the same range.
   const room = cfg.spin3D && cfg.spinRoom ? Math.max(EXTENT, rangeX0) + (cfg.slabDepth || 0.1) : 0;
   const rangeX = room || rangeX0, rangeY = room || EXTENT;
-  const visualW = cfg.size * rangeX, visualH = cfg.size * rangeY;
+  const visualW = onPixels(cfg.size * rangeX), visualH = onPixels(cfg.size * rangeY);
   // render at true display resolution × SS — fixed tiles stretched over big
   // buttons is exactly what reads as pixelation, and the extra sampling is
   // what smooths shallow-angle edges
   const out = document.createElement('canvas');
 
-  const scale0 = resScale(pxScale(cfg.ss), visualW, visualH);
+  const scale0 = markScale(cfg, visualW, visualH);
   out.width = Math.max(2, Math.round(visualW * scale0));
   out.height = Math.max(2, Math.round(visualH * scale0));
   out.className = 'mercury-blob';
@@ -2923,7 +3006,7 @@ export function mount(el, config = {}) {
       // The clamps still bind for very tall rings (see RES_H), so this costs
       // nothing there and sharpens everything at ordinary sizes.
 
-      const sc = resScale(pxScale(0), cw, ch);
+      const sc = resScale(pxScale(), cw, ch);
       this.vpW = Math.max(2, Math.round(cw * sc));
       this.vpH = Math.max(2, Math.round(ch * sc));
       if (this.out.width !== this.vpW || this.out.height !== this.vpH) {
@@ -2962,9 +3045,9 @@ export function mount(el, config = {}) {
         if (!this._cw) return;           // not fitted yet: syncTrack uses the new scale
         cw = this._cw; ch = this._ch;
       } else {
-        cw = cfg.size * rangeX; ch = cfg.size * rangeY;
+        cw = onPixels(cfg.size * rangeX); ch = onPixels(cfg.size * rangeY);
       }
-      const sc = resScale(pxScale(this.trackEl ? 0 : cfg.ss), cw, ch);
+      const sc = this.trackEl ? resScale(pxScale(), cw, ch) : markScale(cfg, cw, ch);
       this.vpW = Math.max(2, Math.round(cw * sc));
       this.vpH = Math.max(2, Math.round(ch * sc));
       if (out.width !== this.vpW || out.height !== this.vpH) { out.width = this.vpW; out.height = this.vpH; }
@@ -3100,7 +3183,7 @@ export function mount(el, config = {}) {
     // in a spinRoom canvas the margin is not the same on both axes: the mark
     // spans aspect/rangeX of the bake's width, not its height's share
     if (room) src.spanX = aspect / rangeX;
-    if (cfg.bakeH > 0) src.precise = true;   // a mark drawn that large is baked as floats too (uploadSDF)
+    if (cfg.soft > 0) src.soft = cfg.soft;
     b.bakeRatio = rangeX / rangeY;   // unchanged by `fit`: both scale together
     b.bakeH = cfg.bakeH > 0 ? Math.min(BAKE_H_MAX, Math.round(cfg.bakeH)) : bakeHeightFor(out.height, cfg.fullBake);
     // the bake queue serves a glyph that is on screen first
@@ -3308,7 +3391,7 @@ export function mount(el, config = {}) {
       const size = Math.max(4, px);
       if (Math.abs(size - cfg.size) < 0.5) return;
       cfg.size = size;
-      const vw = size * rangeX, vh = size * rangeY;
+      const vw = onPixels(size * rangeX), vh = onPixels(size * rangeY);
       out.style.width = vw + 'px';
       out.style.height = vh + 'px';
       // The BACKING STORE is resized by the repaint (refit, in draw()), not

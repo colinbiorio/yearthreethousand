@@ -588,7 +588,16 @@ control in the room that was a traditional button is poured in the house's one m
 the rails and in the chat bar is poured by (`mercury-buttons.js`, reached as `window.Y3K.liquid.pour`). The drawings and
 the recipes live in `src/code/render/unimat.js`. Each host is marked `data-pour`, and `code-view.js pourIn` pours it once
 it is on the page. Its drawing stands in until the pour lands, and stays wherever there is no WebGL2. A pour is let go
-when its element leaves the page, and every pour when the room closes.
+when its element leaves the page, and every pour when the room closes; one that comes back is poured again.
+
+30 Dec 2026, "change all the glyphs to unimat": the desk's shelf, the buttons in a panel's head and its body, the marks
+in the top box's chips, the way to the newest line, the finder's glass and the home screen's buttons are poured too. The
+small ones share one recipe (`SMALL`: stiffer, a deeper dome, less clear), and are drawn with strokes of 2.8 on 24, for
+metal shows its light only where it has body. The shelf's are as large as their places are tall (`pourShelf`). A panel's
+buttons are drawn only while its panel is pointed at. On the house's white button the metal is dark. What stands inside a
+line of text (the × of a row, the chevron of a fold, a step's check) stays a drawn line: at 12 pixels metal has no room.
+The memory dial is a gauge, not a glyph. For a new one: a drawing in `DRAW` (or the room's own in `dom.js`), a recipe in
+`POUR`, `glyph(name)` in its place; `test/kode-glyphs.test.mjs` finds one that lacks either.
 
 - **The chat bar**: the mark of the maker of the AI that is coding, its own published mark as under the house's name
   (`ai-logos.js`; OpenCode's block where it runs another's model), tinted in its maker's colour (Claude's terracotta,

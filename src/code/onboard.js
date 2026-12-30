@@ -21,6 +21,7 @@
 //    src/code itself never calls the site.
 
 import { h, icon, swap } from './dom.js';
+import { glyph } from './render/unimat.js';
 import { detectPlatform, pickBuild, localAccess, HOW_TO_CHECK, FIRST_OPEN } from './platform.js';
 import { PORTS, randomCode, probe, pair, findPaired, findEngine, savedPairing, openApproval, hasDesktopBridge, cleanCode } from './transport.js';
 import { loginCommand, afterLogin, openSignIn, signInEnds, ONE_CLICK } from './sign-in.js';
@@ -126,7 +127,7 @@ export async function copyText(text) {
   } catch { return false; }
 }
 
-const hero = (title, sub) => h('div.cv-hero', h('div.cv-heromark', icon('laptop')), h('h2.cv-title', title), sub ? h('p.cv-sub', sub) : null);
+const hero = (title, sub) => h('div.cv-hero', h('div.cv-heromark', glyph('laptop')), h('h2.cv-title', title), sub ? h('p.cv-sub', sub) : null);
 const cmdLine = (text) => h('div.cv-cmdline.ob-cmd', h('code.cm', text));
 const extLink = (href, label) => h('a.cv-link', { href, target: '_blank', rel: 'noopener noreferrer' }, label);
 
@@ -412,12 +413,12 @@ export function createOnboard(env) {
 
     let download = null;
     if (pick && safeHref(pick.url)) {
-      download = h('a.btn.btn-allow.ob-dl', { href: pick.url, target: '_blank', rel: 'noopener noreferrer' }, icon('download'), 'Download for ' + pick.label);
+      download = h('a.btn.btn-allow.ob-dl', { href: pick.url, target: '_blank', rel: 'noopener noreferrer' }, glyph('download'), 'Download for ' + pick.label);
       download.addEventListener('click', () => { fetching = pick; env.redraw(); });
     } else if (!published && pageUrl) {
-      download = h('a.btn.btn-allow.ob-dl', { href: pageUrl, target: '_blank', rel: 'noopener noreferrer' }, icon('download'), 'Download the y3k app');
+      download = h('a.btn.btn-allow.ob-dl', { href: pageUrl, target: '_blank', rel: 'noopener noreferrer' }, glyph('download'), 'Download the y3k app');
     } else if (pick) {
-      download = h('button.btn.btn-allow.ob-dl', { type: 'button', disabled: true }, icon('download'), 'Download for ' + pick.label);
+      download = h('button.btn.btn-allow.ob-dl', { type: 'button', disabled: true }, glyph('download'), 'Download for ' + pick.label);
     }
     const open = h('button.btn', { type: 'button' }, 'Open the y3k app');
     open.addEventListener('click', openApp);

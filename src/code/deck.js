@@ -18,7 +18,8 @@
 // where the orb is, and a small light goes with the pointer. All of it by transform and opacity, and none of it under
 // less motion.
 
-import { h, icon } from './dom.js';
+import { h } from './dom.js';
+import { glyph } from './render/unimat.js';
 import { settle } from './settle.js';
 
 export const DECK_KEY = 'y3k-code:deck';
@@ -88,7 +89,7 @@ export function createDeck({ root, main, kinds, wide = () => false, store = null
   function make(id) {
     if (made.has(id)) return made.get(id);
     const k = kinds[id];
-    const btn = (cls, title, ic, fn) => { const b = h('button.dk-btn.' + cls, { type: 'button', title, 'aria-label': `${title}: ${k.title}` }, icon(ic)); b.addEventListener('click', fn); return b; };
+    const btn = (cls, title, ic, fn) => { const b = h('button.dk-btn.' + cls, { type: 'button', title, 'aria-label': `${title}: ${k.title}` }, glyph(ic)); b.addEventListener('click', fn); return b; };
     const title = h('b.dk-title', k.title), note = h('span.dk-note');
     const acts = h('span.dk-acts');
     const out = btn('dk-out', 'Pull it out into its own window', 'popout', () => float(id));

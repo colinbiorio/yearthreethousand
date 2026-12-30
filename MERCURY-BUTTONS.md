@@ -15,8 +15,9 @@ button blits its tile onto a small 2D canvas centered inside the real
   junctions read as pooled liquid.
 - **Raster → SDF** for everything else: any `svgPath` (fill, or stroked via
   `strokeWidth`), any `svgEl`, any `imageEl` is rasterized to an alpha mask,
-  run through an 8SSEDT signed distance transform (exact euclidean, two-pass),
-  and uploaded as a texture storing `0.5 + d/(2·SPREAD)` (SPREAD = 28px).
+  its outline taken where the mask crosses its half, the distance to that
+  outline found for every texel (exact euclidean, two-pass), and uploaded as a
+  texture of half floats storing `0.5 + d/(2·SPREAD)`. See "Sharp at any size".
   `squiggle` is a preset routed through this pipeline on purpose — proof that
   new icons need zero shader changes. Textures upload with
   `UNPACK_FLIP_Y_WEBGL` (canvas rows are top-first, GL's bottom-first).
@@ -30,6 +31,27 @@ through dh/dd. Environment = procedural studio: dark floor → hot horizon band
 (key upper-left ^34, fill lower-right ^46). Meniscus = near-black mix over the
 last 0.085 SDF units before the edge. Anisotropic streaks ride the local flow
 direction; sparse hash speckle drifts with it. `fwidth`-smoothstep AA.
+
+## Sharp at any size (30 Dec 2026)
+
+The shine is read from how fast the distance to the outline changes, so any
+error in that distance is seen as grit in the metal. Four things keep it clean;
+the shape, the light and the movement are not touched by any of them.
+
+- **The outline is found between texels**, from the drawing's own smoothed edge,
+  and only where it crosses its half. Within 0.03 texel of the truth on shapes
+  whose distance is known (`test/mercury.test.mjs`). Counting every
+  half-transparent texel as edge put it out by up to a texel and a half.
+- **The field is half floats** (R16F), not 256 steps: steps in a slope are bands.
+- **The slope is read from the field**, at each point, not from the four screen
+  pixels beside it. (The long rings keep the screen's slope: from the field
+  their straight runs gained a line down the middle.)
+- **A mark lands on whole pixels** (`onPixels`) and has all of them in every
+  tier (`markScale`); a ring keeps its tier's cap.
+
+`cfg.soft` rounds an outline first, for a drawing shown larger than it is baked
+(the intro's). A stroke needs about three CSS pixels to show its light: draw a
+small glyph bold rather than ask the pour to fatten it.
 
 ## Motion
 
@@ -73,7 +95,8 @@ camera). `cfg.thicken` fattens raster-pipeline strokes before the bake.
 
 ## Performance
 
-Tiles are 176 px × devicePixelRatio (≤2). The budget discipline, in order:
+A mark is drawn at the screen's own pixels, a small one with two samples a
+pixel each way (`markScale`). The budget discipline, in order:
 
 - **Idle lane**: buttons with no hover/trail/droplets/press/focus render at
   20 fps, staggered across frames (the FLOW_SPEED 0.3 ambient clock makes
@@ -92,7 +115,7 @@ Tiles are 176 px × devicePixelRatio (≤2). The budget discipline, in order:
 ## Timing constants (top of mercury-buttons.js)
 
 `HEAL_MS 750 · CLUMP_MS 150 · REFORM_MS 700 · TRAIL_N 24 · DROP_N 18 ·
-EXTENT 1.7 · SPREAD 28 · TILE 176`
+EXTENT 1.7 · TILE 176 · BAKE_H 512 · FINE 2`
 
 ## Testing
 
