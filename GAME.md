@@ -195,13 +195,15 @@ order, the tier it runs at and its own switch, and one switch turns the whole ch
   island came, frames were 25 ms and more and the try was kept, 5 times in 5. Now a try is judged by what the frames
   take on the whole: their mean, hitches left out (`usual`: a frame two and a half times the middle one, or more, is a
   hitch). A step up is judged the same way; judged by the middle frame it would stand where a frame in three comes
-  late, and the picture would then go down to its last step and up again for good. After it, the same arrivals: the try
-  is kept 2.2 s after the island is there, a step up follows at 8.7 s and at 15.3 s, and the picture rests at 1.5 pixels
-  a point, the beach at 17.0 to 17.3 ms, the lagoon at 17.9 to 18.2, the cliffs at dusk at 17.6 to 18.7. Main rests at
-  1.5 there too, at 17.9, 20.1 and 20.7 ms. A view that pixels cannot help is given its sharp picture back as before
-  (the check plays one). What changes on main's side: a view of 21 to 25 ms at full pixels was held there by the same
-  blindness, stuttering. Under the palms (24 ms on main, 22 through the picture) the watch now rests at 1.75 pixels a
-  point and 19.5 ms. By the house, in a room and beside a ship were not looked at.
+  late, and the picture would then go down to its last step and up again for good. After it, the same arrivals, three
+  at each: the try is kept 2.2 s after the island is there, a step up follows at 8.7 s and at 15.3 s (once, at the lagoon
+  in heavy rain, at 22 s), and the picture rests at 1.5 pixels a point, the beach at 17.0 to 18.1 ms, the lagoon at 17.9
+  to 19.0, the cliffs at dusk at 16.9 to 18.7. One arrival watched for two minutes stayed there. The old canvas, one
+  arrival at each, rests at 1.5 with 18.6 to 19.6 ms, as it did before the change. A view that pixels cannot help is
+  given its sharp picture back as before (the check plays one). What changes on main's side: a view of 21 to 25 ms at
+  full pixels was held there by the same blindness, stuttering. Under the palms (24 ms at full pixels on the old canvas,
+  22 through the picture) the watch now rests at 1.75 pixels a point and 19.5 ms through the picture, and was at 1.5 and
+  17.6 ms on the old canvas half a minute after arriving. By the house, in a room and beside a ship were not looked at.
 - **For whoever measures the watch.** A look that steps the page's clock (to clear the weather, say) hands the watch
   frames of the stepped length: it tries, sees the same at the last step, and waits 20 s, then 40, then 80, so what is
   read in the minutes after is the look's own doing, through the picture and on the old canvas alike. Take `FINE.long`
