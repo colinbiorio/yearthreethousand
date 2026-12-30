@@ -300,10 +300,16 @@ the body first. What is in so far:
 - **Engines that answer** (`ships.js` `JETS`, `burn`, `burnOf`, `flameLong`; drawn in `ships/hull.js` `place`). A
   flame is as long as its nozzle burns, and that comes up to what is asked as an engine spools: the skiff's in a fifth
   of a second, the carrier's in most of one, each a little past and back. Hanging, a ship's nozzles burn low to hold it
-  up (a skiff's flame is 0.8 m then, 1.7 m at its speed), more as it rises, hardly at all as it sinks, and on its feet
-  they are out; the carrier's own are the eight under it. In a turn the nozzles on the outside of it burn harder and
+  up (a skiff's flame is 0.8 m then, 1.7 m at its speed), more as it rises, hardly at all as it sinks until the ground
+  is near (Setting down, below), and on its feet they are out; the carrier's own are the eight under it. In a turn the nozzles on the outside of it burn harder and
   the inner ones less, and the upper ones as the nose goes down. `JETS` holds each ship's nozzles as its drawing puts
   them, and a test holds the two together. How a flame looks (its colour, its shape) is not this section's.
+- **A neck for a small nozzle** (`ships.js` `JET_NECK`; drawn in `ships/hull.js` `nozzle`). The dart's two nozzles
+  are a ring nine centimetres long each and swing through 69 degrees, which could not be seen. Each now has a neck: a
+  ball in its mount and a banded sleeve a little over two of its radii long, with the petals, the plasma, the flame and
+  the glow at its end, and all of it turns with the pivot, so the way the thrust points is seen from any side. Its
+  flame and its heat begin at the neck's end. The greater ships' nozzles are seen to turn by their size; the skiff's
+  and the dhow's ring engines turn whole and have none.
 - **The heat of the engines** (`ships.js` `HEAT`, kept up to date by `heatOf(ships)`, which `view.js` calls once a
   frame; nothing is drawn for it). A plain list for whoever draws the air shimmering over an engine: one entry for
   each nozzle that burns, `{ p: [x, y, z] the middle of its flame in the world, r: metres (half the flame's length,
@@ -316,9 +322,22 @@ the body first. What is in so far:
   and quick, under its stern, when its keel is within three metres and half its beam of the floor and it goes faster
   than four metres a second (a dart three metres over the lagoon at its own speed stirs it a third as hard as it can
   be). A ship in the light, under the water or on its feet stirs nothing. What is stirred is drawn as it would be:
-  over sand, dust in the sand's colour that is blown out along the ground and hangs a moment; over soil, less of it and
-  darker; over water, drops thrown up that fall back, a mist over them, and rings on the water under a jet. The wake
-  behind a hull goes out to both sides of its way and is drawn on after it.
+  over dry ground, dust; over water, drops thrown up that fall back, a mist over them, and rings on the water under a
+  jet. The wake behind a hull goes out to both sides of its way and is drawn on after it.
+- **Dust is the ground's own** (`view.js` `groundUnder`; `wake.js` `WAKE_PALE`, `WAKE_SKY`). Where a jet lands the
+  view says the floor's own colour and how loose and dry it lies: on the island by what covers it there
+  (`island/life.js` `cover`) and the mean colours of its surfaces (`island/rocks.js` `FOOT`): dry sand gives all of its
+  dust, the wet sand at the water's edge less and darker, the forest's litter a third, grass and rock hardly any. The
+  wake makes it a little paler than that ground and lights it with the place's own lamps as they are that frame: the
+  sun from its side, the sky over it, the ground under it, and the sky from all round about as much as the ground has
+  it from the sky's mirror. So it is pale in the sun, grey in shade and dark at night, without a colour of its own.
+  Under a jet it is thrown out along the ground all round, rolls up as it slows, and then goes with the wind. Off the
+  island it takes one of a few colours by the kind of ground (sand or soil), not yet the floor's own.
+- **For whoever draws the water** (`ships.js` `washOf(ships, floorAt)`, the list `WASH`). This is where the streak a
+  ship leaves ON the water is to be read; nothing here draws on the water's own surface but the rings under a jet. An
+  entry is `{ p: [x, y, z] where it is stirred, k: how hard (0 to 1), r: metres across, v: [x, z] which way it is
+  blown along the surface (m/s), jet: true under a nozzle, false behind a hull going low }`. The entries are written
+  over each frame: read them, do not keep them.
 - **Vapour off its tips** (`TIPS`, `tipsOn(ship, damp)`). The skiff's outriggers and the dart's wings draw a thread out
   of the air in a hard turn at speed (banked past about thirty degrees and going faster than four tenths of its own
   speed), as strongly as the air is damp: faint in the island's clear air, plain under cloud and in rain.
@@ -333,9 +352,16 @@ the body first. What is in so far:
   down onto them and comes up again once (7 cm for the skiff, 13 for the dart, over a metre for the carrier), and it
   stands a quarter of that give down while it stands (`s.ride.press`, metres; [`ships/gear.js`](src/game/ships/gear.js)
   draws the legs as much shorter). A person who asked for less motion has a third of the dip from the seat.
+  What slows it is its engines: as it sinks into those last metres its nozzles burn again, the harder the more of its
+  sinking they take away (`SETTLE.flare`; a dart that came down with its engines nearly out burns at four fifths of
+  its cruise as its feet meet the ground), and they spool down in about half a second once it stands, so what it
+  stirs is strongest in the last metres and just after. Over water there is nothing to stand on: the rule is told
+  what is under it (`wet`, the world's own `wet`), its legs stay folded there, and it comes down onto its keel.
 - Ships in space (`space/space.js`) have their own frame and are as they were, but for the calm setting; their flames
   and the shipyard's burn as they are asked, as before; nothing is stirred there. Not done: control surfaces that
-  move, and puffs from small thrusters in airless space.
+  move, puffs from small thrusters in airless space, palms and grass that bend in a ship's wash, and the streak left
+  on the water (the water's own piece: it reads `washOf`). The game's read-out for tests says the wake's budget, how
+  many grains have begun and the lamps it found (`world.wake`).
 
 ### It is heard (24 December 2026)
 
