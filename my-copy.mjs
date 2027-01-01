@@ -33,6 +33,8 @@ export const COPIED = {
   '.library.json': ['shelf', (d, me) => byPresence(d?.shelves, me)],
   '.letters.json': ['lettersReceived', (d, me) => byPresence(d?.boxes, me)],
   '.checklist.json': ['checklist', byPresence],
+  // what they sent their presence (sent.mjs): each thing whole, its pictures by the address their own sign-in opens
+  '.sent.json': ['sentToYourPresence', (d, me) => Object.fromEntries(Object.entries(byPresence(d, me)).map(([p, tray]) => [p, arr(tray?.items).map(({ pics, ...it }) => ({ ...it, pictures: arr(pics).map((x) => `${SITE}/api/sent/pic?as=${encodeURIComponent(me.uid)}&id=${x?.id}`) }))]))],
   '.worn.json': ['body', byPresence],
   '.holograms.json': ['holograms', byPresence],
   '.imported.json': ['broughtFromAirden', (d, me) => Object.entries(d || {}).filter(([k]) => me.pids.includes(k.slice(0, k.indexOf(':')))).map(([, at]) => at)],

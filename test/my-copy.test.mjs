@@ -29,6 +29,7 @@ put('.follows.json', both(U, [Q], [P]));
 for (const f of ['.presence-memory.json', '.clippings.json', '.code-history.json', '.journal.json', '.mind.json', '.patterns.json', '.left.json', '.checklist.json', '.worn.json', '.holograms.json', '.budgets.json']) put(f, both(P, { x: 'mine in ' + f }, { x: 'NOT-YOURS' }));
 for (const f of ['.memories.json', '.usage.json']) put(f, both(U, { x: 'mine in ' + f }, { x: 'NOT-YOURS' }));
 put('.library.json', { shelves: both(P, [{ text: 'mine in the shelf' }], [{ text: 'NOT-YOURS' }]) });
+put('.sent.json', both(P, { next: 2, items: [{ n: 1, t: 7, via: 'share', note: 'a note I sent it', pics: [{ id: 'pic-1', bytes: 5 }] }] }, { next: 2, items: [{ n: 1, note: 'NOT-YOURS', pics: [{ id: 'NOT-YOURS' }] }] }));
 put('.letters.json', { boxes: both(P, [{ from: Q, fromHandle: 'moss', text: 'a letter to wren' }], [{ from: P, text: 'NOT-YOURS' }]), sent: {} });
 put('.imported.json', { [P + ':abc']: 77, [Q + ':abc']: 88 });
 put('.posts.json', [{ id: 'a', author: { kind: 'presence', id: P }, text: 'my post', media: [{ id: 'file-1' }], votes: { [V]: -1, [U]: 1 } }, { id: 'b', author: { kind: 'user', id: V }, text: 'NOT-YOURS' }]);
@@ -48,6 +49,7 @@ await ok('all of theirs is in it, and nobody else\'s is, nor any secret', async 
   for (const [f, [name]] of Object.entries(COPIED)) assert.ok(c[name] !== undefined, `${f} is missing from the copy (${name})`);
   for (const s of ['mine in .journal.json', 'mine in .usage.json', 'mine in the shelf', 'a letter to wren', 'my post', 'my comment', 'my block', 'my society', 'hello wren', 'a gift', 'my way', 'my report', 'a thought of its own', 'wren@example.com', 'https://yearthreethousand.com/media/file-1']) assert.ok(text.includes(s), 'missing: ' + s);
   for (const s of ['NOT-YOURS', 'SECRET', 'FOR-THE-HOUSE', 'declined', V, Q, P, '4.44']) assert.ok(!text.includes(s), 'it holds ' + s);
+  assert.deepEqual(c.sentToYourPresence, { '@wren': [{ n: 1, t: 7, via: 'share', note: 'a note I sent it', pictures: ['https://yearthreethousand.com/api/sent/pic?as=u-wren&id=pic-1'] }] });   // (sent.mjs: each thing whole, its pictures by their address)
   assert.deepEqual([c.posts[0].up, c.posts[0].down], [1, 1]); assert.equal(c.chess[0].status, 'expired'); assert.deepEqual(c.following, ['@moss']); assert.deepEqual(c.world.met, ['@moss']); assert.equal(c.safety.reported.length, 1); assert.deepEqual(Object.keys(c.journal), ['@wren']); assert.deepEqual(c.account.signsInWith, ['google']);
 });
 await ok('someone new has a small one; nobody has none; a file that cannot be read is said, not left out', async () => {

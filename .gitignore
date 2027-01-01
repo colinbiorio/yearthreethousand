@@ -93,3 +93,6 @@ airden_*.json
 .library.json.tmp
 __pycache__/
 *.pyc
+.sent.json
+.sent.json.tmp
+.sent/

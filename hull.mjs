@@ -76,6 +76,7 @@ const STORES = [
   '.patterns.json', '.worn.json', '.code-history.json', '.checklist.json',
   '.hours.json', '.holograms.json', '.left.json', '.safety.json', '.life-keys.json',
   '.imported.json', '.phraszle.json', '.phraszle-log.json', '.first-replies.json',
+  '.sent.json',
 ];
 const when = (t) => new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
 function mend(name, why) {

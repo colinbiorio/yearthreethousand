@@ -101,6 +101,7 @@ import { fetchReadable, fetchRenderable, searchTerms } from './fetchproxy.mjs';
 import * as library from './library.mjs';
 import * as letters from './letters.mjs';
 import * as checklist from './checklist.mjs';
+import * as sent from './sent.mjs';
 import * as safety from './safety.mjs';
 import { createRelay, LEDGER_MODEL as OWN_MODEL, ownWhy, ownChosen } from './own-relay.mjs';
 import { upstreamWhy } from './upstream-why.mjs';
@@ -344,6 +345,7 @@ const codeKeepCaps = createDayCaps(KEEP_PER_DAY);    // One Orion: journal lines
 const codeRecallCap = createDayCaps(RECALL_PER_DAY); // and the recalls made there
 const codeSelfCap = createDayCaps(SELF_PER_DAY);     // and the memory read there
 const codeListCap = createDayCaps(LIST_PER_DAY);     // and the changes to the checklist
+const sentCap = createDayCaps(sent.PER_DAY);         // and what its person sends it (sent.mjs): things a day; removals and marks a day
 const codeVoiceCap = createVoiceCap();
 // Whether y3kode is open to this account (sessionUser or publicProfile: both
 // carry `founder`). One rule for every Code door, so they cannot drift apart.
@@ -2256,6 +2258,46 @@ async function logUpstream(label, r) {
   return detail;
 }
 
+// SENT TO THE PRESENCE, THE ROOM'S HALF (sent.mjs; the door is /api/sent). The room is told on the roads it already
+// has, and no prompt of the presence's is changed for it. A short thing is a clipping, in the voice the other clippings
+// from outside have (code-handoff.mjs NOTE_PREFIX) and made safe to stand in a prompt as they are (dataSafe); the day is
+// the clipping's own. A longer one is set whole on its shelf as its person's gift, where the shelf has room beyond the
+// last places (those are for what the presence keeps itself), with a line on its clippings saying where it is; with no
+// room there, the clipping holds its beginning. Pictures have no road into the room: the line says they came, and that
+// only kode can open them. → what the room got: 'clip', 'shelf', 'start' or 'told'.
+const SENT_BODY = Math.ceil(sent.PICS_MAX * sent.PIC_BYTES * 4 / 3) + 64 * 1024;   // the pictures in base64, and the note
+const SENT_SHELF_LEAVE = 4;
+const SENT_CAPS = { note: sent.NOTE_MAX, items: sent.ITEMS_MAX, pics: sent.PICS_MAX, pic: sent.PIC_BYTES, day: sent.PER_DAY.send };
+const SENT_WHY = {
+  empty: 'There is nothing in it yet.',
+  long: `A note holds ${sent.NOTE_MAX} characters, and this is longer.`,
+  pics: `Up to ${sent.PICS_MAX} pictures go with one thing.`,
+  pic: 'That picture could not be kept: a small JPEG is what is taken.',
+  secret: 'That looks like a key or a password, and those are never kept.',
+  full: `${sent.ITEMS_MAX} things are waiting that have not been seen yet. Take one out to send another.`,
+  'pics-full': 'There is no room for more pictures until some have been seen, or you take some out.',
+  'house-full': 'There is no room to keep that right now.',
+  disk: 'It could not be kept just now. Try again.',
+};
+function sentToRoom(p, user, item) {
+  const who = `from ${user.username} (sent from their ${item.from})`;
+  const pics = item.pics.length ? ` [with ${item.pics.length} picture${item.pics.length === 1 ? '' : 's'}, which only kode can open]` : '';
+  const text = dataSafe(item.note).replace(/\s+/g, ' ').trim();
+  const cut = (most) => (text.length > most ? text.slice(0, Math.max(0, most - 1)).trimEnd() + '…' : text);
+  const room = 500 - who.length - pics.length - 2;   // a clipping is one line of 500 (memory.mjs addClipping)
+  if (!text) { addClipping(p.id, `${who}:${pics}`); return 'told'; }
+  if (text.length <= room) { addClipping(p.id, `${who}: ${text}${pics}`); return 'clip'; }
+  const title = `sent from the ${item.from}, ${new Date(item.t).toISOString().slice(0, 10)} (#${item.n})`;
+  let onShelf = false;
+  try {
+    if (library.listOf(p.id).length < library.SHELF_CAP - SENT_SHELF_LEAVE) onShelf = !!library.addText(p.id, { title, by: user.username, text: item.note, keptFrom: `sent by ${user.username} from their ${item.from}` }, { gift: true }).text;
+  } catch (e) { console.error('[sent] the shelf could not take it:', e.message); }
+  const lead = onShelf ? `a longer note, whole on your shelf as "${title}". it begins: ` : '';
+  const tail = onShelf ? '' : ' (the rest did not fit here)';
+  addClipping(p.id, `${who}: ${lead}${cut(room - lead.length - tail.length)}${tail}${pics}`);
+  return onShelf ? 'shelf' : 'start';
+}
+
 // Everything held about one account, let go of. `were`: its presences, when an older copy of a store has brought back someone
 // who had closed their account (safekeep.mjs), and their account may or may not be among what came back.
 function forgetEverything(uid, were = null) {
@@ -2269,6 +2311,7 @@ function forgetEverything(uid, were = null) {
   journal.forget(pids);
   letters.forget(pids);
   checklist.forget(pids);
+  sent.forget(pids);       // what its person sent it, pictures and all
   library.forget(pids);
   world.forget(pids);
   matches.forget(uid);
@@ -5185,6 +5228,64 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       return jsonNS(r.ok ? 200 : r.why === 'disk' ? 503 : 400, r.ok ? { ok: true, item: r.item, list: r.list } : { ok: false, why: r.why, list: checklist.listFor(p.id) });
     }
 
+    // SENT TO THE PRESENCE (sent.mjs; 31 Dec 2026). Its person hands it a link, a note or a picture, from the phone or
+    // from anywhere, and it is there when the presence next looks: the coder in its memory and through its own tool
+    // (/api/code/self below; y3k-code/orb.mjs `sent`), the room on the roads it already has (sentToRoom). Made in the way
+    // of the checklist's door above: the signed-in owner of the presence only, the page says whose it is (`as`), no
+    // other site's page can ask (crossSiteRefused, at the top), every answer is no-store, and each field is read as
+    // what it must be. NOTHING HERE STARTS A TURN, in the room or in kode: it waits for one that happens anyway.
+    //   GET   the tray, and what it can still take.
+    //   POST  do: 'send' (note, via, pics: small JPEGs in base64), 'remove' (n), or 'seen' (ns: the coder has looked,
+    //         asked through its person's page as the checklist's `by: 'ai'` is). Every answer brings the tray.
+    //   GET /api/sent/pic   one of its pictures, to its owner.
+    if ((req.method === 'GET' || req.method === 'POST') && (reqPath === '/api/sent' || (req.method === 'GET' && reqPath === '/api/sent/pic'))) {
+      const user = sessionUser(req);
+      if (!user) return json(401, { error: 'sign in' });
+      if (!codeOpenTo(user)) return json(404, { error: 'not found' });
+      const asked = new URL(req.url, 'http://x').searchParams;
+      const body = req.method === 'POST' ? await readJsonBody(req, SENT_BODY).catch(() => null) : { as: asked.get('as') };
+      if (forAnother(req, body?.as)) return json(409, RELOAD);
+      if (body?.as == null) return json(409, RELOAD);   // the page always says whose it is
+      const p = presences.presenceOfOwner(user.id);
+      if (!p) return json(404, { error: 'not found' });
+      const jsonNS = (status, obj) => send(res, status, JSON.stringify(obj), { 'content-type': MIME['.json'], 'Cache-Control': 'private, no-store' });
+      if (reqPath === '/api/sent/pic') {
+        const f = sent.picOf(p.id, asked.get('id'));
+        let bytes = null; try { bytes = f && readFileSync(f.file); } catch { /* gone since */ }
+        if (!bytes) return jsonNS(404, { error: 'not found' });
+        return send(res, 200, bytes, { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'Cache-Control': 'private, no-store' });
+      }
+      // (`waiting`: what kode has not seen, as the coder reads it, and the newest one's number: kode's page asks before a line goes)
+      const tray = () => ({ items: sent.listFor(p.id), left: sentCap.left(p.id, 'send'), caps: SENT_CAPS, waiting: { text: sent.unseenText(p.id), top: sent.unseenTop(p.id) } });
+      if (req.method === 'GET') return jsonNS(200, tray());
+      const no = (status, why, error) => jsonNS(status, { ok: false, why, error, ...tray() });
+      if (!sentCap.take(p.id, 'ask')) return no(429, 'cap', 'That is enough for today.');
+      if (body.do === 'remove' || body.do === 'seen') {
+        const ns = body.do === 'remove' ? [body.n] : body.ns;
+        if (!Array.isArray(ns) || !ns.length || ns.length > sent.ITEMS_MAX || !ns.every((n) => Number.isInteger(n) && n > 0)) return no(400, 'which', 'Which one?');
+        const r = body.do === 'remove' ? sent.remove(p.id, ns[0]) : sent.markSeen(p.id, ns);
+        return r.ok ? jsonNS(200, { ok: true, ...(r.seen ? { seen: r.seen } : {}), ...tray() }) : no(r.why === 'disk' ? 503 : 404, r.why, r.why === 'disk' ? SENT_WHY.disk : 'That one is not here any more.');
+      }
+      if (body.do !== 'send') return no(400, 'do', 'Send, remove or seen.');
+      if (body.note != null && typeof body.note !== 'string') return no(400, 'note', 'A note is text.');
+      if (String(body.note ?? '').length > sent.NOTE_MAX * 2) return no(400, 'long', SENT_WHY.long);
+      const given = body.pics == null ? [] : body.pics;
+      if (!Array.isArray(given) || given.length > sent.PICS_MAX) return no(400, 'pics', SENT_WHY.pics);
+      const pics = [];
+      for (const g of given) {
+        const b64 = typeof g === 'string' ? g.replace(/^data:image\/jpeg;base64,/, '') : '';
+        if (!b64 || b64.length > Math.ceil(sent.PIC_BYTES / 3) * 4 + 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return no(400, 'pic', SENT_WHY.pic);
+        pics.push(Buffer.from(b64, 'base64'));
+      }
+      if (!sentCap.left(p.id, 'send')) return no(429, 'cap', `That is ${sent.PER_DAY.send} things sent today, which is the most for a day.`);
+      const r = sent.add(p.id, { note: body.note ?? '', via: sent.VIAS.includes(body.via) ? body.via : 'typed', from: /Mobi|Android|iPhone|iPad|iPod/i.test(String(req.headers['user-agent'] || '')) ? 'phone' : 'computer', pics });
+      if (!r.ok) return no(r.why === 'disk' ? 503 : ['full', 'pics-full', 'house-full'].includes(r.why) ? 409 : 400, r.why, SENT_WHY[r.why] || SENT_WHY.disk);
+      sentCap.take(p.id, 'send');   // a send that was refused is not counted
+      const room = sentToRoom(p, user, r.item);
+      sent.noteRoom(p.id, r.item.n, room);
+      return jsonNS(200, { ok: true, n: r.item.n, room, ...tray() });
+    }
+
     // ONE ORION (code-handoff.mjs; Colin, 3-4 Dec 2026). The one who codes in kode is the person's presence, holding
     // its own memory there. Three doors, owner-only like the two above and stricter: the page must say whose it is
     // (`as`), the presence is looked up by its owner and never by a handle sent in, and every answer is no-store.
@@ -5259,6 +5360,9 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       return jsonNS(200, {
         ...self, v, canWriteTiers: false,
         list: checklist.listAsText(p.id),   // (not in `v`: a tick is no reason to send the whole memory again; the tool shows it)
+        // what its person sent it and kode has not seen (sent.mjs), and the newest one's number; not in `v` either: a
+        // thing sent from the phone rides the next line as a few lines of its own (y3k-code/engine.mjs, 0.3.87)
+        sent: sent.unseenText(p.id), sentTop: sent.unseenTop(p.id),
         kept: strikable(),
         left: { journal: codeKeepCaps.left(p.id, 'journal'), noticed: codeKeepCaps.left(p.id, 'noticed') },
         bind: accountTag(user.id, 'kode-owner'),

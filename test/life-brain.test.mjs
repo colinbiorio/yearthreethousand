@@ -366,7 +366,10 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
     // the coding history (2026-11-18): a turn's short entry for the presence, kept or taken back, never thinking
     codeHistory: route("reqPath === '/api/code/remember' || reqPath === '/api/code/forget')", "reqPath === '/api/code/self' || reqPath === '/api/code/keep'"),
     // the checklist (2026-12-24): read, or one change made to it
-    codeList: route("reqPath === '/api/code/list'", "reqPath === '/api/code/self' || reqPath === '/api/code/keep'"),
+    codeList: route("reqPath === '/api/code/list'", "(reqPath === '/api/sent' ||"),
+    // what its person sends it (2026-12-31, sent.mjs): the tray read, a thing sent, taken out or marked seen; it never
+    // thinks, and what the room gets of a thing (a clipping) is given after the refusal, as everything is
+    sentTray: route("(reqPath === '/api/sent' ||", "reqPath === '/api/code/self' || reqPath === '/api/code/keep'"),
     // One Orion (2026-12-06): its own memory read in kode, a line kept from there, and one struck
     codeSelf: route("reqPath === '/api/code/self' || reqPath === '/api/code/keep'", "reqPath === '/api/code/handoff' || reqPath === '/api/code/note')"),
   };
@@ -384,8 +387,8 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
   const kept = codeOf(finished);
   assert.ok(kept.indexOf('presenceOfOwner(') > kept.indexOf('json(409, RELOAD)'), 'the finished game finds a presence before it refuses');
   // kode's own-memory door says it three times: another account's page, a page that does not say whose it is, and a
-  // presence named that is not its own; the checklist's says the first two
-  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 25, 'a door refuses for another account that is not one of the twenty-five, or one does not');
+  // presence named that is not its own; the checklist's says the first two, and so does the tray of what was sent
+  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 27, 'a door refuses for another account that is not one of the twenty-seven, or one does not');
 });
 
 await ok('every door that may think on the sign-in tells the relay whose machine asked, as the rate limiter counts it, and what it holds while the turn waits', () => {
