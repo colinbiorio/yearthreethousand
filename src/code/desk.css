@@ -30,11 +30,11 @@
 .dk-note { color: #8f98a8; font-size: 0.76rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .dk-acts { display: flex; gap: 2px; }
 .dk-btn { width: 28px; height: 28px; flex: none; display: grid; place-items: center; border: 0; border-radius: 9px; background: none; color: #98a1b0; cursor: pointer; opacity: 0; transition: opacity 0.16s ease, background 0.16s ease, color 0.16s ease; }
-.dk-btn .ic { width: 15px; height: 15px; }
+.dk-btn .ic { width: 15px; height: 15px; } .dk-btn .cv-g, .dk-btn .cv-g > svg { width: 18px; height: 18px; }
 .dk-panel:hover .dk-btn, .dk-panel:focus-within .dk-btn, .dk-body .dk-btn { opacity: 1; }
 .dk-btn:hover { background: rgba(255, 255, 255, 0.08); color: #fff; }
-.dk-fold .ic { transition: transform 0.24s cubic-bezier(0.3, 0.9, 0.3, 1); transform: rotate(90deg); }
-.dk-panel.folded .dk-fold .ic { transform: none; }
+.dk-fold .cv-g { transition: transform 0.24s cubic-bezier(0.3, 0.9, 0.3, 1); transform: rotate(90deg); }
+.dk-panel.folded .dk-fold .cv-g { transform: none; }
 .dk-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.14) transparent; padding: 2px 14px 14px; display: flex; flex-direction: column; gap: 10px; position: relative; }
 .dk-body > * { flex-shrink: 0; }
 .dk-panel.p-checklist .dk-body { padding-bottom: 0; }
@@ -111,15 +111,19 @@ body.kode-desk .cv-slashwrap, body.kode-desk .cv-keys { left: 50%; margin-left: 
 body.dk-moving, body.dk-moving * { cursor: grabbing !important; user-select: none !important; -webkit-user-select: none !important; }
 
 /* --- the shelf --- */
-body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: center; gap: 3px; flex: none; width: 42px; padding: 2px 0; z-index: 5; pointer-events: auto; }
-.dk-tab { position: relative; width: 38px; height: 36px; display: grid; place-items: center; flex: 0 1 36px; min-height: 22px; padding: 0; border: 0; border-radius: 12px; background: none; color: #a3acbb; cursor: pointer; transition: color 0.18s ease, transform 0.28s cubic-bezier(0.2, 1.5, 0.4, 1); }
+body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; width: 42px; padding: 2px 0; z-index: 5; pointer-events: auto; }
+.dk-tab { position: relative; width: 38px; height: 36px; display: grid; place-items: center; flex: 0 1 37px; min-height: 20px; padding: 0; border: 0; border-radius: 12px; background: none; color: #a3acbb; cursor: pointer; transition: color 0.18s ease, transform 0.28s cubic-bezier(0.2, 1.5, 0.4, 1); }
 .dk-tab:hover { color: #fff; transform: translateY(-1px) scale(1.09); }
 .dk-tab:active { transform: scale(0.95); }
 .dk-tab[aria-pressed="true"] { color: #fff; }
 .dk-tab .cv-g { display: grid; place-items: center; transition: transform 0.45s cubic-bezier(0.2, 1.3, 0.35, 1), opacity 0.18s ease; }
 .dk-tab .cv-g svg { width: 21px; height: 21px; } .dk-tab .cv-g path { stroke: url(#merc-ink); stroke-width: 1.7; }
-.dk-tab[aria-pressed="false"] .cv-g { opacity: 0.66; } .dk-tab .cv-g { width: 34px; height: 32px; } .dk-tab[aria-pressed="true"] .cv-g { background: radial-gradient(closest-side, color-mix(in srgb, var(--t1) 24%, transparent), transparent); }
+.dk-tab[aria-pressed="false"] .cv-g { opacity: 0.66; } .dk-tab .cv-g { width: 34px; height: 32px; }
+/* (poured, code-view.js pourShelf: the metal needs no fading to be quiet, and wears no background of its own, so an open one's light is its button's) */
+.dk-tab.lit[aria-pressed="false"] .cv-g { opacity: 0.82; } .dk-tab[aria-pressed="true"] { background: radial-gradient(closest-side, color-mix(in srgb, var(--t1) 24%, transparent), transparent); }
 .dk-tab:hover .cv-g { opacity: 1; transform: perspective(90px) rotateY(24deg) rotateX(-9deg); }
+/* (in the lighter tiers it does not turn: a canvas tilted in depth cost Firefox 4 ms a frame while a hand ran along the shelf. Its place rises and grows as before) */
+:root:is([data-gfx="smooth"], [data-gfx="low"]) .dk-tab:hover .cv-g { transform: none; }
 .dk-lamp { position: absolute; left: -1px; top: 50%; width: 3px; height: 0; border-radius: 3px; background: #dbe6fb; box-shadow: 0 0 9px rgba(160, 195, 255, 0.85); transition: height 0.26s cubic-bezier(0.2, 1.3, 0.4, 1), top 0.26s cubic-bezier(0.2, 1.3, 0.4, 1); }
 .dk-tab[aria-pressed="true"] .dk-lamp { height: 16px; top: calc(50% - 8px); }
 .dk-tab { animation: dk-in 0.42s cubic-bezier(0.18, 0.9, 0.24, 1) backwards; animation-delay: calc(var(--i, 15) * 24ms); }
@@ -179,7 +183,7 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 .th-group { display: flex; align-items: center; gap: 5px; margin: 9px 0 2px 8px; padding: 0; font: inherit; font-size: 0.715rem; font-weight: 500; color: #858e9d; background: none; border: 0; text-align: left; }
 .dk-body button.th-group.th-group { cursor: pointer; font-size: 0.715rem; color: #858e9d; } .th-group .ic { width: 11px; height: 11px; transition: transform 0.2s ease; } .th-group[aria-expanded="true"] .ic { transform: rotate(90deg); }
 .th-new { display: flex; align-items: center; justify-content: center; gap: 7px; width: 100%; padding: 9px; border: 1px solid rgba(255, 255, 255, 0.09); border-radius: 13px; background: rgba(255, 255, 255, 0.03); color: #dfe4ec; font: inherit; font-size: 0.85rem; cursor: pointer; transition: background 0.18s ease, border-color 0.18s ease; }
-.th-new:hover { background: rgba(255, 255, 255, 0.075); border-color: rgba(255, 255, 255, 0.2); } .th-new .ic { width: 14px; height: 14px; transition: transform 0.4s cubic-bezier(0.2, 1.4, 0.4, 1); } .th-new:hover .ic { transform: rotate(90deg); }
+.th-new:hover { background: rgba(255, 255, 255, 0.075); border-color: rgba(255, 255, 255, 0.2); } .th-new .cv-g, .th-new .cv-g > svg { width: 17px; height: 17px; } .th-new .cv-g { transition: transform 0.4s cubic-bezier(0.2, 1.4, 0.4, 1); } .th-new:hover .cv-g { transform: rotate(90deg); }
 .th-why { line-height: 1.5; padding: 0 4px; }
 .th-form { display: flex; flex-direction: column; gap: 9px; }
 .th-brief { width: 100%; box-sizing: border-box; resize: vertical; min-height: 96px; padding: 10px 12px; border-radius: 13px; border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(8, 9, 13, 0.45); color: #f0f2f6; font: inherit; font-size: 0.87rem; line-height: 1.45; outline: none; }
@@ -299,7 +303,7 @@ body.kode-desk .dk-shelf { display: flex; flex-direction: column; align-items: c
 @keyframes fd-dim { from { opacity: 0; } }
 .fd { width: min(620px, 100%); max-height: min(66vh, 560px); display: flex; flex-direction: column; border-radius: 22px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.13); background: linear-gradient(178deg, rgba(43, 46, 59, 0.97), rgba(18, 19, 26, 0.985)); box-shadow: 0 40px 120px rgba(0, 0, 0, 0.66), inset 0 1px 0 rgba(255, 255, 255, 0.16); animation: fd-in 0.26s cubic-bezier(0.16, 1, 0.3, 1); }
 @keyframes fd-in { from { opacity: 0; transform: translateY(-12px) scale(0.97); } }
-.fd-top { display: flex; align-items: center; gap: 11px; padding: 14px 17px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); } .fd-top .ic { width: 18px; height: 18px; color: #a9b2c1; flex: none; } .fd-top kbd { font-size: 0.7rem; color: #828b9a; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; padding: 1px 6px; }
+.fd-top { display: flex; align-items: center; gap: 11px; padding: 14px 17px; border-bottom: 1px solid rgba(255, 255, 255, 0.07); } .fd-top .cv-g, .fd-top .cv-g > svg { width: 20px; height: 20px; } .fd-top kbd { font-size: 0.7rem; color: #828b9a; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px; padding: 1px 6px; }
 .fd-in { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: #fff; font: inherit; font-size: 1.05rem; }
 .fd-list { overflow-y: auto; padding: 6px 8px 10px; overscroll-behavior: contain; scrollbar-width: thin; }
 .fd-group { padding: 9px 10px 3px; font-size: 0.71rem; font-weight: 500; color: #808998; }

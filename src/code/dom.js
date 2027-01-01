@@ -52,7 +52,7 @@ export const clear = (el) => { while (el.firstChild) el.removeChild(el.firstChil
 export const swap = (el, ...kids) => add(clear(el), kids);
 
 // Small line icons, drawn in the one weight the pane uses.
-const ICONS = {
+export const ICONS = {
   // agents: two figures, one behind the other (the agent panel)
   agents: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3.3 2.7-5 6-5s6 1.7 6 5M16 5.5a3 3 0 0 1 0 5.6M18 14.4c1.8.6 3 2 3 4.6',
   // burn: a flame (the switch that spends every usage window)
