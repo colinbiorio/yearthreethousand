@@ -134,10 +134,39 @@ vec3 frameShoulder(vec3 c, float start, float desat) {
   return mix(c, vec3(to), 1.0 - 1.0 / (desat * (peak - to) + 1.0));
 }
 vec3 frameNeutral(vec3 c) { float x = min(c.r, min(c.g, c.b)); c -= x < 0.08 ? x - 6.25 * x * x : 0.04; return frameShoulder(c, ${f(CURVES.neutral.start)}, ${f(CURVES.neutral.desat)}); }`;
+/** A PIXEL THAT IS NO NUMBER (30 December 2026). At a shape's edge what a shader is handed is carried a little past the end of
+ *  its triangle, so a number that runs from one to nought can come out just under it; raised to a power it is no number at all.
+ *  A canvas of whole bytes wrote that down as nothing. This picture keeps it, through all that is blended over it and through
+ *  the smoothing, and the screen shows a black dot: every ship's flame had a dotted line round it. What was found doing it is
+ *  mended where it is made (ships/hull.js); and whoever reads the picture reads it with frameWhole(): such a pixel is given the
+ *  mean of those round it that are numbers, and one brighter than a half float can say the most it can. Told by its bits: a
+ *  card may be told that there are no such numbers, and then finds none. frame.lost() counts them, for the probes. */
+const WHOLE = `
+bool frameLost(vec4 p) { return any(greaterThan(floatBitsToUint(p) & 0x7fffffffu, uvec4(0x7f800000u))); }
+vec4 frameWhole(sampler2D t, vec2 uv) {
+  vec4 p = texture2D(t, uv); if (!frameLost(p)) return clamp(p, -65504.0, 65504.0);
+  ivec2 most = textureSize(t, 0) - 1, at = clamp(ivec2(uv * vec2(most + 1)), ivec2(0), most);
+  p = texelFetch(t, at, 0); if (!frameLost(p)) return clamp(p, -65504.0, 65504.0);
+  vec4 sum = vec4(0.0); float n = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { p = texelFetch(t, clamp(at + ivec2(x, y), ivec2(0), most), 0); if (!frameLost(p)) { sum += clamp(p, -65504.0, 65504.0); n += 1.0; } }
+  return n > 0.0 ? sum / n : vec4(0.0, 0.0, 0.0, 1.0);
+}`;
+/** the picture's own half floats (their sixteen bits, four to a pixel): how many pixels hold what is no number, how many what
+ *  is past the most a half float can say, and where the first of them stand (from the left, from the top) */
+export function lostIn(bits, w, h, most = 24) {
+  let none = 0, past = 0; const at = [];
+  for (let i = 0; i < w * h; i++) {
+    let n = false, p = false;
+    for (let k = 0; k < 4; k++) { const b = bits[i * 4 + k] & 0x7fff; if (b > 0x7c00) n = true; else if (b === 0x7c00) p = true; }
+    if (n) none++; else if (p) past++; else continue;
+    if (at.length < most) at.push([i % w, h - 1 - Math.floor(i / w)]);
+  }
+  return { none, past, of: w * h, at };
+}
 /** for a pass's shader: the picture so far as LINEAR LIGHT, whichever numbers it is still in (io.encoded says which) */
-export const LIGHT = `
+export const LIGHT = `${WHOLE}
 vec3 frameToLinear(vec3 c) { return mix(pow(c * 0.9478672986 + 0.0521327014, vec3(2.4)), c * 0.0773993808, vec3(lessThanEqual(c, vec3(0.04045)))); }
-vec3 frameLight(sampler2D t, vec2 uv, bool encoded) { vec3 c = max(texture2D(t, uv).rgb, 0.0); return encoded ? frameToLinear(c) : c; }`;
+vec3 frameLight(sampler2D t, vec2 uv, bool encoded) { vec3 c = max(frameWhole(t, uv).rgb, 0.0); return encoded ? frameToLinear(c) : c; }`;
 // three.js's own curves (its chunk as it is before the lite tier hooks its own into it)
 const TONE = THREE.ShaderChunk.tonemapping_pars_fragment;
 const QUAD = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
@@ -151,7 +180,7 @@ varying vec2 vUv;
 ${LIGHT}${SHOULDER}
 vec3 frameToScreen(vec3 c) { return mix(pow(c, vec3(0.41666)) * 1.055 - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }
 void main() {
-  vec4 p = texture2D(tPicture, vUv); vec3 e = p.rgb;
+  vec4 p = frameWhole(tPicture, vUv); vec3 e = p.rgb;
   float a = uBehind ? clamp(uLinear ? texture2D(tBehind, vUv).a : p.a, 0.0, 1.0) : 1.0;
   if (uPlain || (!uLinear && max(e.r, max(e.g, e.b)) <= uKnee)) { gl_FragColor = vec4(e, a); return; }
   vec3 l = (uLinear ? max(e, 0.0) : frameToLinear(max(e, 0.0))) * uExposure;
@@ -378,6 +407,13 @@ export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 'fit'
       fill(last, null);
       rest();
       return true;
+    },
+    /** the pixels of the picture that are no number (WHOLE, above): it is read back whole, so for the probes and never in a frame */
+    lost() {
+      if (!target || !half) return null;
+      const w = target.width, h = target.height, bits = new Uint16Array(w * h * 4);
+      R.readRenderTargetPixels(target, 0, 0, w, h, bits);
+      return lostIn(bits, w, h);
     },
     read: () => ({ born, tier: S.tier, on: S.on, curve: S.curve, exposure: S.exposure, behind: S.behind, px: target ? [target.width, target.height] : null, half, inside: inside(), samples: target ? target.samples : 0, held: S.samples != null, depth: deep,
       passes: passes.slice().sort((a, b) => a.order - b.order).map((p) => ({ name: p.name, order: p.order, tier: p.tier, on: p.on !== false, runs: now().includes(p) })) }),
