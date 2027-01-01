@@ -119,6 +119,13 @@ function watchAsked() {
   if (account) try { window.history.replaceState(null, '', location.pathname); } catch { /* stays; harmless */ }
   holos.visit(id);
 }
+// A THING TO SEND, CARRIED IN BY THE ADDRESS (31 Dec 2026; src/send-ops.mjs fromDoor): /?send=<text> from a link (the
+// iPhone Shortcut in REACH.md opens one), or share_title / share_text / share_url from the share sheet of a phone where
+// y3k is installed (manifest.webmanifest). It is taken out of the address bar at once, so a reload or a copied address
+// does not carry it again. Once the room is seen the send sheet opens with its box FILLED IN (revealSend), and that is
+// all: nothing is sent until the person presses send there (src/send.js).
+let sendAsked = /[?&](?:send|share_title|share_text|share_url)(?:=|&|$)/.test(location.search) ? location.search : null;
+if (sendAsked) try { window.history.replaceState(null, '', location.pathname + location.hash); } catch { /* stays; harmless */ }
 // WINDOW.history, always, in this file: `history` here is the conversation
 // (createHistory, below), and the bare name made both of these a TypeError,
 // so #code and ?auth_error stayed in the address bar for every reload.
@@ -476,6 +483,7 @@ enterApp.now = function enterAppNow() {
     // comes behind the intro
     (veil ? veil.opened : Promise.resolve()).then(() => waits?.resume());
     const coded = revealCode(health);
+    revealSend(health, veil);   // the send sheet's card, and whatever a link or a share carried in (never sent from here)
     checkOwnBrain();        // your own sign-in, already offered by another page of yours: no key asked for
     syncOwnBrain();         // …or offered from this one, through y3kode (chosen in Settings → Brain, or the default)
     showThinking();         // and what is thinking, under the house's name
@@ -1463,6 +1471,20 @@ const codeLink = {
       return { ...d, ok: r.ok && d.ok !== false, ...(r.status >= 500 ? { unreached: true } : {}) };
     } catch { return null; }
   },
+  // WHAT ITS PERSON SENT IT (server.mjs /api/sent; sent.mjs): the tray when there is no `body`, or one thing done to it
+  // (`do`: send, remove, seen). The send sheet and the coder's own tool both come this way. → what the site said, or
+  // null when it did not answer
+  async sent(body = null) {
+    if (!myPresence || !account) return { ok: false, error: 'what is sent is kept with your account: sign in first.' };
+    try {
+      const r = body
+        ? await fetch('/api/sent', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ as: account.id, ...body }) })
+        : await fetch('/api/sent?as=' + encodeURIComponent(account.id), { cache: 'no-store' });
+      const d = await r.json().catch(() => ({}));
+      if (reloaded(d)) return null;   // this page is another account's now
+      return { ...d, ok: r.ok && d.ok !== false, ...(r.status >= 500 ? { unreached: true } : {}) };
+    } catch { return null; }
+  },
   async keep(kind, text) {
     if (!myPresence || !account) return { ok: false, why: 'no presence' };
     try {
@@ -2106,10 +2128,52 @@ function openCodeRoom() {
   stopVoiceMode(); collapseTyping(); if (viewing()) showHome(); social.showView('code');
 }
 $('nav-code')?.addEventListener('click', openCodeRoom);
+// SEND IT SOMETHING (31 Dec 2026; src/send.js). The person asked for a way to hand their presence a link, a note or a
+// picture from the phone and find that it has seen it back at the laptop. Its way in is the third card of the "+"
+// sheet, where a thumb already goes to put something into y3k; it is open to whoever kode is open to (the coder is one
+// of the two places a sent thing reaches), on a phone too, where kode's own glyph is not shown. The sheet's module is
+// fetched when it is first opened.
+let sendOpenTo = false;   // kode's rollout lets this account in (revealSend)
+let sendSheet = null;
+function paintSendCard() {
+  const card = $('seg-send');
+  if (!card) return;
+  const on = sendOpenTo && !!account && !!myPresence;
+  card.hidden = !on;
+  if (on) $('ident-send-handle').textContent = 'send to @' + myPresence.handle;
+}
+async function openSend(door = null) {
+  if (!account || !myPresence) return false;
+  try {
+    sendSheet ||= (await import('./send.js')).createSend({
+      $, road: (body) => codeLink.sent(body), touch: matchMedia('(pointer: coarse)').matches,
+      who: () => (account && myPresence ? { id: account.id, name: presenceName(), handle: myPresence.handle } : null),
+    });
+  } catch { toast('that did not open. try again.'); return false; }
+  stopVoiceMode(); collapseTyping();
+  return sendSheet.open(door);
+}
+// `asked`: the site's health, as revealCode has it. What the address carried in (sendAsked) opens the sheet once the
+// room is seen, its box filled in and nothing sent. A guest is asked to sign in first, and it waits for them.
+async function revealSend(asked, veil) {
+  let rollout = 'off';
+  try { rollout = (await asked)?.code || 'off'; } catch { /* stays shut */ }
+  sendOpenTo = rollout === 'all' || (rollout === 'founder' && !!account?.founder);
+  paintSendCard();
+  if (!sendAsked) return;
+  if (!account) { askIn('to send this to your presence'); return; }
+  const search = sendAsked; sendAsked = null;
+  if (!sendOpenTo) return;
+  if (!myPresence) { toast('there is no presence to send it to yet: create yours first.', 6000); return; }
+  await (veil ? veil.opened : Promise.resolve());
+  try { openSend((await import('./send-ops.mjs')).fromDoor(search)); } catch { /* the sheet says so when it is opened by hand */ }
+}
+$('seg-send')?.addEventListener('click', () => { $('compose-modal').classList.remove('open'); openSend(); });
 $('nav-post').addEventListener('click', () => {
   if (!account) { askIn('to post'); return; }
   stopVoiceMode(); collapseTyping();
   if (viewing()) showHome();
+  paintSendCard();   // (its third card, with the presence's handle as it is now)
   social.openCompose();
 });
 
@@ -2204,7 +2268,7 @@ function chipLine() {
 // would open Settings underneath them.
 const noticeBusy = () => document.hidden || document.body.classList.contains('gated')
   || $('toast').classList.contains('show')
-  || Boolean(document.querySelector('.create-modal.open, .profile-modal.open, .compose-modal.open'));
+  || Boolean(document.querySelector('.create-modal.open, .profile-modal.open, .compose-modal.open, #send-modal.open'));   // (and the send sheet: it stood on its send button)
 createStepNotice(gfx, {
   say: (line) => toastTo(line, 9000, () => settings.open('graphics')),
   graphicsOpen: () => settings.showing() === 'graphics',

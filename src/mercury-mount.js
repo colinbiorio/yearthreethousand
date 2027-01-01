@@ -514,12 +514,13 @@ export function mountAppMercury() {
     if (h.setSize && cfg.size) scalable.push({ h, base: cfg.size });
     mounted++;
   }
-  // THE WORLD'S SHEETS (build, chest, tasks; the void's controls and its body sheet) close with the same liquid X as every other sheet.
+  // THE WORLD'S SHEETS (build, chest, tasks; the void's controls and its body sheet) close with the same liquid X as every other sheet,
+  // and so does the send sheet (src/send.js).
   // Their buttons wear the `mercury` class, so body.merc-sdf hides their own
   // svg — but nothing ever mounted them, and the build, chest and tasks sheets
   // showed an empty button where the X belongs. Not in `plans`: a plan's seed
   // is its index, and nav-code stays the last plan (test/code-client.test.mjs).
-  for (const [id, seed] of [['build-close', 81.7], ['chest-close', 83.3], ['tasks-close', 85.9], ['game-menu-close', 87.1], ['game-body-close', 88.9], ['game-yard-close', 90.7]]) {
+  for (const [id, seed] of [['build-close', 81.7], ['chest-close', 83.3], ['tasks-close', 85.9], ['game-menu-close', 87.1], ['game-body-close', 88.9], ['game-yard-close', 90.7], ['send-close', 92.3]]) {
     const el = $(id);
     if (!el) continue;
     const h = mount(el, { svgEl: svgOf(el), size: 19, viscosity: 2.2, seed });
@@ -791,6 +792,7 @@ export function mountAppMercury() {
     sheetFrame('#chest', 63.3);             // the chest: the world's inventory
     sheetFrame('#tasks', 71.9);             // the checklist: the sprites' tasks
     sheetFrame('#profile-edit-modal', 57.6);// edit your profile
+    sheetFrame('#send-modal', 39.4);        // send it something (src/send.js)
 
     // The login card (hides by OPACITY, so it needs the visibility gate).
     const loginEl = document.getElementById('login');

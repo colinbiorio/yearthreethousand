@@ -2268,19 +2268,22 @@ async function logUpstream(label, r) {
 const SENT_BODY = Math.ceil(sent.PICS_MAX * sent.PIC_BYTES * 4 / 3) + 64 * 1024;   // the pictures in base64, and the note
 const SENT_SHELF_LEAVE = 4;
 const SENT_CAPS = { note: sent.NOTE_MAX, items: sent.ITEMS_MAX, pics: sent.PICS_MAX, pic: sent.PIC_BYTES, day: sent.PER_DAY.send };
+// (the sheet's own words, in its lowercase: src/send.js says them as they come)
 const SENT_WHY = {
-  empty: 'There is nothing in it yet.',
-  long: `A note holds ${sent.NOTE_MAX} characters, and this is longer.`,
-  pics: `Up to ${sent.PICS_MAX} pictures go with one thing.`,
-  pic: 'That picture could not be kept: a small JPEG is what is taken.',
-  secret: 'That looks like a key or a password, and those are never kept.',
-  full: `${sent.ITEMS_MAX} things are waiting that have not been seen yet. Take one out to send another.`,
-  'pics-full': 'There is no room for more pictures until some have been seen, or you take some out.',
-  'house-full': 'There is no room to keep that right now.',
-  disk: 'It could not be kept just now. Try again.',
+  empty: 'there is nothing in it yet.',
+  long: `a note holds ${sent.NOTE_MAX} characters, and this is longer.`,
+  pics: `up to ${sent.PICS_MAX} pictures go with one thing.`,
+  pic: 'that picture could not be kept: a small jpeg is what is taken.',
+  secret: 'that looks like a key or a password, and those are never kept.',
+  full: `${sent.ITEMS_MAX} things are waiting that have not been seen in kode yet. take one out to send another.`,
+  'pics-full': 'there is no room for more pictures until some have been seen in kode, or you take some out.',
+  'house-full': 'there is no room to keep that right now.',
+  disk: 'it could not be kept just now. try again.',
 };
 function sentToRoom(p, user, item) {
-  const who = `from ${user.username} (sent from their ${item.from})`;
+  // (how it came is said as it is: what a share or a link filled in may be somebody else's words, which its person saw and sent)
+  const how = item.via === 'share' ? `shared from their ${item.from}` : item.via === 'link' ? `sent from their ${item.from}, through a link` : `sent from their ${item.from}`;
+  const who = `from ${user.username} (${how})`;
   const pics = item.pics.length ? ` [with ${item.pics.length} picture${item.pics.length === 1 ? '' : 's'}, which only kode can open]` : '';
   const text = dataSafe(item.note).replace(/\s+/g, ' ').trim();
   const cut = (most) => (text.length > most ? text.slice(0, Math.max(0, most - 1)).trimEnd() + '…' : text);
@@ -5259,15 +5262,15 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       const tray = () => ({ items: sent.listFor(p.id), left: sentCap.left(p.id, 'send'), caps: SENT_CAPS, waiting: { text: sent.unseenText(p.id), top: sent.unseenTop(p.id) } });
       if (req.method === 'GET') return jsonNS(200, tray());
       const no = (status, why, error) => jsonNS(status, { ok: false, why, error, ...tray() });
-      if (!sentCap.take(p.id, 'ask')) return no(429, 'cap', 'That is enough for today.');
+      if (!sentCap.take(p.id, 'ask')) return no(429, 'cap', 'that is enough for today.');
       if (body.do === 'remove' || body.do === 'seen') {
         const ns = body.do === 'remove' ? [body.n] : body.ns;
-        if (!Array.isArray(ns) || !ns.length || ns.length > sent.ITEMS_MAX || !ns.every((n) => Number.isInteger(n) && n > 0)) return no(400, 'which', 'Which one?');
+        if (!Array.isArray(ns) || !ns.length || ns.length > sent.ITEMS_MAX || !ns.every((n) => Number.isInteger(n) && n > 0)) return no(400, 'which', 'which one?');
         const r = body.do === 'remove' ? sent.remove(p.id, ns[0]) : sent.markSeen(p.id, ns);
-        return r.ok ? jsonNS(200, { ok: true, ...(r.seen ? { seen: r.seen } : {}), ...tray() }) : no(r.why === 'disk' ? 503 : 404, r.why, r.why === 'disk' ? SENT_WHY.disk : 'That one is not here any more.');
+        return r.ok ? jsonNS(200, { ok: true, ...(r.seen ? { seen: r.seen } : {}), ...tray() }) : no(r.why === 'disk' ? 503 : 404, r.why, r.why === 'disk' ? SENT_WHY.disk : 'that one is not here any more.');
       }
-      if (body.do !== 'send') return no(400, 'do', 'Send, remove or seen.');
-      if (body.note != null && typeof body.note !== 'string') return no(400, 'note', 'A note is text.');
+      if (body.do !== 'send') return no(400, 'do', 'send, remove or seen.');
+      if (body.note != null && typeof body.note !== 'string') return no(400, 'note', 'a note is text.');
       if (String(body.note ?? '').length > sent.NOTE_MAX * 2) return no(400, 'long', SENT_WHY.long);
       const given = body.pics == null ? [] : body.pics;
       if (!Array.isArray(given) || given.length > sent.PICS_MAX) return no(400, 'pics', SENT_WHY.pics);
@@ -5277,7 +5280,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         if (!b64 || b64.length > Math.ceil(sent.PIC_BYTES / 3) * 4 + 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return no(400, 'pic', SENT_WHY.pic);
         pics.push(Buffer.from(b64, 'base64'));
       }
-      if (!sentCap.left(p.id, 'send')) return no(429, 'cap', `That is ${sent.PER_DAY.send} things sent today, which is the most for a day.`);
+      if (!sentCap.left(p.id, 'send')) return no(429, 'cap', `that is ${sent.PER_DAY.send} things sent today, which is the most for a day.`);
       const r = sent.add(p.id, { note: body.note ?? '', via: sent.VIAS.includes(body.via) ? body.via : 'typed', from: /Mobi|Android|iPhone|iPad|iPod/i.test(String(req.headers['user-agent'] || '')) ? 'phone' : 'computer', pics });
       if (!r.ok) return no(r.why === 'disk' ? 503 : ['full', 'pics-full', 'house-full'].includes(r.why) ? 409 : 400, r.why, SENT_WHY[r.why] || SENT_WHY.disk);
       sentCap.take(p.id, 'send');   // a send that was refused is not counted

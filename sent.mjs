@@ -12,29 +12,27 @@
 // hour (safekeep.mjs), and read whole at every boot. A folder whose name begins with a dot is never served as a file
 // (server.mjs, the static handler), so the only way to one is the owner's own door.
 //
-// THE CAPS, all of them here. A full tray lets its oldest SEEN things go first; one the presence has not seen yet is
+// THE CAPS, all of them here and in src/send-ops.mjs (those the page must know). A full tray lets its oldest SEEN things go first; one the presence has not seen yet is
 // never dropped for a new one: the send is refused and says so.
 import crypto from 'node:crypto';
 import { readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, unlinkSync, statSync, statfsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { looksSecret } from './code-handoff.mjs';
+import { cleanNote, linksIn, withoutLinks, NOTE_MAX, LINKS_MAX, PICS_MAX, PIC_BYTES, VIAS } from './src/send-ops.mjs';
+
+export { cleanNote, linksIn, NOTE_MAX, LINKS_MAX, PICS_MAX, PIC_BYTES, VIAS };   // the rules the page shares (one note, its links, its pictures)
 
 const DATA_DIR = process.env.DATA_DIR || fileURLToPath(new URL('.', import.meta.url)).replace(/[\\/]$/, '');
 const FILE = join(DATA_DIR, '.sent.json');
 const PIC_DIR = join(DATA_DIR, '.sent');
 
-export const NOTE_MAX = 4000;                 // characters in one note
 export const ITEMS_MAX = 60;                  // things in one presence's tray
-export const LINKS_MAX = 8;                   // links found in one note
-export const PICS_MAX = 4;                    // pictures with one thing
-export const PIC_BYTES = 600 * 1024;          // one picture: the page makes it about 1600 px and a few hundred KB first
 export const MINE_BYTES = 12 * 1024 * 1024;   // one presence's pictures in all
 export const ALL_BYTES = 96 * 1024 * 1024;    // everybody's pictures, of the disk's gigabyte
 export const ALL_CHARS = 4_000_000;           // everybody's notes: the store is written whole at each change (library.mjs GLOBAL_CAP)
 export const DISK_FLOOR = 200 * 1024 * 1024;  // no picture is kept with less than this free: the hourly copies stop at 100 MB (safekeep.mjs)
 export const PER_DAY = { send: 60, ask: 3000 };   // a day, per presence: things sent; and removals and marks (server.mjs)
-export const VIAS = ['typed', 'share', 'link'];
 
 let store = {};   // { [presenceId]: { next, items: [{ n, t, via, from, note, links, pics: [{ id, bytes }], room, seen }] } }
 let read = false;
@@ -68,29 +66,8 @@ if (read) try {
 } catch { /* no pictures yet */ }
 const freeBytes = () => { try { const d = statfsSync(DATA_DIR); return d.bavail * d.bsize; } catch { return Infinity; } };   // a disk that cannot be asked is not refused for it: ALL_BYTES still holds
 
-// WHAT CANNOT BE SEEN IS NOT KEPT. A note may have come through a link somebody else wrote (?send=), and its person
-// reads it whole before sending: so nothing in it may be invisible to them and legible to a model. Out go the control
-// characters, the ones that turn the reading direction around, the zero-width ones, the "tag" letters and the variation
-// selectors that can carry a hidden text. The joiners that scripts and emoji are written with (U+200C, U+200D) and the
-// emoji selectors (U+FE0E, U+FE0F) stay. The page shows the same cleaned text (src/send-ops.mjs has this rule too).
-const UNSEEN = /[\u0000-\u0008\u000B-\u001F\u007F-\u009F­؜᠎​‎‏‪-‮⁠-⁯︀-︍﻿￹-￻]|\uDB40[\uDC00-\uDDEF]/g;
-export function cleanNote(s) {
-  return String(s ?? '').replace(/\r\n?/g, '\n').replace(UNSEEN, '').replace(/[\u200C\u200D]{2,}/g, '').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-}
-
-// The links in a note: http and https only, a real host, each once, in the order written.
-export function linksIn(text) {
-  const out = [];
-  for (const m of String(text ?? '').matchAll(/https?:\/\/[^\s<>"'`\\^{}|]+/gi)) {
-    const u = m[0].replace(/[.,;:!?)\]…]+$/, '');
-    if (u.length > 1000 || out.includes(u)) continue;
-    try { const p = new URL(u); if (!/^https?:$/.test(p.protocol) || !p.hostname.includes('.')) continue; } catch { continue; }
-    out.push(u);
-    if (out.length >= LINKS_MAX) break;
-  }
-  return out;
-}
-const withoutLinks = (text) => String(text).replace(/https?:\/\/[^\s<>"'`\\^{}|]+/gi, ' ');
+// (How a note is cleaned, so that nothing in it is invisible to its person and legible to a model, and what a link is:
+// src/send-ops.mjs, which the page runs too, so that what the person reads in the box is what is kept.)
 export const isJpeg = (b) => Buffer.isBuffer(b) && b.length > 3 && b[0] === 0xFF && b[1] === 0xD8 && b[2] === 0xFF;
 
 /** One presence's tray, oldest first. */

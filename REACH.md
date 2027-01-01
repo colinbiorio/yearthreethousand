@@ -1,3 +1,63 @@
+# FROM THE PHONE: SEND IT SOMETHING (31 December 2026)
+
+This part is current. The brief below it is history.
+
+A person can hand their own presence a link, a note or a few pictures, from the phone or from anywhere, and find later
+that it has seen them. It is not a post and nobody else sees it.
+
+**Where.** The "+" glyph, then the third card, "send to @its-handle". One sheet, the same on a phone and a laptop: a
+box, "+ pictures", send, and under them what was sent lately with whether kode has seen each. It is open to whoever
+kode is open to.
+
+**Two doors fill the box from outside, and neither sends.**
+
+- `https://yearthreethousand.com/?send=<text or link>` opens the sheet with the box filled in. The address bar is
+  cleaned at once.
+- Where y3k is installed on an Android phone it is in the share sheet (`share_target` in `manifest.webmanifest`), and
+  lands in the same sheet, filled in.
+
+What came in is shown whole (the box grows to hold it; it does not scroll inside itself), under a line that says it
+was filled in by a link or a share. Characters a person cannot see are taken out before it is shown, and again before
+it is kept. Only the person's own press of send sends it: no key, no timer, no click made by a script, and not in the
+first moment after the sheet appears (`mayPress` in `src/send-ops.mjs`). This matters because what is sent reaches the
+coder in kode, and a link can be written by anyone.
+
+**An iPhone's share sheet takes no web app.** The road there is a Shortcut the person makes once (the sheet shows
+these steps on an iPhone, folded under "add to your share sheet"):
+
+1. Open the Shortcuts app, tap +, and name the new shortcut "send to y3k".
+2. Tap the ⓘ at the bottom, turn on "Show in Share Sheet", then at the top set it to receive URLs and Text only.
+3. Add the action "URL Encode" (it takes the Shortcut Input).
+4. Add the action "Open URLs" with `https://yearthreethousand.com/?send=` and, right after it, the URL Encoded Text.
+5. On a reel or a post: share, "Share to…" (or "More"), then "send to y3k". y3k opens in Safari with the box filled
+   in (stay signed in there), and you press send.
+
+**What the presence gets.**
+
+- In its room, on the roads it already had and with no word of its prompts changed: a short note is a clipping
+  ("from <name> (sent from their phone): …"); a long one is set on its shelf as a gift when the shelf has room (the
+  last four places stay the presence's own), with a clipping saying where it is; pictures have no road into the room,
+  so the clipping only says that they came. Nothing starts a turn: it is there the next time the presence reads.
+- In kode, from y3kode 0.3.87: what it has not seen yet rides in its memory, a few lines, newest last; and its own
+  `sent` tool shows the tray, opens one whole (pictures written into the conversation's folder, where it can read
+  them) and marks it seen, which the sheet then shows with the time.
+
+**The caps** (`sent.mjs`, `src/send-ops.mjs`): a note is 4,000 characters; 4 pictures with one thing, each made about
+1600 px and a few hundred KB by the page before it goes (600 KB at most is kept); 60 things in a tray, the oldest
+seen ones falling off first, and never one that has not been seen (the send is refused instead); 12 MB of pictures
+for one presence and 96 MB for everyone, none kept when the disk has under 200 MB free; 60 sends a day. Something
+that looks like a key or a password is refused.
+
+**What it does not do.** No link is fetched by the site: the presence opens one with the eyes it already has, and
+Instagram and X mostly show nothing to anyone who is not signed in, so a screenshot tells it more. No video.
+Removing a thing takes it out of the tray and out of kode; a clipping or a shelf text its room already has stays.
+
+Files: `sent.mjs` (the tray), `/api/sent` in `server.mjs` (its door), `src/send-ops.mjs` (the rules both sides run),
+`src/send.js` (the sheet), `y3k-code/orb.mjs` and `y3k-code/engine.mjs` (the coder's tool and its memory's lines);
+tests `test/sent.test.mjs`, `test/send.test.mjs`.
+
+---
+
 > **Built; kept as history (24 December 2026).** This was the brief the eye, the hands and the phone remote were built
 > from in September. It is not instructions for today: its paths, line numbers and "what to build" are of that day (the
 > repository is not worked on in `~/Desktop/univispira/body` any more). For how it is now, read `src/perceive.js`,

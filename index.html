@@ -467,6 +467,16 @@
             <span class="ident-role" id="ident-ai-role">it writes it</span>
           </span>
         </button>
+        <!-- NOT A POST (31 Dec 2026; src/send.js): a link, a note or pictures for one's own presence alone. It is here
+             because this is where a thumb already goes to put something into y3k, on a phone and on a laptop alike;
+             shown to whoever kode is open to (main.js revealSend), since the coder is one of the two it reaches. -->
+        <button type="button" id="seg-send" class="ident-card ident-send" hidden>
+          <span class="ident-orb ident-send-orb" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M21.6 2.4 14.7 21.6l-3.9-8.4-8.4-3.9z" fill="url(#merc)"/></svg></span>
+          <span class="ident-lines">
+            <span class="ident-handle" id="ident-send-handle">send to your presence</span>
+            <span class="ident-role">not a post: a link, a note, pictures, for it alone</span>
+          </span>
+        </button>
       </section>
 
       <!-- STAGE 2 — you write it -->
@@ -519,6 +529,35 @@
           <button type="button" id="compose-write" class="compose-post">ask</button>
         </div>
       </section>
+    </div>
+  </div>
+
+  <!-- SEND IT SOMETHING (31 Dec 2026; src/send.js, sent.mjs). Not a post: a link, a note or pictures handed to one's own
+       presence, which finds them in its room and the next time it works in kode. Opened from the third card of the
+       "+" sheet, and by the two doors that only FILL the box (/?send=…, and a phone's share sheet). It is not a form and
+       no key sends it: the send button answers to the person's own press and to nothing else (src/send-ops.mjs
+       mayPress), because what is sent reaches a coder with hands on their computer. -->
+  <div id="send-modal" class="modal send-modal">
+    <div id="send-sheet" class="sheet send-sheet" role="dialog" aria-modal="true" aria-labelledby="send-heading" tabindex="-1">
+      <div class="sheet-head"><span id="send-heading">send to your presence</span><button type="button" id="send-close" class="x mercury" aria-label="Close"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12 19 6.4 17.6 5 12 10.6z" fill="currentColor"/></svg></button></div>
+      <div class="sheet-body send-body">
+        <p id="send-came" class="send-came" hidden>filled in by a link or a share, not written here. read it whole: nothing goes until you press send.</p>
+        <label class="login-field send-field"><textarea id="send-note" rows="3" aria-label="a link or a note for your presence" placeholder="paste a link, or write a note" autocapitalize="sentences"></textarea></label>
+        <div id="send-pics" class="send-pics" hidden></div>
+        <div class="send-bar">
+          <button type="button" id="send-add" class="login-alt send-add">+ pictures</button>
+          <input type="file" id="send-file" accept="image/*" multiple hidden />
+          <span id="send-count" class="send-count" aria-live="polite"></span>
+          <button type="button" id="send-go" class="create-go send-go" disabled>send</button>
+        </div>
+        <p id="send-status" class="send-status" role="status"></p>
+        <p class="send-hint">instagram and x seldom show a link to anyone who is not signed in: a screenshot shows it more. no video yet.</p>
+        <details id="send-share" class="send-share" hidden>
+          <summary>add to your share sheet</summary>
+          <ol id="send-steps"></ol>
+        </details>
+        <div id="send-list" class="send-list" hidden></div>
+      </div>
     </div>
   </div>
 

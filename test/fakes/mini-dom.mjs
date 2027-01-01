@@ -36,6 +36,7 @@ class Node {
   replaceWith(n) { const p = this.parentNode; if (!p) return; p.insertBefore(n, this); p.removeChild(this); }
   append(...ns) { for (const n of ns) this.appendChild(typeof n === 'string' ? new Text(n) : n); }
   prepend(...ns) { const first = this.firstChild; for (const n of ns) this.insertBefore(typeof n === 'string' ? new Text(n) : n, first); }
+  replaceChildren(...ns) { this.textContent = ''; this.append(...ns); }   // (src/send.js paints its list so)
   contains(n) { for (let x = n; x; x = x.parentNode) if (x === this) return true; return false; }
   get textContent() { return this.childNodes.map((c) => c.textContent).join(''); }
   set textContent(v) { for (const c of this.childNodes) c.parentNode = null; this.childNodes = []; if (v !== '' && v != null) this.appendChild(new Text(String(v))); }
