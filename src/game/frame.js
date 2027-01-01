@@ -177,13 +177,13 @@ const TONE = THREE.ShaderChunk.tonemapping_pars_fragment;
  *  bodies/light.js). And where a round thing turns away its triangles are seen edge on, so what a corner carries (a colour
  *  of its own, how shut in a lock of hair is, how much of the sky a hull's plate sees) is carried far past them. In the
  *  game's 23 views that was one to 26 pixels in six of them, each at an edge: a body of light, hair, a balloon's cloth
- *  against the sky, the rim of a ship's nozzle. So for as long as a picture lives, three's step holds each of red, green
- *  and blue at nought before the power (HELD), which is what a canvas of whole bytes made of such a pixel. What is no
- *  number already it leaves as it is, to be counted (frame.lost) and read round (frameWhole): it must not hide what makes
- *  one. Seen so: with it the five views that were left hold none, while a palm whose leaf tips had no facing (city/build.js
- *  quad, mended there) was still counted, 2,563 pixels. It is one line more in each program, under the same cache keys;
- *  and three's text is one for the whole page, so whatever else is compiled while the game is open has the line too:
- *  there a canvas of whole bytes made nought of such a pixel already. */
+ *  against the sky, the rim of a ship's nozzle, a thread of light, far palms. So for as long as a picture lives, three's
+ *  step holds each of red, green and blue at nought before the power (HELD), which is what a canvas of whole bytes made
+ *  of such a pixel. What is no number already it leaves as it is, to be counted (frame.lost) and read round
+ *  (frameWhole): it must not hide what makes one. Seen so: with it the five views that were left hold none, while a palm
+ *  whose leaf tips had no facing (city/build.js quad, mended there) was still counted, 2,563 pixels. It is one line more
+ *  in each program, under the same cache keys; and three's text is one for the whole page, so whatever else is compiled
+ *  while the game is open has the line too: there a canvas of whole bytes made nought of such a pixel already. */
 const STEP = THREE.ShaderChunk.colorspace_pars_fragment, POWER = 'vec4 sRGBTransferOETF( in vec4 value ) {';
 export const HELD = STEP.replace(POWER, `${POWER}\n\tvalue.rgb = vec3( value.r < 0.0 ? 0.0 : value.r, value.g < 0.0 ? 0.0 : value.g, value.b < 0.0 ? 0.0 : value.b );`);
 let holding = 0;                   // how many pictures live: three's text is one for the whole page, and is its own again when the last is put away
