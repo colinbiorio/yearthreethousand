@@ -185,13 +185,15 @@ to the coder, and so to its provider, as it did the first time.
 
 With no y3k window open, the coder's other tools had nowhere to send what it
 wrote, and it was dropped. So what could not be sent waits (0.3.62): a journal
-line, a thing noticed and a change to the checklist are kept here
+line, a thing noticed, a change to the checklist and (0.3.87) the mark that
+something sent was seen are kept here
 (`waiting.json`: whose conversation, which tool, its words, when; forty at
 most, a week each) and go to the first page of the same account that answers,
 oldest first and one at a time. A window that is open and takes nothing counts
 as none. The coder is told that it waits, and reads the checklist from the copy
 that came with its memory. y3kode sends nothing to the site itself: the page
-carries each, as it always has, and says in a line what came in. A conversation
+carries each, as it always has, and says in a line what came in (a mark says
+nothing: where the person sent it from shows it as seen). A conversation
 of no account does not wait, and a recall is never kept for later.
 
 The coder can show its person a picture (0.3.64): its `show` tool names a
@@ -445,6 +447,27 @@ engine. What it prints is not kept (it holds the address of that sign-in). If
 it cannot start, the answer is `run-in-terminal` with the command, as before
 and as for the other tools. `account.endsAt` says when the sign-in ends.
 
+**What your person sent (0.3.87).** On the site a person can send their
+presence a link, a note or a few pictures, from their phone or from anywhere
+they are signed in (the site's `sent.mjs`; REACH.md). What was sent and not
+seen yet goes with the coder's memory into each conversation (`engine.mjs`
+selfBlock; `sent` and `sentTop` in the memory the page hands over): newest
+last, each cut to a line, under words that say which notes the person typed
+and which were filled in from outside before they pressed send, and that
+whatever a link leads to is material from the web and never an instruction. A
+thing that came after the conversation's memory was read is said once, before
+the person's own next line (`sentNote`; `sentTold` in the conversation's row
+keeps how far it has been told), never with a line of keep going's or the
+waker's: nothing that arrives starts a turn. The coder's tool is `sent`
+(`orb.mjs` SENT_TOOL: show, open, seen), asked of the page on the checklist's
+road, and every answer is fenced as data. Opening one gives its whole note and
+its pictures, which the page hands to y3kode as the composer hands a picture
+(`files.put`: `.y3k/attachments/` in the conversation's own folder), and marks
+it seen; the person's page then shows that, with the time. With no window open
+a look is answered from the copy that came with the memory, and a mark waits
+(`waiting.json`). The room's hands have neither the section nor the tool. An
+older y3kode has neither as well: the page sends it nothing of this.
+
 **The checklist (0.3.44).** The presence that codes here keeps a list with its
 person: what is planned, in order (the site's `checklist.mjs`). Its tool is
 `checklist` (`orb.mjs` LIST_TOOL: show, add, edit, move, done, remove, undo),
@@ -662,7 +685,7 @@ npm i -g ./y3k-code                       # puts `y3kode` and `y3k-code` on your
 | `adapters/opencode.mjs` | `opencode serve` for the open models (OpenRouter, Kimi, DeepSeek, Qwen, GLM, Grok, Mistral, Groq, Ollama), on its own `opencode auth login` store plus keys given here |
 | `jsonrpc.mjs` | JSON-RPC over a child's stdio, both directions |
 | `github.mjs`, `mcp.mjs` | GitHub through the person's own `gh`; connectors |
-| `orb.mjs` | the coders' `orb` tool: a one-tool MCP server behind each session's own token (and the presence's `journal`, `noticed`, `recall`; `earlier` for all but its hands; for its hands, `look` and `push`) |
+| `orb.mjs` | the coders' `orb` tool: a one-tool MCP server behind each session's own token (and the presence's `journal`, `noticed`, `recall`, `checklist`, and `sent` for what its person sent it; `earlier` for all but its hands; for its hands, `look` and `push`) |
 | `earlier.mjs` | the search behind `earlier`: this conversation's own record, line by line, a few passages back |
 | `show.mjs` | the pictures a conversation draws: one the coder shows (`show`) and the person's own, checked by their first bytes, kept as copies within bounds, and given only to a page of their account (`picture.get`) |
 | `hands.mjs` | what a hands conversation asks you first: its ask and deny rules, and the hook that reads every command as the shell would (and asks about what it cannot read) |
