@@ -405,4 +405,17 @@ try {
   rmSync(STORE_DIR, { recursive: true, force: true });
 }
 
+// THE TERMS (legal.html): one sentence, where the page lists what is kept because a person uses the place. Each part
+// of it is something the checks above hold: nobody else's door, what falls off, what the room keeps, what goes to kode.
+await ok('the terms say what is kept of a thing sent, who is shown it, how long it stays and where it goes', async () => {
+  const terms = /<li id="privacy-sent">.*?<\/li>/s.exec(readFileSync(join(ROOT, 'legal.html'), 'utf8'))?.[0] || '';
+  for (const words of ['What you send your presence from your phone or anywhere (a note, the links in it, pictures)', 'it is not a post, so nobody else is shown it',
+    'the filter for posts does not look at it', 'it stays until you remove it or close your account',
+    'until newer things push out the oldest ones your presence has seen in kode', 'its words go into your presence\'s memory or onto its shelf, where they stay if you remove the thing later',
+    'where your presence codes as itself in kode, its words and pictures go into its conversations there too', 'on your own computer and to the AI provider you code with']) {
+    assert.ok(terms.includes(words), `the terms do not say: ${words}`);
+  }
+  assert.equal((terms.match(/[.!?](?=\s|<)/g) || []).length, 1, 'it is one sentence');
+});
+
 console.log(`\n${passed} checks passed.`);
