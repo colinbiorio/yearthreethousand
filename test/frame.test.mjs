@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 registerHooks({ resolve: (id, ctx, next) => (id === 'three' ? { url: new URL('../src/vendor/three@0.160.0/build/three.module.min.js', import.meta.url).href, shortCircuit: true } : next(id, ctx)) });
 const THREE = await import('three');
-const { TIERS, ORDER, CURVES, DEFAULT, SAMPLES, SMOOTH, smoothFor, PROOF, proofOf, toLinear, toScreen, shoulder, LIGHT, lostIn, lastOf, liteOf, modeOf, handheld, curveOf, canvasFor, running, createFrame } = await import('../src/game/frame.js');
+const { TIERS, ORDER, CURVES, DEFAULT, SAMPLES, SMOOTH, smoothFor, PROOF, proofOf, toLinear, toScreen, shoulder, LIGHT, HELD, lostIn, lastOf, liteOf, modeOf, handheld, curveOf, canvasFor, running, createFrame } = await import('../src/game/frame.js');
 
 let passed = 0; const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' + name); };
 const near = (a, b, e, why = '') => assert.ok(Math.abs(a - b) <= e, `${why} ${a} is not within ${e} of ${b}`);
@@ -93,6 +93,36 @@ await ok('the screen\'s encoding and its undoing are three.js\'s own, above whit
   for (const v of [0, 0.001, 0.0031308, 0.02, 0.2, 0.5, 1, 2, 5, 13, 40]) near(toLinear(toScreen(v)), v, v * 2e-4 + 1e-7, 'there and back');
   near(toScreen(1), 1, 1e-12); near(toScreen(0.214), 0.5, 2e-3); near(toLinear(2), 4.95, 0.02, 'twice white on the screen\'s scale is five times its light'); near(toLinear(3), 12.83, 0.05);
   assert.ok(LIGHT.includes('frameLight(sampler2D t, vec2 uv, bool encoded)'), 'what a pass reads the picture with');
+});
+
+await ok('a colour under nought is held at nought before three.js raises it to a power, for as long as a picture lives', async () => {
+  // three.js's own step, the last line of every material: the screen's numbers by a power, and its straight piece chosen by a
+  // sum. A colour under nought raised to a power is no number, and a sum keeps it, whatever it is weighed by
+  const text = () => THREE.ShaderChunk.colorspace_pars_fragment, step = text(), head = 'vec4 sRGBTransferOETF( in vec4 value ) {\n';
+  const own = '\treturn vec4( mix( pow( value.rgb, vec3( 0.41666 ) ) * 1.055 - vec3( 0.055 ), value.rgb * 12.92, vec3( lessThanEqual( value.rgb, vec3( 0.0031308 ) ) ) ), value.a );\n}';
+  assert.ok(step.includes(head + own), 'three.js\'s step is the one this was written for');
+  const mix = (a, b, t) => a * (1 - t) + b * t, three = (v) => mix(Math.pow(v, 0.41666) * 1.055 - 0.055, v * 12.92, v <= 0.0031308 ? 1 : 0), held = (v) => three(v < 0 ? 0 : v);
+  for (const v of [-0.0213, -1e-6, -3]) { assert.ok(Number.isNaN(three(v)), `${v}: no number`); assert.equal(held(v), 0, `${v}: nought, which is what a canvas of whole bytes made of it`); }
+  for (const v of [0, 1e-5, 0.0031308, 0.0887, 0.5, 1, 7.5]) { assert.equal(held(v), three(v), 'and nothing else is changed'); near(three(v), toScreen(v), 1e-4 * (1 + v)); }
+  assert.ok(Number.isNaN(held(NaN)), 'what is no number already is left so: it is counted, and read round, not hidden');
+  // held: three's text with one line more, before the power. Each of the three by itself, and by asking, not by taking the
+  // greater of it and nought: what a card makes of the greater of no number and nought is its own affair
+  const line = '\tvalue.rgb = vec3( value.r < 0.0 ? 0.0 : value.r, value.g < 0.0 ? 0.0 : value.g, value.b < 0.0 ? 0.0 : value.b );\n';
+  assert.equal(HELD, step.replace(head + own, head + line + own)); assert.equal(HELD.length, step.length + line.length); assert.ok(HELD.indexOf(line) > 0 && HELD.indexOf(line) < HELD.indexOf('pow(')); assert.ok(!line.includes('max('));
+  // it is three's text while a picture lives, for whatever is compiled then, and three's own is back when the last is put away
+  const A = createFrame(fake().R, { mode: 'full' }); assert.equal(text(), HELD);
+  const B = createFrame(fake().R, { mode: 'full' }); A.dispose(); assert.equal(text(), HELD, 'another picture lives');
+  A.dispose(); assert.equal(text(), HELD, 'put away twice, counted once'); B.dispose(); assert.equal(text(), step); B.dispose(); assert.equal(text(), step);
+  const C = createFrame(fake().R, { mode: 'full' }); assert.equal(text(), HELD); C.dispose(); assert.equal(text(), step);
+  // where there is no picture of half floats nothing is changed: a lighter page, the frame switched off, a machine that is given none
+  for (const mode of ['lite', 'off']) { const L = createFrame(fake().R, { mode }); assert.equal(text(), step, mode); L.dispose(); assert.equal(text(), step, mode); }
+  assert.equal(createFrame(fake({ halves: false }).R, { mode: 'full' }), null); assert.equal(text(), step);
+  // another three.js, whose step is written another way: its text is left alone, and the console is told
+  const other = step.replace('sRGBTransferOETF( in vec4 value )', 'sRGBTransferOETF( vec4 value )'), said = [], warn = console.warn; assert.notEqual(other, step);
+  THREE.ShaderChunk.colorspace_pars_fragment = other; console.warn = (...a) => said.push(a.join(' '));
+  try { const M = await import('../src/game/frame.js?another-three'); assert.equal(M.HELD, other); const F = M.createFrame(fake().R, { mode: 'full' }); assert.ok(F.target); assert.equal(text(), other); F.dispose(); assert.equal(text(), other); }
+  finally { console.warn = warn; THREE.ShaderChunk.colorspace_pars_fragment = step; }
+  assert.equal(said.length, 1); assert.ok(said[0].startsWith('[frame] three.js\'s colour step is not the one this was written for'));
 });
 
 await ok('the last step is told the curve, and under its knee it does no sum at all', () => {

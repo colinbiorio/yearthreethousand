@@ -6,10 +6,11 @@
 //
 // WHAT THE PICTURE HOLDS. The game's colours were chosen for a screen: more than half of its shaders write the screen's own
 // numbers, and everything translucent is mixed in them. So the picture KEEPS THE SCREEN'S NUMBERS (three.js is told that the
-// picture is the screen: every program is compiled exactly as before, the same cache keys, ready.js unchanged), only it no
-// longer cuts them off at 1. What the screen can show comes out as it was drawn (the last step copies such a pixel, it does
-// no sum on it); what is brighter than white is kept, as it never was. The passes and the curve work in LINEAR LIGHT: the
-// last step undoes the screen's encoding, so for three's own materials the picture is their true light.
+// picture is the screen: every program is compiled as before but for one line, A COLOUR UNDER NOUGHT below, under the same
+// cache keys, ready.js unchanged), only it no longer cuts them off at 1. What the screen can show comes out as it was drawn
+// (the last step copies such a pixel, it does no sum on it); what is brighter than white is kept, as it never was. The
+// passes and the curve work in LINEAR LIGHT: the last step undoes the screen's encoding, so for three's own materials the
+// picture is their true light.
 //
 // THE CURVE (CURVES, below; `?tone=` for one load; Y3K.game.frame({ curve })). `keep`, the one in use: whatever the screen can
 // show is left exactly alone, and what is brighter than white is brought back to white keeping its hue, paling as it grows (a
@@ -169,6 +170,23 @@ vec3 frameToLinear(vec3 c) { return mix(pow(c * 0.9478672986 + 0.0521327014, vec
 vec3 frameLight(sampler2D t, vec2 uv, bool encoded) { vec3 c = max(frameWhole(t, uv).rgb, 0.0); return encoded ? frameToLinear(c) : c; }`;
 // three.js's own curves (its chunk as it is before the lite tier hooks its own into it)
 const TONE = THREE.ShaderChunk.tonemapping_pars_fragment;
+/** A COLOUR UNDER NOUGHT (31 December 2026). The last line of every material is three.js's own: it brings the colour to the
+ *  screen's numbers by raising it to a power, and a colour under nought raised to a power is no number. Colours come out
+ *  under nought more often than one would think. A sum of our own may take more than there is: where the world is pale
+ *  the rainbow at the very edge of a body of light took 0.11 of a red that is 0.089 there (it is held there too now:
+ *  bodies/light.js). And where a round thing turns away its triangles are seen edge on, so what a corner carries (a colour
+ *  of its own, how shut in a lock of hair is, how much of the sky a hull's plate sees) is carried far past them. In the
+ *  game's 23 views that was one to 26 pixels in six of them, each at an edge: a body of light, hair, a balloon's cloth
+ *  against the sky, the rim of a ship's nozzle. So for as long as a picture lives, three's step holds each of red, green
+ *  and blue at nought before the power (HELD), which is what a canvas of whole bytes made of such a pixel. What is no
+ *  number already it leaves as it is, to be counted (frame.lost) and read round (frameWhole): it must not hide what makes
+ *  one. Seen so: with it the five views that were left hold none, while a palm whose leaf tips had no facing (city/build.js
+ *  quad, mended there) was still counted, 2,563 pixels. It is one line more in each program, under the same cache keys;
+ *  and three's text is one for the whole page, so whatever else is compiled while the game is open has the line too:
+ *  there a canvas of whole bytes made nought of such a pixel already. */
+const STEP = THREE.ShaderChunk.colorspace_pars_fragment, POWER = 'vec4 sRGBTransferOETF( in vec4 value ) {';
+export const HELD = STEP.replace(POWER, `${POWER}\n\tvalue.rgb = vec3( value.r < 0.0 ? 0.0 : value.r, value.g < 0.0 ? 0.0 : value.g, value.b < 0.0 ? 0.0 : value.b );`);
+let holding = 0;                   // how many pictures live: three's text is one for the whole page, and is its own again when the last is put away
 const QUAD = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 // THE LAST STEP. uCurve: 0 none, 1 a shoulder (uStart, uDesat), 2 neutral, 3 agx, 4 aces. uKnee: the screen's number under which
 // a pixel goes through untouched (0: none does); uPlain: the picture as it was drawn. uBehind: the canvas is given the alpha the
@@ -246,7 +264,7 @@ export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 'fit'
   const S = { tier: half ? 'full' : 'lite', on: born !== 'off', curve: curve in CURVES ? curve : DEFAULT, exposure: 1, behind: !!behind, samples: SAMPLES.includes(samples) ? samples : null };          // (samples: null, by the canvas's density)
   const smooth = () => { const r = R.getPixelRatio?.() || 1; return S.samples ?? smoothFor(r, Math.max(r, globalThis.devicePixelRatio || 1)); };
   const passes = [], made = new Set(), px = new THREE.Vector2();
-  let target = null, deep = false, dirty = false, flat = false, flatWas = false, seen = null, pair = null, gone = false, stale = false, hooked = false, drawn = false;
+  let target = null, deep = false, dirty = false, flat = false, flatWas = false, seen = null, pair = null, gone = false, stale = false, hooked = false, drawn = false, holds = false;
 
   // the last step, and what every pass fills the picture with: one triangle over the whole of it
   const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); tri.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
@@ -308,6 +326,9 @@ export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 'fit'
     // there and be overwritten by the frame before (seen in the browser, 29 December 2026: after the sky's read of one pixel
     // on the island the renderer rested on the plain buffer). So after a read made while the picture rests, it is bound again
     R.readRenderTargetPixels = (...a) => { try { return own.readRenderTargetPixels.apply(R, a); } finally { if (target && bound() === target) rest(); } };
+    // A COLOUR UNDER NOUGHT (above): whatever is compiled while this picture lives holds its colour at nought before the power
+    if (HELD === STEP) console.warn('[frame] three.js\'s colour step is not the one this was written for: a colour under nought is no number in the picture');
+    else { if (!holding++) THREE.ShaderChunk.colorspace_pars_fragment = HELD; holds = true; }
   }
   // a page with no picture: whether the canvas was drawn into this frame is all that is watched (THE PAGE BEHIND)
   if (born === 'lite') R.render = (scene, camera) => { if (bound() === null) drawn = true; return draw(scene, camera); };
@@ -424,6 +445,8 @@ export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 'fit'
       target?.depthTexture?.dispose(); target?.dispose(); target = null; tri.dispose(); last.dispose();
       if (hooked) THREE.ShaderChunk.tonemapping_pars_fragment = TONE;
       hooked = false;
+      if (holds && !--holding) THREE.ShaderChunk.colorspace_pars_fragment = STEP;
+      holds = false;
     },
   };
   return api;
