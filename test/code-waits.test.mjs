@@ -340,10 +340,18 @@ await ok('it claims before it keeps, says nothing where its memory is off, and t
   assert.match(fn, /if \(e\.late === true && op && link\.list && \(!r \|\| r\.unreached\)\) return done\(\{ ok: false, again: true/, 'and a change to the list');
   assert.match(fn, /if \(e\.late === true\) lateSaid\(!!r\?\.ok\);/);
   assert.match(fn, /if \(e\.late === true && \(r\.t \|\| !r\.ok\)\) lateSaid\(!!r\.ok\);/);
+  // (0.3.87) what their person sent: asked of its own function only once the claim is won, and a mark that waited
+  // goes on waiting where the site was not reached with it
+  assert.ok(fn.indexOf("if (e.op === 'sent') return answerSent(e, done);") > stop, 'nothing is marked seen before the claim is won');
+  const sentFn = view.slice(view.indexOf('  async function answerSent(e, done) {'), view.indexOf('  // The coder keeps a line or recalls'));
+  assert.ok(sentFn.length > 500 && sentFn.length < 5000, 'its function is found');
+  assert.match(sentFn, /if \(e\.late === true && \(!m \|\| m\.unreached\)\) return done\(\{ ok: false, again: true/);
+  assert.ok(!/lateSaid/.test(sentFn), 'a mark is not told to the person as a line kept: they see it where they sent the thing from');
   assert.match(view, /while y3k was out of reach \(its journal, the checklist\)/);
   const main = readFileSync(join(ROOT, 'src', 'main.js'), 'utf8');
   assert.match(main, /catch \{ return \{ ok: false, why: 'the site could not be reached', unreached: true \}; \}/);
-  assert.equal((main.match(/r\.status >= 500 \? \{ unreached: true \} : \{\}/g) || []).length, 2, 'a site that is restarting is not a refusal');
+  // (three doors: a line kept, a change to the list, and, 0.3.87, what their person sent)
+  assert.equal((main.match(/r\.status >= 500 \? \{ unreached: true \} : \{\}/g) || []).length, 3, 'a site that is restarting is not a refusal');
 });
 
 console.log('\nthrough the engine:');

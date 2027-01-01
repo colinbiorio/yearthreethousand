@@ -5233,7 +5233,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
 
     // SENT TO THE PRESENCE (sent.mjs; 31 Dec 2026). Its person hands it a link, a note or a picture, from the phone or
     // from anywhere, and it is there when the presence next looks: the coder in its memory and through its own tool
-    // (/api/code/self below; y3k-code/orb.mjs `sent`), the room on the roads it already has (sentToRoom). Made in the way
+    // (kode's page asks here, `only=waiting`; y3k-code/orb.mjs `sent`), the room on the roads it already has (sentToRoom). Made in the way
     // of the checklist's door above: the signed-in owner of the presence only, the page says whose it is (`as`), no
     // other site's page can ask (crossSiteRefused, at the top), every answer is no-store, and each field is read as
     // what it must be. NOTHING HERE STARTS A TURN, in the room or in kode: it waits for one that happens anyway.
@@ -5259,8 +5259,9 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
         return send(res, 200, bytes, { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'Cache-Control': 'private, no-store' });
       }
       // (`waiting`: what kode has not seen, as the coder reads it, and the newest one's number: kode's page asks before a line goes)
-      const tray = () => ({ items: sent.listFor(p.id), left: sentCap.left(p.id, 'send'), caps: SENT_CAPS, waiting: { text: sent.unseenText(p.id), top: sent.unseenTop(p.id) } });
-      if (req.method === 'GET') return jsonNS(200, tray());
+      const waiting = () => ({ text: sent.unseenText(p.id), top: sent.unseenTop(p.id) });
+      const tray = () => ({ items: sent.listFor(p.id), left: sentCap.left(p.id, 'send'), caps: SENT_CAPS, waiting: waiting() });
+      if (req.method === 'GET') return jsonNS(200, asked.get('only') === 'waiting' ? { waiting: waiting() } : tray());   // (kode asks only that, before each line)
       const no = (status, why, error) => jsonNS(status, { ok: false, why, error, ...tray() });
       if (!sentCap.take(p.id, 'ask')) return no(429, 'cap', 'that is enough for today.');
       if (body.do === 'remove' || body.do === 'seen') {

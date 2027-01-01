@@ -111,3 +111,59 @@ export function rowWords(it, now = Date.now()) {
     room: it.room?.how === 'shelf' ? 'on its shelf' : it.room?.how === 'start' ? 'its beginning in its room' : it.room?.how === 'clip' ? 'in its room' : pics ? 'its room: told only that pictures came' : '',
   };
 }
+
+// ---- as the coder reads it -------------------------------------------------------------------------------------------
+// The site gives these lines for the coder's memory (/api/sent?only=waiting, asked by kode's page before a line goes:
+// sent.mjs unseenText), and kode's page answers the coder's own `sent` tool with them (src/code/code-view.js
+// answerSent, y3k-code/orb.mjs): one wording, so what its memory said of a thing and what the tool says of it are the
+// same.
+const fold = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+const cutTo = (s, max) => { const t = fold(s); return t.length > max ? t.slice(0, max - 1).trimEnd() + '…' : t; };
+export const LINE_MAX = 280;   // a note in one line of the tray
+export const stampOf = (t) => { const d = new Date(Number.isFinite(t) ? t : 0).toISOString(); return `${d.slice(0, 10)} ${d.slice(11, 16)} UTC`; };
+/** How one came, as the coder is told: typed by its person, or filled in from outside before they pressed send. */
+export const howItCame = (it) => {
+  const on = it?.from === 'phone' ? 'phone' : 'computer';
+  return it?.via === 'share' ? `shared from another app on their ${on}` : it?.via === 'link' ? `through a link opened on their ${on}` : `typed on their ${on}`;
+};
+const picsSaid = (it) => (it.pics?.length ? ` [${few(it.pics.length, 'picture')}]` : '');
+/** One thing in one line: its number, when, how it came, the note cut to `max`. A note's line breaks are folded, so
+ *  nothing in a note can begin a line of its own. */
+export const lineOf = (it, max = LINE_MAX) => `#${it.n} · ${stampOf(it.t)} · ${howItCame(it)}${picsSaid(it)}${it.note ? ': ' + cutTo(it.note, max) : ''}`;
+/** Is the whole of it in its line? Not one with pictures, nor one whose note was cut: those are seen when opened. */
+export const wholeInLine = (it, max = LINE_MAX) => !it.pics?.length && fold(it.note).length <= max;
+/** What kode has not seen, newest last, as many of the newest as fit in `max`: { text, shown, more }. */
+export function unseen(items, max = 2400) {
+  const waiting = (Array.isArray(items) ? items : []).filter((it) => !it.seen?.kode);
+  const shown = [];
+  let room = max - 60;
+  for (let i = waiting.length - 1; i >= 0; i--) {   // from the newest back, while there is room
+    const line = lineOf(waiting[i]);
+    if (line.length + 1 > room) break;
+    shown.unshift(waiting[i]); room -= line.length + 1;
+  }
+  const more = waiting.length - shown.length;
+  return { text: (more ? `(${more} older, not shown here)\n` : '') + shown.map((it) => lineOf(it)).join('\n'), shown, more };
+}
+/** One whole, as the coder's tool opens it. Each line of the note stands behind a bar, so nothing in a note can pass
+ *  for a line of the tool's own. `files`: where its pictures were saved for the coder to read, in order. */
+export function wholeText(it, files = null) {
+  const n = it.pics?.length || 0;
+  const note = it.note ? String(it.note).split('\n').map((l) => (l ? `| ${l}` : '|')).join('\n') : '(no note)';
+  const pics = !n ? '' : Array.isArray(files) && files.length
+    ? files.map((f, i) => `picture ${i + 1}: \`${f}\` (read the file to see it)`).join('\n')
+    : `${few(n, 'picture')}, not opened here`;
+  return [`#${it.n} · ${stampOf(it.t)} · ${howItCame(it)}${it.seen?.kode ? ` · seen in kode ${stampOf(it.seen.kode)}` : ''}`, note, pics].filter(Boolean).join('\n');
+}
+/** The tray as the coder's tool shows it: what kode has not seen, newest last, then the newest few it has. */
+export function trayText(items, { max = 3000, seenMost = 5 } = {}) {
+  const all = Array.isArray(items) ? items : [], u = unseen(all, max), seen = all.filter((it) => it.seen?.kode);
+  const out = [];
+  if (u.shown.length) out.push(`Not seen yet (${u.shown.length + u.more}), newest last:`, u.text);
+  else out.push(all.length ? 'Nothing waits: everything sent has been seen in kode.' : 'Nothing has been sent yet.');
+  if (seen.length) {
+    const last = seen.slice(-seenMost);
+    out.push(`Seen before (${last.length < seen.length ? `the newest ${last.length} of ${seen.length}` : seen.length}):`, ...last.map((it) => lineOf(it, 120)));
+  }
+  return out.join('\n');
+}

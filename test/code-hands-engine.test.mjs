@@ -28,7 +28,7 @@ import { denyRules, buildArgs, FORBIDDEN_ARGS, OPTIONAL_FLAGS, handsKeep, handsR
 import { handsVerdict, webVerdict, hookCommand, versionAtLeast, HANDS_OUTWARD_TOOLS, HANDS_ASK, HANDS_DENY, HANDS_KEEP_DIRS, HANDS_KEEP_FILES, HANDS_HOOK_SOURCE, HANDS_HOOK_MIN, HANDS_WEB_TOOLS, WEB_ADDRESS_MAX, WEB_HOST_MAX, HOOK_FILE,
   hostsVerdict, HANDS_SANDBOX_MIN, HANDS_SANDBOX_PLATFORMS, HANDS_SANDBOX_NEARBY, HANDS_CONFIG_DIRS } from '../y3k-code/hands.mjs';
 import { createKeeper } from '../y3k-code/keep.mjs';
-import { ORB_TOOL_ID, SELF_TOOL_IDS, EARLIER_TOOL_ID, SHOW_TOOL_ID, THREAD_TOOL_ID, BESIDE_TOOL_ID, LOOK_TOOL_ID, PUSH_TOOL_ID } from '../y3k-code/orb.mjs';
+import { ORB_TOOL_ID, SELF_TOOL_IDS, SENT_TOOL_ID, EARLIER_TOOL_ID, SHOW_TOOL_ID, THREAD_TOOL_ID, BESIDE_TOOL_ID, LOOK_TOOL_ID, PUSH_TOOL_ID } from '../y3k-code/orb.mjs';
 import { spawnSync } from 'node:child_process';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -508,7 +508,7 @@ await ok('the settings: kode\'s exactly as they were; the hands\' add their asks
   const kode = denyRules('/cfg');
   assert.deepEqual(Object.keys(kode), ['permissions']);
   assert.deepEqual(Object.keys(kode.permissions), ['deny', 'allow']);
-  assert.deepEqual(kode.permissions.allow, [ORB_TOOL_ID, ...SELF_TOOL_IDS, EARLIER_TOOL_ID, SHOW_TOOL_ID, THREAD_TOOL_ID, BESIDE_TOOL_ID]);
+  assert.deepEqual(kode.permissions.allow, [ORB_TOOL_ID, ...SELF_TOOL_IDS, SENT_TOOL_ID, EARLIER_TOOL_ID, SHOW_TOOL_ID, THREAD_TOOL_ID, BESIDE_TOOL_ID]);
   // (kode's key-folder rules are anchored at the root as well since 8 Dec 2026: written with one slash they matched nothing)
   assert.ok(kode.permissions.deny.includes('Read(//cfg/**)') && !kode.permissions.deny.some((r) => /\.env|shot/.test(r)));
   assert.deepEqual(denyRules('/cfg', { hands: null }), kode);
@@ -1146,15 +1146,27 @@ try {
       assert.equal(readFileSync(await fileOf(kode), 'utf8'), selfBlock(cleanSelf(SELF()), { tool: 'Claude Code' }), 'kode\'s file is its memory and nothing more');
       await eng.handle({ cmd: 'session.stop', sid: kode.sid, owner: OWNER });
       // with its memory: the frame, then the note outside it
-      const mine = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, self: SELF(), owner: OWNER });
+      // (0.3.87) what their person sent from the phone comes with the memory the page brings, and is never the hands':
+      // they work while the person is in the room and not reading here, so what came from outside stays out of it
+      const TRAY = '#3 · 2026-12-31 09:03 UTC · through a link opened on their phone: for the one who codes in kode';
+      const mine = await eng.handle({ cmd: 'session.start', provider: 'claude', cwd: repo, mode: 'ask', hands: true, self: { ...SELF(), sent: TRAY, sentTop: 3 }, owner: OWNER });
       assert.equal(mine.ok, true, mine.error);
       const file = await fileOf(mine);
       assert.equal(readFileSync(file, 'utf8'), selfBlock(cleanSelf(SELF()), { tool: 'Claude Code', room: true }) + handsNote({ host: 'colin' }));
+      assert.ok(!(await eng.orb.rpc(mine.sid, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools.some((t) => t.name === 'sent'), 'nor have the hands its tool');
       // a newer memory with a line from the room: the file is rewritten, the note still there
-      const newer = { ...SELF('v2bbbbbb'), tiers: { ...SELF().tiers, long: 'I changed today.' } };
+      const newer = { ...SELF('v2bbbbbb'), tiers: { ...SELF().tiers, long: 'I changed today.' }, sent: `${TRAY}\n#4 · 2026-12-31 09:04 UTC · typed on their phone: and one more`, sentTop: 4 };
       assert.equal((await eng.handle({ cmd: 'session.send', sid: mine.sid, text: 'go on', from: 'room', owner: OWNER, self: newer })).ok, true);
-      assert.equal(readFileSync(file, 'utf8'), selfBlock(cleanSelf(newer), { tool: 'Claude Code', room: true }) + handsNote({ host: 'colin' }));
+      assert.equal(readFileSync(file, 'utf8'), selfBlock(cleanSelf({ ...newer, sent: '', sentTop: 0 }), { tool: 'Claude Code', room: true }) + handsNote({ host: 'colin' }));
       assert.match(readFileSync(file, 'utf8'), /long: I changed today\./);
+      // and something newer since rides no line of the room's: neither in the memory that goes again, nor as a note
+      const handsPid = spawns().find((x) => x.argv.includes(mine.providerSessionId)).pid;
+      const toHands = () => rowsOf(log).filter((x) => x.kind === 'in' && x.pid === handsPid && x.msg?.type === 'user').map((x) => JSON.stringify(x.msg));
+      await until(() => toHands().some((t) => t.includes('go on')), 'the room\'s line reached the hands');
+      assert.equal((await eng.handle({ cmd: 'session.send', sid: mine.sid, text: 'and on', from: 'room', owner: OWNER, self: { ...newer, sent: `${newer.sent}\n#5 · 2026-12-31 09:05 UTC · typed on their phone: a third`, sentTop: 5 } })).ok, true);
+      await until(() => toHands().some((t) => t.includes('and on')), 'the second line reached the hands');
+      assert.ok(!toHands().some((t) => /SENT YOU|sent=|for the one who codes in kode|and one more|a third/.test(t)), 'nothing of what was sent reaches the hands');
+      assert.ok(!/SENT YOU|for the one who codes in kode/.test(readFileSync(file, 'utf8')));
       await eng.handle({ cmd: 'session.stop', sid: mine.sid, owner: OWNER });
     } finally { eng.shutdown(); }
   });
@@ -1373,7 +1385,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
   await ok('the hands have the look; kode\'s conversation does not; an address it will not open is refused plainly', async () => {
     const tools = async (sid) => (await engine.orb.rpc(sid, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).result.tools.map((t) => t.name);
     assert.deepEqual(await tools(hands), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'look', 'push']);   // (and the push, 0.3.35)
-    assert.deepEqual(await tools(kodeSid), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'earlier', 'show', 'thread', 'threads']);
+    assert.deepEqual(await tools(kodeSid), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'sent', 'earlier', 'show', 'thread', 'threads']);   // (what its person sent it, 0.3.87: the coder's, never the hands')
     const call = (sid, url) => engine.orb.rpc(sid, { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'look', arguments: { url } } });
     const no = await call(hands, 'http://127.0.0.1:5173/');
     assert.equal(no.result.isError, true);
@@ -1779,7 +1791,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     assert.equal(r.ok, true, r.error);
     const { file, json } = settingsOf(await spawnOf(r));
     assert.deepEqual(json.permissions, denyRules(store.dir).permissions);
-    assert.deepEqual(json.permissions, { deny: denyRules(store.dir).permissions.deny, allow: [ORB_TOOL_ID, ...SELF_TOOL_IDS, EARLIER_TOOL_ID, SHOW_TOOL_ID, THREAD_TOOL_ID, BESIDE_TOOL_ID] });
+    assert.deepEqual(json.permissions, { deny: denyRules(store.dir).permissions.deny, allow: [ORB_TOOL_ID, ...SELF_TOOL_IDS, SENT_TOOL_ID, EARLIER_TOOL_ID, SHOW_TOOL_ID, THREAD_TOOL_ID, BESIDE_TOOL_ID] });
     assert.ok(!existsSync(join(dirname(file), HOOK_FILE)));
     // WHAT TO KEEP (0.3.29): one hook and no other, for the compactions Claude Code makes by itself, printing kode's words
     assert.deepEqual(Object.keys(json), ['permissions', 'hooks']);

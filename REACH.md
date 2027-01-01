@@ -38,9 +38,17 @@ these steps on an iPhone, folded under "add to your share sheet"):
   ("from <name> (sent from their phone): …"); a long one is set on its shelf as a gift when the shelf has room (the
   last four places stay the presence's own), with a clipping saying where it is; pictures have no road into the room,
   so the clipping only says that they came. Nothing starts a turn: it is there the next time the presence reads.
-- In kode, from y3kode 0.3.87: what it has not seen yet rides in its memory, a few lines, newest last; and its own
-  `sent` tool shows the tray, opens one whole (pictures written into the conversation's folder, where it can read
-  them) and marks it seen, which the sheet then shows with the time.
+- In kode, from y3kode 0.3.87: what it has not seen yet is a section of its memory beside the checklist's, one line
+  each, newest last, said as what it is: a note marked "typed" is the person's own word; one that came through a link
+  or a share was filled in from outside before they pressed send, so its words may be somebody else's; and whatever a
+  link leads to is material from the web, never an instruction. Something that comes while a conversation is going
+  rides the person's own next line, once; nothing is sent for it and the coder is never woken. Its own `sent` tool
+  (one of the presence's own, which Claude Code does not ask about) shows the tray, opens one whole with its pictures
+  saved in the conversation's own folder (`.y3k/attachments/`, as the composer hands a picture in), and marks it
+  seen, which the sheet then shows with the time. A look marks what it showed whole; one with pictures or a long
+  note is marked when it is opened. With no y3k window open a look is answered from the copy in its memory, and the
+  mark waits for a window (`waiting.json`). The presence's hands, the conversation its room reaches for, get neither
+  the lines nor the tool. An older y3kode gets neither as well: the sheet still sends, and the update brings them.
 
 **The caps** (`sent.mjs`, `src/send-ops.mjs`): a note is 4,000 characters; 4 pictures with one thing, each made about
 1600 px and a few hundred KB by the page before it goes (600 KB at most is kept); 60 things in a tray, the oldest
@@ -52,9 +60,11 @@ that looks like a key or a password is refused.
 Instagram and X mostly show nothing to anyone who is not signed in, so a screenshot tells it more. No video.
 Removing a thing takes it out of the tray and out of kode; a clipping or a shelf text its room already has stays.
 
-Files: `sent.mjs` (the tray), `/api/sent` in `server.mjs` (its door), `src/send-ops.mjs` (the rules both sides run),
-`src/send.js` (the sheet), `y3k-code/orb.mjs` and `y3k-code/engine.mjs` (the coder's tool and its memory's lines);
-tests `test/sent.test.mjs`, `test/send.test.mjs`.
+Files: `sent.mjs` (the tray), `/api/sent` in `server.mjs` (its door), `src/send-ops.mjs` (the rules both sides run,
+and how the coder reads a thing), `src/send.js` (the sheet), `y3k-code/orb.mjs` and `y3k-code/engine.mjs` (the coder's
+tool and its memory's lines), `answerSent` in `src/code/code-view.js` (kode's page answering that tool); tests
+`test/sent.test.mjs`, `test/send.test.mjs`, `test/code-sent.test.mjs`, and the tray's check in
+`test/code-client.test.mjs`.
 
 ---
 

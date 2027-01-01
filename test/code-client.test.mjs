@@ -1545,6 +1545,192 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     }
   });
 
+  // WHAT THEIR PERSON SENT FROM THE PHONE (y3kode 0.3.87; the site's sent.mjs, the coder's `sent` tool in y3k-code/orb.mjs).
+  // The tray goes in the memory a conversation begins with, and with a line when it is not what that conversation's
+  // engine last had from this page; an engine before 0.3.87 is not told of it. The coder's tool is answered from the
+  // site: a look at the tray marks seen what it showed whole, one opened has its pictures handed to y3kode as the
+  // composer hands one and is marked seen once they are, and the mark alone is the mark.
+  await ok('what their person sent (0.3.87): in the memory with a start, with a line when it has moved, never to an older engine; its tool is answered from the site, its pictures handed to y3kode, and what was shown whole is marked seen', async () => {
+    const { unseen, trayText, wholeText, lineOf } = await import('../src/send-ops.mjs');
+    const sent = [];
+    let put = null, starts = 0;
+    window.y3kCode = { cmd: async (o) => {
+      sent.push(o);
+      if (o.cmd === 'session.start' || o.cmd === 'session.resume') return { ok: true, sid: `tray${++starts}` };
+      if (o.cmd === 'files.put') return put || { ok: true, path: `.y3k/attachments/2026-12-31T09-00-00-000Z-ab12-${o.name}`, bytes: 3 };
+      return { ok: true };
+    }, onEvent: () => () => {}, since: async () => [] };
+    const hadStore = 'localStorage' in globalThis, realStore = globalThis.localStorage, kept = new Map([['y3k-code:self:ada', 'on']]);
+    globalThis.localStorage = { getItem: (k) => (kept.has(k) ? kept.get(k) : null), setItem: (k, v) => kept.set(k, String(v)), removeItem: (k) => kept.delete(k) };
+    const realNow = Date.now;
+    let clock = realNow();
+    Date.now = () => clock;
+    const TAG = 'S'.repeat(32), T = Date.UTC(2026, 11, 31, 9, 0);
+    const ME = { v: 'v1aaaaaa', bind: TAG, host: 'ada', presence: { handle: 'ada', name: 'Nova' }, tiers: { glimpse: '', short: '', long: 'me' }, journal: { count: 0, recent: [] }, noticed: { total: 0, recent: [] }, codeHistory: '' };
+    const thing = (n, note, more = {}) => ({ n, t: T + n * 60000, via: 'typed', from: 'phone', note, links: [], pics: [], seen: {}, ...more });
+    const items = [thing(3, 'the drawer could open from the left'),
+      thing(4, 'https://example.com/reel/1 look at how this one moves', { via: 'link', links: ['https://example.com/reel/1'], pics: [{ id: 'pic-a', bytes: 3 }, { id: 'pic-b', bytes: 3 }] }),
+      thing(5, `a long note\n\n${'with many words '.repeat(30)}`, { via: 'share' })];
+    const calls = [];
+    let siteDown = false;
+    const waitingNow = () => ({ text: unseen(items).text, top: items.filter((it) => !it.seen.kode).at(-1)?.n || 0 });
+    const link = {
+      companion: () => ({ name: 'Nova', handle: 'ada' }), talk: () => {},
+      self: async (o) => (o.bindOnly ? { bind: TAG } : ME),
+      keep: async () => ({ ok: true, t: 1 }), list: async () => ({ ok: true, list: { next: 1, v: 1, open: [], past: [] } }),
+      // the site's door, as src/main.js answers with it: a copy of the tray each time
+      sent: async (body) => {
+        calls.push(['sent', body]);
+        if (siteDown) return null;
+        if (body?.do === 'seen') {
+          const there = items.filter((it) => body.ns.includes(it.n));
+          if (!there.length) return { ok: false, why: 'none', error: 'that one is not here any more.', items: structuredClone(items) };
+          for (const it of there) if (!it.seen.kode) it.seen = { kode: T + 3600000 };
+        }
+        return { ok: true, items: structuredClone(items) };
+      },
+      sentWaiting: async () => { calls.push(['waiting']); return siteDown ? null : waitingNow(); },
+      sentPic: async (id) => { calls.push(['pic', id]); return id === 'pic-gone' ? null : 'AAAA'; },
+    };
+    const count = (k) => calls.filter((c) => c[0] === k).length;
+    const marks = () => calls.filter((c) => c[0] === 'sent' && c[1]?.do === 'seen').map((c) => c[1].ns);
+    try {
+      const toasts = [];
+      const cv = await viewWith('senttray', { link, toast: (m) => toasts.push(m) });
+      cv.open();
+      await settle(20);
+      // an engine before 0.3.87 would drop what it does not know: the site is not asked, and nothing of it goes
+      cv._hello({ version: '0.3.86' });
+      await cv._cmd({ cmd: 'session.start', provider: 'claude', cwd: '/tmp/tray', mode: 'ask' });
+      assert.equal(sent.at(-1).self?.v, 'v1aaaaaa');
+      assert.ok(!('sent' in sent.at(-1).self) && !('sentTop' in sent.at(-1).self) && count('waiting') === 0);
+      await cv._cmd({ cmd: 'session.send', sid: 'tray1', text: 'to the older engine' });
+      assert.equal(sent.at(-1).self, undefined);
+      assert.equal(count('waiting'), 0);
+      // with 0.3.87: a start carries it, as the coder reads it, and the newest one's number
+      cv._hello({ version: '0.3.87' });
+      await cv._cmd({ cmd: 'session.start', provider: 'claude', cwd: '/tmp/tray', mode: 'ask' });
+      const sid = 'tray2';
+      assert.deepEqual([sent.at(-1).self.sent, sent.at(-1).self.sentTop, sent.at(-1).self.v], [unseen(items).text, 5, 'v1aaaaaa']);
+      assert.equal(sent.at(-1).self.sent.split('\n').length, 3, 'one line each');
+      assert.equal(count('waiting'), 1);
+      await cv._cmd({ cmd: 'session.start', provider: 'claude', cwd: '/tmp/tray', mode: 'plan', aside: true });
+      assert.equal(sent.at(-1).self, undefined, 'never a second opinion');
+      cv._feed({ sid, type: 'session.started', provider: 'claude', cwd: '/tmp/tray', mode: 'ask' });
+      tick(); await settle(); tick();
+      // a line, and nothing has moved: it goes alone, and the site is not asked again within the minute
+      await cv._cmd({ cmd: 'session.send', sid, text: 'hello' });
+      assert.equal(sent.at(-1).self, undefined, 'what it began with is what it has');
+      assert.equal(count('waiting'), 1);
+      // something comes from the phone: no line is sent for it
+      const before = sent.length;
+      items.push(thing(6, 'one more, from the train'));
+      await settle(20);
+      assert.equal(sent.length, before, 'an arrival sends nothing by itself');
+      // their next line, a minute on: the site is asked, and the memory goes with the line, carrying the tray
+      clock += 61000;
+      await cv._cmd({ cmd: 'session.send', sid, text: 'next' });
+      assert.deepEqual([sent.at(-1).text, sent.at(-1).self?.sentTop, sent.at(-1).self?.sent], ['next', 6, unseen(items).text]);
+      assert.equal(count('waiting'), 2);
+      await cv._cmd({ cmd: 'session.send', sid, text: 'and again' });
+      assert.equal(sent.at(-1).self, undefined, 'once');
+      // the site does not answer about it: the line goes without, and says nothing of the tray (the engine keeps what it has)
+      clock += 61000; siteDown = true;
+      items.push(thing(7, 'a picture of it', { pics: [{ id: 'pic-gone', bytes: 3 }] }));
+      await cv._cmd({ cmd: 'session.send', sid, text: 'while the site is away' });
+      assert.equal(sent.at(-1).self, undefined);
+      siteDown = false; clock += 61000;
+      await cv._cmd({ cmd: 'session.send', sid, text: 'back' });
+      assert.equal(sent.at(-1).self?.sentTop, 7);
+
+      // THE TOOL. A look: the tray as the site holds it; what was shown whole is marked seen, the rest is said
+      const asked = async (id, op, more = {}) => { cv._feed({ type: 'self.ask', sid, id, op: 'sent', text: typeof op === 'string' ? op : JSON.stringify(op), ...more }); await settle(30); return sent.find((o) => o.cmd === 'self.done' && o.ask === id); };
+      const trayBefore = trayText(structuredClone(items));
+      const look = await asked('t1', { do: 'show' });
+      assert.ok(sent.some((o) => o.cmd === 'self.claim' && o.ask === 't1' && o.sid === sid), 'claimed first');
+      assert.equal(look.ok, true);
+      assert.equal(look.t, undefined, 'nothing was kept: no line is said to the conversation for it');
+      assert.equal(look.text, `${trayBefore}\nMarked seen, each shown whole here: #3, #6. Not whole here: #4, #5, #7. Open one by its number to see all of it, which marks it seen.`);
+      assert.deepEqual(marks(), [[3, 6]]);
+      // the mark moved the tray: their next line carries it as it is now, though the minute is not up
+      await cv._cmd({ cmd: 'session.send', sid, text: 'after the look' });
+      assert.deepEqual([sent.at(-1).self?.sentTop, sent.at(-1).self?.sent.split('\n').map((l) => l.split(' ')[0])], [7, ['#4', '#5', '#7']]);
+      // one opened: each picture asked of the site and handed to y3kode for the conversation's own folder, then marked
+      const open = await asked('t2', { do: 'open', n: 4 });
+      const puts = sent.filter((o) => o.cmd === 'files.put');
+      assert.deepEqual(puts.map((o) => [o.cwd, o.name, o.data]), [['/tmp/tray', 'sent-4-1.jpg', 'AAAA'], ['/tmp/tray', 'sent-4-2.jpg', 'AAAA']]);
+      assert.deepEqual(calls.filter((c) => c[0] === 'pic').map((c) => c[1]), ['pic-a', 'pic-b']);
+      assert.deepEqual([open.ok, open.text.split('\n')], [true, [
+        '#4 · 2026-12-31 09:04 UTC · through a link opened on their phone',
+        '| https://example.com/reel/1 look at how this one moves',
+        'picture 1: `.y3k/attachments/2026-12-31T09-00-00-000Z-ab12-sent-4-1.jpg` (read the file to see it)',
+        'picture 2: `.y3k/attachments/2026-12-31T09-00-00-000Z-ab12-sent-4-2.jpg` (read the file to see it)',
+        'Marked seen.',
+      ]]);
+      assert.deepEqual(marks().at(-1), [4]);
+      // opened again: its pictures are not saved twice, and it says when it was seen
+      const again = await asked('t3', { do: 'open', n: 4 });
+      assert.equal(sent.filter((o) => o.cmd === 'files.put').length, 2);
+      assert.deepEqual(again.text.split('\n'), [
+        '#4 · 2026-12-31 09:04 UTC · through a link opened on their phone · seen in kode 2026-12-31 10:00 UTC',
+        '| https://example.com/reel/1 look at how this one moves',
+        'picture 1: `.y3k/attachments/2026-12-31T09-00-00-000Z-ab12-sent-4-1.jpg` (read the file to see it)',
+        'picture 2: `.y3k/attachments/2026-12-31T09-00-00-000Z-ab12-sent-4-2.jpg` (read the file to see it)',
+      ]);
+      // a long note, whole: every line of it behind its bar
+      const long = await asked('t4', { do: 'open', n: 5 });
+      assert.deepEqual(long.text.split('\n').map((l) => l.slice(0, 13)), ['#5 · 2026-12-', '| a long note', '|', '| with many w', 'Marked seen.']);
+      assert.ok(long.text.includes('with many words '.repeat(30).trim()), 'not cut');
+      // a picture the site does not give, and one y3kode does not save: said, and not called seen
+      const gone = await asked('t5', { do: 'open', n: 7 });
+      assert.deepEqual([gone.ok, gone.text.split('\n').slice(1)], [true, ['| a picture of it', '1 picture, not opened here', 'Picture 1 could not be opened (the site did not give it), so this is not marked seen.']]);
+      items.push(thing(8, '', { pics: [{ id: 'pic-c', bytes: 3 }] }));
+      put = { ok: false, error: 'That file is too large (10 MB at most).', code: 'too-large' };
+      const refused = await asked('t6', { do: 'open', n: 8 });
+      assert.deepEqual(refused.text.split('\n').slice(1), ['(no note)', '1 picture, not opened here', 'Picture 1 could not be opened (That file is too large (10 MB at most).), so this is not marked seen.']);
+      put = null;
+      assert.ok(!marks().flat().includes(7) && !marks().flat().includes(8));
+      // the mark alone; one that is not there; one that is nothing to do
+      assert.deepEqual([(await asked('t7', { do: 'seen', n: 7 })).text, marks().at(-1)], ['#7 is marked seen.', [7]]);
+      const none = await asked('t8', { do: 'seen', n: 99 });
+      assert.deepEqual([none.ok, none.why], [false, 'there is no #99 in what was sent']);
+      const nowhere = await asked('t9', { do: 'open', n: 99 });
+      assert.deepEqual([nowhere.ok, nowhere.why, nowhere.text], [false, 'there is no #99 in what was sent (it may have been taken out)', trayText(structuredClone(items))]);
+      const askedOfSite = calls.length;
+      for (const [id, bad] of [['t10', 'not json'], ['t11', { do: 'remove', n: 3 }], ['t12', { do: 'open' }], ['t13', { do: 'seen', n: '8' }], ['t14', { do: 'send', note: 'x' }]]) assert.equal((await asked(id, bad)).ok, false, id);
+      assert.equal(calls.length, askedOfSite, 'what is not a look, an opening or a mark never reaches the site');
+      // the site away: said; a mark that waited on the computer goes on waiting, and the person is told nothing of it
+      siteDown = true;
+      assert.deepEqual([(await asked('t15', { do: 'show' })).why, (await asked('t16', { do: 'open', n: 8 })).why], ['the site did not answer', 'the site did not answer']);
+      const now = await asked('t17', { do: 'seen', n: 8 });
+      assert.deepEqual([now.ok, now.again, now.why], [false, undefined, 'the site did not answer']);
+      const late = await asked('t18', { do: 'seen', n: 8 }, { late: true });
+      assert.deepEqual([late.ok, late.again], [false, true], 'it goes on waiting');
+      siteDown = false;
+      const lateDone = await asked('t19', { do: 'seen', n: 8 }, { late: true });
+      assert.deepEqual([lateDone.ok, lateDone.text], [true, '#8 is marked seen.']);
+      await new Promise((r) => setTimeout(r, 1650));
+      assert.deepEqual(toasts.filter((m) => /out of reach/.test(m)), [], 'a mark is not a line kept: they see it where they sent the thing from');
+      // y3kode asking for the memory by itself, and a pick-up: the tray goes with both
+      clock += 61000;
+      cv._feed({ type: 'self.want', id: 'g1', sid });
+      await settle(20);
+      const given = sent.find((o) => o.cmd === 'self.give' && o.ask === 'g1');
+      assert.deepEqual([given.self.v, given.self.sentTop, given.self.sent], ['v1aaaaaa', 0, '']);
+      items.push(thing(9, 'for the next one'));
+      clock += 61000;
+      await cv._cmd({ cmd: 'session.resume', provider: 'claude', cwd: '/tmp/tray', sid });
+      assert.deepEqual([sent.at(-1).self.sentTop, sent.at(-1).self.sent], [9, lineOf(items.at(-1))]);
+      // the conversation it became has what that pick-up carried: its first line goes alone
+      await cv._cmd({ cmd: 'session.send', sid: 'tray4', text: 'picked up' });   // (tray3 was the second opinion's)
+      assert.equal(sent.at(-1).self, undefined);
+    } finally {
+      Date.now = realNow;
+      if (hadStore) globalThis.localStorage = realStore; else delete globalThis.localStorage;
+      delete window.y3kCode;
+    }
+  });
+
   await ok('a page loaded over a running conversation finds it (0.3.56): the first hello is asked again with whose page it is, and Continue shows the one that is running', async () => {
     const sent = [];
     const TAG = 'R'.repeat(32), sid = 'reload1', cwd = '/tmp/reloaded';

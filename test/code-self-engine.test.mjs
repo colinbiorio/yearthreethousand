@@ -18,7 +18,7 @@ import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, statSy
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createOrb, SELF_TOOLS, SELF_TOOL_IDS } from '../y3k-code/orb.mjs';
+import { createOrb, SELF_TOOLS, SELF_TOOL_IDS, SENT_TOOL, SENT_TOOL_ID, SENT_TEXT_MAX, sentOp } from '../y3k-code/orb.mjs';
 import { createStore } from '../y3k-code/store.mjs';
 import { createEngine, selfBlock, cleanSelf, SELF_MAX_CHARS, ownerHash, NO_MEMORY } from '../y3k-code/engine.mjs';
 import { createPairing } from '../y3k-code/pair.mjs';
@@ -50,7 +50,7 @@ console.log('the tools:');
 await ok('listed only for a session that carries its memory, and Claude Code is never asked about them', async () => {
   const orb = createOrb({ emit: () => {}, selfOf: (sid) => sid === 'withself' });
   assert.deepEqual((await orb.rpc('plain', rpc('tools/list'))).result.tools.map((t) => t.name), ['orb']);
-  assert.deepEqual((await orb.rpc('withself', rpc('tools/list'))).result.tools.map((t) => t.name), ['orb', 'journal', 'noticed', 'recall', 'checklist']);
+  assert.deepEqual((await orb.rpc('withself', rpc('tools/list'))).result.tools.map((t) => t.name), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'sent']);
   assert.match((await orb.rpc('withself', rpc('initialize', { protocolVersion: '2025-06-18' }))).result.instructions, /Your memory is with you here too/);
   assert.doesNotMatch((await orb.rpc('plain', rpc('initialize', { protocolVersion: '2025-06-18' }))).result.instructions, /memory/);
   const r = await orb.rpc('plain', call('journal', { text: 'a line' }));
@@ -257,7 +257,7 @@ try {
     assert.ok(!/y3k-self|companion-note|a note/.test(sent), 'no block and no note: it is the presence, there is no one to write it a note');
     assert.equal(readIndex(store).find((x) => x.sid === sid)?.selfV, 'v1aaaaaa', 'the index knows which memory it began with');
     const tools = await engine.orb.rpc(sid, rpc('tools/list'));
-    assert.deepEqual(tools.result.tools.map((t) => t.name), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'earlier', 'show', 'thread', 'threads']);
+    assert.deepEqual(tools.result.tools.map((t) => t.name), ['orb', 'journal', 'noticed', 'recall', 'checklist', 'sent', 'earlier', 'show', 'thread', 'threads']);
   });
 
   await ok('a newer memory: the file rewritten, and the next line carries it once, marked again; the same one, nothing', async () => {
@@ -428,7 +428,7 @@ await import(${JSON.stringify(pathToFileURL(FAKE).href)});
     const allow = (en) => (e) => { if (e.type === 'permission.request') en.handle({ cmd: 'permission.answer', sid: e.sid, requestId: e.requestId, decision: 'allow', owner: 'account-a-tag-0001' }); };
     const names = async (en, id) => (await en.orb.rpc(id, rpc('tools/list'))).result.tools.map((t) => t.name);
     const spawned = () => rowsOf(LOGB).filter((x) => x.kind === 'spawn');
-    const WITH = ['orb', 'journal', 'noticed', 'recall', 'checklist', 'earlier', 'show', 'thread', 'threads'];
+    const WITH = ['orb', 'journal', 'noticed', 'recall', 'checklist', 'sent', 'earlier', 'show', 'thread', 'threads'];
     const made = [];
     const up = (en) => { made.push(en); return en; };
     // (a busy computer: a pick-up is a restart's wait, an ask and a coder's start)

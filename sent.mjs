@@ -19,9 +19,10 @@ import { readFileSync, writeFileSync, renameSync, mkdirSync, readdirSync, unlink
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { looksSecret } from './code-handoff.mjs';
-import { cleanNote, linksIn, withoutLinks, NOTE_MAX, LINKS_MAX, PICS_MAX, PIC_BYTES, VIAS } from './src/send-ops.mjs';
+import { cleanNote, linksIn, withoutLinks, NOTE_MAX, LINKS_MAX, PICS_MAX, PIC_BYTES, VIAS, howItCame, lineOf, unseen, wholeText } from './src/send-ops.mjs';
 
-export { cleanNote, linksIn, NOTE_MAX, LINKS_MAX, PICS_MAX, PIC_BYTES, VIAS };   // the rules the page shares (one note, its links, its pictures)
+// the rules the page shares (one note, its links, its pictures), and how the coder reads one (its line, the whole)
+export { cleanNote, linksIn, NOTE_MAX, LINKS_MAX, PICS_MAX, PIC_BYTES, VIAS, howItCame, lineOf, wholeText };
 
 const DATA_DIR = process.env.DATA_DIR || fileURLToPath(new URL('.', import.meta.url)).replace(/[\\/]$/, '');
 const FILE = join(DATA_DIR, '.sent.json');
@@ -143,35 +144,11 @@ export function noteRoom(presenceId, n, how, now = Date.now()) {
   return change(presenceId, (items) => { const it = items.find((x) => x.n === Number(n)); if (!it) return null; it.room = { how: ['clip', 'shelf', 'start'].includes(how) ? how : 'none', t: now }; return { says: {} }; });
 }
 
-const cut = (s, max) => { const t = String(s).replace(/\s+/g, ' ').trim(); return t.length > max ? t.slice(0, max - 1).trimEnd() + '…' : t; };
-const stamp = (t) => { const d = new Date(t).toISOString(); return `${d.slice(0, 10)} ${d.slice(11, 16)} UTC`; };
-export const howItCame = (it) => (it.via === 'typed' ? `typed on their ${it.from}` : it.via === 'share' ? `shared from another app on their ${it.from}` : `through a link opened on their ${it.from}`);
-const picsOf = (it) => (it.pics?.length ? ` [${it.pics.length} picture${it.pics.length === 1 ? '' : 's'}]` : '');
-
-/** One line of one thing, as the coder reads it: number, when, how it came, the note cut to `max`. */
-export const lineOf = (it, max = 280) => `#${it.n} · ${stamp(it.t)} · ${howItCame(it)}${picsOf(it)}${it.note ? ': ' + cut(it.note, max) : ''}`;
-
+// (How the coder reads one, its line and the whole: src/send-ops.mjs, which kode's page runs too for the coder's tool.)
 /** What kode has not seen yet, for the coder's memory: newest last, each cut, a count of the rest ('' when nothing waits). */
-export function unseenText(presenceId, max = 2400) {
-  const waiting = trayOf(presenceId).items.filter((it) => !it.seen?.kode);
-  if (!waiting.length) return '';
-  const lines = [];
-  let room = max - 60;
-  for (let i = waiting.length - 1; i >= 0; i--) {   // from the newest back, while there is room
-    const line = lineOf(waiting[i]);
-    if (line.length + 1 > room) break;
-    lines.unshift(line); room -= line.length + 1;
-  }
-  const more = waiting.length - lines.length;
-  return (more ? `(${more} older, not shown here)\n` : '') + lines.join('\n');
-}
+export const unseenText = (presenceId, max = 2400) => unseen(trayOf(presenceId).items, max).text;
 /** The number of the newest one kode has not seen (0 when nothing waits): it only grows when something new has come. */
 export const unseenTop = (presenceId) => trayOf(presenceId).items.filter((it) => !it.seen?.kode).at(-1)?.n || 0;
-
-/** One whole, as the coder's tool opens it. */
-export function wholeText(it) {
-  return [`#${it.n} · ${stamp(it.t)} · ${howItCame(it)}`, it.note || '(no note)', it.links?.length ? 'links: ' + it.links.join(' ') : '', it.pics?.length ? `${it.pics.length} picture${it.pics.length === 1 ? '' : 's'}` : ''].filter(Boolean).join('\n');
-}
 
 /** A picture's file for its owner's door: { file, size } or null. The id must be one of this presence's own. */
 export function picOf(presenceId, id) {

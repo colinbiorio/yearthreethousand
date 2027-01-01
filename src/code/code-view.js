@@ -37,6 +37,7 @@ import { createVoicer, forVoice, getRank, setRank, rankName, rankLine, mask } fr
 import { DEFAULT_PRESENCE_NAME } from '../presence-name.mjs';
 import { createChecklist, WHY_AI } from './checklist.js';
 import { listText, itemText } from '../checklist-ops.mjs';
+import { unseen, wholeInLine, wholeText, trayText } from '../send-ops.mjs';
 import { createDeck, DECK_KEY } from './deck.js';
 import { createSteps } from './steps.js';
 import { noteKode, kodeWas } from '../ship.js';
@@ -652,7 +653,11 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
 
   async function cmd(obj) {
     if (!transport) return { ok: false, error: 'Not connected to y3kode on this computer.', code: 'offline' };
-    return transport.cmd(await withSelf(obj));
+    const o = await withSelf(obj);
+    const r = await transport.cmd(o);
+    // (y3kode 0.3.87) a conversation begun or picked up with what was sent in its memory: that is what it has from here
+    if (r?.ok && r.sid && typeof o?.self?.sent === 'string' && (o.cmd === 'session.start' || o.cmd === 'session.resume')) trayHad.set(r.sid, o.self.sent);
+    return r;
   }
 
   // `late`: an event that was held (see refreshHello, loadInto). Others with
@@ -4079,17 +4084,91 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!selfOn()) return o;
     if ((o.cmd === 'session.start' || o.cmd === 'session.resume') && !o.aside) {
       const me = await freshSelf(SELF_FRESH_MS);
-      if (me) o = { ...o, self: me, owner: selfBind || o.owner };
+      // (y3kode 0.3.87) with what their person sent and it has not seen: a section of the memory it begins with
+      const tray = me ? await freshTray() : null;
+      if (me) o = { ...o, self: tray ? { ...me, sent: tray.text, sentTop: tray.top } : me, owner: selfBind || o.owner };
     } else if (o.cmd === 'session.send' && o.sid) {
       const s = S.sessions.get(o.sid);
       const sent = selfSent.get(o.sid);
       const due = !!s?.compactedAt && s.compactedAt > (s.selfAt || 0);
       const me = await freshSelf(due ? 0 : SELF_STALE_MS);
-      if (me && (due || (sent && sent !== me.v))) { o = { ...o, self: me }; if (s) s.selfAt = Date.now(); }
+      // (y3kode 0.3.87) and what their person sent from the phone since, when it is not what this conversation last had
+      const tray = me ? await freshTray() : null;
+      const moved = !!tray && trayHad.get(o.sid) !== tray.text;
+      if (me && (due || moved || (sent && sent !== me.v))) { o = { ...o, self: tray ? { ...me, sent: tray.text, sentTop: tray.top } : me }; if (s) s.selfAt = Date.now(); }
       if (me) selfSent.set(o.sid, me.v);
+      if (tray) trayHad.set(o.sid, tray.text);
     }
     if (o.self && o.owner == null && selfBind) o.owner = selfBind;
     return o;
+  }
+  // WHAT THEIR PERSON SENT FROM THE PHONE (y3kode 0.3.87; the site's sent.mjs). The memory's own version does not move
+  // when something is sent, so a line would go without it until the memory was next read, twenty minutes or a
+  // compaction later. Before a line goes the tray is asked about, at most once a minute and never waited for longer
+  // than a moment; when it is not what this conversation's engine last had from here, the memory goes with the line,
+  // carrying it. The engine says what is new to the coder in a few lines, once (engine.mjs sentNote), and says nothing
+  // when one was only seen or taken out. An arrival sends nothing by itself: it rides a line that was going anyway.
+  const SENT_ENGINE = '0.3.87';
+  const TRAY_FRESH_MS = 60 * 1000, TRAY_WAIT_MS = 1500;
+  let trayKnown = null, trayAsked = 0;
+  const trayHad = new Map();     // sid → the tray's words that conversation's engine last had from this page
+  const sentFiles = new Map();   // sid:n → where that thing's pictures were saved for the coder (they are saved once)
+  async function freshTray() {
+    if (!link?.sentWaiting || !versionAtLeast(hello?.version, SENT_ENGINE)) return null;
+    if (Date.now() - trayAsked < TRAY_FRESH_MS) return trayKnown;
+    trayAsked = Date.now();
+    // (an answer that comes after the moment is kept for the next line)
+    const asked = Promise.resolve(link.sentWaiting()).then((w) => { if (w && typeof w.text === 'string') trayKnown = { text: w.text, top: Number.isInteger(w.top) ? w.top : 0 }; }).catch(() => {});
+    await Promise.race([asked, new Promise((r) => setTimeout(r, TRAY_WAIT_MS))]);
+    return trayKnown;
+  }
+  // WHAT THEIR PERSON SENT IT (y3kode 0.3.87; asked by the coder's `sent` tool, y3k-code/orb.mjs): a look at the tray, one
+  // opened whole, or one marked seen. What the coder was shown whole is seen: the site keeps when, and the send sheet
+  // shows it to the person. A picture is handed to y3kode as the composer hands one (files.put: the conversation's own
+  // folder, under .y3k/attachments/). Called by answerSelf, below, once the ask is claimed: `done` answers it.
+  async function answerSent(e, done) {
+    let op = null;
+    try { op = JSON.parse(e.text); } catch { /* not one */ }
+    const away = 'the site did not answer';
+    if (!op || !link.sent) return done({ ok: false, why: 'what was sent cannot be reached from this page' });
+    if (!['show', 'open', 'seen'].includes(op.do) || (op.do !== 'show' && !(Number.isInteger(op.n) && op.n > 0))) return done({ ok: false, why: 'that is not something to do with what was sent' });
+    const mark = async (ns) => { const m = await link.sent({ do: 'seen', ns }); if (m?.ok) { trayAsked = 0; selfData = null; } return m; };
+    if (op.do === 'seen') {
+      const m = await mark([op.n]);
+      // (one that waited on the computer: where the site is not reached it waits on; the person is not told of a
+      // mark in a line of its own, they see it where they sent the thing from)
+      if (e.late === true && (!m || m.unreached)) return done({ ok: false, again: true, why: away });
+      return done(m?.ok ? { ok: true, text: `#${op.n} is marked seen.` } : { ok: false, why: String((m && (m.why === 'none' ? `there is no #${op.n} in what was sent` : m.error)) || away).slice(0, 300) });
+    }
+    const r = await link.sent(null);
+    if (!r?.ok || !Array.isArray(r.items)) return done({ ok: false, why: away });
+    if (op.do === 'show') {
+      const u = unseen(r.items, 3000);
+      const whole = u.shown.filter((it) => wholeInLine(it)).map((it) => it.n), rest = u.shown.filter((it) => !wholeInLine(it)).map((it) => `#${it.n}`);
+      const m = whole.length ? await mark(whole) : null;
+      const said = [
+        !whole.length ? '' : m?.ok ? `Marked seen, each shown whole here: ${whole.map((n) => `#${n}`).join(', ')}.` : 'They could not be marked seen just now.',
+        rest.length ? `Not whole here: ${rest.join(', ')}. Open one by its number to see all of it, which marks it seen.` : '',
+        u.more ? 'The older ones show once these are seen.' : '',
+      ].filter(Boolean).join(' ');
+      return done({ ok: true, text: `${trayText(r.items)}${said ? `\n${said}` : ''}` });
+    }
+    const it = r.items.find((x) => x.n === op.n);
+    if (!it) return done({ ok: false, why: `there is no #${op.n} in what was sent (it may have been taken out)`, text: trayText(r.items) });
+    const key = `${e.sid}:${it.n}`, files = sentFiles.get(key)?.slice() || [];
+    let trouble = '';
+    for (let i = files.length; i < (it.pics?.length || 0); i++) {
+      const cwd = S.sessions.get(e.sid)?.cwd;
+      const data = cwd && link.sentPic ? await link.sentPic(it.pics[i].id) : null;
+      let f = null;
+      try { f = data ? await cmd({ cmd: 'files.put', cwd, name: `sent-${it.n}-${i + 1}.jpg`, data }) : null; } catch { /* said below */ }
+      if (!f?.ok) { trouble = !cwd ? 'this page does not know the conversation\'s folder' : !data ? 'the site did not give it' : String(f?.error || 'it was not saved').slice(0, 200); break; }
+      files.push(f.path);
+    }
+    if (files.length) sentFiles.set(key, files.slice());
+    const m = trouble ? null : await mark([it.n]);
+    const tail = trouble ? `Picture ${files.length + 1} could not be opened (${trouble}), so this is not marked seen.` : !m?.ok ? 'It could not be marked seen just now.' : it.seen?.kode ? '' : 'Marked seen.';
+    return done({ ok: true, text: `${wholeText(it, files)}${tail ? `\n${tail}` : ''}` });
   }
   // The coder keeps a line or recalls (its own tools, y3k-code/orb.mjs): every page of the account hears the ask, the
   // first to claim it answers, so a line is kept once.
@@ -4114,12 +4193,13 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   async function giveSelf(e) {
     if (!e.id || !engineHasSelf()) return;
     const ask = String(e.id).slice(0, 20);
-    let me = null;
-    try { me = selfOn() ? await freshSelf(SELF_FRESH_MS) : null; } catch { /* none to give */ }
-    cmd(me ? { cmd: 'self.give', ask, self: me } : { cmd: 'self.give', ask, none: true }).catch(() => {});
+    let me = null, tray = null;
+    // (y3kode 0.3.87: with what their person sent and it has not seen, as a start from here carries it)
+    try { me = selfOn() ? await freshSelf(SELF_FRESH_MS) : null; tray = me ? await freshTray() : null; } catch { /* none to give */ }
+    cmd(me ? { cmd: 'self.give', ask, self: tray ? { ...me, sent: tray.text, sentTop: tray.top } : me } : { cmd: 'self.give', ask, none: true }).catch(() => {});
   }
   async function answerSelf(e) {
-    if (!['journal', 'noticed', 'recall', 'checklist'].includes(e.op) || !e.id || !e.sid) return;
+    if (!['journal', 'noticed', 'recall', 'checklist', 'sent'].includes(e.op) || !e.id || !e.sid) return;
     if (!selfOn()) return;
     const c = await cmd({ cmd: 'self.claim', ask: String(e.id).slice(0, 20), sid: e.sid, page: PAGE_ID });
     if (!c?.ok) return;
@@ -4142,6 +4222,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
       return done(r?.ok ? { ok: true, text: `${one ? `${one}\n\n` : ''}${listText(r.list, 3200)}` }
         : { ok: false, why: (r && (WHY_AI[r.why] || r.error)) || 'the site did not answer', ...(r?.list ? { text: listText(r.list) } : {}) });
     }
+    if (e.op === 'sent') return answerSent(e, done);   // (0.3.87: what their person sent it, above)
     const r = await link.keep(e.op, e.text);
     if (e.late === true && r.unreached) return done({ ok: false, again: true, why: 'the site could not be reached' });
     selfData = null;   // the memory moved: the next carry reads it again

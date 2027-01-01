@@ -1485,6 +1485,27 @@ const codeLink = {
       return { ...d, ok: r.ok && d.ok !== false, ...(r.status >= 500 ? { unreached: true } : {}) };
     } catch { return null; }
   },
+  // (kode, before a line goes: only what the coder has not seen, as it reads it, and the newest one's number → { text, top } or null)
+  async sentWaiting() {
+    if (!myPresence || !account) return null;
+    try {
+      const r = await fetch('/api/sent?only=waiting&as=' + encodeURIComponent(account.id), { cache: 'no-store' });
+      const d = await r.json().catch(() => ({}));
+      return r.ok && !reloaded(d) && d.waiting && typeof d.waiting.text === 'string' ? d.waiting : null;
+    } catch { return null; }
+  },
+  // (kode, when the coder opens one: a picture of it, as the base64 y3kode is handed a file in → null when it is not there)
+  async sentPic(id) {
+    if (!myPresence || !account) return null;
+    try {
+      const r = await fetch(`/api/sent/pic?as=${encodeURIComponent(account.id)}&id=${encodeURIComponent(id)}`, { cache: 'no-store' });
+      if (!r.ok || !/^image\/jpeg/.test(r.headers.get('content-type') || '')) return null;
+      const b = new Uint8Array(await r.arrayBuffer());
+      let s = '';
+      for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000));
+      return btoa(s);
+    } catch { return null; }
+  },
   async keep(kind, text) {
     if (!myPresence || !account) return { ok: false, why: 'no presence' };
     try {
