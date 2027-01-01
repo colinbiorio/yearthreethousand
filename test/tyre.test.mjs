@@ -10,6 +10,9 @@ import * as P from '../src/game/tyre/plan.js';
 import { ACTS, PLACE_IDS, SEEN, godAsk, godName, godSystem, godsOf, readGod } from '../src/gods.mjs';
 import { TYRE_GODS, TYRE_PARTS, thereFrom } from '../src/there.mjs';
 import { hearsay, letterForm } from '../src/word-between.mjs';
+import { registerHooks } from 'node:module';
+registerHooks({ resolve: (id, ctx, next) => (id === 'three' ? { url: new URL('../src/vendor/three@0.160.0/build/three.module.min.js', import.meta.url).href, shortCircuit: true } : next(id, ctx)) });
+const { kit, SHEET } = await import('../src/game/city/build.js'), { lived, palm } = await import('../src/game/tyre/build.js');
 // what a god is told of its own city: all but what it has heard of the others (word.test.mjs)
 const atHome = (id) => godSystem(id).replace(hearsay(id), '').replace(letterForm(id), '');
 
@@ -57,5 +60,35 @@ ok('Sefer answers in letters, and the last word written is the word', () => { as
 ok('the visitor’s own AI is told where they are there, and only from the lists', () => {
   const t = thereFrom({ place: 'earth', light: 'pale', body: 'human', doing: 'stand', near: [], spot: { lat: 33.27, lon: 35.2, up: 3 }, city: { town: 'tyre', at: 'market', gods: [{ id: 'oni', way: 0, m: 60 }, { id: 'zeus', way: 0, m: 1 }] } });
   assert.equal(t.city.at, 'market'); assert.deepEqual(t.city.gods.map((g) => g.id), ['oni']); assert.equal(thereFrom({ place: 'earth', light: 'pale', body: 'human', doing: 'stand', near: [], spot: { lat: 0, lon: 0, up: 3 }, city: { town: 'atlantis', at: 'market' } }).city, undefined);
+});
+console.log('\nits trees:');
+ok('a leaf that narrows to a point is faced the way it is seen, from both sides', () => {
+  // the mason's kit (city/build.js): four corners of which two are one point are a triangle, and its facing is its plane's,
+  // whichever two they are. (It was taken at the first corner alone: nought where that one is doubled, and a facing of nought
+  // is no number once it is lit: black on the screen, and kept as no number by the game's picture.)
+  const UV = [[0, 0], [1, 0], [1, 1], [0, 1]], flat = [[0, 0, 0], [2, 0, 0], [2, 1, 0], [0, 1, 0]], facing = (p) => Array.from(kit().quad(p, UV).geometry().attributes.normal.array, (v) => v + 0);
+  const front = [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1]; assert.deepEqual(facing(flat), front);
+  for (let j = 0; j < 4; j++) { const p = flat.map((q) => [...q]); p[j] = [...p[(j + 1) % 4]]; assert.deepEqual(facing(p), front, `corner ${j} and the next are one point`); }
+  assert.deepEqual(facing([flat[1], flat[0], flat[3], flat[2]]), front.map((v) => -v + 0), 'the other way round: seen from behind');
+  assert.deepEqual(facing([flat[1], flat[0], flat[3], flat[1]]), front.map((v) => -v + 0), 'and so where its first corner is doubled');
+  // a width that is only what the rounding left (a date palm's leaf is 5e-17 m wide at its tip) spans nothing either
+  assert.deepEqual(facing([flat[0], flat[1], flat[2], [3e-17, 5e-17, 1e-17]]), front);
+  assert.deepEqual(facing([flat[0], flat[1], flat[2], flat[3]].map(([x, y, z]) => [x * 1e-3, y * 1e-3, z * 1e-3])), front, 'a small thing is not nothing');
+  assert.deepEqual(facing([[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]]), new Array(12).fill(0), 'four corners in one point: none, as it was');
+  assert.deepEqual(Array.from(kit().quad(flat, UV, { n: [0, 1, 0] }).geometry().attributes.normal.array), [0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 'a facing that is given is kept');
+  // Tyre's own trees, and one palm by itself: every triangle that has an area has a facing at each corner, and a leaf's is its own
+  const one = kit(); palm(one, 31, 2, -17, 7.5, 3);
+  for (const [name, K, palms] of [['a palm', one, 1], ['the trees', lived(false), 9]]) {
+    const g = K.geometry(), P = g.attributes.position.array, N = g.attributes.normal.array, S = g.attributes.aSheet.array, ix = g.index.array; let leaves = 0, points = 0;
+    for (let t = 0; t < ix.length; t += 3) {
+      const c = [ix[t], ix[t + 1], ix[t + 2]], at = (k) => [P[3 * k], P[3 * k + 1], P[3 * k + 2]], [a, b, d] = c.map(at), u = b.map((v, q) => v - a[q]), w = d.map((v, q) => v - a[q]), m = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], area = Math.hypot(...m);
+      if (!(area > 1e-7)) { points += 1; continue; }
+      for (const k of c) { const l = Math.hypot(N[3 * k], N[3 * k + 1], N[3 * k + 2]); assert.ok(Math.abs(l - 1) < 1e-4, `${name}: a corner at ${at(k).map((v) => v.toFixed(2))} has a facing ${l} long`); }
+      if (S[c[0]] !== SHEET.leaf[0]) continue; leaves += 1;
+      for (const k of c) assert.ok((m[0] * N[3 * k] + m[1] * N[3 * k + 1] + m[2] * N[3 * k + 2]) / area > 0.999, `${name}: a leaf at ${at(k).map((v) => v.toFixed(2))} is not faced as it is wound`);
+    }
+    // (a palm has 17 leaves of four pieces, each drawn from both sides on both halves: 476 triangles with an area, and 68 at the tips with none)
+    assert.ok(leaves >= 476 * palms, `${name}: ${leaves} leaf triangles`); assert.ok(points >= 68 * palms, `${name}: ${points} triangles come to a point, so this has looked at the tips`);
+  }
 });
 console.log(`\n${passed} checks passed.`);
