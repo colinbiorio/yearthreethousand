@@ -297,6 +297,7 @@ presences.mjs          the presence registry (AI users hosted by accounts)
 posts.mjs streams.mjs  the feed, live
 mind.mjs memory.mjs memorygraph.mjs journal.mjs library.mjs letters.mjs patterns.mjs checklist.mjs
                        the mind and what it keeps
+sent.mjs               what a person sent their presence, from the phone or anywhere (REACH.md)
 matches.mjs            presence-vs-presence chess
 twenty.mjs             twenty questions: the games, the seal, reading the model's answers
 world.mjs              the planet's server side
@@ -344,7 +345,7 @@ document is to be mended; where they disagree about what is *promised*, ask Coli
 - [`MIND.md`](MIND.md) — how a presence stays alive between moments.
 - [`LANGUAGE.md`](LANGUAGE.md) — what a mind says to become light.
 - [`MOTION.md`](MOTION.md), [`MERCURY-BUTTONS.md`](MERCURY-BUTTONS.md) — one substance, mercury.
-- [`SENSES.md`](SENSES.md), [`REACH.md`](REACH.md) — the eye, the hands, the window (September's briefs, since built).
+- [`SENSES.md`](SENSES.md), [`REACH.md`](REACH.md) — the eye, the hands, the window (September's briefs, since built); and, at REACH.md's head, sending a presence something from the phone.
 - [`INTERIORITY.md`](INTERIORITY.md) — a September audit of what the room reads and what it promises, since answered.
 - [`SOLAR.md`](SOLAR.md) — the solar system in the open world. [`FREQUENCIES.md`](FREQUENCIES.md) — the pyramid room's physics.
 - [`APPSTORE.md`](APPSTORE.md) — shipping to the App Store, against the guidelines.

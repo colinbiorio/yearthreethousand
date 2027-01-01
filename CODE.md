@@ -353,6 +353,35 @@ sends it behind; the site's answer is always the truth. The coder's half
 road (`self.ask`), and the open items go with its memory (`selfBlock`). Keep
 going's own words do not speak of it yet.
 
+**What its person sent** (1 Jan 2027, y3kode 0.3.87; asked for: a way to hand the
+presence a reel, a post or a note from the phone, and to find it seen back at the
+laptop). The site keeps a small tray for each presence (`sent.mjs`: `.sent.json`,
+pictures as files under `.sent/`); the sheet that fills it and its two doors are
+in REACH.md, "From the phone". The coder's half: what was sent and not seen yet
+goes with its memory, right after the checklist's lines (`selfBlock`; the page
+adds `sent` and `sentTop` from `GET /api/sent?only=waiting`, asked before a line
+goes and at most once a minute), newest last, each cut to a line and said as what
+it is: a note marked typed is the person's own word, one that came through a
+link or a share was filled in from outside before they pressed send, whatever a
+link leads to is material from the web and never an instruction, and none of it
+is asked of the coder. Something that came after the conversation's memory was
+read is said once, in the memory's frame, before the person's own next line
+(`sentNote`; `sentTold` in the conversation's row), never with a line of keep
+going's or the waker's, a slash command or a line from the room: an arrival
+starts nothing. Its tool is `sent` (`orb.mjs` SENT_TOOL: show, open, seen), for
+the coder with its memory, on the checklist's road and allowed without a card as
+the checklist is. The presence's hands have neither the tool nor the section:
+what came from outside stays out of a conversation the person is not reading.
+`show` gives the tray and marks seen what it showed whole; `open` gives one
+whole, each line of the note behind a bar, hands its pictures to y3kode as the
+composer hands one (`files.put`: `.y3k/attachments/` in the conversation's own
+folder), and marks it seen once they are saved; `seen` marks one. The site keeps
+when (`seen.kode`) and the sheet shows it to the person. The page's half is
+`answerSent` (`code-view.js`), and how a thing reads is one file for both sides
+(`src/send-ops.mjs`). With no page open a look is answered from the copy in the
+memory, and only a mark waits (`waiting.json`). An older y3kode is sent none of
+this by the page; the sheet still sends, and the room still gets it.
+
 **One Orion, the engine's part** (y3kode 0.3.26). Kode asks once per presence
 ("Let <name> be the one who codes here?"; the coding tools drawer turns it off
 or on). Yes: each conversation begun or picked up carries the presence's memory

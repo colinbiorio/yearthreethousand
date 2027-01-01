@@ -1,4 +1,4 @@
-# FROM THE PHONE: SEND IT SOMETHING (31 December 2026)
+# FROM THE PHONE: SEND IT SOMETHING (1 January 2027)
 
 This part is current. The brief below it is history.
 
