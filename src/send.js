@@ -9,7 +9,7 @@
 // has been drawn in front of the person (send-ops.mjs mayPress); and a box filled from outside is shown whole, under a
 // line that says so, with the button asleep for a moment more. The box grows to what it holds instead of scrolling
 // inside itself, so the send button comes after every line of it.
-import { cleanNote, mayPress, whereItWent, rowWords, NOTE_MAX, PICS_MAX, PIC_SIDE, PIC_AIM, ARM_MS } from './send-ops.mjs';
+import { cleanNote, mayPress, whereItWent, rowWords, LIST_FOOT, NOTE_MAX, PICS_MAX, PIC_SIDE, PIC_AIM, ARM_MS } from './send-ops.mjs';
 import { shrinkPicture } from './picture.js';
 
 const SHOWN = 4;   // things in the list before "show all"
@@ -131,7 +131,7 @@ export function createSend({ $, road, who, touch = false, now = () => performanc
     });
     const more = newest.length - shown.length;
     const head = el('h3', null, 'sent lately');
-    const foot = el('p', 'send-list-foot', 'remove takes one out of this list and out of kode. what its room already holds of it stays there.');
+    const foot = el('p', 'send-list-foot', LIST_FOOT);
     const kids = [head, ...rows];
     if (more > 0) { const b = el('button', 'login-alt send-more', `show all ${newest.length}`); b.type = 'button'; b.addEventListener('click', () => { all = true; paint(); }); kids.push(b); }
     kids.push(foot);

@@ -102,6 +102,10 @@ export function whenShort(t, now = Date.now()) {
   return d.getFullYear() === n.getFullYear() && d.getMonth() === n.getMonth() && d.getDate() === n.getDate() ? hm : `${d.getDate()} ${MONTHS[d.getMonth()]} ${hm}`;
 }
 export const HOW = { typed: 'written here', share: 'shared', link: 'from a link' };
+/** Under the list: what taking one out does, and where kode shows one at all (the sheet cannot know what the
+ *  person's computer runs, or whether their presence codes as itself there: both are chosen on that computer). */
+export const SEES_FROM = '0.3.87';   // the first y3kode whose coder is shown what was sent (src/code/code-view.js SENT_ENGINE; test/send.test.mjs holds the two together)
+export const LIST_FOOT = `remove takes one out of this list and out of kode. what its room already holds of it stays there. kode shows a thing where your presence codes as itself, with y3kode ${SEES_FROM} or newer.`;
 /** One thing in the list, in words: its head, whether kode has seen it, what its room has of it. */
 export function rowWords(it, now = Date.now()) {
   const pics = it.pics?.length || 0;

@@ -96,6 +96,12 @@ await ok('where it went is said with the presence\'s own name, and promises noth
   assert.match(seen.head, /^#4 · \d\d? (nov|dec) \d\d:\d\d · from a link$/, 'another day says its day');
   assert.match(seen.seen, /^seen in kode · \d\d:\d\d$/);
   assert.equal(ops.rowWords({ n: 5, t: 1, via: 'typed', pics: [{}], seen: {}, room: { how: 'none' } }).room, 'its room: told only that pictures came');
+  // under the list: where kode shows a thing at all (the sheet cannot know what the person's computer runs), with the
+  // number kode's own page goes by
+  assert.match(ops.LIST_FOOT, /kode shows a thing where your presence codes as itself, with y3kode 0\.3\.\d+ or newer\.$/);
+  assert.ok(ops.LIST_FOOT.includes(`y3kode ${ops.SEES_FROM} or newer`));
+  assert.ok(readFileSync(new URL('../src/code/code-view.js', import.meta.url), 'utf8').includes(`const SENT_ENGINE = '${ops.SEES_FROM}';`), 'the sheet and kode name the same y3kode');
+  assert.ok(readFileSync(new URL('../src/send.js', import.meta.url), 'utf8').includes("el('p', 'send-list-foot', LIST_FOOT)"), 'and the list ends with it');
 });
 
 console.log('\nthe sheet:');

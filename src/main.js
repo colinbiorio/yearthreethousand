@@ -2286,10 +2286,11 @@ function chipLine() {
 // It also waits out a hidden tab, the entrance (body.gated: Settings is out of
 // reach from the card, so the toast would point at nothing), and the sheets
 // that sit above Settings (a post, a profile, a new presence), where a click
-// would open Settings underneath them.
+// would open Settings underneath them. And the send sheet (1 Jan 2027): there
+// it stood on the send button.
 const noticeBusy = () => document.hidden || document.body.classList.contains('gated')
   || $('toast').classList.contains('show')
-  || Boolean(document.querySelector('.create-modal.open, .profile-modal.open, .compose-modal.open, #send-modal.open'));   // (and the send sheet: it stood on its send button)
+  || Boolean(document.querySelector('.create-modal.open, .profile-modal.open, .compose-modal.open, #send-modal.open'));
 createStepNotice(gfx, {
   say: (line) => toastTo(line, 9000, () => settings.open('graphics')),
   graphicsOpen: () => settings.showing() === 'graphics',
