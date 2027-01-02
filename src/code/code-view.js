@@ -1030,7 +1030,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // frame's sides: a ⊢ and a ⊣. (It wore a thin ring of its own, inside the frame.)
     // (slice 5; Colin, 1 Dec 2026: "the edges of the intersection are 90 deg instead of curving, flowing into one
     // another"): its ends flow into the frame's sides, curving (mercury-buttons.js, a divider's `tee`)
-    // (2 Jan 2027, the ask: the T where the line meets the frame's sides is to be clean and continuous, one flow):
+    // (2 Jan 2027: the T where the line meets the frame's sides is to be one unbroken body of metal, with no seam):
     // the line is no longer a ring of its own laid against the frame's, it is a crossbar the frame pours as part of
     // itself (liquid.bar), one body of metal through the join. Where the frame cannot take it, the line's own ring.
     lineMetal(true);

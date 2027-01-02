@@ -86,6 +86,13 @@ one another and meet along the band's middle, the crest.
   two outlines laid against each other. kode's divider under its top band is
   one (`code-view.js`); where there is no frame to take it, it keeps its own
   line. `frameField` is the same distance in JS, for the pointer and the tests.
+- **A crossbar lies over the whole room**, since it is drawn in the frame's
+  canvas. So kode takes its line back into its own ring, inside the pane, while
+  something of its own lies across it (the finder, a picture opened large, its
+  question, a window carried over the toolbar), and hands it to the frame again
+  when that is gone: `lineCovered` asks the page what is on top at eleven
+  points along the line. What hangs on `document.body` is above the frame
+  already.
 - **The strips** (`layStrips`). A fine frame is drawn and copied only where its
   metal can be: a square at each corner, a strip along each side and each
   crossbar, in pieces of at most 1024 by 256. The viewport is the whole

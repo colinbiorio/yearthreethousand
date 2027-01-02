@@ -612,11 +612,14 @@ The memory dial is a gauge, not a glyph. For a new one: a drawing in `DRAW` (or 
   (`cfg.ramp`: up to eight colours along a body), and the bead takes the colour where it sits (`handle.setTint`). The
   range itself keeps its keys and its name, unseen over them.
 - **The top box in the frame**: the toolbar spans the room the frame leaves, from the frame's top line down. Its edge
-  into the room is one line poured on the frame's own recipe, its ends under the frame's sides: a ⊢ and a ⊣. Its
-  ends flow into the frame's sides with curved fillets above and below, not square corners (slice 5: the material's
-  divider can meet an upright at each end, smooth-unioned, `tee`). Narrow, where the toolbar sits under the orb's band,
-  a second line closes it above. The transcript starts below the line's whole width and fades out before it as it
-  scrolls, so nothing reads as slid under the bar.
+  into the room is one line, its ends under the frame's sides: a ⊢ and a ⊣. Since 2 Jan 2027 the line is the frame's
+  own crossbar (`liquid.bar`, `lineMetal`): one shape and one shine with the border, its ends flowing into the sides
+  through curved fillets above and below (MERCURY-BUTTONS.md "The long rings, and a frame's crossbars"). Where there
+  is no frame to take it, and while something of kode's own lies across it (the finder, a picture opened large, its
+  question, a window carried over the toolbar: `lineCovered`), it is its own line on the frame's recipe, as it was
+  from slice 5 (the material's divider meets an upright at each end, smooth-unioned, `tee`). Narrow, where the toolbar
+  sits under the orb's band, a second line closes it above. The transcript starts below the line's whole width and
+  fades out before it as it scrolls, so nothing reads as slid under the bar.
 - **A switch that is on glows** in its own colour behind its glyph, breathing, where a dot sat (slice 5; Colin, 1 Dec
   2026: "an ambient glow would look nicer"): keep going's green, burn's ember, rapid's electric sky, ultracode's
   violet. The chat bar's marks do the same: the komputer alive in Orion's violet, the dance in the whole spectrum,
