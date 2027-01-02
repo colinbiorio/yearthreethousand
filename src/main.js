@@ -2156,6 +2156,11 @@ $('nav-code')?.addEventListener('click', openCodeRoom);
 // of the two places a sent thing reaches), on a phone too, where kode's own glyph is not shown. The sheet's module is
 // fetched when it is first opened.
 let sendOpenTo = false;   // kode's rollout lets this account in (revealSend)
+// ONE SHEET, HOWEVER MANY OPENINGS ASK FOR IT BEFORE IT HAS COME (2 Jan 2027, the second reading). What is kept is the
+// PROMISE of the sheet, from the first opening on. Two openings that overlapped while its module was on its way (a
+// link's door, and the person's own tap on the card) each made a sheet on the same elements, and the second knew
+// nothing of what the first had filled in: one press was heard by both, and what a link had brought went as typed,
+// with no wait. Every opening now waits for the same one. A fetch that failed is forgotten, so the next one tries again.
 let sendSheet = null;
 function paintSendCard() {
   const card = $('seg-send');
@@ -2166,14 +2171,14 @@ function paintSendCard() {
 }
 async function openSend(door = null) {
   if (!account || !myPresence) return false;
-  try {
-    sendSheet ||= (await import('./send.js')).createSend({
-      $, road: (body) => codeLink.sent(body), touch: matchMedia('(pointer: coarse)').matches,
-      who: () => (account && myPresence ? { id: account.id, name: presenceName(), handle: myPresence.handle } : null),
-    });
-  } catch { toast('that did not open. try again.'); return false; }
+  const mine = (sendSheet ||= import('./send.js').then((m) => m.createSend({
+    $, road: (body) => codeLink.sent(body), touch: matchMedia('(pointer: coarse)').matches,
+    who: () => (account && myPresence ? { id: account.id, name: presenceName(), handle: myPresence.handle } : null),
+  })));
+  let sheet = null;
+  try { sheet = await mine; } catch { if (sendSheet === mine) sendSheet = null; toast('that did not open. try again.'); return false; }
   stopVoiceMode(); collapseTyping();
-  return sendSheet.open(door);
+  return sheet.open(door);
 }
 // `asked`: the site's health, as revealCode has it. What the address carried in (sendAsked) opens the sheet once the
 // room is seen, its box filled in and nothing sent. A guest is asked to sign in first, and it waits for them.

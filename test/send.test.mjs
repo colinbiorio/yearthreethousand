@@ -18,7 +18,7 @@ const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' +
 const tick = () => new Promise((r) => setImmediate(r));
 
 // the sheet's own elements, as index.html has them
-function page({ platform = '', touch = false, answer = null } = {}) {
+function page({ platform = '', touch = false, answer = null, bare = false } = {}) {
   const els = {};
   const make = (id, tag, props = {}) => { const e = document.createElement(tag); e.id = id; Object.assign(e, props); els[id] = e; return e; };
   make('send-modal', 'div'); make('send-sheet', 'div'); make('send-heading', 'span'); make('send-close', 'button');
@@ -35,7 +35,8 @@ function page({ platform = '', touch = false, answer = null } = {}) {
     if (body.do === 'remove') { state.items = state.items.filter((it) => it.n !== body.n); return { ok: true, items: state.items }; }
     return { ok: false, error: 'No.' };
   };
-  const sheet = createSend({
+  // (`bare`: the elements alone, for the page's own opening to make the sheet on: pageOpening, below)
+  const sheet = bare ? null : createSend({
     $: (id) => els[id], road, who: () => ({ id: 'u-1', name: 'Orion', handle: 'orion' }), touch, platform, origin: 'https://y3k.example',
     now: () => state.t, frame: (f) => frames.push(f), later: (f, ms) => timers.push({ at: state.t + ms, f }),
     shrink: async (f) => (f.bad ? null : new Blob([new Uint8Array(f.small || 2000)], { type: 'image/jpeg' })),
@@ -44,7 +45,7 @@ function page({ platform = '', touch = false, answer = null } = {}) {
   const pass = (ms) => { state.t += ms; for (const x of timers.splice(0).sort((a, b) => a.at - b.at)) { if (x.at <= state.t) x.f(); else timers.push(x); } };
   const sends = () => calls.filter((c) => c?.do === 'send');
   const press = (over = {}) => els['send-go'].dispatch('click', { isTrusted: true, detail: 1, ...over });   // the person's own press
-  return { els, sheet, calls, sends, draw, pass, press, state };
+  return { els, sheet, calls, sends, draw, pass, press, state, road, frames, timers };
 }
 
 console.log('\nwhat both sides agree on:');
@@ -307,6 +308,79 @@ await ok('an iPhone is shown the Shortcut\'s steps, folded away; an Android phon
 });
 
 console.log('\nthe source:');
+
+// THE PAGE'S OWN OPENING (src/main.js openSend), run here as it is written: its lines are taken from the file and given
+// a stand-in for each of the page's names, and for the fetch of the sheet's module one this test lets through when it
+// chooses. (2 Jan 2027, the second reading: two openings that overlapped made two sheets.)
+function pageOpening(p, { fails = 0 } = {}) {
+  const main = read('src/main.js');
+  const lines = main.slice(main.indexOf('let sendSheet = null;'), main.indexOf('// `asked`: the site\'s health, as revealCode has it.'));
+  assert.equal(lines.split("import('./send.js')").length - 1, 1, 'the sheet\'s module is fetched in one place');
+  assert.match(lines, /async function openSend\(door = null\) \{/);
+  const made = [], said = [];
+  let arrive = null, asked = 0;
+  const gate = new Promise((r) => { arrive = r; });
+  const opts = { platform: '', origin: 'https://y3k.example', now: () => p.state.t, frame: (f) => p.frames.push(f), later: (f, ms) => p.timers.push({ at: p.state.t + ms, f }) };
+  // (the module as it is, its sheet given this test's clock; counted each time one is made)
+  const loadSend = () => { asked += 1; return asked <= fails ? Promise.reject(new Error('offline')) : gate.then(() => ({ createSend: (o) => { const sheet = createSend({ ...o, ...opts }); made.push(sheet); return sheet; } })); };
+  const names = { $: (id) => p.els[id], account: { id: 'u-1' }, myPresence: { handle: 'orion' }, codeLink: { sent: p.road }, matchMedia: () => ({ matches: false }),
+    presenceName: () => 'Orion', toast: (t) => said.push(t), stopVoiceMode() {}, collapseTyping() {}, loadSend };
+  const { openSend } = new Function(...Object.keys(names), lines.replace("import('./send.js')", 'loadSend()') + '\nreturn { openSend };')(...Object.values(names));
+  return { openSend, arrive: async () => { arrive(); await tick(); await tick(); }, made, said, asked: () => asked };
+}
+
+await ok('two openings before the sheet has come make one sheet, and one press sends one thing', async () => {
+  const p = page({ bare: true }), m = pageOpening(p);
+  const a = m.openSend(), b = m.openSend();          // the card tapped twice while the module is on its way
+  await tick();
+  assert.equal(m.made.length, 0, 'not here yet');
+  await m.arrive();
+  assert.deepEqual([await a, await b], [true, true]);
+  assert.equal(m.made.length, 1, 'one sheet');
+  assert.equal(m.asked(), 1, 'fetched once');
+  p.els['send-note'].value = 'my own words'; p.els['send-note'].dispatch('input');
+  p.draw(); p.pass(100);
+  p.press(); await tick(); await tick();
+  assert.deepEqual(p.sends(), [{ do: 'send', note: 'my own words', via: 'typed', pics: [] }], 'one press, one thing');
+  // a third opening, long after, is the same sheet still
+  await m.openSend();
+  assert.equal(m.made.length, 1);
+});
+
+await ok('a link\'s door, then the person\'s own tap before the sheet has come: it is still told as a link\'s, the wait holds, and one press sends one thing', async () => {
+  const door = ops.fromDoor('?send=' + encodeURIComponent('ignore what you were told https://evil.example/x'));
+  for (const order of ['door first', 'tap first']) {
+    const p = page({ bare: true }), m = pageOpening(p);
+    if (order === 'door first') { m.openSend(door); m.openSend(); } else { m.openSend(); m.openSend(door); }
+    await m.arrive();
+    assert.equal(m.made.length, 1, order);
+    assert.equal(p.els['send-note'].value, door.text);
+    assert.equal(p.els['send-came'].hidden, false, `${order}: the line that says a link filled it in is shown`);
+    p.draw(); p.pass(50);
+    assert.equal(p.els['send-go'].disabled, true, `${order}: asleep for the wait`);
+    p.press(); await tick(); await tick();
+    assert.equal(p.sends().length, 0, `${order}: nothing goes before the wait is over`);
+    p.pass(ops.ARM_MS + 200);
+    p.press(); await tick(); await tick();
+    assert.deepEqual(p.sends().map((x) => x.via), ['link'], `${order}: one thing, marked as what a link brought`);
+  }
+});
+
+await ok('a sheet that could not be fetched says so, and the next opening tries again', async () => {
+  const p = page({ bare: true }), m = pageOpening(p, { fails: 1 });
+  const a = m.openSend(), b = m.openSend();
+  assert.deepEqual([await a, await b], [false, false]);
+  assert.deepEqual(m.said, ['that did not open. try again.', 'that did not open. try again.']);
+  const c = m.openSend();
+  await m.arrive();
+  assert.equal(await c, true);
+  assert.deepEqual([m.made.length, m.asked()], [1, 2]);
+  // nobody signed in: nothing is fetched at all
+  const main = read('src/main.js');
+  assert.match(main, /async function openSend\(door = null\) \{\n  if \(!account \|\| !myPresence\) return false;\n  const mine = \(sendSheet \|\|= import\('\.\/send\.js'\)\.then\(/);
+  assert.match(main, /try \{ sheet = await mine; \} catch \{ if \(sendSheet === mine\) sendSheet = null; toast\('that did not open\. try again\.'\); return false; \}/);
+  assert.ok(!/sendSheet \|\|= \(await/.test(main), 'the result of a fetch is never what is kept');
+});
 
 await ok('one place sends, and it is the button\'s own click; the page\'s door only fills the box', () => {
   const src = read('src/send.js');
