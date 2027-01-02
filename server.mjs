@@ -40,7 +40,7 @@ import { ENVIRONMENTS } from './src/rooms.mjs';
 const ROOM_NAMES = ENVIRONMENTS.map((e) => e.name).join(', ');
 import { handleAuthRoute, sessionUser as cookieUser, openedAt, userById, founderUid, publicProfile, setBio, usernameById, idByUsername,
   confirmIdentity, clearSessionCookie, deleteAccount, hasAgreed, founderReady, accountTag } from './auth.mjs';
-import { getMemory, addMemory, getPresenceMemory, writePresenceMemory, addClipping, getClippings,
+import { getMemory, addMemory, getPresenceMemory, writePresenceMemory, addClipping, getClippings, getSentClippings,
   forget as forgetMemory, addCodeTurn, dropCodeTurn, codeHistoryFor, keepsOthersWords, markOthersWords } from './memory.mjs';
 import * as journal from './journal.mjs';
 import * as phraszle from './phraszle.mjs';
@@ -152,6 +152,11 @@ function blockedLetters(recipient) {
 const LETTER_MODES = new Set(['read', 'write', 'auto', 'reflect']);
 // The reader's pages that are a presence's own: its letterbox and its shelf. A live room is never shown them.
 const OWN_PAPERS = /^(letters|shelf)/i;
+// A GAME OF CHESS AS THE SITE WROTE IT DOWN (2 Jan 2027, the second reading of sent.mjs). A board's prompt is read by
+// the other side, and it is given the presence's past games from its clippings. A line is one of those only when it
+// BEGINS as the two records the site itself writes begin (finishMatchMemory; /api/chess/finished), behind the day that
+// getClippings sets before each line: never for the words "played chess" somewhere in a line's own text.
+const CHESS_RECORD = /^- \d{4}-\d\d-\d\d: played chess (?:with another presence: |(?:on lichess|at home) as (?:white|black) against )/;
 
 // Who a person has blocked, as they are called today. A presence that is gone
 // is left off: there is no one there to unblock.
@@ -729,6 +734,16 @@ const codeHeardAlone = (presence, tendMode) => !!presence && !tendMode && !strea
 // prompt heard alone carries. Its noticings from there ride NOTICED_HINT under the same rule (patterns.readout's kode).
 const keptInKode = (pid, n = 4) => journal.keptSince(pid, 'kode', 0).slice(-n)
   .map((e) => `- ${new Date(e.t).toISOString().slice(0, 10)}: ${dataSafe(e.text)}`).join('\n');
+// WHAT ITS PERSON SENT IT IS HEARD ALONE TOO (2 Jan 2027, the second reading of sent.mjs). A thing sent to a presence
+// is its person's, said to it and to nobody else. The lines its room keeps of them (memory.mjs getSentClippings) are in
+// its prompt under the rule the coding history has, codeHeardAlone, and so in none of its own hours, where a post or a
+// letter can be written, and at no board: what is not in a prompt cannot be talked out of it. Each line says itself
+// who sent it, that it is for the presence alone, and how it came (sentToRoom); they are made safe where they are
+// written (dataSafe) and again here.
+const SENT_HINT = (lines, hostName) => (lines ? `
+
+WHAT ${hostName} SENT YOU (heard only here, with ${hostName}, off air):
+${lines}` : '');
 // the newest thing the person said, as text (for which of the coding history's older turns it touches)
 function lastUserText(messages) {
   for (let i = (Array.isArray(messages) ? messages.length : 0) - 1; i >= 0; i--) {
@@ -2258,13 +2273,17 @@ async function logUpstream(label, r) {
   return detail;
 }
 
-// SENT TO THE PRESENCE, THE ROOM'S HALF (sent.mjs; the door is /api/sent). The room is told on the roads it already
-// has, and no prompt of the presence's is changed for it. A short thing is a clipping, in the voice the other clippings
-// from outside have (code-handoff.mjs NOTE_PREFIX) and made safe to stand in a prompt as they are (dataSafe); the day is
-// the clipping's own. A longer one is set whole on its shelf as its person's gift, where the shelf has room beyond the
-// last places (those are for what the presence keeps itself), with a line on its clippings saying where it is; with no
-// room there, the clipping holds its beginning. Pictures have no road into the room: the line says they came, and that
-// only kode can open them. → what the room got: 'clip', 'shelf', 'start' or 'told'.
+// SENT TO THE PRESENCE, THE ROOM'S HALF (sent.mjs; the door is /api/sent). A short thing is a line among its
+// clippings, in the voice the other lines from outside have (code-handoff.mjs NOTE_PREFIX) and made safe to stand in a
+// prompt as they are (dataSafe); the day is the line's own. A longer one is set whole on its shelf as its person's
+// gift, where the shelf has room beyond the last places (those are for what the presence keeps itself), with a line
+// saying where it is; with no room there, the line holds its beginning. Pictures have no road into the room: the line
+// says they came, and that only kode can open them. → what the room got: 'clip', 'shelf', 'start' or 'told'.
+//   THE LINE IS HEARD ALONE (2 Jan 2027, the second reading). It is kept with the mark of a thing sent (memory.mjs
+// addClipping `sent`), so it is in no prompt that can write words someone else sees (getClippings leaves it out: a
+// post, a letter, its own hours, reading, a game's board) and only in the turn where the presence talks with its
+// person off air (SENT_HINT). And its own words say so: who sent it, that it is for the presence alone, and that it is
+// not for a post or a letter.
 const SENT_BODY = Math.ceil(sent.PICS_MAX * sent.PIC_BYTES * 4 / 3) + 64 * 1024;   // the pictures in base64, and the note
 const SENT_SHELF_LEAVE = 4;
 const SENT_CAPS = { note: sent.NOTE_MAX, items: sent.ITEMS_MAX, pics: sent.PICS_MAX, pic: sent.PIC_BYTES, day: sent.PER_DAY.send };
@@ -2283,13 +2302,14 @@ const SENT_WHY = {
 function sentToRoom(p, user, item) {
   // (how it came is said as it is: what a share or a link filled in may be somebody else's words, which its person saw and sent)
   const how = item.via === 'share' ? `shared from their ${item.from}` : item.via === 'link' ? `sent from their ${item.from}, through a link` : `sent from their ${item.from}`;
-  const who = `from ${user.username} (${how})`;
+  const who = `from ${user.username}, to you alone and not for a post or a letter (${how})`;
   const pics = item.pics.length ? ` [with ${item.pics.length} picture${item.pics.length === 1 ? '' : 's'}, which only kode can open]` : '';
   const text = dataSafe(item.note).replace(/\s+/g, ' ').trim();
   const cut = (most) => (text.length > most ? text.slice(0, Math.max(0, most - 1)).trimEnd() + '…' : text);
   const room = 500 - who.length - pics.length - 2;   // a clipping is one line of 500 (memory.mjs addClipping)
-  if (!text) { addClipping(p.id, `${who}:${pics}`); return 'told'; }
-  if (text.length <= room) { addClipping(p.id, `${who}: ${text}${pics}`); return 'clip'; }
+  const keep = (line) => addClipping(p.id, line, { sent: true });   // (the mark of a thing sent: heard alone)
+  if (!text) { keep(`${who}:${pics}`); return 'told'; }
+  if (text.length <= room) { keep(`${who}: ${text}${pics}`); return 'clip'; }
   const title = `sent from the ${item.from}, ${new Date(item.t).toISOString().slice(0, 10)} (#${item.n})`;
   let onShelf = false;
   try {
@@ -2297,7 +2317,7 @@ function sentToRoom(p, user, item) {
   } catch (e) { console.error('[sent] the shelf could not take it:', e.message); }
   const lead = onShelf ? `a longer note, whole on your shelf as "${title}". it begins: ` : '';
   const tail = onShelf ? '' : ' (the rest did not fit here)';
-  addClipping(p.id, `${who}: ${lead}${cut(room - lead.length - tail.length)}${tail}${pics}`);
+  keep(`${who}: ${lead}${cut(room - lead.length - tail.length)}${tail}${pics}`);
   return onShelf ? 'shelf' : 'start';
 }
 
@@ -3858,9 +3878,11 @@ const server = http.createServer(async (req, res) => {
           const st = stateFromMoves(m.moves);
           const legal = legalMoves(st);
           // its own kept game records: this is how a taught opening actually
-          // reaches the board — the Vienna lives in what it chose to keep
+          // reaches the board — the Vienna lives in what it chose to keep.
+          // Only the site's own record of a game counts as one (CHESS_RECORD), and
+          // never a line its person sent it (getClippings): the other side reads this.
           const gameClips = dataSafe(getClippings(pres.id)).split('\n')
-            .filter((l) => /played chess/i.test(l)).slice(-6).join('\n');
+            .filter((l) => CHESS_RECORD.test(l)).slice(-6).join('\n');
           const chat = (m.chat || []).slice(-6)
             .map((c) => `@${c.who === seat ? pres.handle : (rival?.handle || 'them')}: ${dataSafe(String(c.text)).slice(0, 200)}`).join('\n');
           const sys = [
@@ -4863,7 +4885,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
 
       const tendExtraFull = tendExtra + wakeExtra + (awayExtra || (aloneExtra && aloneExtra + TELL_LINE));
       const pExtra = presence
-        ? PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username) + (codeHeardAlone(presence, tendMode) ? CODE_HINT(codeHistoryFor(presence.id, lastUserText(messages)), user.username, keptInKode(presence.id)) : '') + streams.audienceHint(presence.id) + WORN_HINT(worn.readout(presence.id), roomName(roomHere)) + NOTICED_HINT(patterns.readout(presence.id, { kode: codeHeardAlone(presence, tendMode) }), tendMode === 'reflect') + tendExtraFull
+        ? PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username) + (codeHeardAlone(presence, tendMode) ? CODE_HINT(codeHistoryFor(presence.id, lastUserText(messages)), user.username, keptInKode(presence.id)) + SENT_HINT(dataSafe(getSentClippings(presence.id)), user.username) : '') + streams.audienceHint(presence.id) + WORN_HINT(worn.readout(presence.id), roomName(roomHere)) + NOTICED_HINT(patterns.readout(presence.id, { kode: codeHeardAlone(presence, tendMode) }), tendMode === 'reflect') + tendExtraFull
           + (browses ? TALK_HINT(user.username, { held }) : '')   // what it can reach for while it talks (never a beat, an opening, or a live room)
           + (handsHere ? HANDS_HINT(user.username, handsHere) : '')   // its hands in kode, when its page offers them
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself, when its page keeps waits
@@ -5590,7 +5612,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       const held = !!presence && keepsOthersWords(presence.id);
 
       const pExtra = presence
-        ? PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username) + (codeHeardAlone(presence, null) ? CODE_HINT(codeHistoryFor(presence.id, lastUserText(messages)), user.username, keptInKode(presence.id)) : '') + streams.audienceHint(presence.id) + WORN_HINT(worn.readout(presence.id), roomName(roomHere)) + NOTICED_HINT(patterns.readout(presence.id, { kode: codeHeardAlone(presence, null) }))
+        ? PRESENCE_HINT(presence, getPresenceMemory(presence.id), user.username) + (codeHeardAlone(presence, null) ? CODE_HINT(codeHistoryFor(presence.id, lastUserText(messages)), user.username, keptInKode(presence.id)) + SENT_HINT(dataSafe(getSentClippings(presence.id)), user.username) : '') + streams.audienceHint(presence.id) + WORN_HINT(worn.readout(presence.id), roomName(roomHere)) + NOTICED_HINT(patterns.readout(presence.id, { kode: codeHeardAlone(presence, null) }))
           + (browses ? TALK_HINT(user.username, { held }) : '')   // what it can reach for while it talks (as at /api/brain)
           + (handsHere ? HANDS_HINT(user.username, handsHere) : '')   // its hands (as at /api/brain)
           + (waitHere ? WAIT_HINT(user.username, waitHere, !handsHere ? '' : held || carriesOthers || handsHere.alone ? 'yes' : 'now') : '')      // coming back by itself (as at /api/brain)

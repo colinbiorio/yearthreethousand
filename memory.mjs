@@ -110,19 +110,33 @@ function persistClips() {
     renameSync(tmp, CLIP_FILE);
   } catch (e) { console.error('[memory] could not persist clippings:', e.message); }
 }
-export function addClipping(presenceId, text) {
+// WHAT ITS PERSON SENT IT IS KEPT APART (2 Jan 2027; sent.mjs, server.mjs sentToRoom). A line that came from a send
+// carries a mark that only the site writes (`sent`: no block of the presence's and no page's door sets it). Such a line
+// is its person's, said to it alone: getClippings, which every prompt that can write words someone else sees reads (a
+// post, a letter, its own hours, reading, a game's board), never gives one; getSentClippings gives them, for the one
+// turn in which it talks with its person and nobody else hears (server.mjs SENT_HINT, codeHeardAlone).
+export function addClipping(presenceId, text, { sent = false } = {}) {
   if (!presenceId || typeof text !== 'string') return;
   const x = text.replace(/\s+/g, ' ').trim().slice(0, 500);
   if (!x) return;
   const list = Array.isArray(clips[presenceId]) ? clips[presenceId] : [];
-  list.push({ t: Date.now(), x });
+  list.push(sent === true ? { t: Date.now(), x, sent: 1 } : { t: Date.now(), x });
   clips[presenceId] = list.slice(-MAX_CLIPS);
   persistClips();
 }
+const clipLines = (list) => list.map((c) => `- ${new Date(c.t).toISOString().slice(0, 10)}: ${c.x}`).join('\n');
+/** Its own clippings, oldest first ('' when none): what it kept itself and what the site wrote down for it. Never a line its person sent it. */
 export function getClippings(presenceId) {
   const list = clips[presenceId];
-  if (!Array.isArray(list) || !list.length) return '';
-  return list.map((c) => `- ${new Date(c.t).toISOString().slice(0, 10)}: ${c.x}`).join('\n');
+  return Array.isArray(list) ? clipLines(list.filter((c) => !c.sent)) : '';
+}
+/** The lines its person sent it, oldest first ('' when none): as many of the newest as fit in `max` characters. */
+export function getSentClippings(presenceId, max = 2400) {
+  const list = clips[presenceId];
+  const mine = Array.isArray(list) ? list.filter((c) => c.sent) : [];
+  let from = mine.length, room = max;
+  while (from > 0 && (room -= mine[from - 1].x.length + 15) >= 0) from -= 1;
+  return clipLines(mine.slice(from));
 }
 
 // --- the coding history (code-handoff.mjs checkTurn; CODE.md) ------------------
