@@ -86,6 +86,11 @@ one another and meet along the band's middle, the crest.
   two outlines laid against each other. kode's divider under its top band is
   one (`code-view.js`); where there is no frame to take it, it keeps its own
   line. `frameField` is the same distance in JS, for the pointer and the tests.
+  A bar ends where its element's box does, unless it asked to `reach`: then it
+  runs from one side of the frame to the other whatever its box does. kode's
+  asks, because a rail that folds or opens puts the pane at its new place at
+  once and the frame slides to it over 0.42 s, and a line that ended with the
+  pane hung in the air for that moment.
 - **A crossbar lies over the whole room**, since it is drawn in the frame's
   canvas. So kode takes its line back into its own ring, inside the pane, while
   something of its own lies across it (the finder, a picture opened large, its

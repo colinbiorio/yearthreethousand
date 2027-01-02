@@ -3118,7 +3118,7 @@ export function mount(el, config = {}) {
     isRing: !cfg.interactive && !!cfg.track,
     mouseMoved: false, refitDue: false,
     // a frame's crossbars: the elements they stand for, and where their middle lines lie in the frame's units (syncBars)
-    barEls: null, barN: 0, barVals: null,
+    barEls: null, barN: 0, barVals: null, barReach: null,
     // (THE STRIPS: the pieces a fine frame is drawn and copied in; 0 pieces = whole, as every other body is)
     tiles: null, tileN: 0, tileArea: 0, tileWide: 0, tileFrom: 0, tileTo: 0, tileQueued: false, tileWipe: false, stripsDue: false,
     // the source svg shown in the canvas's place while a cold bake runs
@@ -3244,6 +3244,8 @@ export function mount(el, config = {}) {
     // box's long side, and ends half the band's thickness short of each end (so an element that reaches the frame's
     // outer edge ends ON the frame's middle line, and the two pour into one another). Read every frame against the box
     // the frame goes round; a bar that is not shown is not poured; one that moved, came or went owes a fresh paint.
+    // A bar that REACHES (bar(el, { reach })) ends on the frame's own middle lines instead, which are that box's edges:
+    // where its box stands at rest, and still there while the frame slides to a box that has already moved.
     syncBars(tr) {
       const v = this.barVals || (this.barVals = new Float32Array(BAR_N * 4));
       const cx = tr.left + tr.width / 2, cy = tr.top + tr.height / 2, T = cfg.framePx / 2;
@@ -3253,7 +3255,9 @@ export function mount(el, config = {}) {
         const br = bar.isConnected ? bar.getBoundingClientRect() : null;
         if (!br || !br.width || !br.height) continue;
         const flat = br.width >= br.height, mx = br.left + br.width / 2 - cx, my = cy - (br.top + br.height / 2);
-        const at = flat ? [br.left + T - cx, my, br.right - T - cx, my] : [mx, cy - (br.top + T), mx, cy - (br.bottom - T)];
+        const reach = !!this.barReach?.has(bar);
+        const at = flat ? [(reach ? tr.left : br.left + T) - cx, my, (reach ? tr.left + tr.width : br.right - T) - cx, my]
+          : [mx, cy - (reach ? tr.top : br.top + T), mx, cy - (reach ? tr.top + tr.height : br.bottom - T)];
         for (let k = 0; k < 4; k++) {
           const u = at[k] / RING_UNIT;
           if (Math.abs(v[n * 4 + k] - u) > 0.1 / RING_UNIT) { v[n * 4 + k] = u; moved = true; }
@@ -3683,18 +3687,23 @@ export function mount(el, config = {}) {
     },
     // A CROSSBAR, POURED WITH THIS FRAME (shape 8 only; the shader's POURED WITH IT): `bar` is the element whose box the
     // bar's metal fills, and the frame follows it wherever the layout takes it. → whether it was taken.
-    bar(barEl) {
+    // `reach`: the bar runs from one side of the frame to the other whatever its own box does (syncBars): a layout
+    // that moves the box at once and the frame over a moment (a rail folding) never opens the join.
+    bar(barEl, { reach = false } = {}) {
       if (b.shapeId !== SHAPES.frame || !b.trackEl || !barEl) return false;
       if (!b.barEls) b.barEls = [];
-      if (b.barEls.includes(barEl)) return true;
-      if (b.barEls.length >= BAR_N) return false;      // no room in the field: the caller keeps its own line
-      b.barEls.push(barEl);
+      if (!b.barEls.includes(barEl)) {
+        if (b.barEls.length >= BAR_N) return false;      // no room in the field: the caller keeps its own line
+        b.barEls.push(barEl);
+      }
+      if (reach) (b.barReach || (b.barReach = new WeakSet())).add(barEl); else b.barReach?.delete(barEl);
       return true;
     },
     unbar(barEl) {
       if (!b.barEls) return;
       const i = b.barEls.indexOf(barEl);
       if (i >= 0) b.barEls.splice(i, 1);
+      b.barReach?.delete(barEl);
     },
     destroy() {
       r.buttons.delete(b);

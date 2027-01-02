@@ -176,10 +176,10 @@ export const liquid = {
   // metal; the frame pours it as part of itself, so where the bar meets the frame's sides the two are one body
   // (mercury-buttons.js, POURED WITH IT) and not two rings laid against each other. → false where there is no frame to
   // pour it with (no WebGL2): the caller keeps what it had. The class silences the element's own drawn line, as a
-  // ring's does.
-  bar: (el) => {
+  // ring's does. `o.reach`: the bar runs from one side of the frame to the other, wherever its box ends just now.
+  bar: (el, o) => {
     const h = RINGED.get(document.getElementById('nav-hole'));
-    if (!el || !h?.bar?.(el)) return false;
+    if (!el || !h?.bar?.(el, o)) return false;
     el.classList?.add('liquid-ringed');
     return true;
   },

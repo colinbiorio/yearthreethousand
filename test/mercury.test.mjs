@@ -366,6 +366,34 @@ await ok('a crossbar follows its element: measured from the frame\'s own box, a 
   assert.equal(Math.round(b.barVals[1] * 40), 157);
   const up = el(400, 50, 6, 600); b.barEls = [up]; syncBars.call(b, hole);
   assert.deepEqual([...b.barVals.slice(0, 4)].map((u) => Math.round(u * 40)), [-197, 297, -197, -297], 'an upright bar, top to bottom');
+  // a bar that reaches: a rail opening puts the pane at its new place at once and the frame slides to it, so for that
+  // moment the line's box ends short of the frame's sides
+  const short = el(189, 147, 700, 6); b.barEls = [short]; b.barReach = new WeakSet([short]); syncBars.call(b, hole);
+  assert.deepEqual([...b.barVals.slice(0, 4)].map((u) => Math.round(u * 40)), [-500, 200, 500, 200], 'a reaching bar runs from side to side, though its box ends short of both');
+  b.barReach = new WeakSet(); syncBars.call(b, hole);
+  assert.deepEqual([...b.barVals.slice(0, 4)].map((u) => Math.round(u * 40)), [-408, 200, 286, 200], 'one that does not reach ends where its box does');
+  const low = el(400, 120, 6, 300); b.barEls = [low]; b.barReach = new WeakSet([low]); syncBars.call(b, hole);
+  assert.deepEqual([...b.barVals.slice(0, 4)].map((u) => Math.round(u * 40)), [-197, 300, -197, -300], 'an upright one that reaches, from the top side to the bottom');
+});
+
+await ok('a bar is told to reach when the frame takes it, and that goes with it when it leaves', () => {
+  const src = slice(MB, 'bar(barEl, { reach = false } = {}) {', 'destroy() {');
+  const b = { shapeId: 8, trackEl: {}, barEls: null, barReach: null };
+  const h = new Function('b', 'SHAPES', 'BAR_N', 'return ({' + src + '});')(b, { frame: 8 }, 4);
+  const one = {}, two = {};
+  assert.equal(h.bar(one, { reach: true }), true);
+  assert.equal(h.bar(two), true);
+  assert.ok(b.barReach.has(one) && !b.barReach.has(two), 'only the one that asked');
+  assert.equal(h.bar(one, { reach: true }), true);
+  assert.deepEqual(b.barEls, [one, two], 'asked again, it is the same bar');
+  assert.equal(h.bar(one), true);
+  assert.ok(!b.barReach.has(one), 'the last asking holds');
+  h.bar(one, { reach: true }); h.unbar(one);
+  assert.deepEqual(b.barEls, [two]);
+  assert.ok(!b.barReach.has(one), 'gone, and its reach with it');
+  for (let i = 0; i < 3; i++) assert.equal(h.bar({}), true);
+  assert.equal(h.bar({}, { reach: true }), false, 'no fifth, reaching or not');
+  assert.equal(new Function('b', 'SHAPES', 'BAR_N', 'return ({' + src + '});')({ shapeId: 9, trackEl: {} }, { frame: 8 }, 4).bar(one, { reach: true }), false, 'only a frame takes a bar');
 });
 
 await ok('the hover band wakes along a crossbar too', () => {
@@ -395,7 +423,7 @@ await ok('a band reads its slope from its own side of the field, draws no rim it
   assert.ok(MB.includes('if (band && uRim < 1.5 * uPx) rim = 1.0;'));
   assert.ok(MB.includes('vec2 gd = dgd * (uTilt > 0.0 ? uTilt / uPx : 1.0 / pxUv);'), 'a ring that names its lean keeps it at any width');
   const VIEW = read('src/code/code-view.js');
-  assert.ok(/L\?\.unbar\?\.\(line\); L\?\.unring\?\.\(line\);\s*if \(poured && L\?\.bar\?\.\(line\)\) return;\s*L\?\.ring\?\.\(ui\.barWrap, \{ trackTarget: line, shape: 'line'/.test(VIEW), 'the frame\'s crossbar first, the line\'s own ring where there is no frame');
+  assert.ok(/L\?\.unbar\?\.\(line\); L\?\.unring\?\.\(line\);\s*if \(poured && L\?\.bar\?\.\(line, \{ reach: true \}\)\) return;\s*L\?\.ring\?\.\(ui\.barWrap, \{ trackTarget: line, shape: 'line'/.test(VIEW), 'the frame\'s crossbar first, from side to side of it; the line\'s own ring where there is no frame');
   assert.ok(/lineMetal\(true\);/.test(VIEW), 'poured with the frame when kode opens');
   // ...and only while nothing of kode's own lies over the line: lineCovered, lifted out as it stands. A made-up room:
   // the pane holds the toolbar and the desk; a sheet is laid on the pane, a window floats in the room's layer, a list
@@ -437,7 +465,7 @@ await ok('a band reads its slope from its own side of the field, draws no rim it
   assert.ok(/if \(lr\.height && lr\.bottom > at\.bottom\) top = Math\.max\(top, lr\.bottom \+ 6\);/.test(VIEW), 'the floating context panel opens under the line, not across it');
   assert.ok(VIEW.includes('const right = rr && rr.width ? rr : at;') && VIEW.includes('panel.el.style.right = Math.min(Math.max(12, Math.round(window.innerWidth - right.right)), room) + \'px\';'), 'and inside the window, where the toolbar\'s groups have no box');
   assert.ok(/const room = Math\.max\(12, Math\.round\(window\.innerWidth - \(lim\?\.width \? lim\.left \+ 8 : 12\) - \(panel\.el\.offsetWidth \|\| 0\)\)\);/.test(VIEW), 'and inside the pane: what lies outside the frame is under it');
-  assert.ok(/if \(!el \|\| !h\?\.bar\?\.\(el\)\) return false;/.test(MOUNT), 'no frame, no bar: the caller keeps what it had');
+  assert.ok(/bar: \(el, o\) => \{/.test(MOUNT) && /if \(!el \|\| !h\?\.bar\?\.\(el, o\)\) return false;/.test(MOUNT), 'no frame, no bar: the caller keeps what it had; what it asked of the bar goes through');
   assert.ok(/if \(b\.barEls\.length >= BAR_N\) return false;/.test(MB), 'nor a fifth');
 });
 

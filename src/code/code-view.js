@@ -1077,12 +1077,14 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   // stands: while something of kode's is on top of it there, it is the line's own ring again, inside the pane and so
   // under that thing, as it was before; when the thing is gone the frame takes the line back.
   let coverSeen = null, coverAsk = 0, coverLate = 0, lineOwn = false;
-  // poured: the frame's crossbar (and the line's own ring where the frame cannot take it); else the line's own ring
+  // poured: the frame's crossbar (and the line's own ring where the frame cannot take it); else the line's own ring.
+  // (reach: from one side of the frame to the other. When a rail folds or opens the pane is at its new place at once
+  // and the frame slides to it, and a line that ended with the pane hung in the air for that moment.)
   function lineMetal(poured) {
     const L = window.Y3K?.liquid;
     (ui?.barLines || []).forEach((line, i) => {
       L?.unbar?.(line); L?.unring?.(line);
-      if (poured && L?.bar?.(line)) return;
+      if (poured && L?.bar?.(line, { reach: true })) return;
       L?.ring?.(ui.barWrap, { trackTarget: line, shape: 'line', framePx: 6, tee: 9, viscosity: 2.6, trans: 0, seed: 71.3 + i * 2.9, visibleWhen: () => !!root });
     });
   }

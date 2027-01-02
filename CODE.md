@@ -614,7 +614,8 @@ The memory dial is a gauge, not a glyph. For a new one: a drawing in `DRAW` (or 
 - **The top box in the frame**: the toolbar spans the room the frame leaves, from the frame's top line down. Its edge
   into the room is one line, its ends under the frame's sides: a ⊢ and a ⊣. Since 2 Jan 2027 the line is the frame's
   own crossbar (`liquid.bar`, `lineMetal`): one shape and one shine with the border, its ends flowing into the sides
-  through curved fillets above and below (MERCURY-BUTTONS.md "The long rings, and a frame's crossbars"). Where there
+  through curved fillets above and below (MERCURY-BUTTONS.md "The long rings, and a frame's crossbars"). It reaches
+  from one side of the frame to the other, also while a rail folds and the frame slides to the pane. Where there
   is no frame to take it, and while something of kode's own lies across it (the finder, a picture opened large, its
   question, a window carried over the toolbar: `lineCovered`), it is its own line on the frame's recipe, as it was
   from slice 5 (the material's divider meets an upright at each end, smooth-unioned, `tee`). Narrow, where the toolbar
