@@ -350,16 +350,19 @@ export function scatterAt(mu, out = [0, 0, 0]) {
 }
 
 // ------------------------------------------------------------------------------------------- the night's light
-// createNight({ lat, lon, stars }): the night sky over a place, as numbers. `at(when, km, hz)` brings it to an instant
-// (once a second or so is enough: the night turns a quarter of a degree a minute); then
+// createNight({ lat, lon, stars }): the night sky over a place, as numbers. `at(when, km, hz, withStars)` brings it to an
+// instant (once a second or so is enough: the night turns a quarter of a degree a minute); then
 //   glowAt(dir, out)  the night's own glow along a direction as seen (world frame: x east, y up, z south): the Milky Way,
 //                     the zodiacal light and the airglow through the air, and the air's scattering of them (cd/m2)
 //   state.level       the night's light on level ground (lux, three colours): that glow over the dome, and the stars'
 //   state.mean        the glow above the air as the air scatters it: its mean over the dome, weighted by what of
 //                     each direction's light reaches the low air (cd/m2)
+//   state.starsLevel, state.starsMean      the stars' own share of those two, as the stars were last summed
 //   state.sunLon      the Sun's ecliptic longitude (radians), for the zodiacal light
 //   state.w2j         the world's directions to the J2000 equator (row-major), for the GPU
-// `stars` is stars.js's array (this file does not read it itself), or null for no stars.
+// `stars` is stars.js's array (this file does not read it itself), or null for no stars. Summing every star through the
+// air is the dear part, so `withStars: false` leaves it out: the stars' share stays what it was when they were last
+// summed (daylight.js sums them once a minute, and asks for the rest every few seconds and as the eye climbs).
 const tmp = [0, 0, 0], tmp2 = [0, 0, 0], tmp3 = [0, 0, 0], ecl = [0, 0, 0];
 const OB_C = Math.cos(OBLIQUITY), OB_S = Math.sin(OBLIQUITY);
 // the rings of the dome the light on level ground is summed over: even in the cosine of the zenith distance, so each
@@ -398,6 +401,15 @@ export function createNight({ lat, lon, stars = null }) {
     return out;
   }
   const sc = [0, 0, 0], v = [0, 0, 0], sd = [0, 0, 0], col = [0, 0, 0];
+  // THE STARS' SHARE AS IT WAS LAST SUMMED, kept here, written only where they are summed and never read back out of the
+  // state. (Until 31 December 2026 an update without the stars took their mean back from the state, where it is already
+  // divided by what the air lets through, and divided it again. Every such update made their share of the glow that much
+  // brighter, the blue fastest: the night's light on the land swelled blue until the next summing, a minute at most; and
+  // a climb, which asks for an update at every twentieth of its height, turned the land ultramarine a hundred metres up.)
+  // Carried to another height the mean stays within a hundredth of summing the stars again there from the shore to
+  // 600 m, and within a tenth 50 km up; their light on level ground stays the old height's until the next summing
+  // (600 m up that is a twentieth too little, of a share that is at most a tenth of the night's light).
+  const kept = { level: [0, 0, 0], mean: [0, 0, 0] };
   function at(when, km = 0.002, hzIn = null, withStars = true) {
     state.when = +when; state.km = clamp(km, 0, AIR.height - 1e-3);
     if (hzIn) for (let k = 0; k < 9; k += 1) hz[k] = hzIn[k]; else horizonMatrix(lat, lon, when, hz);
@@ -412,23 +424,24 @@ export function createNight({ lat, lon, stars = null }) {
       const s = sources(q.d, q.d[1]); transmittance(state.km, q.d[1], tmp2);
       for (let c = 0; c < 3; c += 1) { m[c] += (s.mw * S10 * MW_TINT[c] + s.zl * S10 * ZODIACAL.colour[c] + s.ag * AIRGLOW.colour[c]) * tmp2[c]; tw[c] += tmp2[c]; }
     }
-    // the stars above the horizon: their mean over the dome, and their light on level ground through the air
-    const sm = state.starsMean.map((x) => x * 2 * PI), sl = state.starsLevel.slice();
+    // the stars above the horizon: their light on level ground through the air, and their mean over the dome as the
+    // glow's is taken (their light through the air, over what the air lets through on the whole: so it is their light
+    // ABOVE the air, and all but the same at whatever height it is summed)
     if (stars && withStars) {
-      sm[0] = sm[1] = sm[2] = sl[0] = sl[1] = sl[2] = 0;
-      const years = yearsOf(when);
+      const sm = [0, 0, 0], sl = [0, 0, 0], years = yearsOf(when);
       for (let k = 0; k < stars.length; k += 7) {
         starDirection(stars[k + 1], stars[k + 2], stars[k + 3], stars[k + 4], years, sd);
         const u = hz[6] * sd[0] + hz[7] * sd[1] + hz[8] * sd[2]; if (u <= 0) continue;
         const e = magLux(stars[k + 5]); bvColour(stars[k + 6], col); transmittance(state.km, u, tmp2);
         for (let c = 0; c < 3; c += 1) { sm[c] += e * col[c] * tmp2[c]; sl[c] += e * col[c] * tmp2[c] * u; }
       }
+      for (let c = 0; c < 3; c += 1) { kept.level[c] = sl[c]; kept.mean[c] = sm[c] / (2 * PI) / (tw[c] / DOME.length); }
     }
-    for (let c = 0; c < 3; c += 1) { const T = tw[c] / DOME.length; state.mean[c] = (m[c] / DOME.length + sm[c] / (2 * PI)) / T; state.starsLevel[c] = sl[c]; state.starsMean[c] = sm[c] / (2 * PI) / T; }
+    for (let c = 0; c < 3; c += 1) { state.mean[c] = m[c] / tw[c] + kept.mean[c]; state.starsLevel[c] = kept.level[c]; state.starsMean[c] = kept.mean[c]; }
     // the night's light on level ground: the glow over the dome, cosine-weighted, and the stars'
     const L = [0, 0, 0];
     for (const q of DOME) { glowAt(q.d, sc); for (let c = 0; c < 3; c += 1) L[c] += sc[c] * q.w; }
-    for (let c = 0; c < 3; c += 1) state.level[c] = L[c] + sl[c];
+    for (let c = 0; c < 3; c += 1) state.level[c] = L[c] + kept.level[c];
     return state;
   }
   return { state, at, glowAt, toJ2000 };

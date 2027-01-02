@@ -26,9 +26,15 @@ export function kit() {
       const a = put(at(0, 0), n, U0(0), V0(0), l, tint), b = put(at(w, 0), n, U0(w), V0(0), l, tint), c = put(at(w, h), n, U0(w), V0(h), l, tint), d = put(at(0, h), n, U0(0), V0(h), l, tint);
       I.push(a, b, c, a, c, d); return K;
     },
-    // any four corners, the way round they are seen
+    // any four corners, the way round they are seen. Its facing is taken at the first corner that has one, which is the first
+    // wherever the first has one. Where two corners are one point (the tip of a palm's leaf, tyre/build.js: 5e-17 m wide) the
+    // two sides that meet there span nothing, and the facing was nought: no number once it is lit, so the tip was drawn black
+    // from one side, and a picture of half floats kept it as no number (frame.js)
     quad(p, uv, { s = 'stone', tint = WHITE, n = null } = {}) {
-      const [l, W, H] = SHEET[s], m = n || norm(cross([p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]], [p[3][0] - p[0][0], p[3][1] - p[0][1], p[3][2] - p[0][2]])), i = p.map((q, j) => put(q, m, uv[j][0] / W, uv[j][1] / H, l, tint));
+      const side = (a, b) => [p[b][0] - p[a][0], p[b][1] - p[a][1], p[b][2] - p[a][2]], sq = (v) => v[0] * v[0] + v[1] * v[1] + v[2] * v[2]; let m = n;
+      for (let j = 0; !m && j < 4; j++) { const u = side(j, (j + 1) % 4), v = side(j, (j + 3) % 4), c = cross(u, v); if (Math.hypot(...c) > 1e-9 * (sq(u) + sq(v))) m = norm(c); }
+      const [l, W, H] = SHEET[s]; m ||= norm(cross(side(0, 1), side(0, 3)));          // (four corners that span nothing: as it was)
+      const i = p.map((q, j) => put(q, m, uv[j][0] / W, uv[j][1] / H, l, tint));
       I.push(i[0], i[1], i[2], i[0], i[2], i[3]); return K;
     },
     // a block with upright or leaning faces: `lean` metres in, per metre up. faces: 'wesnt' (west -x, east +x, north -z, south +z,

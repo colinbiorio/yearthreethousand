@@ -750,7 +750,8 @@ console.log('what goes with it (legal.html, package.json):');
 await ok('the terms say what it does, and this file is in npm test', async () => {
   const terms = /<li id="terms-awake">.*?<\/li>/s.exec(read('legal.html'))?.[0] || '';
   for (const words of ['While a coder\'s turn is running, y3kode keeps your Mac from going to sleep', 'only while the Mac is plugged in', 'The screen still sleeps',
-    'closing the lid or choosing Sleep still puts the computer to sleep', 'the conversation says from when to when', 'It is on unless you switch it off, in the context panel in kode']) {
+    'closing the lid or choosing Sleep still puts the computer to sleep', 'the conversation says from when to when', 'It is on unless you switch it off, in the context panel in kode',
+    'with the cup in kode\'s toolbar', 'on battery too, and keeps the screen lit as well if you choose that']) {
     assert.ok(terms.includes(words), `the terms do not say: ${words}`);
   }
   assert.match(read('package.json'), / && node test\/awake\.test\.mjs(?: && |")/, 'this file is not in npm test');

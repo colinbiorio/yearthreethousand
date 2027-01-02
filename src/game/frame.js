@@ -6,10 +6,11 @@
 //
 // WHAT THE PICTURE HOLDS. The game's colours were chosen for a screen: more than half of its shaders write the screen's own
 // numbers, and everything translucent is mixed in them. So the picture KEEPS THE SCREEN'S NUMBERS (three.js is told that the
-// picture is the screen: every program is compiled exactly as before, the same cache keys, ready.js unchanged), only it no
-// longer cuts them off at 1. What the screen can show comes out as it was drawn (the last step copies such a pixel, it does
-// no sum on it); what is brighter than white is kept, as it never was. The passes and the curve work in LINEAR LIGHT: the
-// last step undoes the screen's encoding, so for three's own materials the picture is their true light.
+// picture is the screen: every program is compiled as before but for one line, A COLOUR UNDER NOUGHT below, under the same
+// cache keys, ready.js unchanged), only it no longer cuts them off at 1. What the screen can show comes out as it was drawn
+// (the last step copies such a pixel, it does no sum on it); what is brighter than white is kept, as it never was. The
+// passes and the curve work in LINEAR LIGHT: the last step undoes the screen's encoding, so for three's own materials the
+// picture is their true light.
 //
 // THE CURVE (CURVES, below; `?tone=` for one load; Y3K.game.frame({ curve })). `keep`, the one in use: whatever the screen can
 // show is left exactly alone, and what is brighter than white is brought back to white keeping its hue, paling as it grows (a
@@ -134,12 +135,58 @@ vec3 frameShoulder(vec3 c, float start, float desat) {
   return mix(c, vec3(to), 1.0 - 1.0 / (desat * (peak - to) + 1.0));
 }
 vec3 frameNeutral(vec3 c) { float x = min(c.r, min(c.g, c.b)); c -= x < 0.08 ? x - 6.25 * x * x : 0.04; return frameShoulder(c, ${f(CURVES.neutral.start)}, ${f(CURVES.neutral.desat)}); }`;
+/** A PIXEL THAT IS NO NUMBER (30 December 2026). At a shape's edge what a shader is handed is carried a little past the end of
+ *  its triangle, so a number that runs from one to nought can come out just under it; raised to a power it is no number at all.
+ *  A canvas of whole bytes wrote that down as nothing. This picture keeps it, through all that is blended over it and through
+ *  the smoothing, and the screen shows a black dot: every ship's flame had a dotted line round it. What was found doing it is
+ *  mended where it is made (ships/hull.js); and whoever reads the picture reads it with frameWhole(): such a pixel is given the
+ *  mean of those round it that are numbers, and one brighter than a half float can say the most it can. Told by its bits: a
+ *  card may be told that there are no such numbers, and then finds none. frame.lost() counts them, for the probes. */
+const WHOLE = `
+bool frameLost(vec4 p) { return any(greaterThan(floatBitsToUint(p) & 0x7fffffffu, uvec4(0x7f800000u))); }
+vec4 frameWhole(sampler2D t, vec2 uv) {
+  vec4 p = texture2D(t, uv); if (!frameLost(p)) return clamp(p, -65504.0, 65504.0);
+  ivec2 most = textureSize(t, 0) - 1, at = clamp(ivec2(uv * vec2(most + 1)), ivec2(0), most);
+  p = texelFetch(t, at, 0); if (!frameLost(p)) return clamp(p, -65504.0, 65504.0);
+  vec4 sum = vec4(0.0); float n = 0.0;
+  for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { p = texelFetch(t, clamp(at + ivec2(x, y), ivec2(0), most), 0); if (!frameLost(p)) { sum += clamp(p, -65504.0, 65504.0); n += 1.0; } }
+  return n > 0.0 ? sum / n : vec4(0.0, 0.0, 0.0, 1.0);
+}`;
+/** the picture's own half floats (their sixteen bits, four to a pixel): how many pixels hold what is no number, how many what
+ *  is past the most a half float can say, and where the first of them stand (from the left, from the top) */
+export function lostIn(bits, w, h, most = 24) {
+  let none = 0, past = 0; const at = [];
+  for (let i = 0; i < w * h; i++) {
+    let n = false, p = false;
+    for (let k = 0; k < 4; k++) { const b = bits[i * 4 + k] & 0x7fff; if (b > 0x7c00) n = true; else if (b === 0x7c00) p = true; }
+    if (n) none++; else if (p) past++; else continue;
+    if (at.length < most) at.push([i % w, h - 1 - Math.floor(i / w)]);
+  }
+  return { none, past, of: w * h, at };
+}
 /** for a pass's shader: the picture so far as LINEAR LIGHT, whichever numbers it is still in (io.encoded says which) */
-export const LIGHT = `
+export const LIGHT = `${WHOLE}
 vec3 frameToLinear(vec3 c) { return mix(pow(c * 0.9478672986 + 0.0521327014, vec3(2.4)), c * 0.0773993808, vec3(lessThanEqual(c, vec3(0.04045)))); }
-vec3 frameLight(sampler2D t, vec2 uv, bool encoded) { vec3 c = max(texture2D(t, uv).rgb, 0.0); return encoded ? frameToLinear(c) : c; }`;
+vec3 frameLight(sampler2D t, vec2 uv, bool encoded) { vec3 c = max(frameWhole(t, uv).rgb, 0.0); return encoded ? frameToLinear(c) : c; }`;
 // three.js's own curves (its chunk as it is before the lite tier hooks its own into it)
 const TONE = THREE.ShaderChunk.tonemapping_pars_fragment;
+/** A COLOUR UNDER NOUGHT (31 December 2026). The last line of every material is three.js's own: it brings the colour to the
+ *  screen's numbers by raising it to a power, and a colour under nought raised to a power is no number. Colours come out
+ *  under nought more often than one would think. A sum of our own may take more than there is: where the world is pale
+ *  the rainbow at the very edge of a body of light took 0.11 of a red that is 0.089 there (it is held there too now:
+ *  bodies/light.js). And where a round thing turns away its triangles are seen edge on, so what a corner carries (a colour
+ *  of its own, how shut in a lock of hair is, how much of the sky a hull's plate sees) is carried far past them. In the
+ *  game's 23 views that was one to 26 pixels in six of them, each at an edge: a body of light, hair, a balloon's cloth
+ *  against the sky, the rim of a ship's nozzle, a thread of light, far palms. So for as long as a picture lives, three's
+ *  step holds each of red, green and blue at nought before the power (HELD), which is what a canvas of whole bytes made
+ *  of such a pixel. What is no number already it leaves as it is, to be counted (frame.lost) and read round
+ *  (frameWhole): it must not hide what makes one. Seen so: with it the five views that were left hold none, while a palm
+ *  whose leaf tips had no facing (city/build.js quad, mended there) was still counted, 2,563 pixels. It is one line more
+ *  in each program, under the same cache keys; and three's text is one for the whole page, so whatever else is compiled
+ *  while the game is open has the line too: there a canvas of whole bytes made nought of such a pixel already. */
+const STEP = THREE.ShaderChunk.colorspace_pars_fragment, POWER = 'vec4 sRGBTransferOETF( in vec4 value ) {';
+export const HELD = STEP.replace(POWER, `${POWER}\n\tvalue.rgb = vec3( value.r < 0.0 ? 0.0 : value.r, value.g < 0.0 ? 0.0 : value.g, value.b < 0.0 ? 0.0 : value.b );`);
+let holding = 0;                   // how many pictures live: three's text is one for the whole page, and is its own again when the last is put away
 const QUAD = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 // THE LAST STEP. uCurve: 0 none, 1 a shoulder (uStart, uDesat), 2 neutral, 3 agx, 4 aces. uKnee: the screen's number under which
 // a pixel goes through untouched (0: none does); uPlain: the picture as it was drawn. uBehind: the canvas is given the alpha the
@@ -151,7 +198,7 @@ varying vec2 vUv;
 ${LIGHT}${SHOULDER}
 vec3 frameToScreen(vec3 c) { return mix(pow(c, vec3(0.41666)) * 1.055 - 0.055, c * 12.92, vec3(lessThanEqual(c, vec3(0.0031308)))); }
 void main() {
-  vec4 p = texture2D(tPicture, vUv); vec3 e = p.rgb;
+  vec4 p = frameWhole(tPicture, vUv); vec3 e = p.rgb;
   float a = uBehind ? clamp(uLinear ? texture2D(tBehind, vUv).a : p.a, 0.0, 1.0) : 1.0;
   if (uPlain || (!uLinear && max(e.r, max(e.g, e.b)) <= uKnee)) { gl_FragColor = vec4(e, a); return; }
   vec3 l = (uLinear ? max(e, 0.0) : frameToLinear(max(e, 0.0))) * uExposure;
@@ -217,7 +264,7 @@ export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 'fit'
   const S = { tier: half ? 'full' : 'lite', on: born !== 'off', curve: curve in CURVES ? curve : DEFAULT, exposure: 1, behind: !!behind, samples: SAMPLES.includes(samples) ? samples : null };          // (samples: null, by the canvas's density)
   const smooth = () => { const r = R.getPixelRatio?.() || 1; return S.samples ?? smoothFor(r, Math.max(r, globalThis.devicePixelRatio || 1)); };
   const passes = [], made = new Set(), px = new THREE.Vector2();
-  let target = null, deep = false, dirty = false, flat = false, flatWas = false, seen = null, pair = null, gone = false, stale = false, hooked = false, drawn = false;
+  let target = null, deep = false, dirty = false, flat = false, flatWas = false, seen = null, pair = null, gone = false, stale = false, hooked = false, drawn = false, holds = false;
 
   // the last step, and what every pass fills the picture with: one triangle over the whole of it
   const tri = new THREE.BufferGeometry(); tri.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3)); tri.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
@@ -279,6 +326,9 @@ export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 'fit'
     // there and be overwritten by the frame before (seen in the browser, 29 December 2026: after the sky's read of one pixel
     // on the island the renderer rested on the plain buffer). So after a read made while the picture rests, it is bound again
     R.readRenderTargetPixels = (...a) => { try { return own.readRenderTargetPixels.apply(R, a); } finally { if (target && bound() === target) rest(); } };
+    // A COLOUR UNDER NOUGHT (above): whatever is compiled while this picture lives holds its colour at nought before the power
+    if (HELD === STEP) console.warn('[frame] three.js\'s colour step is not the one this was written for: a colour under nought is no number in the picture');
+    else { if (!holding++) THREE.ShaderChunk.colorspace_pars_fragment = HELD; holds = true; }
   }
   // a page with no picture: whether the canvas was drawn into this frame is all that is watched (THE PAGE BEHIND)
   if (born === 'lite') R.render = (scene, camera) => { if (bound() === null) drawn = true; return draw(scene, camera); };
@@ -379,6 +429,13 @@ export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 'fit'
       rest();
       return true;
     },
+    /** the pixels of the picture that are no number (WHOLE, above): it is read back whole, so for the probes and never in a frame */
+    lost() {
+      if (!target || !half) return null;
+      const w = target.width, h = target.height, bits = new Uint16Array(w * h * 4);
+      R.readRenderTargetPixels(target, 0, 0, w, h, bits);
+      return lostIn(bits, w, h);
+    },
     read: () => ({ born, tier: S.tier, on: S.on, curve: S.curve, exposure: S.exposure, behind: S.behind, px: target ? [target.width, target.height] : null, half, inside: inside(), samples: target ? target.samples : 0, held: S.samples != null, depth: deep,
       passes: passes.slice().sort((a, b) => a.order - b.order).map((p) => ({ name: p.name, order: p.order, tier: p.tier, on: p.on !== false, runs: now().includes(p) })) }),
     dispose() {
@@ -388,6 +445,8 @@ export function createFrame(R, { mode = 'full', curve = DEFAULT, samples = 'fit'
       target?.depthTexture?.dispose(); target?.dispose(); target = null; tri.dispose(); last.dispose();
       if (hooked) THREE.ShaderChunk.tonemapping_pars_fragment = TONE;
       hooked = false;
+      if (holds && !--holding) THREE.ShaderChunk.colorspace_pars_fragment = STEP;
+      holds = false;
     },
   };
   return api;

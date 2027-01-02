@@ -184,6 +184,15 @@ order, the tier it runs at and its own switch, and one switch turns the whole ch
   on, which for the picture is the buffer its smoothed one is resolved into: what was drawn next would have been
   overwritten by the frame before. Seen in the browser on the island, after the sky's read of one pixel. The frame wraps
   the read and binds the picture again after it. Only tools read pixels today; the layers to come will.
+- **A pixel that is no number** (31 December 2026). A half float can hold what is no number, which a canvas of whole
+  bytes wrote down as nought; such a pixel stays through everything blended over it and through the smoothing, and the
+  screen shows it black (a dotted line round every ship's flame). Whoever reads the picture reads round it
+  (`frameWhole`: the mean of the numbers among the nine), and `Y3K.game.frame('lost')` counts them for the probes: the
+  23 views hold none. What made them is mended where it is made: a power of a number carried just under nought at a
+  flame's edge (`ships/hull.js`), a leaf's tip with no facing (Tyre's palms, `city/build.js`), a rainbow that took more
+  red than there was (`bodies/light.js`). And three.js's own last step, which raises every material's colour to a power,
+  holds a colour under nought at nought for as long as the picture lives; what is no number already it leaves, to be
+  counted.
 - **The pixel watch** (`fine.js`) has one change, found through the frame. A page's frames come whole turns of the screen
   apart: 16.7 ms, or 33.3 when one comes late. The watch judged a try by the middle frame, before it and at the step
   tried. On main the island's shore costs 25 to 29 ms a picture at full pixels: more than half the frames come late, the
@@ -1486,6 +1495,11 @@ as a camera would record them, for comparing.
   scattering of both, which brightens the sky toward the horizon. A moonless sky is never black: 2.2e-4 cd/m2 at the
   zenith at midnight on 15 December 2026 (21.8 mag/arcsec2, a natural dark sky), and a thousandth of a lux on the
   ground, enough for silhouettes.
+- **Between two summings of the stars** (31 December 2026): the stars are summed through the air once a minute, and
+  the night's light is worked out again every five seconds and at every twentieth of the eye's height. The stars'
+  share is kept as it was summed (`solar/night.js`). Until then each such update divided their mean by what the air
+  lets through once more, nearly twice as bright in the blue: the land swelled blue through each minute of the night,
+  and turned pure ultramarine a hundred metres into a climb.
 - **The Moon's light**: from its phase and magnitude (the clockwork's), on the land (it is the key light whenever it
   is up and the Sun is not), in the air (the moonlit sky, by the Sun's own method with the Moon as the light, its
   aureole round it), on the sea (its glitter), with the eye's glare round it. Its disc is plain for now: its true size,

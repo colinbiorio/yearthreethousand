@@ -61,6 +61,15 @@ ok('it wears the orb\'s colours, deeper where the world is pale, and any palette
   for (const p of all) assert.ok(light(tintsOf(p, true)[1]) < 0.55 && light(tintsOf(p)[1]) > 0.65);
   const red = hueTo('#ff0000', 0.5, 0.3, 0.6); assert.ok(parseInt(red.slice(1, 3), 16) > parseInt(red.slice(3, 5), 16) + 100, 'the hue is kept');
 });
+ok('its rainbow takes no more of a colour than there is', () => {
+  // the shader's sum, in linear light: at the body's very edge (f = 1) its rim's colour and half the rainbow's strength, either way
+  const own = read('src/game/bodies/light.js'), lin = (h) => [1, 3, 5].map((i) => { const c = parseInt(h.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  assert.ok(own.includes('vec3 c = mix(inner, rim, f) + prism * f * 0.5 * cos(6.2832 * (1.4 * f + 0.9 * vW.y + vec3(0.0, 0.33, 0.67)));'));
+  const veil = +own.match(/veil: lumen\(inner, second, \{[^}]*prism: ([0-9.]+)/)[1], red = lin(tintsOf(null, true)[1])[0];
+  assert.equal(veil, 0.22); assert.ok(Math.abs(red - 0.0887) < 5e-4, `the deep rim's red where the world is pale: ${red}`); assert.ok(red - veil / 2 < -0.02, 'so the sum went under nought there');
+  // and three.js raises the colour to a power next, which under nought is no number (frame.js): it is held at nought where it is made
+  assert.ok(own.includes('gl_FragColor = vec4(max(mix(c, rim, max(0.6 * line, 0.5 * band)), 0.0), clamp(a, 0.0, 1.0));\n  #include <colorspace_fragment>'));
+});
 ok('it feels what the orb feels: every mood of the orb is one this body can hold', () => {
   const own = read('src/game/bodies/light.js');
   for (const m of read('src/body.js').match(/export const MOODS = \{([\s\S]*?)\n\};/)[1].matchAll(/^ {2}(\w+):/gm)) assert.ok(own.includes(`  ${moodOf(m[1])}: { pulse:`), m[1]);
