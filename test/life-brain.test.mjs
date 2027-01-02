@@ -387,8 +387,11 @@ await ok('every door that thinks, or keeps a game, refuses a body from a page lo
   const kept = codeOf(finished);
   assert.ok(kept.indexOf('presenceOfOwner(') > kept.indexOf('json(409, RELOAD)'), 'the finished game finds a presence before it refuses');
   // kode's own-memory door says it three times: another account's page, a page that does not say whose it is, and a
-  // presence named that is not its own; the checklist's says the first two, and so does the tray of what was sent
-  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 27, 'a door refuses for another account that is not one of the twenty-seven, or one does not');
+  // presence named that is not its own; the checklist's says the first two, and so does the tray of what was sent,
+  // which says both once more of the address a thing came to: before a body with pictures is read (2 Jan 2027)
+  assert.equal(codeOf(SERVER).split('json(409, RELOAD)').length - 1, 29, 'a door refuses for another account that is not one of the twenty-nine, or one does not');
+  const tray = codeOf(doors.sentTray);
+  assert.ok(tray.indexOf('if (forAnother(req, as)) return json(409, RELOAD);') > 0 && tray.indexOf('if (forAnother(req, as)) return json(409, RELOAD);') < tray.indexOf('readJsonBody('), 'the tray asks whose page it is of the address, before the body');
 });
 
 await ok('every door that may think on the sign-in tells the relay whose machine asked, as the rate limiter counts it, and what it holds while the turn waits', () => {

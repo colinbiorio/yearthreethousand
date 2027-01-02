@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:net';
+import { request } from 'node:http';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 let passed = 0;
@@ -202,7 +203,8 @@ async function account(name) {
   assert.ok(user?.id && presence?.handle, `${name} has an account and a presence`);
   return { cookie, id: user.id, handle: presence.handle };
 }
-const send = (who, body, headers = {}) => post('/api/sent', { as: who.id, do: 'send', ...body }, { cookie: who.cookie, headers });
+// (as the page sends: whose page it is goes in the address too, which is what lets a body with pictures be read at all)
+const send = (who, body, headers = {}) => post('/api/sent?as=' + encodeURIComponent(who.id), { as: who.id, do: 'send', ...body }, { cookie: who.cookie, headers });
 const tray = async (who) => (await get('/api/sent?as=' + encodeURIComponent(who.id), { cookie: who.cookie })).json();
 const self = async (who) => (await post('/api/code/self', { as: who.id, presence: who.handle }, { cookie: who.cookie })).json();
 const store = (f) => (existsSync(join(DATA, f)) ? JSON.parse(readFileSync(join(DATA, f), 'utf8')) : {});
@@ -352,7 +354,7 @@ try {
     const src = readFileSync(new URL('../server.mjs', import.meta.url), 'utf8');
     assert.match(src, /const sentCap = createDayCaps\(sent\.PER_DAY\);/);
     assert.match(src, /if \(!sentCap\.take\(p\.id, 'ask'\)\) return no\(429, 'cap',/);
-    assert.match(src, /if \(!sentCap\.left\(p\.id, 'send'\)\) return no\(429, 'cap',[^\n]*\n      const r = sent\.add\(/);
+    assert.match(src, /if \(!sentCap\.left\(p\.id, 'send'\)\) return no\(429, 'cap',[^\n]*\n        const r = sent\.add\(/);
     assert.match(src, /sentCap\.take\(p\.id, 'send'\);   \/\/ a send that was refused is not counted/);
     const left = (await tray(bo)).left;
     await send(bo, { note: '' });
@@ -391,6 +393,137 @@ try {
     assert.equal(Object.keys(left).length, 1, 'only the other account\'s tray is left');
     assert.ok(!JSON.stringify(left).includes('typed at the laptop'));
     assert.match(readFileSync(new URL('../server.mjs', import.meta.url), 'utf8'), /checklist\.forget\(pids\);\n  sent\.forget\(pids\);/);
+  });
+
+  // UPLOADS IN FLIGHT (2 Jan 2027, the second reading). A thing with pictures is a body of up to three megabytes. It
+  // was read whole for anyone signed in before anything else was asked, as many at once as an account cared to send,
+  // on a machine with half a gigabyte. Now everything that can be asked first is, one is in flight for an account, and
+  // the house counts them in the one sum it counts posts in (server.mjs takeUpload).
+  const MB = 1024 * 1024;
+  let cy = null, dee = null;
+  // a request whose body comes as this test lets it: → { req, done: what was answered, or that it was cut }
+  const slow = (path, { cookie, length, first = '' }) => {
+    const out = { status: 0, body: '', closed: false };
+    const req = request(BASE + path, { method: 'POST', headers: { 'content-type': 'application/json', 'content-length': String(length), ...(cookie ? { cookie } : {}) } });
+    const done = new Promise((resolve) => {
+      req.on('response', (res) => { out.status = res.statusCode; res.setEncoding('utf8'); res.on('data', (c) => { out.body += c; }); res.on('end', () => resolve(out)); });
+      req.on('error', () => { out.closed = true; resolve(out); });
+    });
+    req.flushHeaders();
+    if (first) req.write(first);
+    return { req, done };
+  };
+  // what is answered to the headers alone: not a byte of the body is sent
+  const unread = async (path, opts) => { const h = slow(path, opts); const r = await h.done; h.req.destroy(); let d = {}; try { d = JSON.parse(r.body); } catch { /* not JSON */ } return { status: r.status, closed: r.closed, ...d }; };
+  const at = (who) => '/api/sent?as=' + encodeURIComponent(who.id);
+  const withPic = (who, note = 'with a picture') => JSON.stringify({ as: who.id, do: 'send', note, pics: [b64(jpeg(100 * 1024))] });   // 130 KB and more: a large body
+
+  await ok('a thing with pictures is asked about before a byte of it is read', async () => {
+    server.kill('SIGTERM'); await new Promise((res) => { server.once('exit', res); setTimeout(res, 3000); });
+    server = start({ BODY_MS: '2500', POST_BODY_MS: '9000' }); await up();
+    cy = await account('cyd'); dee = await account('dee');
+    const big = withPic(cy).length;
+    assert.ok(big > 64 * 1024 && big < MB);
+    assert.equal((await unread(at(cy), { length: big })).status, 401, 'signed out');
+    assert.deepEqual([(await unread(at(dee), { cookie: cy.cookie, length: big })).status, (await unread(at(dee), { cookie: cy.cookie, length: big })).error], [409, 'reload'], 'a page loaded for someone else');
+    assert.equal((await unread('/api/sent', { cookie: cy.cookie, length: big })).status, 409, 'a large body from a page that did not say whose it is, where that is read first');
+    const over = await unread(at(cy), { cookie: cy.cookie, length: 4 * MB });
+    assert.deepEqual([over.status, over.why], [413, 'large']);
+    // a small one says whose page it is in its body, as it always could
+    const small = await post('/api/sent', { as: cy.id, do: 'send', note: 'no picture' }, { cookie: cy.cookie });
+    assert.equal(small.status, 200);
+    // a body that cannot be read is said to be one, where the address has said whose page it is
+    const torn = await post(at(cy), '{"as": "' + cy.id + '", "do": "send", "note": ', { cookie: cy.cookie });
+    assert.deepEqual([torn.status, (await torn.json()).why], [400, 'body']);
+    assert.equal((await post(at(cy), 'null', { cookie: cy.cookie })).status, 400);
+    assert.equal((await post('/api/sent?as=' + dee.id, { as: cy.id, do: 'send', note: 'x' }, { cookie: cy.cookie })).status, 409, 'the address and the body are both asked');
+    assert.equal((await post(at(cy), { as: dee.id, do: 'send', note: 'x' }, { cookie: cy.cookie })).status, 409);
+    // the day's sends are asked before the body too
+    const left = (await tray(dee)).left;
+    for (let i = 0; i < left; i++) assert.equal((await send(dee, { note: 'dee ' + i })).status, 200, 'send ' + i);
+    const spent = await unread(at(dee), { cookie: dee.cookie, length: big });
+    assert.deepEqual([spent.status, spent.why, spent.ok], [429, 'cap', false]);
+    assert.match(spent.error, /the most for a day/);
+    assert.equal(spent.items.length, sent.ITEMS_MAX, 'the answer brings the tray, as every refusal here does');
+    const src = readFileSync(new URL('../server.mjs', import.meta.url), 'utf8');
+    const door = src.slice(src.indexOf("(reqPath === '/api/sent' ||"), src.indexOf('// ONE ORION (code-handoff.mjs'));
+    assert.equal((door.match(/readJsonBody\(/g) || []).length, 1, 'the body is read in one place');
+    const before = door.slice(0, door.indexOf('readJsonBody('));
+    for (const asked of ['sessionUser(req)', 'codeOpenTo(user)', 'forAnother(req, as)', "sentCap.left(p.id, 'ask')", "sentCap.left(p.id, 'send')", "takeUpload(user.id, declared || SENT_BODY, { kind: 'sent', mine: SENT_WHY.busy })"])
+      assert.ok(before.includes(asked), `asked after the body: ${asked}`);
+    assert.match(door, /await readJsonBody\(req, slot \? SENT_BODY : SENT_SMALL\)/, 'and a body that took no place is read only as far as a small one goes');
+    assert.match(door, /\} finally \{ slot\?\.release\(\); \}\n {4}\}\n/, 'the place is given back however the answer is made');
+    assert.match(readFileSync(new URL('../src/main.js', import.meta.url), 'utf8'), /await fetch\('\/api\/sent\?as=' \+ encodeURIComponent\(account\.id\), \{ method: 'POST'/, 'the page says whose it is in the address');
+  });
+
+  await ok('one is in flight for an account; its place comes back after a yes, a no and a broken connection', async () => {
+    const body = withPic(cy, 'the first, slowly');
+    const count = async () => (await tray(cy)).items.length;
+    const n0 = await count();
+    // the first is still arriving…
+    const first = slow(at(cy), { cookie: cy.cookie, length: Buffer.byteLength(body), first: body.slice(0, 2000) });
+    await new Promise((r) => setTimeout(r, 250));
+    // …and a second one from the same account is turned away, in the sheet's words, with nothing of it kept
+    const second = await post(at(cy), withPic(cy, 'the second'), { cookie: cy.cookie });
+    const why = await second.json();
+    assert.deepEqual([second.status, why.ok, why.why, why.error], [429, false, 'busy', 'the last thing you sent is still on its way. wait for it to finish.']);
+    assert.equal((await unread(at(cy), { cookie: cy.cookie, length: 300 * 1024 })).why, 'busy', 'and before its body is read');
+    assert.equal(await count(), n0);
+    // what has no pictures is never held up
+    assert.equal((await send(cy, { note: 'a note meanwhile' })).status, 200);
+    assert.equal((await post('/api/sent', { as: cy.id, do: 'seen', ns: [1] }, { cookie: cy.cookie })).status, 200);
+    // 1. the first arrives whole: kept, and the place is free
+    first.req.end(body.slice(2000));
+    const done = await first.done;
+    assert.equal(done.status, 200, done.body.slice(0, 200));
+    assert.equal(JSON.parse(done.body).items.at(-1).note, 'the first, slowly');
+    assert.equal((await post(at(cy), withPic(cy, 'after a yes'), { cookie: cy.cookie })).status, 200);
+    // 2. one that is read and refused
+    const bad = await post(at(cy), JSON.stringify({ as: cy.id, do: 'send', note: 'p', pics: [b64(Buffer.alloc(100 * 1024, 1))] }), { cookie: cy.cookie });
+    assert.deepEqual([bad.status, (await bad.json()).why], [400, 'pic']);
+    assert.equal((await post(at(cy), withPic(cy, 'after a no'), { cookie: cy.cookie })).status, 200);
+    // 3. one whose connection breaks partway
+    const broken = slow(at(cy), { cookie: cy.cookie, length: Buffer.byteLength(body), first: body.slice(0, 2000) });
+    await new Promise((r) => setTimeout(r, 250));
+    assert.equal((await unread(at(cy), { cookie: cy.cookie, length: 300 * 1024 })).why, 'busy');
+    broken.req.destroy();
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal((await post(at(cy), withPic(cy, 'after a break'), { cookie: cy.cookie })).status, 200);
+    // and one that stalls is cut at the time every body has, its place given back
+    const t0 = Date.now();
+    const stalled = slow(at(cy), { cookie: cy.cookie, length: Buffer.byteLength(body), first: body.slice(0, 2000) });
+    const cut = await stalled.done;
+    assert.ok(cut.closed && !cut.status && Date.now() - t0 >= 2000, `cut after ${Date.now() - t0}ms`);
+    assert.equal((await post(at(cy), withPic(cy, 'after a stall'), { cookie: cy.cookie })).status, 200);
+    assert.deepEqual((await tray(cy)).items.map((it) => it.note).filter((x) => /^(the|after)/.test(x)), ['the first, slowly', 'after a yes', 'after a no', 'after a break', 'after a stall']);
+  });
+
+  await ok('the house counts them in the one sum it counts posts in', async () => {
+    const { POST_BODY_MAX } = await import('../src/media-rules.mjs');
+    const body = withPic(cy, 'beside a post');
+    // somebody's post is arriving, nearly as large as a post can be: no thing with pictures is read beside it
+    const posting = slow('/api/posts', { cookie: dee.cookie, length: POST_BODY_MAX - 64 * 1024, first: '{"text":"' });
+    await new Promise((r) => setTimeout(r, 250));
+    const beside = await unread(at(cy), { cookie: cy.cookie, length: Buffer.byteLength(body) });
+    assert.deepEqual([beside.status, beside.why, beside.error], [429, 'busy', 'the server is busy with other uploads. Try again in a minute']);
+    assert.equal((await send(cy, { note: 'a note goes through' })).status, 200);
+    posting.req.destroy();
+    await new Promise((r) => setTimeout(r, 300));
+    // and the other way round: while a thing with pictures is arriving, a post that would pass the sum waits
+    const sending = slow(at(cy), { cookie: cy.cookie, length: Buffer.byteLength(body), first: body.slice(0, 2000) });
+    await new Promise((r) => setTimeout(r, 250));
+    const post2 = await unread('/api/posts', { cookie: dee.cookie, length: POST_BODY_MAX - 64 * 1024 });
+    assert.equal(post2.status, 429);
+    assert.match(post2.reason, /busy with other uploads/);
+    // its own account may still post (a post and a thing sent are each their own), where the sum has room
+    const own = await (await post('/api/posts', `{"text":"beside a thing of my own","pad":"${'x'.repeat(1.5 * MB)}"}`, { cookie: cy.cookie })).json();
+    assert.equal(own.ok, true, 'a thing arriving does not hold up its account\'s post: ' + JSON.stringify(own).slice(0, 160));
+    sending.req.destroy();
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal((await post(at(cy), body, { cookie: cy.cookie })).status, 200);
+    const src = readFileSync(new URL('../server.mjs', import.meta.url), 'utf8');
+    assert.match(src, /function takeUpload\(uid, bytes, \{ kind = '', mine = 'your last post is still uploading\. Wait for it to finish' \} = \{\}\) \{\n {2}const who = kind \? `\$\{kind\}:\$\{uid\}` : uid;/);
+    assert.match(src, /slot = takeUpload\(user\.id, declared \|\| POST_BODY_MAX\);/, 'a post takes its place as it did');
   });
 
   await ok('where kode is not open to an account, neither is this', async () => {

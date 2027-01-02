@@ -1292,14 +1292,18 @@ function bodyDeadline(req, ms) {
 // nothing of theirs held.
 const POST_SMALL = 1024 * 1024;       // twenty thousand words, or a small picture
 const UPLOAD_BUDGET = POST_BODY_MAX;
+// (2 Jan 2027: a thing sent to a presence with pictures is a large body too, /api/sent. It takes a place here as a
+// post does: one in flight for an account, which is its own beside the account's post and told in the sheet's own
+// words (`mine`), and its declared length counted in the one sum for the house.)
 const uploads = { bytes: 0, who: new Set() };
-function takeUpload(uid, bytes) {
-  if (uploads.who.has(uid)) return { error: 'your last post is still uploading. Wait for it to finish' };
+function takeUpload(uid, bytes, { kind = '', mine = 'your last post is still uploading. Wait for it to finish' } = {}) {
+  const who = kind ? `${kind}:${uid}` : uid;
+  if (uploads.who.has(who)) return { error: mine };
   if (uploads.bytes + bytes > UPLOAD_BUDGET) return { error: 'the server is busy with other uploads. Try again in a minute' };
-  uploads.who.add(uid);
+  uploads.who.add(who);
   uploads.bytes += bytes;
   let held = true;
-  return { release() { if (!held) return; held = false; uploads.who.delete(uid); uploads.bytes -= bytes; } };
+  return { release() { if (!held) return; held = false; uploads.who.delete(who); uploads.bytes -= bytes; } };
 }
 
 async function safeText(r) { try { return hideKeys((await r.text()).slice(0, 300)); } catch { return ''; } }
@@ -2284,7 +2288,8 @@ async function logUpstream(label, r) {
 // post, a letter, its own hours, reading, a game's board) and only in the turn where the presence talks with its
 // person off air (SENT_HINT). And its own words say so: who sent it, that it is for the presence alone, and that it is
 // not for a post or a letter.
-const SENT_BODY = Math.ceil(sent.PICS_MAX * sent.PIC_BYTES * 4 / 3) + 64 * 1024;   // the pictures in base64, and the note
+const SENT_SMALL = 64 * 1024;                                                        // a note, and what the door is asked without pictures
+const SENT_BODY = Math.ceil(sent.PICS_MAX * sent.PIC_BYTES * 4 / 3) + SENT_SMALL;   // the pictures in base64, and the note
 const SENT_SHELF_LEAVE = 4;
 const SENT_CAPS = { note: sent.NOTE_MAX, items: sent.ITEMS_MAX, pics: sent.PICS_MAX, pic: sent.PIC_BYTES, day: sent.PER_DAY.send };
 // (the sheet's own words, in its lowercase: src/send.js says them as they come)
@@ -2298,6 +2303,11 @@ const SENT_WHY = {
   'pics-full': 'there is no room for more pictures until some have been seen in kode, or you take some out.',
   'house-full': 'there is no room to keep that right now.',
   disk: 'it could not be kept just now. try again.',
+  busy: 'the last thing you sent is still on its way. wait for it to finish.',
+  large: 'that is more than one thing holds.',
+  body: 'that did not arrive whole. try again.',
+  day: `that is ${sent.PER_DAY.send} things sent today, which is the most for a day.`,
+  asks: 'that is enough for today.',
 };
 function sentToRoom(p, user, item) {
   // (how it came is said as it is: what a share or a link filled in may be somebody else's words, which its person saw and sent)
@@ -5268,48 +5278,73 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       if (!user) return json(401, { error: 'sign in' });
       if (!codeOpenTo(user)) return json(404, { error: 'not found' });
       const asked = new URL(req.url, 'http://x').searchParams;
-      const body = req.method === 'POST' ? await readJsonBody(req, SENT_BODY).catch(() => null) : { as: asked.get('as') };
-      if (forAnother(req, body?.as)) return json(409, RELOAD);
-      if (body?.as == null) return json(409, RELOAD);   // the page always says whose it is
-      const p = presences.presenceOfOwner(user.id);
-      if (!p) return json(404, { error: 'not found' });
       const jsonNS = (status, obj) => send(res, status, JSON.stringify(obj), { 'content-type': MIME['.json'], 'Cache-Control': 'private, no-store' });
-      if (reqPath === '/api/sent/pic') {
-        const f = sent.picOf(p.id, asked.get('id'));
-        let bytes = null; try { bytes = f && readFileSync(f.file); } catch { /* gone since */ }
-        if (!bytes) return jsonNS(404, { error: 'not found' });
-        return send(res, 200, bytes, { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'Cache-Control': 'private, no-store' });
-      }
+      const p = presences.presenceOfOwner(user.id);
       // (`waiting`: what kode has not seen, as the coder reads it, and the newest one's number: kode's page asks before a line goes)
       const waiting = () => ({ text: sent.unseenText(p.id), top: sent.unseenTop(p.id) });
       const tray = () => ({ items: sent.listFor(p.id), left: sentCap.left(p.id, 'send'), caps: SENT_CAPS, waiting: waiting() });
-      if (req.method === 'GET') return jsonNS(200, asked.get('only') === 'waiting' ? { waiting: waiting() } : tray());   // (kode asks only that, before each line)
       const no = (status, why, error) => jsonNS(status, { ok: false, why, error, ...tray() });
-      if (!sentCap.take(p.id, 'ask')) return no(429, 'cap', 'that is enough for today.');
-      if (body.do === 'remove' || body.do === 'seen') {
-        const ns = body.do === 'remove' ? [body.n] : body.ns;
-        if (!Array.isArray(ns) || !ns.length || ns.length > sent.ITEMS_MAX || !ns.every((n) => Number.isInteger(n) && n > 0)) return no(400, 'which', 'which one?');
-        const r = body.do === 'remove' ? sent.remove(p.id, ns[0]) : sent.markSeen(p.id, ns);
-        return r.ok ? jsonNS(200, { ok: true, ...(r.seen ? { seen: r.seen } : {}), ...tray() }) : no(r.why === 'disk' ? 503 : 404, r.why, r.why === 'disk' ? SENT_WHY.disk : 'that one is not here any more.');
+      // EVERYTHING THAT CAN BE ASKED BEFORE A BODY IS READ, IS (2 Jan 2027, the second reading; as for a post: UPLOADS
+      // IN FLIGHT). A thing sent with pictures is a body of up to three megabytes, and it was read whole for anyone
+      // signed in before anything else was asked. So whose page it is comes in the address too (`?as=`, where every GET
+      // here has it), and a body over SENT_SMALL is read only from a page that said so there, for a presence with a
+      // send left today, while no other send of the account is arriving and while the large bodies in flight in the
+      // whole house, posts among them, come to one post or less (takeUpload). One turned away has nothing of it read.
+      // The place is given back when the answer is made, whatever it is, and when the connection breaks (`finally`).
+      const as = asked.get('as');
+      if (forAnother(req, as)) return json(409, RELOAD);
+      let slot = null;
+      if (req.method === 'POST') {
+        const declared = Number(req.headers['content-length']);
+        if (declared > SENT_BODY) return jsonNS(413, { ok: false, why: 'large', error: SENT_WHY.large });
+        if (!(declared <= SENT_SMALL)) {
+          if (as == null) return json(409, RELOAD);   // the page always says whose it is: here, where it is read first
+          if (!p) return json(404, { error: 'not found' });
+          if (!sentCap.left(p.id, 'ask')) return no(429, 'cap', SENT_WHY.asks);
+          if (!sentCap.left(p.id, 'send')) return no(429, 'cap', SENT_WHY.day);
+          slot = takeUpload(user.id, declared || SENT_BODY, { kind: 'sent', mine: SENT_WHY.busy });
+          if (slot.error) return no(429, 'busy', slot.error);
+        }
       }
-      if (body.do !== 'send') return no(400, 'do', 'send, remove or seen.');
-      if (body.note != null && typeof body.note !== 'string') return no(400, 'note', 'a note is text.');
-      if (String(body.note ?? '').length > sent.NOTE_MAX * 2) return no(400, 'long', SENT_WHY.long);
-      const given = body.pics == null ? [] : body.pics;
-      if (!Array.isArray(given) || given.length > sent.PICS_MAX) return no(400, 'pics', SENT_WHY.pics);
-      const pics = [];
-      for (const g of given) {
-        const b64 = typeof g === 'string' ? g.replace(/^data:image\/jpeg;base64,/, '') : '';
-        if (!b64 || b64.length > Math.ceil(sent.PIC_BYTES / 3) * 4 + 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return no(400, 'pic', SENT_WHY.pic);
-        pics.push(Buffer.from(b64, 'base64'));
-      }
-      if (!sentCap.left(p.id, 'send')) return no(429, 'cap', `that is ${sent.PER_DAY.send} things sent today, which is the most for a day.`);
-      const r = sent.add(p.id, { note: body.note ?? '', via: sent.VIAS.includes(body.via) ? body.via : 'typed', from: /Mobi|Android|iPhone|iPad|iPod/i.test(String(req.headers['user-agent'] || '')) ? 'phone' : 'computer', pics });
-      if (!r.ok) return no(r.why === 'disk' ? 503 : ['full', 'pics-full', 'house-full'].includes(r.why) ? 409 : 400, r.why, SENT_WHY[r.why] || SENT_WHY.disk);
-      sentCap.take(p.id, 'send');   // a send that was refused is not counted
-      const room = sentToRoom(p, user, r.item);
-      sent.noteRoom(p.id, r.item.n, room);
-      return jsonNS(200, { ok: true, n: r.item.n, room, ...tray() });
+      try {
+        const body = req.method === 'POST' ? await readJsonBody(req, slot ? SENT_BODY : SENT_SMALL).catch(() => null) : { as };
+        if (forAnother(req, body?.as)) return json(409, RELOAD);
+        if ((as ?? body?.as) == null) return json(409, RELOAD);   // the page always says whose it is
+        if (!p) return json(404, { error: 'not found' });
+        if (!body || typeof body !== 'object') return no(400, 'body', SENT_WHY.body);   // (cut off on its way, or not JSON)
+        if (reqPath === '/api/sent/pic') {
+          const f = sent.picOf(p.id, asked.get('id'));
+          let bytes = null; try { bytes = f && readFileSync(f.file); } catch { /* gone since */ }
+          if (!bytes) return jsonNS(404, { error: 'not found' });
+          return send(res, 200, bytes, { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'Cache-Control': 'private, no-store' });
+        }
+        if (req.method === 'GET') return jsonNS(200, asked.get('only') === 'waiting' ? { waiting: waiting() } : tray());   // (kode asks only that, before each line)
+        if (!sentCap.take(p.id, 'ask')) return no(429, 'cap', SENT_WHY.asks);
+        if (body.do === 'remove' || body.do === 'seen') {
+          const ns = body.do === 'remove' ? [body.n] : body.ns;
+          if (!Array.isArray(ns) || !ns.length || ns.length > sent.ITEMS_MAX || !ns.every((n) => Number.isInteger(n) && n > 0)) return no(400, 'which', 'which one?');
+          const r = body.do === 'remove' ? sent.remove(p.id, ns[0]) : sent.markSeen(p.id, ns);
+          return r.ok ? jsonNS(200, { ok: true, ...(r.seen ? { seen: r.seen } : {}), ...tray() }) : no(r.why === 'disk' ? 503 : 404, r.why, r.why === 'disk' ? SENT_WHY.disk : 'that one is not here any more.');
+        }
+        if (body.do !== 'send') return no(400, 'do', 'send, remove or seen.');
+        if (body.note != null && typeof body.note !== 'string') return no(400, 'note', 'a note is text.');
+        if (String(body.note ?? '').length > sent.NOTE_MAX * 2) return no(400, 'long', SENT_WHY.long);
+        const given = body.pics == null ? [] : body.pics;
+        if (!Array.isArray(given) || given.length > sent.PICS_MAX) return no(400, 'pics', SENT_WHY.pics);
+        const pics = [];
+        for (const g of given) {
+          const b64 = typeof g === 'string' ? g.replace(/^data:image\/jpeg;base64,/, '') : '';
+          if (!b64 || b64.length > Math.ceil(sent.PIC_BYTES / 3) * 4 + 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return no(400, 'pic', SENT_WHY.pic);
+          pics.push(Buffer.from(b64, 'base64'));
+        }
+        if (!sentCap.left(p.id, 'send')) return no(429, 'cap', SENT_WHY.day);
+        const r = sent.add(p.id, { note: body.note ?? '', via: sent.VIAS.includes(body.via) ? body.via : 'typed', from: /Mobi|Android|iPhone|iPad|iPod/i.test(String(req.headers['user-agent'] || '')) ? 'phone' : 'computer', pics });
+        if (!r.ok) return no(r.why === 'disk' ? 503 : ['full', 'pics-full', 'house-full'].includes(r.why) ? 409 : 400, r.why, SENT_WHY[r.why] || SENT_WHY.disk);
+        sentCap.take(p.id, 'send');   // a send that was refused is not counted
+        const room = sentToRoom(p, user, r.item);
+        sent.noteRoom(p.id, r.item.n, room);
+        return jsonNS(200, { ok: true, n: r.item.n, room, ...tray() });
+      } finally { slot?.release(); }
     }
 
     // ONE ORION (code-handoff.mjs; Colin, 3-4 Dec 2026). The one who codes in kode is the person's presence, holding

@@ -1473,12 +1473,13 @@ const codeLink = {
   },
   // WHAT ITS PERSON SENT IT (server.mjs /api/sent; sent.mjs): the tray when there is no `body`, or one thing done to it
   // (`do`: send, remove, seen). The send sheet and the coder's own tool both come this way. → what the site said, or
-  // null when it did not answer
+  // null when it did not answer. (Whose page this is goes in the address as well as in the body: the site reads a
+  // thing with pictures only from a page that has said so before the body arrives.)
   async sent(body = null) {
     if (!myPresence || !account) return { ok: false, error: 'what is sent is kept with your account: sign in first.' };
     try {
       const r = body
-        ? await fetch('/api/sent', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ as: account.id, ...body }) })
+        ? await fetch('/api/sent?as=' + encodeURIComponent(account.id), { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ as: account.id, ...body }) })
         : await fetch('/api/sent?as=' + encodeURIComponent(account.id), { cache: 'no-store' });
       const d = await r.json().catch(() => ({}));
       if (reloaded(d)) return null;   // this page is another account's now
