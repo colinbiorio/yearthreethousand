@@ -398,6 +398,8 @@ await ok('a band reads its slope from its own side of the field, draws no rim it
   assert.ok(/if \(window\.Y3K\?\.liquid\?\.bar\?\.\(line\)\) return;\s*window\.Y3K\?\.liquid\?\.ring\?\.\(ui\.barWrap, \{ trackTarget: line, shape: 'line'/.test(VIEW), 'the frame\'s crossbar first, the line\'s own ring where there is no frame');
   assert.ok(/window\.Y3K\?\.liquid\?\.unbar\?\.\(line\); window\.Y3K\?\.liquid\?\.unring\?\.\(line\);/.test(VIEW), 'and it leaves the frame when kode closes');
   assert.ok(/if \(lr\.height && lr\.bottom > at\.bottom\) top = Math\.max\(top, lr\.bottom \+ 6\);/.test(VIEW), 'the floating context panel opens under the line, not across it');
+  assert.ok(VIEW.includes('const right = rr && rr.width ? rr : at;') && VIEW.includes('panel.el.style.right = Math.min(Math.max(12, Math.round(window.innerWidth - right.right)), room) + \'px\';'), 'and inside the window, where the toolbar\'s groups have no box');
+  assert.ok(/const room = Math\.max\(12, Math\.round\(window\.innerWidth - \(lim\?\.width \? lim\.left \+ 8 : 12\) - \(panel\.el\.offsetWidth \|\| 0\)\)\);/.test(VIEW), 'and inside the pane: what lies outside the frame is under it');
   assert.ok(/if \(!el \|\| !h\?\.bar\?\.\(el\)\) return false;/.test(MOUNT), 'no frame, no bar: the caller keeps what it had');
   assert.ok(/if \(b\.barEls\.length >= BAR_N\) return false;/.test(MB), 'nor a fifth');
 });

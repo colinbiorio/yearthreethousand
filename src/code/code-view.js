@@ -1576,7 +1576,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
   function placePanel() {
     if (!panel.el || panel.docked || !bar?.ring) return;
     const at = bar.ring.getBoundingClientRect();
-    const right = bar.right?.getBoundingClientRect?.() || at;
+    // (in a narrow window the toolbar's groups have no box of their own (desk.css, display: contents): its right edge was
+    // read as 0 there and the panel was placed a whole window to the left, out of sight. The ring's own edge then.)
+    const rr = bar.right?.getBoundingClientRect?.();
+    const right = rr && rr.width ? rr : at;
     // (...and under the toolbar's line: the line is the frame's own metal now, drawn over the page (liquid.bar), and a
     // panel laid across it would be crossed by it)
     let top = at.bottom + 8;
@@ -1588,7 +1591,10 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // never taller than the window under the ring: with its rows (the room, the helpers, staying awake) it outgrew a
     // small window, and what is fixed in place cannot be scrolled to; inside, it scrolls (styles.css .cx-panel)
     panel.el.style.maxHeight = Math.max(160, Math.round(window.innerHeight - top - 12)) + 'px';
-    panel.el.style.right = Math.max(12, Math.round(window.innerWidth - right.right)) + 'px';
+    // (and never past the pane's left edge, wherever the toolbar was scrolled to: what lies outside the room's frame is under it)
+    const lim = ui?.pane?.getBoundingClientRect?.();
+    const room = Math.max(12, Math.round(window.innerWidth - (lim?.width ? lim.left + 8 : 12) - (panel.el.offsetWidth || 0)));
+    panel.el.style.right = Math.min(Math.max(12, Math.round(window.innerWidth - right.right)), room) + 'px';
   }
   // the ring and the bars say whether the panel they open is open
   function expanded() {
