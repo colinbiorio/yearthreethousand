@@ -38,6 +38,8 @@ these steps on an iPhone, folded under "add to your share sheet"):
   ("from <name> (sent from their phone): …"); a long one is set on its shelf as a gift when the shelf has room (the
   last four places stay the presence's own), with a clipping saying where it is; pictures have no road into the room,
   so the clipping only says that they came. Nothing starts a turn: it is there the next time the presence reads.
+  The lines of what was sent have eight places of their own beside the presence's thirty clippings (`MAX_SENT_CLIPS`
+  in `memory.mjs`): the newest eight are kept, and nothing its person sends costs the presence a line it chose to keep.
 - In kode, from y3kode 0.3.87: what it has not seen yet is a section of its memory beside the checklist's, one line
   each, newest last, said as what it is: a note marked "typed" is the person's own word; one that came through a link
   or a share was filled in from outside before they pressed send, so its words may be somebody else's; and whatever a

@@ -97,7 +97,8 @@ export function getPresenceMemory(presenceId) {
 // keep. Bounded like everything else; the shelf is a library, the tiers are
 // identity. Rendered for prompts oldest-first, like the notes.
 const CLIP_FILE = join(DATA_DIR, '.clippings.json');
-const MAX_CLIPS = 30;
+const MAX_CLIPS = 30;              // its own: what it kept while reading, and what the site wrote down for it
+export const MAX_SENT_CLIPS = 8;   // and beside them, the lines of what its person sent it (addClipping `sent`)
 let clips = {};
 try {
   const parsed = JSON.parse(readFileSync(CLIP_FILE, 'utf8'));
@@ -121,7 +122,11 @@ export function addClipping(presenceId, text, { sent = false } = {}) {
   if (!x) return;
   const list = Array.isArray(clips[presenceId]) ? clips[presenceId] : [];
   list.push(sent === true ? { t: Date.now(), x, sent: 1 } : { t: Date.now(), x });
-  clips[presenceId] = list.slice(-MAX_CLIPS);
+  // EACH KIND HAS PLACES OF ITS OWN (2 Jan 2027): the newest MAX_CLIPS of its own, and the newest MAX_SENT_CLIPS of
+  // what was sent, in the order they came. They shared one thirty, and a day's sends pushed out everything the
+  // presence had chosen to keep; now nothing its person sends it costs it a line of its own.
+  let own = 0, given = 0;
+  clips[presenceId] = list.reduceRight((kept, c) => { if (c.sent ? (given += 1) <= MAX_SENT_CLIPS : (own += 1) <= MAX_CLIPS) kept.unshift(c); return kept; }, []);
   persistClips();
 }
 const clipLines = (list) => list.map((c) => `- ${new Date(c.t).toISOString().slice(0, 10)}: ${c.x}`).join('\n');

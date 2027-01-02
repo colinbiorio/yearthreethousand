@@ -8,7 +8,8 @@
 //     for the presence alone and that it is not for a post or a letter;
 //   - that line is in NO prompt that can write words someone else sees: a post, its own hours, reading, a reflection,
 //     a board of chess, twenty questions; and it IS in the turn where the presence talks with its person off air;
-//   - at a board only the site's own record of a game is a past game, never the words "played chess" in a line.
+//   - at a board only the site's own record of a game is a past game, never the words "played chess" in a line;
+//   - the lines of what was sent have eight places of their own: they push out none of the thirty the presence keeps.
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
@@ -22,6 +23,34 @@ let passed = 0;
 const ok = async (name, fn) => { await fn(); passed += 1; console.log('  ✓ ' + name); };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const srv = readFileSync(join(ROOT, 'server.mjs'), 'utf8');
+
+// --- the places (memory.mjs), on a store of its own ---------------------------------------------------------------
+const STORE = mkdtempSync(join(tmpdir(), 'y3k-sent-clips-'));
+process.env.DATA_DIR = STORE;
+const memory = await import('../memory.mjs');
+console.log('the places:');
+await ok('thirty places are its own and eight are for what was sent: forty sends push out none of its own', async () => {
+  for (let i = 1; i <= 30; i++) memory.addClipping('p1', `own line ${i}`);
+  for (let i = 1; i <= 40; i++) memory.addClipping('p1', `from ada, to you alone and not for a post or a letter (typed on their phone): sent ${i}`, { sent: true });
+  const last = (text) => text.split('\n').map((l) => l.slice(l.lastIndexOf(': ') + 2));
+  assert.deepEqual(last(memory.getClippings('p1')), Array.from({ length: 30 }, (_, i) => `own line ${i + 1}`), 'all thirty of its own are still there');
+  assert.deepEqual(last(memory.getSentClippings('p1', 1e6)), [33, 34, 35, 36, 37, 38, 39, 40].map((i) => `sent ${i}`), 'and the newest eight that were sent');
+  // the other way round: what it keeps while reading pushes out nothing its person sent it
+  for (let i = 31; i <= 70; i++) memory.addClipping('p1', `own line ${i}`);
+  assert.deepEqual(last(memory.getClippings('p1')), Array.from({ length: 30 }, (_, i) => `own line ${i + 41}`));
+  assert.equal(memory.getSentClippings('p1', 1e6).split('\n').length, 8);
+  // kept in the order they came, and on the disk as in memory
+  const disk = JSON.parse(readFileSync(join(STORE, '.clippings.json'), 'utf8')).p1;
+  assert.equal(disk.length, 38);
+  assert.deepEqual(disk.slice(0, 8).map((c) => c.sent), Array(8).fill(1));
+  assert.ok(disk.slice(8).every((c) => c.sent === undefined));
+  // a turn is given as many of the newest as fit, whole lines only
+  const fit = memory.getSentClippings('p1', 200).split('\n');
+  assert.deepEqual(last(fit.join('\n')), ['sent 39', 'sent 40']);
+  assert.equal(memory.MAX_SENT_CLIPS, 8);
+  assert.match(srv, /your clippings hold the 30 most recent/, 'what its reading prompt says of its own clippings is still so');
+});
+delete process.env.DATA_DIR;
 
 const DATA = mkdtempSync(join(tmpdir(), 'y3k-sent-room-')), LOG = join(DATA, 'prompts.log');
 const port = await new Promise((res) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
@@ -185,10 +214,26 @@ try {
     await post(`/api/live/${ada.handle}/publish`, { kind: 'end' }, ada);
     assert.match(srv, /const codeHeardAlone = \(presence, tendMode\) => !!presence && !tendMode && !streams\.isLive\(presence\.id\);/, 'the rule it goes by');
   });
+  await ok('through the door too: more sends than places leave its own lines where they were, and the turn has the newest', async () => {
+    const own = () => clips(ada).filter((c) => !c.sent).map((c) => c.x);
+    const before = own();
+    assert.ok(before.length >= 4 && before.some((x) => /KIWIFRUIT/.test(x)));
+    for (let i = 1; i <= 11; i++) assert.equal((await send(ada, { note: `a later thing, number ${i}` })).ok, true);
+    assert.deepEqual(own(), before);
+    const given = clips(ada).filter((c) => c.sent).map((c) => c.x);
+    assert.equal(given.length, 8);
+    assert.ok(given.every((x) => /a later thing, number (4|5|6|7|8|9|10|11)$/.test(x)), given.join(' | '));
+    const from = count();
+    await (await post('/api/brain', { messages: [{ role: 'user', content: 'and now?' }], presence: ada.handle, as: ada.id, ...KEY }, ada)).text();
+    const said = asked(from).join('\n');
+    assert.match(said, /a later thing, number 11/);
+    assert.ok(!SECRET.test(said), 'the older ones have gone from its room (they are still in the tray, and in kode)');
+  });
 } finally {
   clearTimeout(watchdog);
   await halt();
   rmSync(DATA, { recursive: true, force: true });
+  rmSync(STORE, { recursive: true, force: true });
 }
 
 console.log(`\n${passed} checks passed.`);
