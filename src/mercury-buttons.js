@@ -838,7 +838,7 @@ void main(){
     vec2 fe = vec2(uPx * ${SLOPE_PX.toFixed(2)}, 0.0);
     vec2 fg = vec2(iconSDF(q + fe.xy) - iconSDF(q - fe.xy), iconSDF(q + fe.yx) - iconSDF(q - fe.yx)) / (2.0 * fe.x);
     dgd += own * (vec2(dot(fg, qdx), dot(fg, qdy)) - idg);
-  } else if (band) {
+  } else if (band && d < 3.0 * uPx) {   // (only where there is metal or its soft edge: the rest is dropped just below)
     vec2 fe = vec2(max(uPx * ${SLOPE_PX.toFixed(2)}, uFrameT * ${CREST.toFixed(2)}), 0.0);
     float dR = iconSDF(q + fe.xy), dL = iconSDF(q - fe.xy), dU = iconSDF(q + fe.yx), dD = iconSDF(q - fe.yx);
     vec2 fg = vec2(dR - dL, dU - dD) / (2.0 * fe.x);
@@ -1809,6 +1809,44 @@ async function rasterize(source, W, H, rangeY) {
 // ---------------------------------------------------------------------------
 const SHAPES = { plus: 0, bars: 1, broadcast: 2, bubble: 3, ring: 4, blobs: 5, bubblewide: 7, frame: 8, pill: 9, line: 10, disc: 11, railedge: 12 };
 const RING_UNIT = 40;        // CSS px to a shape unit, for every ring (see ONE PIXEL SCALE FOR EVERY RING)
+// THE STRIPS (2 Jan 2027). A frame's metal is a thin line round a large box, and its picture is the whole box: each time
+// the frame round the room was drawn again, on a 2x screen, 3.7 million pixels were shaded (nearly all of them only to
+// find nothing there) and as many copied to its canvas, and in a browser that copies the whole atlas at every read the
+// atlas had grown to hold it. A ring that asks (cfg.fine) is drawn and copied only where its metal can be: a square at
+// each corner, a strip along each side and one along each crossbar, cut into pieces the smallest atlas holds.
+//   STRIP_PX: how far beyond its resting edge a band can reach, in CSS px (the tide 2.4, the swell toward a cursor 2.6,
+// the warp and the soft edge a pixel each: 7 at the most, and 10 are given).
+const STRIP_PX = 10, TILE_W = 1024, TILE_H = 256;
+// → how many pieces, each [x, y, w, h, 0, 0] in `into` (an Int32Array, six to a piece: where it lies in the ring's picture,
+// in device pixels, y upward as GL has it, and two places for its slot in the atlas); 0 where the strips would not save
+// half the picture, and it is drawn whole. W, H: the picture; sc: device px to a CSS px; over: how far the picture
+// reaches beyond the box on each side, rad: the box's corner radius, half: half the band's thickness (CSS px); bars:
+// the crossbars' middle lines in shape units from the picture's middle, y upward (the frame's own barVals), n of them.
+export function layStrips(W, H, sc, over, rad, half, bars, n, into = null) {
+  const S = half + STRIP_PX, e = Math.ceil((over + S) * sc), c = Math.ceil((over + rad + S) * sc);
+  if (2 * c >= W || 2 * c >= H) return { n: 0, tiles: into, area: 0, widest: 0 };
+  const rects = [[0, 0, c, c], [W - c, 0, c, c], [0, H - c, c, c], [W - c, H - c, c, c],
+    [c, 0, W - 2 * c, e], [c, H - e, W - 2 * c, e], [0, c, e, H - 2 * c], [W - e, c, e, H - 2 * c]];
+  for (let i = 0; i < n; i++) {
+    const u = RING_UNIT * sc, s = S * sc;
+    const x0 = W / 2 + bars[i * 4] * u, y0 = H / 2 + bars[i * 4 + 1] * u, x1 = W / 2 + bars[i * 4 + 2] * u, y1 = H / 2 + bars[i * 4 + 3] * u;
+    // (what lies under a side's strip is that strip's)
+    const l = Math.max(e, Math.floor(Math.min(x0, x1) - s)), r = Math.min(W - e, Math.ceil(Math.max(x0, x1) + s));
+    const b = Math.max(e, Math.floor(Math.min(y0, y1) - s)), t = Math.min(H - e, Math.ceil(Math.max(y0, y1) + s));
+    if (r > l && t > b) rects.push([l, b, r - l, t - b]);
+  }
+  let count = 0, area = 0, widest = 0;
+  for (const q of rects) count += Math.ceil(q[2] / TILE_W) * Math.ceil(q[3] / TILE_H);
+  const T = into && into.length >= count * 6 ? into : new Int32Array(count * 6);
+  let k = 0;
+  for (const [x, y, w, h] of rects) for (let ty = 0; ty < h; ty += TILE_H) for (let tx = 0; tx < w; tx += TILE_W) {
+    const pw = Math.min(TILE_W, w - tx), ph = Math.min(TILE_H, h - ty);
+    T[k] = x + tx; T[k + 1] = y + ty; T[k + 2] = pw; T[k + 3] = ph; T[k + 4] = T[k + 5] = 0; k += 6;
+    area += pw * ph; widest = Math.max(widest, pw);
+  }
+  if (area * 2 > W * H) return { n: 0, tiles: T, area: 0, widest: 0 };
+  return { n: count, tiles: T, area, widest };
+}
 // THE FRAME'S FIELD, IN JS: the very distance the shader's shape 8 returns (its sdRoundBox, sdCapsule, pour and the cut
 // at the frame's outer edge), for the pointer's test of what is near the metal and for the tests, which have no screen.
 // p is [x, y] from the frame's middle in shape units, y up; half its half-extents, rad its corners' radius, t the band's
@@ -2189,10 +2227,13 @@ function startLoop() {
       sctx.drawImage(r.canvas, 0, H - h, w, h, 0, H - h, w, h);
       from = stage; needH = Math.max(needH, h);
       let a = 0;
-      for (const b of pending) { a += b._sw * b._sh; needW = Math.max(needW, b._sw); }
+      for (const b of pending) {
+        if (b.tileN) { a += b.tileArea; needW = Math.max(needW, b.tileWide); } else { a += b._sw * b._sh; needW = Math.max(needW, b._sw); }
+      }
       needA = Math.max(needA, a);
     }
     for (const b of pending) {
+      if (b.tileN) { blitStrips(b, from, H); continue; }
       b.octx.clearRect(0, 0, b.out.width, b.out.height);
       // GL y-up: a viewport at (x, y) reads from the 2D snapshot at
       // top = the canvas's height - y - vpH
@@ -2203,16 +2244,53 @@ function startLoop() {
     pending.length = 0;
     atlasX = 0; atlasY = 0; shelfH = 0;
   };
-  const allocSlot = (b) => {
-    const w = b.vpW, h = b.vpH;
+  let slotX = 0, slotY = 0;     // where the last slot asked for lies
+  const slot = (w, h) => {
     if (atlasX + w > r.canvas.width) { atlasX = 0; atlasY += shelfH; shelfH = 0; } // next shelf
     if (atlasY + h > r.canvas.height || w > r.canvas.width) {            // atlas full: resolve and reuse
       flushBlits();
       // (a small atlas grows, once, to what was asked of it)
       if (stage) sizeAtlas(w > r.canvas.width ? RES_W : r.canvas.width, Math.max(2 * r.canvas.height, h));
     }
-    b._sx = atlasX; b._sy = atlasY; b._sw = w; b._sh = h;
+    slotX = atlasX; slotY = atlasY;
     atlasX += w; shelfH = Math.max(shelfH, h);
+  };
+  const allocSlot = (b) => {
+    slot(b.vpW, b.vpH);
+    b._sx = slotX; b._sy = slotY; b._sw = b.vpW; b._sh = b.vpH;
+  };
+  // A RING IN STRIPS (THE STRIPS, above). Each piece has its own slot; the viewport is the whole picture's, moved so
+  // that the piece falls on its slot, and the scissor is the slot: the shader sees the same picture and shades only the
+  // piece. A full atlas resolves in the middle of a ring like anywhere else: what is drawn of it so far is copied, and
+  // the ring is queued again for the rest.
+  const drawStrips = (b) => {
+    const gl = r.gl, T = b.tiles;
+    b.tileFrom = b.tileTo = 0; b.tileQueued = false;
+    for (let i = 0; i < b.tileN; i++) {
+      const o = i * 6, w = T[o + 2], h = T[o + 3];
+      slot(w, h);
+      if (!b.tileQueued) { b.tileQueued = true; pending.push(b); }
+      T[o + 4] = slotX; T[o + 5] = slotY;
+      gl.viewport(slotX - T[o], slotY - T[o + 1], b.vpW, b.vpH);
+      gl.scissor(slotX, slotY, w, h);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      b.tileTo = i + 1;
+    }
+  };
+  // ...and copied piece by piece, each to its own place, pixel for pixel. Where the strips were laid anew (the box
+  // changed, a crossbar came, went or moved) the whole canvas is wiped first: an old strip is not under a new one.
+  const blitStrips = (b, from, H) => {
+    const T = b.tiles, oh = b.out.height;
+    if (b.tileWipe) { b.octx.clearRect(0, 0, b.out.width, oh); b.tileWipe = false; }
+    for (let i = b.tileFrom; i < b.tileTo; i++) {
+      const o = i * 6, x = T[o], w = T[o + 2], h = T[o + 3], top = oh - T[o + 1] - h;
+      b.octx.clearRect(x, top, w, h);
+      b.octx.drawImage(from, T[o + 4], H - T[o + 5] - h, w, h, x, top, w, h);
+    }
+    b.tileFrom = b.tileTo; b.tileQueued = false;
+    b.painted = true;
+    if (b.phOn) clearPlaceholder(b);
   };
   // A body that stops DRAWING must also stop SHOWING. Every skip here used
   // to be a bare `continue`: the loop stopped painting and nothing ever
@@ -2243,9 +2321,13 @@ function startLoop() {
     b.wasActive = active;
     b.mouseMoved = false;
     const gl = r.gl;
-    allocSlot(b);
-    gl.viewport(b._sx, b._sy, b.vpW, b.vpH);
-    gl.scissor(b._sx, b._sy, b.vpW, b.vpH);
+    if (b.stripsDue) b.layStrips();          // (after any refit: the strips are cut from the picture's own size)
+    const tiled = b.tileN > 0;
+    if (!tiled) {
+      allocSlot(b);
+      gl.viewport(b._sx, b._sy, b.vpW, b.vpH);
+      gl.scissor(b._sx, b._sy, b.vpW, b.vpH);
+    }
     gl.uniform1i(r.U.uShape, b.shapeId);
     gl.uniform1f(r.U.uRangeX, b.rangeX);
     gl.uniform1f(r.U.uRangeY, b.rangeY);
@@ -2334,6 +2416,7 @@ function startLoop() {
     }
     if (b.tex) { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, b.tex); }
     gl.clearColor(0, 0, 0, 0);
+    if (tiled) { drawStrips(b); b.drawn = true; return; }
     gl.clear(gl.COLOR_BUFFER_BIT);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     b.drawn = true;
@@ -3036,6 +3119,8 @@ export function mount(el, config = {}) {
     mouseMoved: false, refitDue: false,
     // a frame's crossbars: the elements they stand for, and where their middle lines lie in the frame's units (syncBars)
     barEls: null, barN: 0, barVals: null,
+    // (THE STRIPS: the pieces a fine frame is drawn and copied in; 0 pieces = whole, as every other body is)
+    tiles: null, tileN: 0, tileArea: 0, tileWide: 0, tileFrom: 0, tileTo: 0, tileQueued: false, tileWipe: false, stripsDue: false,
     // the source svg shown in the canvas's place while a cold bake runs
     phSrc: null, phOn: false, phStyle: null,
     // frames + pills hug a living element: re-derive canvas + shape from its size
@@ -3143,6 +3228,17 @@ export function mount(el, config = {}) {
         ? (parseFloat(brRaw) / 100) * Math.min(w, h)
         : (parseFloat(brRaw) || 0);
       this.radius = Math.min(brPx / unit, this.frameVec[0], this.frameVec[1]);
+      this.stripsDue = true;
+    },
+    // THE STRIPS of this ring, cut again whenever its picture, its box or its crossbars change (draw() asks, in the pass
+    // that paints it). Only a frame that asked for the screen's own pixels: the one ring as large as the window.
+    layStrips() {
+      this.stripsDue = false; this.tileWipe = true; this.tileN = 0;
+      if (!cfg.fine || this.shapeId !== SHAPES.frame || !this._cw || cfg.boxW) return;
+      const sc = this.vpW / this._cw, over = this._cw / 2 - this.frameVec[0] * RING_UNIT;
+      const rad = (this.radius > 0 ? this.radius : Math.max(0.12, this.frameVec[1] - 0.10)) * RING_UNIT;
+      const laid = layStrips(this.vpW, this.vpH, sc, over, rad, cfg.framePx / 2, this.barVals, this.barN, this.tiles);
+      this.tiles = laid.tiles; this.tileN = laid.n; this.tileArea = laid.area; this.tileWide = laid.widest;
     },
     // WHERE THE CROSSBARS LIE. A bar's element is the box of its metal, as a divider's is: its middle line runs along the
     // box's long side, and ends half the band's thickness short of each end (so an element that reaches the frame's
@@ -3164,7 +3260,7 @@ export function mount(el, config = {}) {
         }
         n++;
       }
-      if (n !== this.barN || moved) { this.barN = n; this.drawn = false; }
+      if (n !== this.barN || moved) { this.barN = n; this.drawn = false; this.stripsDue = true; }
     },
     // The backing store at the CURRENT pixel scale (a quality change moved it).
     // Only the scale-dependent part: the shape, its range and its band are all
@@ -3184,6 +3280,7 @@ export function mount(el, config = {}) {
       this.vpW = Math.max(2, Math.round(cw * sc));
       this.vpH = Math.max(2, Math.round(ch * sc));
       if (out.width !== this.vpW || out.height !== this.vpH) { out.width = this.vpW; out.height = this.vpH; }
+      this.stripsDue = true;
     },
     step(now, dt) {
       // 3D spin physics: while held, the hand steers directly; released, the

@@ -388,7 +388,7 @@ await ok('the room\'s frame is drawn at the screen\'s own pixels in every tier; 
 });
 
 await ok('a band reads its slope from its own side of the field, draws no rim it cannot hold, and kode asks the frame for its line', () => {
-  const band = slice(MB, '} else if (band) {', '// (uTilt:');
+  const band = slice(MB, '} else if (band && d < 3.0 * uPx) {', '// (uTilt:');
   assert.ok(/float dR = iconSDF\(q \+ fe\.xy\), dL = iconSDF\(q - fe\.xy\), dU = iconSDF\(q \+ fe\.yx\), dD = iconSDF\(q - fe\.yx\);/.test(band), 'the field, not the screen\'s 2x2 derivative');
   assert.ok(/vec2 fo = vec2\(abs\(fa\.x\) >= abs\(fb\.x\) \? fa\.x : fb\.x, abs\(fa\.y\) >= abs\(fb\.y\) \? fa\.y : fb\.y\);/.test(band), 'each axis\'s steeper half');
   assert.ok(/ownSide = 0\.5 \+ 0\.5 \* min\(length\(fg\), 1\.0\);/.test(band), 'half the other side\'s light on the crest');
@@ -399,6 +399,65 @@ await ok('a band reads its slope from its own side of the field, draws no rim it
   assert.ok(/window\.Y3K\?\.liquid\?\.unbar\?\.\(line\); window\.Y3K\?\.liquid\?\.unring\?\.\(line\);/.test(VIEW), 'and it leaves the frame when kode closes');
   assert.ok(/if \(!el \|\| !h\?\.bar\?\.\(el\)\) return false;/.test(MOUNT), 'no frame, no bar: the caller keeps what it had');
   assert.ok(/if \(b\.barEls\.length >= BAR_N\) return false;/.test(MB), 'nor a fifth');
+});
+
+console.log('\nthe frame in strips:');
+
+// The room's frame on a 2x screen: a window 1274 x 734 CSS px, the picture 9 px beyond the box on every side, corners of
+// 22 px, a band 6 px thick, one crossbar 88 px under the top. Everything the metal can reach lies in a strip.
+const STRIP = { W: 2548, H: 1468, sc: 2, over: 9, rad: 22, half: 3 };
+const barAt = (y) => [-(1274 - 18) / 80, y / 40, (1274 - 18) / 80, y / 40];
+const strips = (bars, n, o = STRIP) => merc.layStrips(o.W, o.H, o.sc, o.over, o.rad, o.half, bars, n);
+const inStrip = (laid, x, y) => { const T = laid.tiles; for (let i = 0; i < laid.n; i++) { const k = i * 6; if (x >= T[k] && x < T[k] + T[k + 2] && y >= T[k + 1] && y < T[k + 1] + T[k + 3]) return true; } return false; };
+
+await ok('a fine frame is drawn in strips: a tenth of its picture, every piece inside it and small enough for the smallest atlas', () => {
+  const bar = barAt(367 - 9 - 88), laid = strips(bar, 1);
+  assert.ok(laid.n >= 9 && laid.n <= 40, `${laid.n} pieces`);
+  assert.ok(laid.area < 0.16 * STRIP.W * STRIP.H, `${laid.area} of ${STRIP.W * STRIP.H} pixels`);
+  for (let i = 0; i < laid.n; i++) {
+    const [x, y, w, h] = laid.tiles.slice(i * 6, i * 6 + 4);
+    assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x + w <= STRIP.W && y + h <= STRIP.H, `piece ${i} lies in the picture`);
+    assert.ok(w <= 1024 && h <= 256, `piece ${i} fits a 1024 x 256 atlas`);
+  }
+  assert.equal(laid.widest, Math.max(...Array.from({ length: laid.n }, (_, i) => laid.tiles[i * 6 + 2])));
+});
+
+await ok('nothing the metal can reach is left out: every pixel within 7 px of the joined shape lies in a strip', () => {
+  const half = [(1274 - 18) / 80, (734 - 18) / 80], rad = 22 / 40, t = 3 / 40;
+  for (const bars of [null, barAt(367 - 9 - 88), barAt(367 - 9 - 44), [...barAt(270), ...barAt(-200)], [...barAt(270), -3, half[1], -3, -half[1]]]) {
+    const n = bars ? bars.length / 4 : 0, laid = strips(bars, n);
+    assert.ok(laid.n > 0);
+    let near = 0;
+    for (let y = 1; y < STRIP.H; y += 3) for (let x = 1; x < STRIP.W; x += 3) {
+      const d = merc.frameField([(x - STRIP.W / 2) / 80, (y - STRIP.H / 2) / 80], half, rad, t, bars, n);
+      if (d * 40 > 7) continue;
+      near++;
+      if (!inStrip(laid, x, y)) assert.fail(`a pixel ${(d * 40).toFixed(1)} px from the metal at ${x},${y} is in no strip (${n} bars)`);
+    }
+    assert.ok(near > 20000, 'the metal was there to find');
+  }
+});
+
+await ok('a small ring, or one whose strips would save less than half, is drawn whole', () => {
+  assert.equal(strips(null, 0, { W: 240, H: 160, sc: 2, over: 9, rad: 16, half: 3 }).n, 0, 'a card: its corners meet');
+  assert.equal(strips(null, 0, { W: 360, H: 300, sc: 2, over: 9, rad: 16, half: 3 }).n, 0, 'a small panel: more than half of it is strips');
+  assert.ok(strips(null, 0, { W: 876, H: 1698, sc: 3, over: 9, rad: 22, half: 3 }).n > 0, 'a phone\'s frame is worth it');
+  const stadium = strips(null, 0, { ...STRIP, rad: 367 - 9 - 4 });
+  assert.equal(stadium.n, 0, 'a ring with no corner radius of its own is a stadium: whole');
+});
+
+await ok('the strips are drawn with the picture\'s own viewport moved onto each slot, copied pixel for pixel, and wiped when laid anew', () => {
+  const ds = slice(MB, 'const drawStrips = (b) => {', 'const blitStrips');
+  assert.ok(ds.includes('gl.viewport(slotX - T[o], slotY - T[o + 1], b.vpW, b.vpH);') && ds.includes('gl.scissor(slotX, slotY, w, h);'));
+  assert.ok(/slot\(w, h\);\s*if \(!b\.tileQueued\) \{ b\.tileQueued = true; pending\.push\(b\); \}/.test(ds), 'queued again after a resolve in the middle of it');
+  const bs = slice(MB, 'const blitStrips = (b, from, H) => {', '// A body that stops DRAWING');
+  assert.ok(bs.includes('b.octx.drawImage(from, T[o + 4], H - T[o + 5] - h, w, h, x, top, w, h);'), 'one to one');
+  assert.ok(bs.includes('if (b.tileWipe) { b.octx.clearRect(0, 0, b.out.width, oh); b.tileWipe = false; }'));
+  assert.ok(MB.includes('if (b.tileN) { blitStrips(b, from, H); continue; }'));
+  assert.ok(MB.includes('if (tiled) { drawStrips(b); b.drawn = true; return; }'));
+  assert.ok(/if \(n !== this\.barN \|\| moved\) \{ this\.barN = n; this\.drawn = false; this\.stripsDue = true; \}/.test(MB), 'a bar that moved is new strips');
+  assert.ok(MB.includes("if (!cfg.fine || this.shapeId !== SHAPES.frame || !this._cw || cfg.boxW) return;"), 'only the ring that asked');
+  assert.ok(MB.includes('} else if (band && d < 3.0 * uPx) {'), 'and a band reads its slope only where it is');
 });
 
 console.log('\nthe sweep and the chrome:');
