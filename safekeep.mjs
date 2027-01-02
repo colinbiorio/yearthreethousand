@@ -33,8 +33,16 @@ const COPY = /^(\d{13})\.gz$/;
 export const LISTS = { 'first-light/lit.json': 'first-light-lit.json', 'first-light/stars/index.json': 'first-light-stars.json' };
 export const PAGES = 'first-light/stars', PAGE = /^([^/\\.])\/[a-z0-9][\w.+-]*\.json$/i;
 const GONE = '.gone.json', ASK = '.bring-back.json';
+// A STORE WITH A SHARE OF ITS OWN (2 Jan 2027, the second reading of sent.mjs). What people send their presences
+// (.sent.json) is the one store that anyone signed in can make large, and it changes at every send: four million
+// characters of notes at the most. Its copies were counted with everyone's, so a day of them, one an hour, could pass
+// the whole share, and then the oldest copies of every OTHER store were the ones that went. So it is copied once a day
+// at the most and its newest three copies are kept, within a share of bytes that is its own: its copies take no room
+// from the others' share, and the others take none from it. (What is lost when that one store breaks: up to a day of
+// it, RESTORE.md. The week that nothing outlives holds for it as for the rest.)
+export const APART = { '.sent.json': { every: DAY, keep: 3, most: 24 * 1024 * 1024 } };
 
-export function createSafekeep({ dir, now = Date.now, most = MOST_BYTES, room = ROOM_LEFT, log = console } = {}) {
+export function createSafekeep({ dir, now = Date.now, most = MOST_BYTES, room = ROOM_LEFT, apart = APART, log = console } = {}) {
   const home = join(dir, '.copies'), within = (name) => join(home, LISTS[name] || name.slice(1)), at = (name, t) => join(within(name), `${t}.gz`), pages = join(home, 'first-light-pages');
   const lists = Object.keys(LISTS), named1 = new Map(Object.entries(LISTS).map(([name, folder]) => [folder, name]));
   const read = (name, fallback) => { try { return JSON.parse(readFileSync(join(dir, name), 'utf8')); } catch { return fallback; } };
@@ -66,6 +74,7 @@ export function createSafekeep({ dir, now = Date.now, most = MOST_BYTES, room = 
         if (seen.get(name) === mark) continue;
         const newest = copies(name).at(-1);
         if (newest !== undefined && st.mtimeMs <= newest) { seen.set(name, mark); continue; }
+        if (apart[name] && newest !== undefined && t - newest < apart[name].every) continue;   // (one with a share of its own: not yet. Looked at again next round.)
         const disk = await statfs(dir).catch(() => null);
         if (disk && disk.bavail * disk.bsize - st.size < room) { log.error('[safekeep] the disk is nearly full: no copies are being taken'); break; }
         const text = await readFile(join(dir, name));
@@ -116,11 +125,15 @@ export function createSafekeep({ dir, now = Date.now, most = MOST_BYTES, room = 
   async function tidy() {
     const left = [];
     for (const name of named()) {
-      const list = copies(name), go = new Set(spent(list));
+      const list = copies(name), go = new Set(spent(list)), own = apart[name], mine = [];
+      if (own) for (const c of list.slice(0, -own.keep)) go.add(c);
       for (const c of list) {
         if (go.has(c)) await unlink(at(name, c)).catch(() => {});
-        else left.push({ name, c, newest: c === list.at(-1), bytes: (await stat(at(name, c)).catch(() => ({ size: 0 }))).size });
+        else (own ? mine : left).push({ name, c, newest: c === list.at(-1), bytes: (await stat(at(name, c)).catch(() => ({ size: 0 }))).size });
       }
+      // (a store with a share of its own keeps within it by itself, oldest first, and is not counted below)
+      let sum = mine.reduce((n, v) => n + v.bytes, 0);
+      for (const v of mine.filter((x) => !x.newest)) { if (sum <= own.most) break; await unlink(at(v.name, v.c)).catch(() => {}); sum -= v.bytes; }
     }
     let all = left.reduce((n, v) => n + v.bytes, 0);
     for (const v of left.filter((x) => !x.newest).sort((a, b) => a.c - b.c)) { if (all <= most) break; await unlink(at(v.name, v.c)).catch(() => {}); all -= v.bytes; }

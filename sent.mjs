@@ -33,9 +33,13 @@ export const MINE_BYTES = 12 * 1024 * 1024;   // one presence's pictures in all
 export const ALL_BYTES = 96 * 1024 * 1024;    // everybody's pictures, of the disk's gigabyte
 export const ALL_CHARS = 4_000_000;           // everybody's notes: the store is written whole at each change (library.mjs GLOBAL_CAP)
 export const DISK_FLOOR = 200 * 1024 * 1024;  // no picture is kept with less than this free: the hourly copies stop at 100 MB (safekeep.mjs)
-export const PER_DAY = { send: 60, ask: 3000 };   // a day, per presence: things sent; and removals and marks (server.mjs)
+export const PER_DAY = { send: 60, ask: 3000 };   // a day, per presence: things sent (kept here, below); and removals and marks (server.mjs)
 
-let store = {};   // { [presenceId]: { next, items: [{ n, t, via, from, note, links, pics: [{ id, bytes }], room, seen }] } }
+// { [presenceId]: { next, items: [{ n, t, via, from, note, links, pics: [{ id, bytes }], room, seen }], day, sent } }
+// THE DAY'S SENDS ARE COUNTED IN THE STORE (2 Jan 2027, the second reading): `day` is the UTC day of the last thing
+// kept and `sent` how many were kept that day. The count was in the server's memory, so every restart (and an update
+// is one) gave each presence its sixty again; and a thing taken out does not give its place in the day back.
+let store = {};
 let read = false;
 try {
   const parsed = JSON.parse(readFileSync(FILE, 'utf8'));
@@ -54,6 +58,11 @@ function persist(next) {
 }
 
 const trayOf = (id) => (Object.hasOwn(store, id) && Array.isArray(store[id]?.items) ? store[id] : { next: 1, items: [] });
+const dayOf = (t) => new Date(t).toISOString().slice(0, 10);
+const countOf = (tray, now) => (tray.day === dayOf(now) && Number.isInteger(tray.sent) && tray.sent > 0 ? tray.sent : 0);
+/** How many things this presence was sent today (UTC), and how many more the day takes. */
+export const sentToday = (presenceId, now = Date.now()) => countOf(trayOf(presenceId), now);
+export const leftToday = (presenceId, now = Date.now()) => Math.max(0, PER_DAY.send - sentToday(presenceId, now));
 const picFile = (id) => join(PIC_DIR, `${id}.jpg`);
 const unlinkQuiet = (id) => { try { unlinkSync(picFile(id)); } catch { /* already gone */ } };
 const picBytes = (items) => items.reduce((n, it) => n + (it.pics || []).reduce((m, p) => m + (p.bytes || 0), 0), 0);
@@ -78,7 +87,8 @@ export const itemOf = (presenceId, n) => { const it = trayOf(presenceId).items.f
 // → { ok, item, dropped } or { ok: false, why }: 'empty', 'long', 'pics' (too many), 'pic' (not a small JPEG), 'secret'
 // (a key or a password: it would ride in the coder's memory, where the checklist refuses one too; a link is not judged,
 // its long runs are what links are made of), 'full' (the tray, and nothing in it has been seen), 'pics-full' (this
-// presence's pictures), 'house-full' (everybody's), 'disk'.
+// presence's pictures), 'house-full' (everybody's), 'disk'. (Whether the day has a send left is asked by the door
+// before this, leftToday: here each one kept is counted.)
 export function add(presenceId, { note = '', via = 'typed', from = 'computer', pics = [] } = {}, { now = Date.now(), free = freeBytes } = {}) {
   if (!presenceId) return { ok: false, why: 'none' };
   const text = cleanNote(note);
@@ -109,7 +119,7 @@ export function add(presenceId, { note = '', via = 'typed', from = 'computer', p
     for (const b of pics) { const id = crypto.randomUUID(); writeFileSync(picFile(id), b, { flag: 'wx', mode: 0o600 }); kept.push({ id, bytes: b.length }); }
   } catch (e) { console.error('[sent] could not keep a picture:', e.message); for (const k of kept) unlinkQuiet(k.id); return { ok: false, why: 'disk' }; }
   const item = { n: tray.next, t: now, via: VIAS.includes(via) ? via : 'typed', from: from === 'phone' ? 'phone' : 'computer', note: text, links: linksIn(text), pics: kept, room: null, seen: {} };
-  if (!persist({ ...store, [presenceId]: { next: tray.next + 1, items: [...items, item] } })) { for (const k of kept) unlinkQuiet(k.id); return { ok: false, why: 'disk' }; }
+  if (!persist({ ...store, [presenceId]: { next: tray.next + 1, items: [...items, item], day: dayOf(now), sent: countOf(tray, now) + 1 } })) { for (const k of kept) unlinkQuiet(k.id); return { ok: false, why: 'disk' }; }
   for (const d of drop) for (const k of d.pics || []) unlinkQuiet(k.id);
   return { ok: true, item: structuredClone(item), dropped: drop.map((d) => d.n) };
 }
@@ -117,7 +127,7 @@ export function add(presenceId, { note = '', via = 'typed', from = 'computer', p
 const change = (presenceId, f) => {
   const tray = trayOf(presenceId), items = structuredClone(tray.items), r = f(items);
   if (!r) return { ok: false, why: 'none' };
-  return persist({ ...store, [presenceId]: { next: tray.next, items: r.items || items } }) ? { ok: true, ...r.says } : { ok: false, why: 'disk' };
+  return persist({ ...store, [presenceId]: { ...tray, next: tray.next, items: r.items || items } }) ? { ok: true, ...r.says } : { ok: false, why: 'disk' };   // (the day's count stays with it)
 };
 
 /** Its person takes one out, with its pictures. (What the room already has of it is the room's: server.mjs.) */

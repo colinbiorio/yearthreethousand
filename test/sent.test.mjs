@@ -175,6 +175,31 @@ await ok('with the account it is gone, pictures first; and a picture no thing po
   assert.match(src, /const PIC_DIR = join\(DATA_DIR, '\.sent'\);/, 'a folder with a dot: the site never serves one as a file');
 });
 
+await ok('a day\'s sends are counted in the store, whatever is taken out, and begin again with the next day', () => {
+  const at = Date.parse('2027-01-02T10:00:00Z');
+  assert.deepEqual([sent.sentToday('p9', at), sent.leftToday('p9', at)], [0, sent.PER_DAY.send]);
+  for (let i = 0; i < 40; i++) {
+    const r = sent.add('p9', { note: 'thing ' + i }, { now: at + i });
+    assert.equal(r.ok, true);
+    if (i % 2) sent.remove('p9', r.item.n);      // one taken out gives no place in the day back
+    else if (i % 4 === 0) sent.markSeen('p9', [r.item.n]);
+  }
+  assert.deepEqual([sent.sentToday('p9', at + 3600e3), sent.leftToday('p9', at + 3600e3)], [40, sent.PER_DAY.send - 40]);
+  assert.deepEqual([kept().p9.day, kept().p9.sent, kept().p9.items.length], ['2027-01-02', 40, 20], 'in the file, where a restart finds it');
+  sent.noteRoom('p9', kept().p9.items[0].n, 'clip');
+  assert.equal(kept().p9.sent, 40, 'a mark, a removal and the room\'s share carry the count with them');
+  // one that is refused is not counted
+  assert.equal(sent.add('p9', { note: '' }, { now: at + 50 }).ok, false);
+  assert.equal(sent.sentToday('p9', at + 60), 40);
+  // the next day (UTC) begins again, and the first thing kept then says so in the file
+  const next = Date.parse('2027-01-03T00:00:01Z');
+  assert.equal(sent.leftToday('p9', next), sent.PER_DAY.send);
+  assert.equal(sent.add('p9', { note: 'a new day' }, { now: next }).ok, true);
+  assert.deepEqual([kept().p9.day, kept().p9.sent], ['2027-01-03', 1]);
+  assert.equal(sent.leftToday('p9', at), sent.PER_DAY.send, 'a day that is not the one written down has nothing counted');
+  assert.equal(sent.leftToday('nobody', at), sent.PER_DAY.send);
+});
+
 // --- the door --------------------------------------------------------------------------------------------------------
 const freePort = () => new Promise((res) => { const s = createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
 const DATA = mkdtempSync(join(tmpdir(), 'y3k-sent-'));
@@ -354,8 +379,9 @@ try {
     const src = readFileSync(new URL('../server.mjs', import.meta.url), 'utf8');
     assert.match(src, /const sentCap = createDayCaps\(sent\.PER_DAY\);/);
     assert.match(src, /if \(!sentCap\.take\(p\.id, 'ask'\)\) return no\(429, 'cap',/);
-    assert.match(src, /if \(!sentCap\.left\(p\.id, 'send'\)\) return no\(429, 'cap',[^\n]*\n        const r = sent\.add\(/);
-    assert.match(src, /sentCap\.take\(p\.id, 'send'\);   \/\/ a send that was refused is not counted/);
+    // the day's sends are asked of the tray's own store, which counts each one it keeps (and so not one that was refused)
+    assert.match(src, /if \(!sent\.leftToday\(p\.id\)\) return no\(429, 'cap',[^\n]*\n        const r = sent\.add\(/);
+    assert.ok(!/sentCap\.(take|left)\(p\.id, 'send'\)/.test(src), 'no count of sends is kept in the server\'s memory');
     const left = (await tray(bo)).left;
     await send(bo, { note: '' });
     assert.equal((await tray(bo)).left, left);
@@ -384,6 +410,11 @@ try {
     server = start(); await up();
     const t = await tray(ada);
     assert.ok(t.items.length >= 4 && t.items.some((it) => it.pics.length === 1));
+    // THE DAY'S SENDS ARE NOT FORGOTTEN BY A RESTART (2 Jan 2027): the other account spent its day above
+    assert.equal((await tray(bo)).left, 0, 'the day\'s sends are counted in the tray\'s store');
+    const more = await send(bo, { note: 'after the restart' });
+    assert.deepEqual([more.status, (await more.json()).why], [429, 'cap']);
+    assert.ok(t.left > 0 && t.left < sent.PER_DAY.send, 'and hers are as many as she has left');
     assert.ok(!readdirSync(join(DATA, '.sent')).includes('00000000-0000-4000-8000-000000000000.jpg'), 'the stray picture was swept');
     assert.equal(readdirSync(join(DATA, '.sent')).length, 1);
     const r = await post('/api/me/delete', { password: 'a-long-password-ada', username: 'ada', confirm: 'ada' }, { cookie: ada.cookie });
@@ -449,7 +480,7 @@ try {
     const door = src.slice(src.indexOf("(reqPath === '/api/sent' ||"), src.indexOf('// ONE ORION (code-handoff.mjs'));
     assert.equal((door.match(/readJsonBody\(/g) || []).length, 1, 'the body is read in one place');
     const before = door.slice(0, door.indexOf('readJsonBody('));
-    for (const asked of ['sessionUser(req)', 'codeOpenTo(user)', 'forAnother(req, as)', "sentCap.left(p.id, 'ask')", "sentCap.left(p.id, 'send')", "takeUpload(user.id, declared || SENT_BODY, { kind: 'sent', mine: SENT_WHY.busy })"])
+    for (const asked of ['sessionUser(req)', 'codeOpenTo(user)', 'forAnother(req, as)', "sentCap.left(p.id, 'ask')", 'sent.leftToday(p.id)', "takeUpload(user.id, declared || SENT_BODY, { kind: 'sent', mine: SENT_WHY.busy })"])
       assert.ok(before.includes(asked), `asked after the body: ${asked}`);
     assert.match(door, /await readJsonBody\(req, slot \? SENT_BODY : SENT_SMALL\)/, 'and a body that took no place is read only as far as a small one goes');
     assert.match(door, /\} finally \{ slot\?\.release\(\); \}\n {4}\}\n/, 'the place is given back however the answer is made');

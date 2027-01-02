@@ -350,7 +350,7 @@ const codeKeepCaps = createDayCaps(KEEP_PER_DAY);    // One Orion: journal lines
 const codeRecallCap = createDayCaps(RECALL_PER_DAY); // and the recalls made there
 const codeSelfCap = createDayCaps(SELF_PER_DAY);     // and the memory read there
 const codeListCap = createDayCaps(LIST_PER_DAY);     // and the changes to the checklist
-const sentCap = createDayCaps(sent.PER_DAY);         // and what its person sends it (sent.mjs): things a day; removals and marks a day
+const sentCap = createDayCaps(sent.PER_DAY);         // and what its person sends it (sent.mjs): what is asked of its door a day, in memory as these all are. (The day's SENDS are counted in the tray's own store, which a restart does not empty: sent.leftToday.)
 const codeVoiceCap = createVoiceCap();
 // Whether y3kode is open to this account (sessionUser or publicProfile: both
 // carry `founder`). One rule for every Code door, so they cannot drift apart.
@@ -5282,7 +5282,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
       const p = presences.presenceOfOwner(user.id);
       // (`waiting`: what kode has not seen, as the coder reads it, and the newest one's number: kode's page asks before a line goes)
       const waiting = () => ({ text: sent.unseenText(p.id), top: sent.unseenTop(p.id) });
-      const tray = () => ({ items: sent.listFor(p.id), left: sentCap.left(p.id, 'send'), caps: SENT_CAPS, waiting: waiting() });
+      const tray = () => ({ items: sent.listFor(p.id), left: sent.leftToday(p.id), caps: SENT_CAPS, waiting: waiting() });
       const no = (status, why, error) => jsonNS(status, { ok: false, why, error, ...tray() });
       // EVERYTHING THAT CAN BE ASKED BEFORE A BODY IS READ, IS (2 Jan 2027, the second reading; as for a post: UPLOADS
       // IN FLIGHT). A thing sent with pictures is a body of up to three megabytes, and it was read whole for anyone
@@ -5301,7 +5301,7 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           if (as == null) return json(409, RELOAD);   // the page always says whose it is: here, where it is read first
           if (!p) return json(404, { error: 'not found' });
           if (!sentCap.left(p.id, 'ask')) return no(429, 'cap', SENT_WHY.asks);
-          if (!sentCap.left(p.id, 'send')) return no(429, 'cap', SENT_WHY.day);
+          if (!sent.leftToday(p.id)) return no(429, 'cap', SENT_WHY.day);
           slot = takeUpload(user.id, declared || SENT_BODY, { kind: 'sent', mine: SENT_WHY.busy });
           if (slot.error) return no(429, 'busy', slot.error);
         }
@@ -5337,10 +5337,10 @@ AND NO ONE IS IN THE ROOM. ${user.username} left the door open and stepped away,
           if (!b64 || b64.length > Math.ceil(sent.PIC_BYTES / 3) * 4 + 4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64)) return no(400, 'pic', SENT_WHY.pic);
           pics.push(Buffer.from(b64, 'base64'));
         }
-        if (!sentCap.left(p.id, 'send')) return no(429, 'cap', SENT_WHY.day);
+        if (!sent.leftToday(p.id)) return no(429, 'cap', SENT_WHY.day);
         const r = sent.add(p.id, { note: body.note ?? '', via: sent.VIAS.includes(body.via) ? body.via : 'typed', from: /Mobi|Android|iPhone|iPad|iPod/i.test(String(req.headers['user-agent'] || '')) ? 'phone' : 'computer', pics });
         if (!r.ok) return no(r.why === 'disk' ? 503 : ['full', 'pics-full', 'house-full'].includes(r.why) ? 409 : 400, r.why, SENT_WHY[r.why] || SENT_WHY.disk);
-        sentCap.take(p.id, 'send');   // a send that was refused is not counted
+        // (a send that was kept is counted where it is kept, sent.add; one that was refused is not counted)
         const room = sentToRoom(p, user, r.item);
         sent.noteRoom(p.id, r.item.n, room);
         return jsonNS(200, { ok: true, n: r.item.n, room, ...tray() });

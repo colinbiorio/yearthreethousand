@@ -13,7 +13,13 @@ holds is on one disk, in the folder `DATA_DIR` (`/data` on the host): a file to 
 | The host's account itself is gone | Nothing. No copy is kept anywhere else | everything |
 
 Copies are in `DATA_DIR/.copies`, taken once an hour of each store that has changed. Every one of the last day is kept,
-then the last of each day, and one goes a week after a newer took its place. They use at most 150 MB. The worlds of each star
+then the last of each day, and one goes a week after a newer took its place. They use at most 150 MB. The tray of what
+people send their presences (`.sent.json`) has a share of its own, because it is the one store anyone signed in can make
+large: it is copied once a day at the most, its newest three copies are kept (24 MB of them at the most), and they are
+counted apart, so they take no room from the other stores' copies. If that one store is damaged, what was sent since its
+last copy, up to a day, is gone from the tray (what a presence's room had of it is in the clippings store, copied hourly;
+a picture no thing points to any more is swept when the site starts). A thing taken out is in no copy a week after the
+next one was taken, as with every store. The worlds of each star
 reached are beside them, one small copy each (about 13 MB if every star there is were reached). The ground itself is not copied: it is made again
 the same from open surveys.
 

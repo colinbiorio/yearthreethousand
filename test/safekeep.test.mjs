@@ -6,7 +6,8 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { COPIED, NOBODYS } from '../my-copy.mjs';
-import { ASIDE_FOR, KEPT_FOR, LISTS, PAGES, createSafekeep } from '../safekeep.mjs';
+import { APART, ASIDE_FOR, KEPT_FOR, LISTS, PAGES, createSafekeep } from '../safekeep.mjs';
+import { randomBytes } from 'node:crypto';
 import { LEAST, createUniverse } from '../src/universe.mjs';
 import { createEarthLight } from '../src/game/earth/light.mjs';
 
@@ -50,6 +51,43 @@ try {
     for (let i = 0; i < 8; i++) { clock += HOUR; put(d, '.posts.json', [String(Math.sin(i)).repeat(9)]); put(d, '.mind.json', { i }); await k.take(); }
     assert.ok(k.state().bytes <= 400, String(k.state().bytes)); assert.equal(has(d, '.mind.json').i, JSON.parse(k.asOf('.mind.json').text).i); assert.ok(k.asOf('.posts.json'));
     const full = folder(); put(full, '.posts.json', []); assert.deepEqual(await createSafekeep({ dir: full, room: Infinity, log: quiet }).take(), []);
+  });
+
+  // THE TRAY OF WHAT PEOPLE SEND THEIR PRESENCES (2 Jan 2027; sent.mjs). The one store anyone signed in can make large,
+  // changing at every send. Its copies were counted with everyone's, and the oldest copies of the OTHER stores went first.
+  await ok('the tray of what is sent has a share of its own: a copy a day, three kept, and no room taken from the others', async () => {
+    assert.deepEqual(APART['.sent.json'], { every: DAY, keep: 3, most: 24 * 1024 * 1024 });
+    const large = (h) => ({ p1: { next: 2, items: [{ n: 1, note: randomBytes(3000).toString('base64'), h }] } });   // (does not pack small)
+    const d = folder(), k = createSafekeep({ dir: d, now: () => clock, most: 3000, log: quiet });
+    const twin = folder(), alone = createSafekeep({ dir: twin, now: () => clock, most: 3000, log: quiet });           // the same house with no tray
+    for (let h = 0; h < 24 * 5; h++) {
+      clock += HOUR;
+      put(d, '.accounts.json', [{ id: 'a', h }]); put(d, '.sent.json', large(h)); await k.take();
+      put(twin, '.accounts.json', [{ id: 'a', h }]); await alone.take();
+    }
+    const tray = k.copies('.sent.json');
+    assert.equal(tray.length, 3, 'three are kept');
+    assert.ok(tray.every((t, i) => i === 0 || t - tray[i - 1] >= DAY), 'a day apart at the least');
+    assert.ok(clock - tray.at(-1) < DAY, 'and the newest is from the last day');
+    assert.equal(JSON.parse(k.asOf('.sent.json').text).p1.items[0].h, (tray.at(-1) - (clock - 24 * 5 * HOUR)) / HOUR - 1, 'a copy is of the store as it stood when it was taken');
+    const trayBytes = k.state().stores.find((x) => x.name === '.sent.json').bytes;
+    assert.ok(trayBytes > 3000 * 2, 'its copies alone are more than the others\' whole share');
+    // …and every other store has every copy it would have had with no tray in the house
+    assert.deepEqual(k.copies('.accounts.json'), alone.copies('.accounts.json'));
+    assert.ok(k.copies('.accounts.json').length >= 24, String(k.copies('.accounts.json').length));
+    // the others keep within their share by themselves, as before, and the tray within its own
+    const small = folder(), ks = createSafekeep({ dir: small, now: () => clock, apart: { '.sent.json': { every: DAY, keep: 3, most: 5000 } }, log: quiet });
+    for (let day = 0; day < 6; day++) { clock += DAY; put(small, '.sent.json', large(day)); await ks.take(); }
+    assert.equal(ks.copies('.sent.json').length, 1, 'over its own share: the oldest go, the newest stays');
+    assert.ok(ks.asOf('.sent.json'));
+    // nothing of it outlives the week the privacy page gives a copy: a store that stopped changing keeps only its last
+    const still = folder(), kq = createSafekeep({ dir: still, now: () => clock, log: quiet });
+    for (let day = 0; day < 3; day++) { clock += DAY; put(still, '.sent.json', large(day)); await kq.take(); }
+    assert.equal(kq.copies('.sent.json').length, 3);
+    clock += KEPT_FOR + HOUR; await kq.tidy();
+    assert.equal(kq.copies('.sent.json').length, 1);
+    // the hull puts the newest back like any store's
+    assert.match(readFileSync(join(ROOT, 'hull.mjs'), 'utf8'), /'\.sent\.json',/);
   });
 
   await ok('what was set aside goes after a month', async () => {
