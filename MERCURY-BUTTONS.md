@@ -44,14 +44,54 @@ the shape, the light and the movement are not touched by any of them.
   half-transparent texel as edge put it out by up to a texel and a half.
 - **The field is half floats** (R16F), not 256 steps: steps in a slope are bands.
 - **The slope is read from the field**, at each point, not from the four screen
-  pixels beside it. (The long rings keep the screen's slope: from the field
-  their straight runs gained a line down the middle.)
+  pixels beside it. (The long rings read it too, each pixel from its own side:
+  the next section.)
 - **A mark lands on whole pixels** (`onPixels`) and has all of them in every
-  tier (`markScale`); a ring keeps its tier's cap.
+  tier (`markScale`); a ring keeps its tier's cap, all but the frame round the
+  room (`cfg.fine`, the next section).
 
 `cfg.soft` rounds an outline first, for a drawing shown larger than it is baked
 (the intro's). A stroke needs about three CSS pixels to show its light: draw a
 small glyph bold rather than ask the pour to fatten it.
+
+## The long rings, and a frame's crossbars (2 Jan 2027)
+
+A ring (`frame`, `line`, `railedge`) is a roof: two sides that lean away from
+one another and meet along the band's middle, the crest.
+
+- **Each pixel reads the slope of its own side.** Along each axis the steeper
+  of the two halves of what was read is the half that did not cross the crest,
+  and gives the direction; how much of the whole read lay on this side
+  (`ownSide`) says how much of the other side's light the pixel takes, so the
+  crest is one soft turn. The screen's slope, read once for four pixels, was a
+  dotted line round every corner and a dark line down any straight run whose
+  crest fell between two pixels (one pixel to a CSS pixel; a zoomed page).
+- **No rim it cannot hold.** A band's dark meniscus is thinner than a pixel and
+  a half and took half of every edge's soft ramp, which was the stair steps. A
+  band that thin draws none.
+- **`cfg.tilt`** is a band's lean, fixed. Without it a ring leans by twice its
+  canvas's width in units, so the same band shines differently round a wide box
+  and a narrow one, and the room's frame changed with the window. It names 64:
+  its level runs are one bright line with a faint shade along the lower half.
+- **`cfg.fine`**: the screen's own pixels in every tier (`ringScale`), drawn in
+  strips. Only the frame round the room asks: it is the one ring as large as
+  the window, and in the smooth tier and on touch it was drawn at 1.5 a CSS
+  pixel and stretched. Every other ring keeps its cap: the screen's pixels for
+  all of them would cost the smooth tier 1.8 times every ring canvas's memory
+  and a phone four times.
+- **A crossbar** (`handle.bar(el)`; `liquid.bar(el)` for the room's frame; four
+  at most). The frame's field is its ring joined to a capsule for each bar by
+  `pour`, a cubic smooth union 14 px wide, and cut at the frame's outer edge so
+  nothing swells behind the join. One field and one shine: a T is a fillet, not
+  two outlines laid against each other. kode's divider under its top band is
+  one (`code-view.js`); where there is no frame to take it, it keeps its own
+  line. `frameField` is the same distance in JS, for the pointer and the tests.
+- **The strips** (`layStrips`). A fine frame is drawn and copied only where its
+  metal can be: a square at each corner, a strip along each side and each
+  crossbar, in pieces of at most 1024 by 256. The viewport is the whole
+  picture's, moved so that a piece falls on its slot. On a 2x screen the room's
+  frame is 0.48 million pixels of 3.74. Its canvas is wiped whole only when the
+  strips are laid anew (the box changed; a bar came, went or moved).
 
 ## Motion
 

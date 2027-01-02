@@ -1577,10 +1577,17 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     if (!panel.el || panel.docked || !bar?.ring) return;
     const at = bar.ring.getBoundingClientRect();
     const right = bar.right?.getBoundingClientRect?.() || at;
-    panel.el.style.top = Math.round(at.bottom + 8) + 'px';
+    // (...and under the toolbar's line: the line is the frame's own metal now, drawn over the page (liquid.bar), and a
+    // panel laid across it would be crossed by it)
+    let top = at.bottom + 8;
+    for (const line of ui?.barLines || []) {
+      const lr = line.getBoundingClientRect();
+      if (lr.height && lr.bottom > at.bottom) top = Math.max(top, lr.bottom + 6);
+    }
+    panel.el.style.top = Math.round(top) + 'px';
     // never taller than the window under the ring: with its rows (the room, the helpers, staying awake) it outgrew a
     // small window, and what is fixed in place cannot be scrolled to; inside, it scrolls (styles.css .cx-panel)
-    panel.el.style.maxHeight = Math.max(160, Math.round(window.innerHeight - (at.bottom + 8) - 12)) + 'px';
+    panel.el.style.maxHeight = Math.max(160, Math.round(window.innerHeight - top - 12)) + 'px';
     panel.el.style.right = Math.max(12, Math.round(window.innerWidth - right.right)) + 'px';
   }
   // the ring and the bars say whether the panel they open is open
