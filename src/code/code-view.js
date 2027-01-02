@@ -1033,10 +1033,13 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // (2 Jan 2027, the ask: the T where the line meets the frame's sides is to be clean and continuous, one flow):
     // the line is no longer a ring of its own laid against the frame's, it is a crossbar the frame pours as part of
     // itself (liquid.bar), one body of metal through the join. Where the frame cannot take it, the line's own ring.
-    ui.barLines.forEach((line, i) => {
-      if (window.Y3K?.liquid?.bar?.(line)) return;
-      window.Y3K?.liquid?.ring?.(ui.barWrap, { trackTarget: line, shape: 'line', framePx: 6, tee: 9, viscosity: 2.6, trans: 0, seed: 71.3 + i * 2.9, visibleWhen: () => !!root });
-    });
+    lineMetal(true);
+    // ...and only while nothing of kode's own lies over the line (lineCovered, below). It is asked again whenever
+    // something is put on the room or taken off it, a window is carried or lands, or the window changes size.
+    if (typeof MutationObserver === 'function') { coverSeen = new MutationObserver(askCover); coverSeen.observe(root, { childList: true }); coverSeen.observe(ui.pane, { childList: true }); }
+    root.addEventListener('pointermove', (e) => { if (e.buttons) askCover(); });
+    root.addEventListener('pointerup', askCover);
+    window.addEventListener('resize', askCover);
     window.addEventListener('wheel', onWheel, { passive: true });
     watchChat();
     root.addEventListener('y3k:shell-to-coder', (e) => shellToCoder(e.detail));
@@ -1067,6 +1070,49 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     bareRoom();
     deck.fit();                      // (last: the panels it opens draw what the lines above have made)
     paintShelf();
+  }
+  // THE LINE IS THE FRAME'S ONLY WHILE NOTHING OF KODE'S OWN LIES OVER IT (2 Jan 2027). Poured with the frame, the line
+  // is drawn in the frame's picture, which lies over the whole room: the finder, a picture opened large, a question, a
+  // window pulled out and carried over the toolbar would all be crossed by it. So the line is looked at where it
+  // stands: while something of kode's is on top of it there, it is the line's own ring again, inside the pane and so
+  // under that thing, as it was before; when the thing is gone the frame takes the line back.
+  let coverSeen = null, coverAsk = 0, coverLate = 0, lineOwn = false;
+  // poured: the frame's crossbar (and the line's own ring where the frame cannot take it); else the line's own ring
+  function lineMetal(poured) {
+    const L = window.Y3K?.liquid;
+    (ui?.barLines || []).forEach((line, i) => {
+      L?.unbar?.(line); L?.unring?.(line);
+      if (poured && L?.bar?.(line)) return;
+      L?.ring?.(ui.barWrap, { trackTarget: line, shape: 'line', framePx: 6, tee: 9, viscosity: 2.6, trans: 0, seed: 71.3 + i * 2.9, visibleWhen: () => !!root });
+    });
+  }
+  // → whether something of this room's lies over one of the lines. `hit(x, y)`: what is on top at that point (the line
+  // and the frame take no pointer, so neither is ever the answer); `own`: what stands with the lines in the pane by
+  // itself (the toolbar, the strip, the banner, the desk) and never over them. Eleven points along each line: nothing
+  // that can be laid there is narrower than the gap between two.
+  function lineCovered(lines, hit, room, own) {
+    for (const line of lines) {
+      const r = line.getBoundingClientRect();
+      if (!r.width || !r.height) continue;
+      for (let i = 1; i < 12; i++) {
+        const top = hit(r.left + (r.width * i) / 12, r.top + r.height / 2);
+        if (top && top !== room && room.contains(top) && !own.some((o) => o && (o === top || o.contains(top) || top.contains(o)))) return true;
+      }
+    }
+    return false;
+  }
+  function checkCover() {
+    if (!ui || !root) return;
+    const over = lineCovered(ui.barLines, (x, y) => document.elementFromPoint?.(x, y), root, [ui.barWrap, ui.cmp, ui.banner, ui.desk]);
+    if (over === lineOwn) return;
+    lineOwn = over;
+    lineMetal(!over);
+  }
+  // at the next frame, and once more when what slides has come to rest (a window let go, a sheet fading)
+  function askCover() {
+    if (!ui) return;
+    if (!coverAsk) coverAsk = globalThis.requestAnimationFrame?.(() => { coverAsk = 0; checkCover(); }) || 0;
+    clearTimeout(coverLate); coverLate = setTimeout(checkCover, 700); coverLate?.unref?.();
   }
   let barSeen = null, barB = 0;
   function markBar() {
@@ -1103,6 +1149,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     window.removeEventListener('wheel', onWheel);
     unwatchChat();
     for (const line of ui.barLines) { window.Y3K?.liquid?.unbar?.(line); window.Y3K?.liquid?.unring?.(line); }
+    coverSeen?.disconnect(); coverSeen = null; if (coverAsk) globalThis.cancelAnimationFrame?.(coverAsk); coverAsk = 0; clearTimeout(coverLate); coverLate = 0; lineOwn = false; window.removeEventListener('resize', askCover);
     barSeen?.disconnect(); barSeen = null; window.removeEventListener('resize', markBar);
     document.body.style?.removeProperty?.('--cv-bar-b'); barB = 0;   // (the orb goes back to the window's centre with the room)
     letGoPours();                    // the composer's glyphs, the modes: let go with the room
@@ -1217,7 +1264,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     Object.assign(kinds.term, { w: 520, h: 340 }); Object.assign(kinds.files, { w: 460, h: 520 }); Object.assign(kinds.changes, { w: 560, h: 520 }); Object.assign(kinds.memory, { w: 460, h: 520 }); Object.assign(kinds.pr, { w: 420, h: 480 }); Object.assign(kinds.kit, { w: 420, h: 560, grow: 2.4 }); Object.assign(kinds.preview, { w: 380, h: 340 }); const wide = globalThis.innerWidth || 1200, room = Math.min(720, Math.max(380, Math.round(wide * 0.36)));
     Object.assign(kinds.pages, { floats: true, w: room, h: 580, x: wide - room - 104, y: 192, grow: 3.4 });   // (to the right, off the conversation: in its middle it lay over the card that asked)
     Object.assign(kinds.side, { w: 420, h: 460, grow: 2.4 });
-    deck = createDeck({ root, main: ui.desk, kinds, wide: () => wideEnough() && deskMet(), less: isLess, onWell: seatOrb, onChange: () => paintShelf(), from: (id) => tabs.get(id)?.getBoundingClientRect?.(),
+    deck = createDeck({ root, main: ui.desk, kinds, wide: () => wideEnough() && deskMet(), less: isLess, onWell: seatOrb, onChange: () => { paintShelf(); askCover(); }, from: (id) => tabs.get(id)?.getBoundingClientRect?.(),
       store: { get: () => pref(DECK_KEY), set: (v) => pref(DECK_KEY, v) } });
     // the shelf: a glyph for each panel, lit while it is open
     shelf = h('div.dk-shelf', { role: 'toolbar', 'aria-label': 'Panels', 'aria-orientation': 'vertical' });

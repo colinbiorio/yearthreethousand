@@ -395,7 +395,44 @@ await ok('a band reads its slope from its own side of the field, draws no rim it
   assert.ok(MB.includes('if (band && uRim < 1.5 * uPx) rim = 1.0;'));
   assert.ok(MB.includes('vec2 gd = dgd * (uTilt > 0.0 ? uTilt / uPx : 1.0 / pxUv);'), 'a ring that names its lean keeps it at any width');
   const VIEW = read('src/code/code-view.js');
-  assert.ok(/if \(window\.Y3K\?\.liquid\?\.bar\?\.\(line\)\) return;\s*window\.Y3K\?\.liquid\?\.ring\?\.\(ui\.barWrap, \{ trackTarget: line, shape: 'line'/.test(VIEW), 'the frame\'s crossbar first, the line\'s own ring where there is no frame');
+  assert.ok(/L\?\.unbar\?\.\(line\); L\?\.unring\?\.\(line\);\s*if \(poured && L\?\.bar\?\.\(line\)\) return;\s*L\?\.ring\?\.\(ui\.barWrap, \{ trackTarget: line, shape: 'line'/.test(VIEW), 'the frame\'s crossbar first, the line\'s own ring where there is no frame');
+  assert.ok(/lineMetal\(true\);/.test(VIEW), 'poured with the frame when kode opens');
+  // ...and only while nothing of kode's own lies over the line: lineCovered, lifted out as it stands. A made-up room:
+  // the pane holds the toolbar and the desk; a sheet is laid on the pane, a window floats in the room's layer, a list
+  // hangs from the page itself.
+  {
+    const src = /  function lineCovered\(lines, hit, room, own\) \{[\s\S]*?\n  \}\n/.exec(VIEW)?.[0];
+    assert.ok(src, 'lineCovered is in the view');
+    const lineCovered = new Function(src + '\nreturn lineCovered;')();
+    const el = (name, parent = null) => { const e = { name, parent, contains(o) { for (let x = o; x; x = x.parent) if (x === e) return true; return false; } }; return e; };
+    const page = el('page'), room = el('room', page), pane = el('pane', room), bar = el('bar', pane), desk = el('desk', pane), chat = el('chat', desk);
+    const sheet = el('sheet', pane), finder = el('finder', room), input = el('input', finder), layer = el('layer', room), win = el('window', layer), list = el('list', page);
+    const line = (left, top, width, height = 6) => ({ getBoundingClientRect: () => ({ left, top, width, height }) });
+    const own = [bar, null, undefined, desk];
+    const asked = [];
+    const all = (top) => (x, y) => { asked.push([x, y]); return top; };
+    assert.equal(lineCovered([line(0, 100, 1200)], all(bar), room, own), false, 'the toolbar under its own line is not over it');
+    assert.equal(asked.length, 11, 'eleven points along a line');
+    assert.ok(asked.every(([x, y], i) => Math.abs(x - 100 * (i + 1)) < 1e-9 && y === 103), 'evenly, along its middle');
+    for (const [top, what] of [[pane, 'the pane'], [room, 'the room itself'], [desk, 'the desk'], [chat, 'what is on the desk'], [null, 'nothing'], [page, 'the page behind'], [list, 'a list hung from the page (it is drawn over the frame)']])
+      assert.equal(lineCovered([line(0, 100, 1200)], () => top, room, own), false, what + ' does not take the line from the frame');
+    for (const [top, what] of [[sheet, 'a sheet laid on the pane'], [finder, 'the finder'], [input, 'what is in the finder'], [win, 'a window pulled out'], [layer, 'the layer it floats in']])
+      assert.equal(lineCovered([line(0, 100, 1200)], () => top, room, own), true, what + ' does');
+    // one point of eleven is enough: a window 288 wide over a line 1262 long
+    assert.equal(lineCovered([line(89, 178, 1262)], (x) => (x > 322 && x < 610 ? win : bar), room, own), true, 'a window over a part of the line');
+    assert.equal(lineCovered([line(89, 178, 1262)], (x, y) => (y > 190 ? win : bar), room, own), false, 'a window under the line is not over it');
+    // a line that is not laid out is not asked about; the second line counts as the first does
+    let n = 0;
+    assert.equal(lineCovered([line(0, 0, 0, 0)], () => { n++; return win; }, room, own), false);
+    assert.equal(n, 0, 'a line with no box is not looked at');
+    assert.equal(lineCovered([line(0, 0, 0, 0), line(0, 50, 600)], (x, y) => (y === 53 ? sheet : bar), room, own), true, 'either line');
+    assert.ok(/const over = lineCovered\(ui\.barLines, \(x, y\) => document\.elementFromPoint\?\.\(x, y\), root, \[ui\.barWrap, ui\.cmp, ui\.banner, ui\.desk\]\);\s*if \(over === lineOwn\) return;\s*lineOwn = over;\s*lineMetal\(!over\);/.test(VIEW), 'covered: the line\'s own ring; clear again: the frame\'s');
+    assert.ok(/coverSeen = new MutationObserver\(askCover\); coverSeen\.observe\(root, \{ childList: true \}\); coverSeen\.observe\(ui\.pane, \{ childList: true \}\);/.test(VIEW), 'asked when something is put on the room or the pane, or taken off');
+    assert.ok(/root\.addEventListener\('pointermove', \(e\) => \{ if \(e\.buttons\) askCover\(\); \}\);\s*root\.addEventListener\('pointerup', askCover\);\s*window\.addEventListener\('resize', askCover\);/.test(VIEW), 'while a window is carried, when it is let go, when the window changes size');
+    assert.ok(/onChange: \(\) => \{ paintShelf\(\); askCover\(\); \}/.test(VIEW), 'and when the desk says a panel opened, shut or moved');
+    assert.ok(/clearTimeout\(coverLate\); coverLate = setTimeout\(checkCover, 700\);/.test(VIEW), 'once more when what slides has come to rest');
+    assert.ok(/coverSeen\?\.disconnect\(\); coverSeen = null; if \(coverAsk\) globalThis\.cancelAnimationFrame\?\.\(coverAsk\); coverAsk = 0; clearTimeout\(coverLate\); coverLate = 0; lineOwn = false; window\.removeEventListener\('resize', askCover\);/.test(VIEW), 'all of it let go with the room');
+  }
   assert.ok(/window\.Y3K\?\.liquid\?\.unbar\?\.\(line\); window\.Y3K\?\.liquid\?\.unring\?\.\(line\);/.test(VIEW), 'and it leaves the frame when kode closes');
   assert.ok(/if \(lr\.height && lr\.bottom > at\.bottom\) top = Math\.max\(top, lr\.bottom \+ 6\);/.test(VIEW), 'the floating context panel opens under the line, not across it');
   assert.ok(VIEW.includes('const right = rr && rr.width ? rr : at;') && VIEW.includes('panel.el.style.right = Math.min(Math.max(12, Math.round(window.innerWidth - right.right)), room) + \'px\';'), 'and inside the window, where the toolbar\'s groups have no box');
