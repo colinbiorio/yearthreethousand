@@ -55,6 +55,14 @@ export function createSend({ $, road, who, touch = false, now = () => performanc
   const modal = $('send-modal'), note = $('send-note'), go = $('send-go'), came = $('send-came'), status = $('send-status');
   const count = $('send-count'), picsEl = $('send-pics'), file = $('send-file'), list = $('send-list'), share = $('send-share');
   let via = 'typed';         // how the box was filled: typed here, or from outside ('link', 'share')
+  // WHAT THE SHEET SAW (2 Jan 2027, the second reading). `seen` is the box's text as the sheet last knew it: what was
+  // typed, pasted, cut or undone in front of it (every one of those is an input it hears), or what it put there itself.
+  // Text in the box that is not that was written by nobody here: a browser that puts a box's words back after a
+  // reload or in a restored tab, or something else on the page. It is never taken as the person's note: found at an
+  // opening it is emptied, and found at a press it is told as what came from outside, and waits (send, below).
+  //   AND ONCE A BOX HAS BEEN FILLED FROM OUTSIDE IT STAYS TOLD AS THAT, with its line shown and its wait in force,
+  // whatever is deleted, typed over or undone in it: until it is sent, or the sheet is closed with nothing left in it.
+  let seen = '';
   let armedAt = Infinity;    // from when a press may send: set from a drawn frame at each opening
   let heldKey = false;       // a key is down on the button that went down before that, or is repeating
   let busy = false, opening = 0, all = false;
@@ -148,6 +156,7 @@ export function createSend({ $, road, who, touch = false, now = () => performanc
   async function send() {
     const me = who();
     if (!me || busy) return;
+    if (note.value !== seen) { seen = note.value; if (seen.trim()) { outside('link'); rearm(ARM_MS); return; } }   // (not seen typed: told, and it waits)
     const text = cleanNote(note.value);
     if (!text && !pics.length) return;
     busy = true; sync(); say('sending…');
@@ -157,7 +166,7 @@ export function createSend({ $, road, who, touch = false, now = () => performanc
     if (!r) { say('it did not reach y3k. nothing was sent: try again.', true); sync(); return; }
     if (!r.ok) { say(lower(r.error) || 'it was not sent.', true); if (r.items) paint(r.items); sync(); return; }
     const sentPics = pics.length;
-    note.value = ''; clearPics(); via = 'typed'; came.hidden = true;
+    note.value = ''; seen = ''; clearPics(); via = 'typed'; came.hidden = true;
     say(whereItWent(r.room, me.name, sentPics));
     all = false; paint(r.items); grow(); sync();
   }
@@ -166,7 +175,7 @@ export function createSend({ $, road, who, touch = false, now = () => performanc
   go.addEventListener('click', (e) => { if (mayPress(e, { now: now(), armedAt, heldKey })) send(); });
 
   note.addEventListener('input', () => {
-    if (!note.value.trim() && via !== 'typed') { via = 'typed'; came.hidden = true; }   // emptied: what is written next is their own
+    seen = note.value;   // (heard: what is in the box now was put there in front of the sheet. How it was FILLED stays as it was.)
     grow(); sync();
   });
   // a picture pasted into the box (a screenshot, on a laptop) goes with the note
@@ -176,7 +185,15 @@ export function createSend({ $, road, who, touch = false, now = () => performanc
   });
   $('send-add').addEventListener('click', () => file.click());
   file.addEventListener('change', () => addFiles(file.files));
-  const close = () => { opening += 1; armedAt = Infinity; modal.classList.remove('open'); sync(); };
+  // how the box is told once something from outside is in it, and the wait from now
+  const outside = (how) => { via = VIA_OUT.has(how) ? how : 'link'; came.hidden = false; };
+  const rearm = (wait) => { const mine = ++opening; armedAt = now() + wait; sync(); later(() => { if (mine === opening) sync(); }, wait + 30); };
+  const close = () => {
+    opening += 1; armedAt = Infinity; modal.classList.remove('open');
+    // closed with nothing left in the box: it is cleared, and what is written at the next opening is their own
+    if (!note.value.trim()) { note.value = ''; seen = ''; via = 'typed'; came.hidden = true; }
+    sync();
+  };
   $('send-close').addEventListener('click', close);
   modal.addEventListener('click', (e) => { if (e.target === modal) close(); });   // outside the sheet: what was written stays for the next opening
   // (Escape closes it by this same button: inert-hidden.js, as for every sheet)
@@ -189,11 +206,11 @@ export function createSend({ $, road, who, touch = false, now = () => performanc
     const mine = ++opening;
     $('send-heading').textContent = `send to ${me.name}`;
     say('');
+    if (note.value !== seen) { note.value = ''; seen = ''; }   // (words the sheet did not see arrive: nobody wrote them here)
     if (door?.text) {
-      note.value = door.text; via = VIA_OUT.has(door.via) ? door.via : 'link';
-      came.hidden = false;
+      note.value = door.text; seen = note.value; outside(door.via);
       if (door.cut) say(`it was longer than a note holds: the first ${NOTE_MAX} characters are here.`, true);
-    } else if (!note.value.trim()) { via = 'typed'; came.hidden = true; }
+    }
     const steps = shareSteps(platform, origin);
     $('send-steps').replaceChildren(...steps.map((parts) => { const li = el('li'); li.append(...parts.map((p) => (Array.isArray(p) ? el(p[0], null, p[1]) : p))); return li; }));
     share.hidden = !steps.length;
