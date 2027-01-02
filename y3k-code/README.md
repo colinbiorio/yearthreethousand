@@ -41,6 +41,18 @@ in the Code screen's context panel (`awake.set`; `awake` in config.json), on
 unless you turn it off. Every row of a conversation's file keeps the time it
 was said, so a conversation read again later shows each message's own time.
 
+**The cup: awake because you say so (0.3.86).** The cup on the Code screen's
+toolbar is `caffeinate` as a button (`awake.mjs` createCup; the command is
+`awake.cup`): for half an hour to five hours, until you turn it off, or until
+the work here ends, on battery too. What stays awake is chosen with
+caffeinate's own switches: the computer (`-i`, on from the start), the screen
+(`-d`), the disk (`-m`), a stronger hold that counts only on the charger
+(`-s`), as if you were at the keys (`-u`). It is a process of its own beside
+the hold above, tied to the engine's in the same way (`-w`), and it ends with
+it. Your choices and the time that is left are in config.json (`cup`): an
+update's restart goes on with them, and after the computer itself has
+restarted it is off. A closed lid can still put the computer to sleep.
+
 **Thinking for airden (0.3.55).** 4irden.com can use the y3kode running here to
 think on your Claude Code sign-in: *connect this computer* in its settings, and
 your yes in the terminal or the approval window. It may ask for a thought, with

@@ -28,6 +28,8 @@ const DRAW = {
   // traditional round beads"), drawn as the room's own icons are (code/dom.js), in the glyphs' weight
   flame: { d: 'M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 0 2 1 3 2 3.5C11.5 9 11 6 12 3z' },
   loop: { d: 'M4 12a8 8 0 0 1 13.7-5.7L20 8.5M20 4v4.5h-4.5M20 12a8 8 0 0 1-13.7 5.7L4 15.5M4 20v-4.5h4.5' },
+  // (caffeinate, 30 Dec 2026: a cup with its handle, and two lines of steam)
+  cup: { d: 'M2.8 10.6h13.4V14a6 6 0 0 1-6 6H8.8a6 6 0 0 1-6-6zM16.2 12h1.4a2.9 2.9 0 0 1 0 5.8h-2.4M7 3.6v3M12 3.6v3' },
   plan: { d: 'M3.6 5.8l1.9 1.9 3.3-3.8M12.6 6h7.8M3.6 12.4l1.9 1.9 3.3-3.8M12.6 12.6h7.8M5.8 19.2h.02M12.6 19.2h7.8' },
   agents: { d: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c0-3.3 2.7-5 6-5s6 1.7 6 5M16 5.5a3 3 0 0 1 0 5.6M18 14.4c1.8.6 3 2 3 4.6' },
   plug: { d: 'M9 3v5M15 3v5M6.5 8h11v3a5.5 5.5 0 0 1-11 0zM12 16.5V21' },
@@ -82,6 +84,9 @@ export const GREEN = [0.53, 0.92, 0.61];
 export const ELECTRIC = [0.56, 0.86, 1.00];
 export const VIOLET = [0.74, 0.60, 1.00];
 export const STEEL = [0.62, 0.67, 0.76];
+// the cup's, while it keeps the computer awake: a pale gold, the first light of a morning. Paler and yellower than burn's
+// ember, so that the two are told apart side by side
+export const MORNING = [1.00, 0.91, 0.58];
 const INK = [0.34, 0.36, 0.42];
 
 // SMALL, AND STILL METAL (30 Dec 2026; Colin: "change all the glyphs to unimat"). Every small mark of kode's is the house's
@@ -100,6 +105,7 @@ export const POUR = {
   // the toolbar's glyphs and the shelf's; the tell-it dot is a bead of the presence's pink
   flame: { ...SMALL, seed: 83.3 },
   loop: { ...SMALL, seed: 84.7 },
+  cup: { ...SMALL, seed: 112.5 },
   plan: { ...SMALL, seed: 86.3 },
   agents: { ...SMALL, seed: 86.1 },
   plug: { ...SMALL, seed: 87.5 },

@@ -59,7 +59,8 @@ export const EVENTS = [
   'wake.changed',
   // the room (0.3.28): how full a conversation gets before it makes room, as the person chose it
   'compact.changed',
-  // staying awake while there is work (0.3.52, awake.mjs): the switch, and what the computer is held awake for now
+  // staying awake while there is work (0.3.52, awake.mjs): the switch, and what the computer is held awake for now;
+  // and under `cup` the person's own hold (0.3.86): how long, what stays awake, and the line that runs
   'awake.changed',
   // lighter helpers (0.3.66): the model the helpers run on, as the person chose it
   'helpers.changed',
@@ -133,6 +134,9 @@ export const COMMANDS = {
   'compact.set': { window: N(true) },
   // staying awake while there is work (0.3.52): the person's switch, for this computer
   'awake.set': { on: B(true) },
+  // awake because the person says so (0.3.86, awake.mjs createCup): hold is off, time (with its minutes), open or work;
+  // the rest are caffeinate's own switches, by name. Never a flag's text
+  'awake.cup': { hold: S(8, false), minutes: N(), screen: B(), computer: B(), disk: B(), charger: B(), keys: B() },
   'helpers.set': { model: S(20, false) },   // (none: leave the helpers to Claude Code)
   'burn.set': { on: B(true) },
   'burn.status': {},

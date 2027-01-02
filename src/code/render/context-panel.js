@@ -79,9 +79,20 @@ const tone = (p) => (p >= 90 ? 'hot' : p >= 70 ? 'warm' : 'ok');
 // busy:   a turn is running (no compacting mid-turn)
 // room:   { window, own, choices } | null — how full a conversation gets before it makes room (y3kode 0.3.28)
 // awake:  { on, held, why, plugged } | null — whether y3kode keeps this computer awake while there is work (y3kode 0.3.52)
+// cup:    how the person's own hold stands while it is on ("Awake until 5:20 pm."; cup-panel.js), or ''
 const AWAKE_WHY = { turn: 'a turn is running', background: 'something is working in the background', keep: 'keep going is due to go on by itself',
   wake: 'a line is waiting for your plan\'s limit to reset', burn: 'burn is on' };
-export function contextPanel({ ctx, limits, plan = null, open = false, busy = false, room = null, reread = null, helpers = null, awake = null, onToggle, onCompact, onRoom, onHelpers, onAwake, now = Date.now() } = {}) {
+// What y3kode holds this computer awake for by itself now, in plain words: here, and in the cup's sheet, which has the
+// same switch. With the cup on (`cup`) nothing here may say that the computer sleeps: the person is holding it.
+export function awakeSays(awake, cup = false) {
+  if (!awake) return '';
+  if (!awake.on) return cup ? 'Off.' : 'Off: this computer goes to sleep when it is idle, and the work stops with it.';
+  if (!awake.held) return 'Nothing to stay awake for right now.';
+  if (awake.held === 'wait' && awake.plugged === false) return cup ? 'On battery, only while a turn is running. Plugged in, for work that waits too.'
+    : 'On battery it stays awake only while a turn is running. Plugged in, it stays awake for work that waits too.';
+  return `Awake now: ${AWAKE_WHY[awake.why] || 'there is work'}.`;
+}
+export function contextPanel({ ctx, limits, plan = null, open = false, busy = false, room = null, reread = null, helpers = null, awake = null, cup = '', onToggle, onCompact, onRoom, onHelpers, onAwake, now = Date.now() } = {}) {
   const parts = Array.isArray(ctx?.breakdown) ? ctx.breakdown.filter((p) => p && typeof p.tokens === 'number') : [];
   const limit = ctx?.limit || null;
   const used = ctx?.used ?? null;
@@ -146,11 +157,8 @@ export function contextPanel({ ctx, limits, plan = null, open = false, busy = fa
   // STAYS AWAKE WHILE THERE IS WORK (y3kode 0.3.52). Colin, 24 Dec 2026: "i keep leaving my computer running and i come
   // back to see that the work has stopped": his Mac put itself to sleep ten minutes after he left it. The engine holds
   // it awake now, and this is its switch; under it, what holds at this moment, in plain words. Drawn as the room's row
-  // is, with its kind of button (the panel gives the keyboard back to one by its word).
-  const awakeSays = !awake ? '' : !awake.on ? 'Off: this computer goes to sleep when it is idle, and the work stops with it.'
-    : !awake.held ? 'Nothing to stay awake for right now.'
-    : awake.held === 'wait' && awake.plugged === false ? 'On battery it stays awake only while a turn is running. Plugged in, it stays awake for work that waits too.'
-    : `Awake now: ${AWAKE_WHY[awake.why] || 'there is work'}.`;
+  // is, with its kind of button (the panel gives the keyboard back to one by its word). While the cup is on (0.3.86) it
+  // says that instead of the last sentence: the person may be keeping the screen lit too.
   const awakeRow = awake ? h('div.cx-room.cx-awake',
     h('div.cx-roomhead', h('span.cx-roomname', 'Stays awake while there is work')),
     h('div.cx-roomopts', { role: 'group', 'aria-label': 'Whether y3kode keeps this computer awake while there is work' },
@@ -161,7 +169,7 @@ export function contextPanel({ ctx, limits, plan = null, open = false, busy = fa
         b.addEventListener('click', () => { if (!sel) onAwake?.(v); });
         return b;
       })),
-    h('div.cx-muted.cx-roomnote', `${awakeSays} The screen still sleeps, and a closed lid still puts the computer to sleep.`)) : null;
+    h('div.cx-muted.cx-roomnote', `${awakeSays(awake, !!cup)} ${cup ? `The cup is on: ${cup[0].toLowerCase()}${cup.slice(1)}` : 'The screen still sleeps, and a closed lid still puts the computer to sleep.'}`)) : null;
 
   // LIGHTER HELPERS, BY CHOICE (2026-12-10). A helper the coder sends out (a subagent) that names no model runs on the
   // coder's own, the largest; measured over two weeks, helpers were about a fifth of all re-reading. The person may

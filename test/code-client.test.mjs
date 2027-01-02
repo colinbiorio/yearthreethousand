@@ -1462,10 +1462,11 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
       await settle(20);
       const rec = sent.find((o) => o.cmd === 'self.done' && o.ask === 'm3');
       assert.deepEqual(rec.lines, [{ when: '2026-12-06', text: 'the scroll line', where: 'kode' }]);
-      // the checklist (0.3.44): its glyph beside keep going opens it; the presence's own change goes to the site as its
-      // own, comes back to it as the list stands, and is in the open drawer there and then
+      // the checklist (0.3.44): its glyph after keep going (and the cup, 0.3.86) opens it; the presence's own change goes
+      // to the site as its own, comes back to it as the list stands, and is in the open drawer there and then
       const glyphs = [...$('div.cv-meters').querySelectorAll('button')].map((b) => b.className);
-      assert.equal(glyphs.findIndex((c) => /cv-planbtn/.test(c)), glyphs.findIndex((c) => /cv-keep/.test(c)) + 1);
+      assert.deepEqual(glyphs.map((c) => /cv-(keep|cup|planbtn)\b/.exec(c)?.[1]).filter(Boolean), ['keep', 'cup', 'planbtn']);
+      assert.equal(glyphs.findIndex((c) => /cv-planbtn/.test(c)), glyphs.findIndex((c) => /cv-keep/.test(c)) + 2);
       $('button.cv-planbtn').click(); await settle(20);
       const texts = () => [...$('div.cv-drawer').querySelectorAll('.ck-open .ck-text')].map((t) => t.value);
       assert.deepEqual([texts(), calls.filter((c) => c[0] === 'list')], [['the header, in red'], [['list', undefined, undefined]]]);
@@ -2964,6 +2965,155 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     }
   });
 
+  // THE CUP (y3kode 0.3.86, 30 Dec 2026): caffeinate as a button beside keep going. The engine's half, the real rules of
+  // the command among it, is test/awake.test.mjs; here, what a person sees and what a press asks for.
+  await ok('the cup: how it stands, in one line, and whether it will still hold at a given time', async () => {
+    const { cupSays, cupOn, cupHolds } = await import('../src/code/render/cup-panel.js');
+    const now = 1_000_000, when = (ms) => `T+${(ms - now) / 60000}`, c = { hold: null, minutes: null, until: null, screen: false, computer: true, disk: false, charger: false, keys: false, trouble: null };
+    const says = (more) => cupSays({ ...c, ...more }, when, now);
+    assert.deepEqual([says({}), says({ hold: 'time', until: now + 60 * 60000 }), says({ hold: 'open' }), says({ hold: 'work' })],
+      ['Off.', 'Awake until T+60.', 'Awake until you turn it off.', 'Awake until the work here ends.']);
+    // what holds only on the charger says so, whatever else does not keep a computer awake; with the computer chosen too, it holds anywhere
+    assert.equal(says({ hold: 'open', computer: false, charger: true, disk: true }), 'Awake until you turn it off, while it is plugged in.');
+    assert.equal(says({ hold: 'open', charger: true }), 'Awake until you turn it off.');
+    // a caffeinate that ended by itself is said; a time that is over is over, before the engine has looked again
+    assert.equal(says({ hold: 'open', trouble: 'again' }), 'caffeinate stopped by itself. y3kode is starting it again.');
+    assert.equal(says({ trouble: 'ended' }), 'Off: caffeinate would not stay running.');
+    assert.equal(says({ hold: 'time', until: now }), 'Off.');
+    assert.deepEqual([cupOn(null), cupOn(c, now), cupOn({ ...c, hold: 'open' }, now), cupOn({ ...c, hold: 'open', trouble: 'again' }, now), cupOn({ ...c, hold: 'time', until: now }, now)], [false, false, true, false, false]);
+    const later = Date.now() + 3600e3, timed = { ...c, hold: 'time', until: later }, onAc = { ...c, hold: 'open', computer: false, charger: true };
+    assert.deepEqual([cupHolds(timed, later - 1), cupHolds(timed, later + 1), cupHolds({ ...c, hold: 'work' }, later), cupHolds(onAc, later, true), cupHolds(onAc, later, false), cupHolds(null, later)], [true, false, true, true, false, false]);
+  });
+
+  await ok('the view: the cup opens its sheet; a press asks the engine and moves nothing by itself; what it answers is drawn into the same sheet, on the cup, and where else staying awake is said', async () => {
+    const points = [], addWas = document.addEventListener;
+    document.addEventListener = (t, fn, c) => { if (t === 'pointerdown') points.push(fn); addWas(t, fn, c); };
+    const asked = bridge();
+    try {
+      const cv = await viewWith('cup', {});
+      const sid = 'cu1', base = { screen: false, computer: true, disk: false, charger: false, keys: false, line: 'caffeinate -i', work: false, trouble: null };
+      let cup = { hold: null, minutes: null, until: null, ...base };
+      const says = (more, rest = {}) => { cup = { ...cup, ...more }; cv._feed({ type: 'awake.changed', able: true, on: true, held: null, why: null, plugged: null, ...rest, cup }); tick(); };
+      const btn = () => $('button.cv-cup'), sheet = () => document.querySelector('div.cup-panel'), pills = () => [...sheet().querySelectorAll('button.cx-roomopt')], rows = () => [...sheet().querySelectorAll('button.cup-row')];
+      const pill = (w) => pills().find((b) => b.textContent === w), row = (w) => rows().find((b) => b.textContent.startsWith(w)), last = () => { const { cmd, ...x } = asked('awake.cup').at(-1); return x; };
+      const point = (target) => { for (const fn of points.slice()) fn({ target }); };
+      cv.open(); await settle(); tick();
+      assert.equal(btn().hidden, true, 'a cup where nothing says this computer can be held awake');
+      cv._feed({ sid, type: 'session.started', provider: 'claude', cwd: '/tmp/cu1', mode: 'ask' });
+      says({});
+      assert.deepEqual([btn().hidden, btn().title, btn().classList.contains('on'), btn().getAttribute('aria-expanded')], [false, 'Caffeinate: keep this computer awake', false, 'false']);
+
+      // opened with the keyboard (a click that came from no finger): the keyboard goes to what is lit; it asks how things stand
+      btn().focus(); btn().dispatch('click', { detail: 0 }); await settle();
+      const el = sheet();
+      assert.deepEqual([btn().getAttribute('aria-expanded'), btn().getAttribute('aria-controls'), el.id], ['true', el.id, 'cv-cup-sheet']);
+      assert.deepEqual([asked('awake.cup').length, last()], [1, {}], 'it did not ask how it stands now');
+      assert.equal(document.activeElement, pill('Off'));
+      assert.equal(el.querySelector('div.cup-says').textContent, 'Off.');
+      assert.deepEqual(pills().map((b) => [b.textContent, b.getAttribute('aria-pressed'), b.disabled]), [['Off', 'true', false], ['30 min', 'false', false], ['1 h', 'false', false], ['2 h', 'false', false],
+        ['5 h', 'false', false], ['until I turn it off', 'false', false], ['until the work ends', 'false', true]]);
+      assert.match(el.querySelector('div.cup-long').textContent, /Nothing is running here now, so there is no work to wait for\.$/, 'what cannot be chosen does not say why');
+      assert.deepEqual(rows().map((b) => [b.querySelector('span.cup-name').textContent, b.getAttribute('role'), b.getAttribute('aria-checked')]), [['The computer -i', 'switch', 'true'], ['The screen -d', 'switch', 'false'],
+        ['The disk -m', 'switch', 'false'], ['On the charger -s', 'switch', 'false'], ['As if you were at the keys -u', 'switch', 'false'], ['By itself, while there is work', 'switch', 'true']]);
+      assert.equal(el.querySelector('code.cup-line').textContent, 'caffeinate -i');
+      assert.match(row('By itself').textContent, /Nothing to stay awake for right now\.$/);
+
+      // off is off already; a time starts at once, by its name and its minutes, and only the engine's word moves anything
+      pill('Off').click(); await settle();
+      assert.equal(asked('awake.cup').length, 1, 'off was asked for twice');
+      pill('1 h').click(); await settle();
+      assert.deepEqual(last(), { hold: 'time', minutes: 60 });
+      assert.deepEqual([pill('1 h').getAttribute('aria-pressed'), btn().classList.contains('on')], ['false', false], 'it lit up before the engine had said anything');
+      const until = Date.now() + 3600e3;
+      says({ hold: 'time', minutes: 60, until, line: 'caffeinate -i -t 3600' });
+      assert.equal(sheet(), el, 'the sheet was built again');
+      assert.match(el.querySelector('div.cup-says').textContent, /^Awake until \S.*\d.*\.$/);
+      assert.deepEqual(pills().filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent), ['1 h']);
+      assert.equal(document.activeElement, pill('Off'), 'the keyboard was moved');
+      assert.match(btn().title, /^Caffeinate: awake until \S.*[^.]$/);
+      assert.deepEqual([btn().classList.contains('on'), btn().firstElementChild.dataset.tint], [true, '1,0.91,0.58'], 'the cup is not lit in its own colour');
+      pill('1 h').click(); await settle();
+      assert.deepEqual([asked('awake.cup').length, last()], [3, { hold: 'time', minutes: 60 }], 'a time pressed again starts anew');
+
+      // the switches: each sends its name and nothing of a flag; the last one stays, and says so to somebody who listens
+      row('The screen').click(); await settle();
+      assert.deepEqual(last(), { screen: true });
+      assert.equal(row('The screen').getAttribute('aria-checked'), 'false', 'moved before the engine said so');
+      assert.equal(row('The computer').getAttribute('aria-disabled'), 'true');
+      says({ screen: true, line: 'caffeinate -di -t 3590' });
+      assert.deepEqual([row('The screen').getAttribute('aria-checked'), row('The computer').getAttribute('aria-disabled'), el.querySelector('code.cup-line').textContent], ['true', 'false', 'caffeinate -di -t 3590']);
+      row('The screen').click(); await settle();
+      assert.deepEqual(last(), { screen: false });
+      row('By itself').click(); await settle();
+      assert.deepEqual(asked('awake.set').map((o) => o.on), [false]);
+
+      // with work here, it can be held until that ends; and while it is, the choice stays pressable though the work is over
+      says({ work: true });
+      assert.equal(pill('until the work ends').disabled, false);
+      pill('until the work ends').click(); await settle();
+      assert.deepEqual(last(), { hold: 'work' });
+      says({ hold: 'work', minutes: null, until: null, work: false });
+      assert.deepEqual([pill('until the work ends').disabled, el.querySelector('div.cup-says').textContent], [false, 'Awake until the work here ends.']);
+      pill('until the work ends').focus();
+      says({ hold: null });
+      assert.deepEqual([pill('until the work ends').disabled, document.activeElement], [true, pill('Off')], 'the keyboard was left on what cannot be pressed');
+
+      // keep going is due later: with the cup held past that, nothing warns that the computer will be asleep
+      cv._feed({ type: 'keep.changed', on: true, sid, since: Date.now(), waiting: { until: Date.now() + 600e3, reason: 'idle' }, paused: null, fails: 0 });
+      says({ hold: 'open' }, { on: false });
+      assert.doesNotMatch($('div.cv-keepnote').textContent, /asleep/);
+      assert.match(row('By itself').textContent, /Off\.$/, 'it said the computer goes to sleep, and the cup holds it awake');
+      says({ hold: 'time', minutes: 1, until: Date.now() + 60e3 }, { on: false });
+      assert.match($('div.cv-keepnote').textContent, /this computer may be asleep by then/, 'the cup is out before that');
+
+      // three ways out: Esc, which stops nothing and gives the keyboard back; a press outside; a second press on the cup
+      pill('Off').focus();
+      press(document.activeElement, 'Escape');
+      assert.deepEqual([sheet(), btn().getAttribute('aria-expanded'), btn().getAttribute('aria-controls'), document.activeElement, asked('session.interrupt').length], [null, 'false', null, btn(), 0]);
+      btn().dispatch('click', { detail: 1 }); await settle();
+      point(sheet().querySelector('div.cup-says')); point(btn());
+      assert.ok(sheet(), 'a press inside it, or on the cup going down, closed it');
+      point($('div.cv-list')); assert.equal(sheet(), null);
+      btn().dispatch('click', { detail: 1 }); await settle(); assert.ok(sheet());
+      btn().dispatch('click', { detail: 1 }); await settle(); assert.equal(sheet(), null);
+      // the context panel and the sheet are never open over one another, and the panel's row knows of the cup
+      cv._feed({ sid, type: 'usage.context', used: 30000, limit: 200000, breakdown: [] }); tick();
+      btn().dispatch('click', { detail: 1 }); await settle();
+      $('div.cv-meters').dispatch('keydown', { key: 'Enter', target: $('div.mt-ctx') }); await settle();
+      assert.equal(sheet(), null);
+      says({ hold: 'open', screen: true }, { on: false });
+      assert.match($('div.cx-awake').textContent, /Off\. The cup is on: awake until you turn it off\.$/, 'it said that the screen sleeps, and the cup keeps it lit');
+      btn().dispatch('click', { detail: 1 }); await settle();
+      assert.deepEqual([$('div.cx-panel'), !!sheet()], [null, true]);
+
+      // the finder has it, by its name and by what it does; it stands there how it is, and the sheet is not left over it
+      for (const q of ['caffein', 'awake']) {
+        if (!sheet()) { btn().dispatch('click', { detail: 1 }); await settle(); }
+        cv._find(); assert.equal(sheet(), null, 'the finder opened under the sheet');
+        const box = $('input.fd-in'); box.value = q; box.dispatch('input');
+        assert.match($('div.fd-row').textContent, /^Caffeinateawake until you turn it off/, q);
+        $('div.fd-row').click(); await settle();
+        assert.ok(sheet(), q); assert.equal(document.activeElement, pill('until I turn it off'));
+        press(document.activeElement, 'Escape');
+      }
+
+      // an older y3kode on a Mac: the cup is there, and its sheet says which one brings it, asking nothing of the cup;
+      // one that has the hold of its own keeps that switch there. On another system there is no cup, and none is left open
+      const n = asked('awake.cup').length;
+      cv._hello({ version: '0.3.60', platform: 'darwin' });
+      cv._feed({ type: 'awake.changed', able: true, on: true, held: null, why: null, plugged: null }); tick();
+      assert.deepEqual([btn().hidden, btn().classList.contains('on')], [false, false]);
+      btn().dispatch('click', { detail: 1 }); await settle();
+      assert.match(sheet().querySelector('div.cup-older').textContent, /^The cup comes with y3kode 0\.3\.86: .* Update y3kode to have it\.$/);
+      assert.deepEqual([sheet().querySelector('div.cup-older').hidden, sheet().querySelector('div.cup-long').hidden, sheet().querySelector('div.cup-what').hidden, row('By itself').hidden], [false, true, true, false]);
+      assert.equal(asked('awake.cup').length, n, 'an engine that has no cup was asked about it');
+      cv._hello({ version: '0.3.60', platform: 'linux' });
+      cv._feed({ type: 'awake.changed', able: false, on: true, held: null }); tick();
+      assert.deepEqual([btn().hidden, sheet()], [true, null]);
+      cv.close();
+    } finally { document.addEventListener = addWas; delete window.y3kCode; }
+  });
+
   await ok('the view: a reply with nothing in it is not drawn; the model nobody chose is said before the first line (0.3.56)', async () => {
     bridge();
     const cv = await viewWith('quiet', {});
@@ -4341,7 +4491,7 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     let version = '0.3.8', able = true;
     window.y3kCode.cmd = async (o) => {
       const r = await plain(o);
-      if (o.cmd === 'engine.hello') return { ok: true, name: 'y3k-code', version, update: able, providers: [], recent: [], sessions: [] };
+      if (o.cmd === 'engine.hello') return { ok: true, name: 'y3k-code', version, update: able, platform: 'darwin', providers: [], recent: [], sessions: [] };
       if (o.cmd === 'engine.update') return { ok: true, restarting: true, version: o.version };
       return r;
     };
@@ -4379,6 +4529,12 @@ await ok('a turn\'s summary, on its hairline: each part only where it was report
     await settle(); tick();
     assert.equal(cv._offer(), null, 'put away stays put away');
     assert.equal($('div.cv-note.cv-update'), null);
+    // (what needs that version still offers it, asked for: the cup's sheet, 0.3.86)
+    $('button.cv-cup').dispatch('click', { detail: 1 }); await settle();
+    const go = document.querySelector('div.cup-panel').querySelector('button.cv-link');
+    assert.equal(go?.textContent, 'update y3kode', 'the sheet says to update, and there is nothing to press');
+    go.click(); await settle(); tick();
+    assert.deepEqual([asked('engine.update').length, asked('engine.update').at(-1).version, document.querySelector('div.cup-panel')], [2, '0.3.10', null]);
     cv.close();
     localStorage.removeItem('y3k-code:update-later');
     // current, or unable: nothing offered
