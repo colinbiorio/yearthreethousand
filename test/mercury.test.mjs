@@ -264,12 +264,13 @@ console.log('\nthe border under the hand:');
 
 // nearBand, lifted out of mount() with a body wrapped round a 1000x600 box.
 const nearBandSrc = slice(MB, 'const nearBand = (e, rect) => {', 'const onMoveSoft');
-const ringBody = (w, h, framePx, shape) => {
+const ringBody = (w, h, framePx, shape, bars = null) => {
   const unit = 40, M = shape === 10 ? Math.max(10, framePx * 2.6) : Math.max(10, Math.min(18, h * 0.22));
   const cw = w + M, ch = h + M, frameT = (framePx / 2) / unit;
   const b = { shapeId: shape, rangeX: cw / (2 * unit), frameT, radius: 16 / unit,
     frameVec: shape === 10 ? [(w / 2) / unit, frameT] : [(w / 2) / unit, (h / 2) / unit] };
-  const near = new Function('b', 'cfg', 'SHAPES', nearBandSrc + '\nreturn nearBand;')(b, { framePx }, { frame: 8, line: 10 });
+  if (bars) { b.barVals = bars.map((v) => v / unit); b.barN = bars.length / 4; }
+  const near = new Function('b', 'cfg', 'SHAPES', 'frameField', nearBandSrc + '\nreturn nearBand;')(b, { framePx }, { frame: 8, line: 10 }, merc.frameField);
   const rect = { left: 0, top: 0, width: cw, height: ch };
   return (x, y) => near({ clientX: cw / 2 + x, clientY: ch / 2 + y }, rect);
 };
@@ -290,6 +291,114 @@ await ok('a divider wakes along its line, not across the section', () => {
   assert.equal(near(0, 0), true);
   assert.equal(near(150, 8), true);
   assert.equal(near(0, 40), false);
+});
+
+console.log('\nthe frame and its crossbars, one pour:');
+
+// THE JOINED SHAPE (2 Jan 2027). A frame 24 x 16 units with one crossbar from side to side at y = 3, its metal 0.15 thick:
+// frameField is the shader's own distance for shape 8 (iconSDF, POURED WITH IT), written again in JS for the hover band
+// and for this.
+const FR = { half: [12, 8], rad: 0.4, t: 0.075, k: 14 / 40, bar: [-12, 3, 12, 3] };
+const poured = (x, y) => merc.frameField([x, y], FR.half, FR.rad, FR.t, FR.bar, 1);
+const plainFrame = (x, y) => merc.frameField([x, y], FR.half, FR.rad, FR.t);
+const same = (a, b, m) => assert.ok(Math.abs(a - b) < 1e-9, `${m}: ${a} against ${b}`);
+
+await ok('on the line: the middle of the frame and of the bar is the metal\'s half thickness deep, its edge is zero', () => {
+  same(poured(0, 3), -FR.t, 'the middle of the bar');
+  same(poured(0, 3 + FR.t), 0, 'the bar\'s upper edge');
+  same(poured(0, 3 - FR.t), 0, 'and its lower');
+  same(poured(0, 8), -FR.t, 'the middle of the top run');
+  same(poured(12, -2), -FR.t, 'the middle of the right side, away from the join');
+  same(poured(-12 - FR.t, -2), 0, 'the left side\'s outer edge');
+  for (let x = -12; x <= 12; x += 0.05) assert.ok(poured(x, 3) <= -FR.t + 1e-9, `no notch along the bar at x = ${x.toFixed(2)}`);
+});
+
+await ok('in the fillet: the corner where the bar meets a side is filled, and the curve passes a sixth of the pour from both', () => {
+  const c = FR.k / 6;
+  for (const [sx, sy] of [[-1, 1], [-1, -1], [1, 1], [1, -1]]) {
+    const x = sx * (12 - FR.t - c), y = 3 + sy * (FR.t + c);
+    same(poured(x, y), 0, `the fillet at ${sx},${sy}`);
+    same(plainFrame(x, y), c, 'where two outlines laid against each other leave a square corner');
+    assert.ok(poured(x + sx * 0.02, y - sy * 0.02) < 0, 'metal just inside the curve');
+    assert.ok(poured(x - sx * 0.02, y + sy * 0.02) > 0, 'none just outside it');
+  }
+  same(poured(-11.5, 3 - FR.t), 0, 'half a unit along, the bar is its own width again');
+  same(poured(-12 + FR.t, 4), 0, 'and a unit up, so is the side');
+});
+
+await ok('far away it is the plain distance to the nearest metal, and nothing swells behind the join', () => {
+  same(poured(0, -2), 5 - FR.t, 'the room below the bar');
+  same(poured(0, 0), 3 - FR.t, 'nearer');
+  for (const y of [2.8, 3, 3.1, 3.4]) for (const out of [0, 0.01, 0.05, 0.3]) {
+    same(poured(-12 - FR.t - out, y), out, `the side's outer edge stays straight behind the join (y ${y}, ${out} out)`);
+    same(poured(12 + FR.t + out, y), out, 'and on the right');
+  }
+  for (const [x, y] of [[-11.8, 3.2], [-11.9, 2.7], [-6, 3.05], [3, 7.9]]) same(poured(x, y), poured(-x, y), 'the left join is the right one mirrored');
+  assert.ok(poured(-11.9, 3) < -FR.t - 0.02, 'inside the join the metal is deeper than either alone: one body');
+});
+
+await ok('the field is the same cubic pour in the shader and here, and shape 8 takes up to four bars', () => {
+  assert.ok(MB.includes('float pour(float a,float b,float k){ float h=max(k-abs(a-b),0.)/k; return min(a,b)-h*h*h*k*(1./6.); }'));
+  assert.ok(/const hh = Math\.max\(k - Math\.abs\(d - c\), 0\) \/ k;\s*d = Math\.min\(d, c\) - hh \* hh \* hh \* k \/ 6;/.test(MB));
+  const s8 = slice(MB, 'if(uShape==8){', 'if(uShape==9){');
+  assert.ok(/d8 = pour\(d8, sdCapsule\(p, uBars\[i\]\.xy, uBars\[i\]\.zw, t8\), uPour\);/.test(s8), 'each bar a capsule of the frame\'s own thickness');
+  assert.ok(/d8 = max\(d8, sb - t8\);/.test(s8), 'clipped at the frame\'s outer edge');
+  assert.ok(/const BAR_N = 4;/.test(MB) && /uniform vec4\s+uBars\[\$\{BAR_N\}\];/.test(MB));
+  assert.ok(MB.includes('gl.uniform1f(r.U.uPour, POUR_PX / RING_UNIT);') && /const POUR_PX = 14;/.test(MB) && /const RING_UNIT = 40;/.test(MB));
+});
+
+await ok('a crossbar follows its element: measured from the frame\'s own box, a hidden one left out, a move drawn again', () => {
+  const src = slice(MB, 'syncBars(tr) {', '// The backing store at the CURRENT pixel scale');
+  const syncBars = new Function('cfg', 'BAR_N', 'RING_UNIT', 'return ({' + src + '}).syncBars;')({ framePx: 6 }, 4, 40);
+  const el = (left, top, width, height, on = true) => ({ isConnected: on, getBoundingClientRect: () => ({ left, top, width, height, right: left + width, bottom: top + height }) });
+  const hole = { left: 100, top: 50, width: 1000, height: 600 };
+  const line = el(97, 147, 1006, 6), b = { barEls: [el(0, 0, 0, 0), line, el(97, 300, 1006, 6, false)], barVals: null, barN: 0, drawn: true };
+  syncBars.call(b, hole);
+  assert.equal(b.barN, 1, 'the hidden line and the one that left the page are not metal');
+  assert.equal(b.drawn, false, 'a new bar is drawn');
+  const v = [...b.barVals.slice(0, 4)].map((u) => Math.round(u * 40 * 100) / 100);
+  assert.deepEqual(v, [-500, 200, 500, 200], 'from the left side\'s middle line to the right side\'s, 200 px above the middle');
+  b.drawn = true; syncBars.call(b, hole);
+  assert.equal(b.drawn, true, 'a bar that did not move costs no drawing');
+  line.getBoundingClientRect = () => ({ left: 97, top: 190, width: 1006, height: 6, right: 1103, bottom: 196 });
+  syncBars.call(b, hole);
+  assert.equal(b.drawn, false, 'the band went to two rows: the bar moved, the frame is drawn again');
+  assert.equal(Math.round(b.barVals[1] * 40), 157);
+  const up = el(400, 50, 6, 600); b.barEls = [up]; syncBars.call(b, hole);
+  assert.deepEqual([...b.barVals.slice(0, 4)].map((u) => Math.round(u * 40)), [-197, 297, -197, -297], 'an upright bar, top to bottom');
+});
+
+await ok('the hover band wakes along a crossbar too', () => {
+  const near = ringBody(1000, 600, 6, 8, [-500, 200, 500, 200]);
+  assert.equal(near(0, -200), true, 'on the bar (the screen\'s y runs down)');
+  assert.equal(near(300, -188), true, 'just under it');
+  assert.equal(near(0, -150), false, '50 px below it');
+  assert.equal(near(0, 0), false, 'the middle of the room still sleeps');
+});
+
+await ok('the room\'s frame is drawn at the screen\'s own pixels in every tier; the other rings keep their tier\'s cap', () => {
+  const ringScale = (screen, dprEff, ssMax, cfg) => new Function('R', 'SS', 'Q', 'resScale',
+    slice(MB, 'function pxScale()', '// ...and for a MARK') + '\nreturn ringScale;')({ screen, dprEff }, 1, { ssMax }, (want) => want)(cfg, 1274, 734);
+  assert.equal(ringScale(2, 1.5, 1, { fine: true }), 2, 'the smooth tier on a Retina screen: 2, where it was drawn at 1.5 and stretched');
+  assert.equal(ringScale(3, 1.5, Infinity, { fine: true }), 3, 'a phone: its own 3');
+  assert.equal(ringScale(2, 2, Infinity, { fine: true }), 2, 'full sharpness: as it was');
+  assert.equal(ringScale(2, 1.5, 1, {}), 1.5, 'another ring in the smooth tier keeps the cap');
+  assert.ok(/ring\(frameEl, \{ trackTarget: holeEl, trans: 0, fine: true, tilt: 64, \.\.\.LIVE_BORDER \}\);/.test(MOUNT), 'the frame asks for it');
+  assert.ok(MB.includes('const sc = ringScale(cfg, cw, ch);') || /ringScale\(cfg, cw, ch\)/.test(MB));
+});
+
+await ok('a band reads its slope from its own side of the field, draws no rim it cannot hold, and kode asks the frame for its line', () => {
+  const band = slice(MB, '} else if (band) {', '// (uTilt:');
+  assert.ok(/float dR = iconSDF\(q \+ fe\.xy\), dL = iconSDF\(q - fe\.xy\), dU = iconSDF\(q \+ fe\.yx\), dD = iconSDF\(q - fe\.yx\);/.test(band), 'the field, not the screen\'s 2x2 derivative');
+  assert.ok(/vec2 fo = vec2\(abs\(fa\.x\) >= abs\(fb\.x\) \? fa\.x : fb\.x, abs\(fa\.y\) >= abs\(fb\.y\) \? fa\.y : fb\.y\);/.test(band), 'each axis\'s steeper half');
+  assert.ok(/ownSide = 0\.5 \+ 0\.5 \* min\(length\(fg\), 1\.0\);/.test(band), 'half the other side\'s light on the crest');
+  assert.ok(MB.includes('if (band && uRim < 1.5 * uPx) rim = 1.0;'));
+  assert.ok(MB.includes('vec2 gd = dgd * (uTilt > 0.0 ? uTilt / uPx : 1.0 / pxUv);'), 'a ring that names its lean keeps it at any width');
+  const VIEW = read('src/code/code-view.js');
+  assert.ok(/if \(window\.Y3K\?\.liquid\?\.bar\?\.\(line\)\) return;\s*window\.Y3K\?\.liquid\?\.ring\?\.\(ui\.barWrap, \{ trackTarget: line, shape: 'line'/.test(VIEW), 'the frame\'s crossbar first, the line\'s own ring where there is no frame');
+  assert.ok(/window\.Y3K\?\.liquid\?\.unbar\?\.\(line\); window\.Y3K\?\.liquid\?\.unring\?\.\(line\);/.test(VIEW), 'and it leaves the frame when kode closes');
+  assert.ok(/if \(!el \|\| !h\?\.bar\?\.\(el\)\) return false;/.test(MOUNT), 'no frame, no bar: the caller keeps what it had');
+  assert.ok(/if \(b\.barEls\.length >= BAR_N\) return false;/.test(MB), 'nor a fifth');
 });
 
 console.log('\nthe sweep and the chrome:');

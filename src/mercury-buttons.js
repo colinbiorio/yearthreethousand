@@ -225,6 +225,11 @@ let BEVEL_LIFT = 2.0;
 // what you see.
 const TIDE_MAX = 0.06;
 const TIDE_N = 4;            // simultaneous gestures; the shader loop is fixed
+// A FRAME'S CROSSBARS (2 Jan 2027; see POURED WITH IT in the shader): how many one frame can be poured with, how far a
+// bar's surface flows into the frame's where they meet, and how softly a band's two sides turn into one another.
+const BAR_N = 4;
+const POUR_PX = 14;          // the fillet: a bar's edge begins to curve this far from the frame's, in CSS px
+const CREST = 0.35;          // a band's slope is read this far to either side, as a share of its half-width (a pixel at least)
 try {
   const q = new URLSearchParams(location.search).get('bevel');
   if (q !== null) { const v = parseFloat(q); if (Number.isFinite(v)) BEVEL_LIFT = Math.min(20, Math.max(0, v)); }
@@ -319,6 +324,10 @@ uniform vec2  uFrame;        // wide shapes: half-extents (bubble body / frame b
 uniform float uFrameT;       // frame ring half-thickness (units; px-constant via JS)
 uniform float uTee;          // a divider whose ends meet an upright (kode's toolbar line meeting the frame's sides, slice 5):
                              //   the fillet's radius in units; 0 = the plain capsule, as every other divider
+uniform vec4  uBars[${BAR_N}];     // a frame's crossbars: each one's middle line, from xy to zw, in the frame's own units
+uniform int   uBarN;         // how many of them (0: the plain ring, and every other shape)
+uniform float uPour;         // how far a crossbar's surface flows into the frame's where they meet, in units (the fillet)
+uniform float uTilt;         // a ring's lean, fixed (cfg.tilt): 0 = from its canvas's width, as every ring's was
 uniform float uHollow;       // pill: 0 solid metal → 1 the interior dispels into the ring
 uniform float uBand;         // scales the horizon hot-band + sheen (wide flats read striped)
 uniform float uRim;          // meniscus width in units (thin marks need a finer edge)
@@ -420,6 +429,11 @@ float studioEnv(float ry, float floorL, float band, float bw){
 // ---- SDF toolkit -----------------------------------------------------------
 float smin(float a,float b,float k){ float h=clamp(0.5+0.5*(b-a)/k,0.,1.); return mix(b,a,h)-k*h*(1.-h); }
 float smax(float a,float b,float k){ return -smin(-a,-b,k); }
+// A POUR: the smooth union of two bodies of metal that meet. Cubic, where smin above is quadratic: the joined field keeps
+// a continuous slope AND a continuous bend (smin's bend jumps where its blend begins, and a mirror shows a jump in the
+// bend as a line), so the shine runs from one body into the other with no seam. It reaches k to either side of where the
+// two are equally near, and lowers the field by k/6 at most.
+float pour(float a,float b,float k){ float h=max(k-abs(a-b),0.)/k; return min(a,b)-h*h*h*k*(1./6.); }
 float sdCircle(vec2 p,float r){ return length(p)-r; }
 float sdCapsule(vec2 p, vec2 a, vec2 b, float r){
   vec2 pa=p-a, ba=b-a;
@@ -471,7 +485,22 @@ float iconSDF(vec2 p){
     return smin(body, tail, 0.16);
   } else if(uShape==8){ // liquid frame: a thin rounded RING hugging uFrame
     float r = uRadius > 0.0 ? uRadius : max(0.12, uFrame.y - 0.10);
-    return abs(sdRoundBox(p, uFrame, r)) - max(uFrameT, 0.02);
+    float t8 = max(uFrameT, 0.02), sb = sdRoundBox(p, uFrame, r), d8 = abs(sb) - t8;
+    // CROSSBARS, POURED WITH IT (2 Jan 2027: kode's divider under its top band, where it meets the frame's sides). The
+    // divider was a ring of its own laid against this one: two canvases, two fields, two shines, and where they met a
+    // pair of small curves, jagged and doubled. Here the frame and its bars are ONE field, the smooth union of their
+    // distances, so a bar's edges curve into the frame's through a fillet and the metal is one body with one shine.
+    // A bar is a capsule of the band's own thickness; an end that does not reach a side simply ends round.
+    if (uBarN > 0) {
+      for (int i = 0; i < ${BAR_N}; i++) {
+        if (i >= uBarN) break;
+        d8 = pour(d8, sdCapsule(p, uBars[i].xy, uBars[i].zw, t8), uPour);
+      }
+      // ...and never past the frame's own outer edge: a bar ends ON the frame's middle line, and the union there would
+      // swell the back of the T by a sixth of the fillet
+      d8 = max(d8, sb - t8);
+    }
+    return d8;
   } else if(uShape==12){ // rail edge: the band around a box UNIONED with an
                          // ellipse, so the border traces the nav bar's swell
                          // instead of cutting straight across it
@@ -605,7 +634,11 @@ void main(){
       float dEll12 = uBulge.x > 0.0 ? (length(qe12) - 1.0) * min(uBulge.x, uBulge.y) : 1e6;
       dq = abs(min(dBox12, dEll12)) - max(uFrameT, 0.02);
     }
-    else if (uShape == 8 || uHollow > 0.98) dq = abs(sdRoundBox(p, uFrame, rq)) - uFrameT;
+    else if (uShape == 8 || uHollow > 0.98) {
+      dq = abs(sdRoundBox(p, uFrame, rq)) - uFrameT;
+      // (a frame's crossbars are its metal too)
+      for (int i = 0; i < ${BAR_N}; i++) { if (i >= uBarN) break; dq = min(dq, sdCapsule(p, uBars[i].xy, uBars[i].zw, uFrameT)); }
+    }
     else dq = sdRoundBox(p, uFrame, rq);
     if (dq > 0.30) { frag = vec4(0.0); return; }
   }
@@ -788,14 +821,42 @@ void main(){
   // two sides of a stroke meet it came out as a dotted line, half the pixels level and half not. A baked glyph has its
   // whole field to read: the slope across this very point, a little under a pixel to either side. Whatever was laid over
   // the glyph since (a press, the blade, a drop) keeps its own screen slope: only the glyph's share of it is replaced.
-  // (Frames keep the screen's: read this way their straight runs gained a line down the middle.)
   vec2 qdx = dFdx(q), qdy = dFdy(q), idg = vec2(dFdx(dIcon), dFdy(dIcon));
+  // A BAND'S TWO SIDES (2 Jan 2027: the long rings, kode's silver border first). A ring is a roof: two sides that lean
+  // away from one another and meet along the band's middle, the crest. The screen's slope there was the dotted dark
+  // line on every corner's curve and, wherever the crest fell between two pixels of a straight run (one pixel to a CSS
+  // pixel; a page zoomed to 150 per cent), a dark line down its middle: half the pixels level, half not. Read from the
+  // field instead, the slope a little to either side of this very point, the two sides cancel ON the crest and the band
+  // gained a level line down its middle (30 Dec: why the rings were left as they were). So the slope's DIRECTION is read
+  // from the field and its length kept whole, and how much of what was read lay on this pixel's own side (ownSide: all
+  // of it away from the crest, half on it) says how much of the other side's light this pixel takes: the other side is
+  // this one's mirror, so its share is the same studio asked with the slope turned round (at the two lobes and the twin
+  // speculars, below). The crest is then one soft turn from side to side, at any pixel ratio and any zoom.
+  bool band = uShape == 8 || uShape == 10 || uShape == 12;
+  float ownSide = 1.0;
   if (uShape == 6 && uSlab < 0.5) {
     vec2 fe = vec2(uPx * ${SLOPE_PX.toFixed(2)}, 0.0);
     vec2 fg = vec2(iconSDF(q + fe.xy) - iconSDF(q - fe.xy), iconSDF(q + fe.yx) - iconSDF(q - fe.yx)) / (2.0 * fe.x);
     dgd += own * (vec2(dot(fg, qdx), dot(fg, qdy)) - idg);
+  } else if (band) {
+    vec2 fe = vec2(max(uPx * ${SLOPE_PX.toFixed(2)}, uFrameT * ${CREST.toFixed(2)}), 0.0);
+    float dR = iconSDF(q + fe.xy), dL = iconSDF(q - fe.xy), dU = iconSDF(q + fe.yx), dD = iconSDF(q - fe.yx);
+    vec2 fg = vec2(dR - dL, dU - dD) / (2.0 * fe.x);
+    // (the direction is THIS side's: along each axis the steeper of the two halves of what was read, which is the half
+    // that did not cross the crest. What was read across both halves cancels near the crest, and the little that is left
+    // there points along the band, not across it: the crest of an upright run took the shade of a level run's lower side,
+    // a grey line a pixel wide through every join and a dotted one round every corner.)
+    vec2 fa = vec2(dR, dU) - dIcon, fb = dIcon - vec2(dL, dD);
+    vec2 fo = vec2(abs(fa.x) >= abs(fb.x) ? fa.x : fb.x, abs(fa.y) >= abs(fb.y) ? fa.y : fb.y);
+    float fol = length(fo);
+    vec2 fn = fol > 1e-7 ? fo / fol : vec2(0.0, 1.0);
+    ownSide = 0.5 + 0.5 * min(length(fg), 1.0);
+    dgd += own * (vec2(dot(fn, qdx), dot(fn, qdy)) - idg);
   }
-  vec2 gd = dgd / pxUv;                        // d-gradient per uv unit
+  // (uTilt: a band whose lean does not follow its canvas's width. 1/pxUv is twice the canvas's width in units, so a ring
+  // round a wide box leans more than one round a narrow box, and the frame round the room changed its shine with the
+  // window. A ring that names its lean, cfg.tilt, keeps it at every size.)
+  vec2 gd = dgd * (uTilt > 0.0 ? uTilt / uPx : 1.0 / pxUv);   // d-gradient per uv unit
   // fwidth is |dFdx| + |dFdy|, which over-estimates the true footprint by up to
   // sqrt(2) — and it does so EXACTLY on the diagonals, i.e. on the corner
   // radii, which is where the eye already goes. length() is isotropic.
@@ -959,6 +1020,7 @@ void main(){
   float bw = 0.12 * (1.0 + ${HOT_BL.toFixed(1)}*blurR);
   vec3 R = reflect(vec3(0.,0.,-1.), n);
   float envL = studioEnv(R.y, uFloor, uBand, bw);
+  if (ownSide < 0.999) envL = mix(studioEnv(-R.y, uFloor, uBand, bw), envL, ownSide);   // (A BAND'S TWO SIDES: the other side's sky)
   float fres = 0.72 + 0.28*pow(1.0 - clamp(n.z,0.,1.), 2.0);
   vec3 trans3 = vec3(0.0);
   if (matAx > 0.001) {
@@ -992,6 +1054,7 @@ void main(){
     // exactly the thing that would fill the darks back in. uFloor is 0.62 on
     // every ring and matAx is 0 there, so no border can reach this line.
     float envT = studioEnv(Tv.y * lens, uFloor, uBand, bw);
+    if (ownSide < 0.999) envT = mix(studioEnv(-Tv.y * lens, uFloor, uBand, bw), envT, ownSide);   // (...and what it lets through)
     // Beer-Lambert down the dome. h is ALREADY normalised by dome, so a
     // coefficient means the same thing on every body — depth-graded colour,
     // clear at the rim, deep in the middle, which is what separates water from
@@ -1046,6 +1109,11 @@ void main(){
   // driver and it is invariant to where the knob sits.
   float specAmt = kGain * ((kP + 1.0)/(kPow + 1.0)) * pow(max(dot(n,L1),0.), kP)
                 + fGain * ((fP + 1.0)/(fPow + 1.0)) * pow(max(dot(n,L2),0.), fP);
+  if (ownSide < 0.999) {   // (A BAND'S TWO SIDES: the other side's lamps)
+    vec3 nO = vec3(-n.xy, n.z);
+    specAmt = mix(kGain * ((kP + 1.0)/(kPow + 1.0)) * pow(max(dot(nO,L1),0.), kP)
+                + fGain * ((fP + 1.0)/(fPow + 1.0)) * pow(max(dot(nO,L2),0.), fP), specAmt, ownSide);
+  }
   silver += specAmt;
 
   // glossy shine: an angled sheen drifting across the dome, and on hover-enter
@@ -1093,6 +1161,11 @@ void main(){
   // button pay for one mark's geometry — measured, it cost a glyph 0.10 of
   // contrast. The wordmarks carry a smaller rim at their own call sites instead.
   float rim = smoothstep(0.0, uRim, -d);
+  // A BAND HAS NO RIM IT CAN DRAW (2 Jan 2027). A border's meniscus is under half a pixel wide (0.006 of a unit), set so
+  // to be lost in the edge: it was not lost, it was the edge. The outer half of every edge's ramp took the rim's grey,
+  // unseen on a dark page, so the ramp one saw was half a pixel wide, and a half-pixel ramp is a stair on every curve.
+  // The silver runs to the silhouette and the coverage alone carries it out: a whole pixel's ramp.
+  if (band && uRim < 1.5 * uPx) rim = 1.0;
   if (spinOn > 0.5) rim = smoothstep(0.0, 0.30, n.z);   // dark where the surface turns away
   // the rim's base darkness follows the floor: on a border (bright floor) a
   // near-black base painted the outermost AA pixels as a faint dark outline
@@ -1735,6 +1808,26 @@ async function rasterize(source, W, H, rangeY) {
 // shared renderer (one WebGL2 context for every button)
 // ---------------------------------------------------------------------------
 const SHAPES = { plus: 0, bars: 1, broadcast: 2, bubble: 3, ring: 4, blobs: 5, bubblewide: 7, frame: 8, pill: 9, line: 10, disc: 11, railedge: 12 };
+const RING_UNIT = 40;        // CSS px to a shape unit, for every ring (see ONE PIXEL SCALE FOR EVERY RING)
+// THE FRAME'S FIELD, IN JS: the very distance the shader's shape 8 returns (its sdRoundBox, sdCapsule, pour and the cut
+// at the frame's outer edge), for the pointer's test of what is near the metal and for the tests, which have no screen.
+// p is [x, y] from the frame's middle in shape units, y up; half its half-extents, rad its corners' radius, t the band's
+// half-thickness, bars a flat list of x0, y0, x1, y1 per crossbar, k the fillet (uPour). Negative inside the metal.
+export function frameField(p, half, rad, t, bars = null, n = 0, k = POUR_PX / RING_UNIT) {
+  const qx = Math.abs(p[0]) - half[0] + rad, qy = Math.abs(p[1]) - half[1] + rad;
+  const sb = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rad;
+  let d = Math.abs(sb) - t;
+  if (!n) return d;
+  for (let i = 0; i < n; i++) {
+    const ax = bars[i * 4], ay = bars[i * 4 + 1], bx = bars[i * 4 + 2] - ax, by = bars[i * 4 + 3] - ay;
+    const px = p[0] - ax, py = p[1] - ay;
+    const u = Math.max(0, Math.min(1, (px * bx + py * by) / Math.max(bx * bx + by * by, 1e-6)));
+    const c = Math.hypot(px - bx * u, py - by * u) - t;
+    const hh = Math.max(k - Math.abs(d - c), 0) / k;
+    d = Math.min(d, c) - hh * hh * hh * k / 6;
+  }
+  return Math.max(d, sb - t);
+}
 // Renderer canvas: room for the widest frame at device res. These clamp the
 // pixel scale of anything bigger (sc = min(dpr, RES/box)), so they are also
 // the resolution ceiling — every ring taller or wider than RES device pixels
@@ -1820,8 +1913,13 @@ const Q = {
   octPin: 0,             // 0 = the CPU governor decides; else the octave count
   ringHover: true,       // borders swell toward a nearby cursor
 };
-// Device px per CSS px for a RING's canvas, which is as large as what it goes round: the tier's cap holds.
+// Device px per CSS px for a RING's canvas, which is as large as what it goes round: the tier's cap holds...
 function pxScale() { return R.dprEff * Math.min(SS, Q.ssMax); }
+// ...but not for a ring that asks for the screen's own (cfg.fine; 2 Jan 2027: the frame round the room, kode's silver
+// border). The smooth tier and every touch screen drew it at 1.5 a CSS px and stretched it over the screen's 2 or 3,
+// which is most of what one saw as its pixelation where the browser settles in that tier. It is one canvas, it holds
+// still, and it is drawn in thin strips (THE STRIPS), so the screen's pixels cost it memory and no frame's time.
+function ringScale(cfg, cssW, cssH) { return resScale(cfg.fine ? R.screen : pxScale(), cssW, cssH); }
 // ...and for a MARK's, which is small and is looked at: the screen's own pixels, on every machine and in every tier. The
 // smooth tier and every touch screen drew it at 1.5 a CSS px and stretched it, which was a third of the pixelation Colin
 // saw (Firefox settles there). It costs next to nothing: where the tier is smooth nothing flows, so a mark is drawn once;
@@ -1920,7 +2018,7 @@ function setupGL(gl, tile) {
   const U = {};
   for (const name of ['uShape', 'uSDF', 'uTime', 'uSeed', 'uFlow', 'uVisc', 'uOctaves',
     'uTrail', 'uDrops', 'uClump', 'uCore', 'uWobble', 'uFocus', 'uReduced',
-    'uMouse', 'uHover', 'uSweep', 'uSweepK', 'uRangeX', 'uRangeY', 'uBulge', 'uFrame', 'uFrameT', 'uTee',
+    'uMouse', 'uHover', 'uSweep', 'uSweepK', 'uRangeX', 'uRangeY', 'uBulge', 'uFrame', 'uFrameT', 'uTee', 'uBars', 'uBarN', 'uPour', 'uTilt',
 
     'uTrailN', 'uDropN', 'uHollow', 'uBand', 'uRim', 'uRadius', 'uStill', 'uFloor', 'uSpin', 'uSlab', 'uSlabH', 'uBevel', 'uRound',
 
@@ -2155,6 +2253,10 @@ function startLoop() {
     gl.uniform2f(r.U.uFrame, b.frameVec[0], b.frameVec[1]);
     gl.uniform1f(r.U.uFrameT, b.frameT);
     gl.uniform1f(r.U.uTee, b.tee || 0);
+    gl.uniform1f(r.U.uTilt, b.cfg.tilt > 0 ? b.cfg.tilt : 0);
+    // a frame's crossbars (set for every body: the program is shared)
+    gl.uniform1i(r.U.uBarN, b.barN);
+    if (b.barN) { gl.uniform4fv(r.U.uBars, b.barVals); gl.uniform1f(r.U.uPour, POUR_PX / RING_UNIT); }
     gl.uniform1f(r.U.uHollow, b.hollow);
     gl.uniform1f(r.U.uBand, b.band);
     gl.uniform1f(r.U.uRim, b.rim);
@@ -2777,6 +2879,8 @@ export function mount(el, config = {}) {
     track: false,               // true: canvas + shape follow el's live size
     trackTarget: null,          // track a DIFFERENT element's size (chat pill)
     framePx: 6,                 // frame rings: total metal thickness in px
+    fine: false,                // a ring drawn at the screen's own pixels in every tier (see ringScale)
+    tilt: 0,                    // a ring's lean, whatever its size (uTilt); 0: from its canvas's width, as it was
     band: 1,                    // horizon hot-band + sheen strength (wide flats: lower)
     ss: 0,                      // per-button supersample override (0 = SS, or FINE while it is small)
     still: null,                // freeze ambient motion. Default: TRUE for the
@@ -2930,6 +3034,8 @@ export function mount(el, config = {}) {
     // quality tier can stop from waking under the cursor.
     isRing: !cfg.interactive && !!cfg.track,
     mouseMoved: false, refitDue: false,
+    // a frame's crossbars: the elements they stand for, and where their middle lines lie in the frame's units (syncBars)
+    barEls: null, barN: 0, barVals: null,
     // the source svg shown in the canvas's place while a cold bake runs
     phSrc: null, phOn: false, phStyle: null,
     // frames + pills hug a living element: re-derive canvas + shape from its size
@@ -2942,8 +3048,10 @@ export function mount(el, config = {}) {
       // without changing its size, so a size-gated anchor leaves the border
       // stranded where the section used to end. Two rect reads per ring is the
       // price of a border that is never in the wrong place.
+      let tr = null;
       if (tEl !== this.el) {
-        const hr = this.el.getBoundingClientRect(), tr = tEl.getBoundingClientRect();
+        const hr = this.el.getBoundingClientRect();
+        tr = tEl.getBoundingClientRect();
         const lx = tr.left + tr.width / 2 - hr.left, ly = tr.top + tr.height / 2 - hr.top;
         if (lx !== this._lx || ly !== this._ly) {
           this._lx = lx; this._ly = ly;
@@ -2951,6 +3059,9 @@ export function mount(el, config = {}) {
           this.out.style.top = ly + 'px';
         }
       }
+      // ...and so are a frame's crossbars, which move without the frame changing its size (kode's top band going from
+      // one row to two)
+      if (this.barEls) this.syncBars(tr || tEl.getBoundingClientRect());
       let M = cfg.shape === 'line'
         ? Math.max(10, cfg.framePx * 2.6, cfg.tee ? cfg.framePx + cfg.tee * 4 : 0)   // dividers stay slim (a tee's fillets want the room)
         : (cfg.shape === 'frame' ? Math.max(10, Math.min(18, h * 0.22))
@@ -2992,7 +3103,7 @@ export function mount(el, config = {}) {
       // Fixing the scale instead fixes the material: the band is now the same
       // width in shape space everywhere, so every ring domes and reflects
       // identically no matter what it is wrapped around.
-      const unitRef = 40;                       // px per shape unit, for all rings
+      const unitRef = RING_UNIT;                // px per shape unit, for all rings
       this.rangeX = cw / (2 * unitRef);
       this.rangeY = ch / (2 * unitRef);
       // ONE scale for both axes — clamping them independently squashes the
@@ -3006,7 +3117,7 @@ export function mount(el, config = {}) {
       // The clamps still bind for very tall rings (see RES_H), so this costs
       // nothing there and sharpens everything at ordinary sizes.
 
-      const sc = resScale(pxScale(), cw, ch);
+      const sc = ringScale(cfg, cw, ch);
       this.vpW = Math.max(2, Math.round(cw * sc));
       this.vpH = Math.max(2, Math.round(ch * sc));
       if (this.out.width !== this.vpW || this.out.height !== this.vpH) {
@@ -3033,6 +3144,28 @@ export function mount(el, config = {}) {
         : (parseFloat(brRaw) || 0);
       this.radius = Math.min(brPx / unit, this.frameVec[0], this.frameVec[1]);
     },
+    // WHERE THE CROSSBARS LIE. A bar's element is the box of its metal, as a divider's is: its middle line runs along the
+    // box's long side, and ends half the band's thickness short of each end (so an element that reaches the frame's
+    // outer edge ends ON the frame's middle line, and the two pour into one another). Read every frame against the box
+    // the frame goes round; a bar that is not shown is not poured; one that moved, came or went owes a fresh paint.
+    syncBars(tr) {
+      const v = this.barVals || (this.barVals = new Float32Array(BAR_N * 4));
+      const cx = tr.left + tr.width / 2, cy = tr.top + tr.height / 2, T = cfg.framePx / 2;
+      let n = 0, moved = false;
+      for (const bar of this.barEls) {
+        if (n >= BAR_N) break;
+        const br = bar.isConnected ? bar.getBoundingClientRect() : null;
+        if (!br || !br.width || !br.height) continue;
+        const flat = br.width >= br.height, mx = br.left + br.width / 2 - cx, my = cy - (br.top + br.height / 2);
+        const at = flat ? [br.left + T - cx, my, br.right - T - cx, my] : [mx, cy - (br.top + T), mx, cy - (br.bottom - T)];
+        for (let k = 0; k < 4; k++) {
+          const u = at[k] / RING_UNIT;
+          if (Math.abs(v[n * 4 + k] - u) > 0.1 / RING_UNIT) { v[n * 4 + k] = u; moved = true; }
+        }
+        n++;
+      }
+      if (n !== this.barN || moved) { this.barN = n; this.drawn = false; }
+    },
     // The backing store at the CURRENT pixel scale (a quality change moved it).
     // Only the scale-dependent part: the shape, its range and its band are all
     // in CSS px or shape units and do not move. Called from draw(), in the pass
@@ -3047,7 +3180,7 @@ export function mount(el, config = {}) {
       } else {
         cw = onPixels(cfg.size * rangeX); ch = onPixels(cfg.size * rangeY);
       }
-      const sc = this.trackEl ? resScale(pxScale(), cw, ch) : markScale(cfg, cw, ch);
+      const sc = this.trackEl ? ringScale(cfg, cw, ch) : markScale(cfg, cw, ch);
       this.vpW = Math.max(2, Math.round(cw * sc));
       this.vpH = Math.max(2, Math.round(ch * sc));
       if (out.width !== this.vpW || out.height !== this.vpH) { out.width = this.vpW; out.height = this.vpH; }
@@ -3289,10 +3422,8 @@ export function mount(el, config = {}) {
       const qx = Math.max(Math.abs(px) - Math.max(F[0] - b.frameT, 0), 0);
       d = Math.hypot(qx, py) - b.frameT;
     } else {
-      const rad = b.radius > 0 ? b.radius : Math.max(0.12, F[1] - 0.10);
-      const qx = Math.abs(px) - F[0] + rad, qy = Math.abs(py) - F[1] + rad;
-      d = Math.abs(Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - rad)
-        - Math.max(b.frameT, 0.02);
+      // (its crossbars are its metal too)
+      d = frameField([px, py], F, b.radius > 0 ? b.radius : Math.max(0.12, F[1] - 0.10), Math.max(b.frameT, 0.02), b.barVals, b.barN);
     }
     return d * u <= cfg.framePx + 14;
   };
@@ -3452,6 +3583,21 @@ export function mount(el, config = {}) {
       b.sweepStart = performance.now();
       b.drawn = false;                  // a still mark must repaint for it
       return this;
+    },
+    // A CROSSBAR, POURED WITH THIS FRAME (shape 8 only; the shader's POURED WITH IT): `bar` is the element whose box the
+    // bar's metal fills, and the frame follows it wherever the layout takes it. → whether it was taken.
+    bar(barEl) {
+      if (b.shapeId !== SHAPES.frame || !b.trackEl || !barEl) return false;
+      if (!b.barEls) b.barEls = [];
+      if (b.barEls.includes(barEl)) return true;
+      if (b.barEls.length >= BAR_N) return false;      // no room in the field: the caller keeps its own line
+      b.barEls.push(barEl);
+      return true;
+    },
+    unbar(barEl) {
+      if (!b.barEls) return;
+      const i = b.barEls.indexOf(barEl);
+      if (i >= 0) b.barEls.splice(i, 1);
     },
     destroy() {
       r.buttons.delete(b);

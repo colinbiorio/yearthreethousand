@@ -172,6 +172,21 @@ export const liquid = {
   // its personality): the very mount the rails' and the chat bar's own glyphs are poured by. The handle comes back,
   // and the room lets it go when it is done with it (code-view.js pourIn); null where there is no WebGL2.
   pour: (el, cfg) => mount(el, cfg),
+  // A CROSSBAR OF THE ROOM'S OWN FRAME (2 Jan 2027: kode's divider under its top band). `el` is the box of the bar's
+  // metal; the frame pours it as part of itself, so where the bar meets the frame's sides the two are one body
+  // (mercury-buttons.js, POURED WITH IT) and not two rings laid against each other. → false where there is no frame to
+  // pour it with (no WebGL2): the caller keeps what it had. The class silences the element's own drawn line, as a
+  // ring's does.
+  bar: (el) => {
+    const h = RINGED.get(document.getElementById('nav-hole'));
+    if (!el || !h?.bar?.(el)) return false;
+    el.classList?.add('liquid-ringed');
+    return true;
+  },
+  unbar: (el) => {
+    RINGED.get(document.getElementById('nav-hole'))?.unbar?.(el);
+    el?.classList?.remove('liquid-ringed');
+  },
 };
 function unring(key) {
   const h = RINGED.get(key);
@@ -944,7 +959,13 @@ export function mountAppMercury() {
     // 1216px frame there is nothing left to see. So: held still, and thick
     // enough for the material to have somewhere to happen.
     const LIVE_BORDER = { framePx: 6, viscosity: 2.6, still: true };
-    if (frameEl && holeEl) ring(frameEl, { trackTarget: holeEl, trans: 0, ...LIVE_BORDER });
+    // (fine: the one ring that spans the window is drawn at the screen's own pixels in every tier: mercury-buttons.js
+    // ringScale. tilt: its lean is its own, not its width's. A ring leaned by twice its canvas's width in units, so this
+    // one's shine changed with the window: at 1440 wide its level runs were a bright edge either side of a grey middle,
+    // narrower (a zoomed page, a phone) a darker middle still. 64 is twice what 1440 gave it: its level runs are one
+    // bright line with a faint shade along their lower half, as its upright runs always were, at any width. The room
+    // that takes a crossbar of it asks by name: liquid.bar, above.)
+    if (frameEl && holeEl) ring(frameEl, { trackTarget: holeEl, trans: 0, fine: true, tilt: 64, ...LIVE_BORDER });
     // The presence's windows — ALL ON ONE SEED, deliberately. Six different
     // seeds give six frames that catch the light differently, which is the nicer
     // answer right up until two of them are stacked as tabs: switching tab makes

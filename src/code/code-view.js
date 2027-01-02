@@ -1030,7 +1030,13 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     // frame's sides: a ⊢ and a ⊣. (It wore a thin ring of its own, inside the frame.)
     // (slice 5; Colin, 1 Dec 2026: "the edges of the intersection are 90 deg instead of curving, flowing into one
     // another"): its ends flow into the frame's sides, curving (mercury-buttons.js, a divider's `tee`)
-    ui.barLines.forEach((line, i) => window.Y3K?.liquid?.ring?.(ui.barWrap, { trackTarget: line, shape: 'line', framePx: 6, tee: 9, viscosity: 2.6, trans: 0, seed: 71.3 + i * 2.9, visibleWhen: () => !!root }));
+    // (2 Jan 2027, the ask: the T where the line meets the frame's sides is to be clean and continuous, one flow):
+    // the line is no longer a ring of its own laid against the frame's, it is a crossbar the frame pours as part of
+    // itself (liquid.bar), one body of metal through the join. Where the frame cannot take it, the line's own ring.
+    ui.barLines.forEach((line, i) => {
+      if (window.Y3K?.liquid?.bar?.(line)) return;
+      window.Y3K?.liquid?.ring?.(ui.barWrap, { trackTarget: line, shape: 'line', framePx: 6, tee: 9, viscosity: 2.6, trans: 0, seed: 71.3 + i * 2.9, visibleWhen: () => !!root });
+    });
     window.addEventListener('wheel', onWheel, { passive: true });
     watchChat();
     root.addEventListener('y3k:shell-to-coder', (e) => shellToCoder(e.detail));
@@ -1096,7 +1102,7 @@ function createController({ toast = () => {}, onNeedsYou = () => {}, getAccount 
     innerDrag = false;
     window.removeEventListener('wheel', onWheel);
     unwatchChat();
-    for (const line of ui.barLines) window.Y3K?.liquid?.unring?.(line);
+    for (const line of ui.barLines) { window.Y3K?.liquid?.unbar?.(line); window.Y3K?.liquid?.unring?.(line); }
     barSeen?.disconnect(); barSeen = null; window.removeEventListener('resize', markBar);
     document.body.style?.removeProperty?.('--cv-bar-b'); barB = 0;   // (the orb goes back to the window's centre with the room)
     letGoPours();                    // the composer's glyphs, the modes: let go with the room
